@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T11:47:45",
+  "generated_at": "2026-12-01T00:26:50",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,21 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-01-코스피-저점-확인과-반도체-변압기-섹터의-수급-흐름-점검",
+      "date": "2026-12-01",
+      "channel": "삼프로TV",
+      "title": "코스피 저점 확인과 반도체·변압기 섹터의 수급 흐름 점검",
+      "summary": "코스피의 5500선 저점 확인 가능성과 미국 증시 강세 배경, 반도체 및 변압기 등 주요 섹터의 수급 흐름을 점검해 봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-01-코스피-저점-확인과-반도체-변압기-섹터의-수급-흐름-점검.html",
+      "video": "https://www.youtube.com/watch?v=TJCjfyqGtaY",
+      "video_id": "TJCjfyqGtaY",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-11-30-국내외-증시-반등과-주요-섹터별-수급-점검",
       "date": "2026-11-30",
@@ -152,6 +167,51 @@
       "pv": 6,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-11-30-주가-누르기-방지법-전기차-세액공제-통과-증시-방어-20조-실탄-장전",
+      "date": "2026-11-30",
+      "channel": "삼프로TV",
+      "title": "주가 누르기 방지법·전기차 세액공제 통과... 증시 방어 20조 실탄 장전",
+      "summary": "주가 누르기 방지법과 전기차 세액공제안이 재경위를 통과했는데요, 증시 안정 펀드 규모도 확대될 예정입니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-11-30-주가-누르기-방지법-전기차-세액공제-통과-증시-방어-20조-실탄-장전.html",
+      "video": "https://www.youtube.com/watch?v=m2sdFUP_WWM",
+      "video_id": "m2sdFUP_WWM",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-30-주식시장의-역사와-금리-인상-내년-증시를-읽는-눈",
+      "date": "2026-11-30",
+      "channel": "삼프로TV",
+      "title": "주식시장의 역사와 금리 인상: 내년 증시를 읽는 눈",
+      "summary": "주식시장의 반복되는 역사와 금리 인상 사이의 관계를 짚어 보고, 내년 증시 흐름을 점검해 봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-11-30-주식시장의-역사와-금리-인상-내년-증시를-읽는-눈.html",
+      "video": "https://www.youtube.com/watch?v=kALU8zEIQgI",
+      "video_id": "kALU8zEIQgI",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-30-12월-증시-향방-증안펀드와-주요-변수-점검",
+      "date": "2026-11-30",
+      "channel": "손석희의 12시",
+      "title": "12월 증시 향방: 증안펀드와 주요 변수 점검",
+      "summary": "12월 증시를 앞두고 증안펀드와 엔비디아 청문회 등 주요 변수를 점검해 봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-11-30-12월-증시-향방-증안펀드와-주요-변수-점검.html",
+      "video": "https://www.youtube.com/watch?v=R4P_6agTtYU",
+      "video_id": "R4P_6agTtYU",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-11-29-코스피-코스닥-대반전-월요일부터-주목해야-할-주식은-따로-있습니다",
@@ -649,6 +709,21 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-11-25-주도주가-바뀔-때-우리는-어디를-보아야-할까요",
+      "date": "2026-11-25",
+      "channel": "삼프로TV",
+      "title": "주도주가 바뀔 때, 우리는 어디를 보아야 할까요",
+      "summary": "증시 주도주 변화 가능성과 배터리·반도체 등 핵심 산업의 흐름을 짚어봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-11-25-주도주가-바뀔-때-우리는-어디를-보아야-할까요.html",
+      "video": "https://www.youtube.com/watch?v=7l_I4CNxyIc",
+      "video_id": "7l_I4CNxyIc",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
       "id": "2026-11-24-급반등-이후-시장을-결정할-핵심-변수",
       "date": "2026-11-24",
       "channel": "삼프로TV",
@@ -839,6 +914,21 @@
       "url": "2026-11-24-코스피-6-급등-마감-반도체주는-왜-기대에-못-미쳤을까.html",
       "video": "https://www.youtube.com/watch?v=M7ysDoIv65Q",
       "video_id": "M7ysDoIv65Q",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-24-가격-조정에서-기간-조정으로-증시-수급과-반도체-투자-전략",
+      "date": "2026-11-24",
+      "channel": "삼프로TV",
+      "title": "가격 조정에서 기간 조정으로? 증시 수급과 반도체 투자 전략",
+      "summary": "최근 증시 변동성과 옵션 만기일 이후의 시장 흐름을 짚어보고, 수급과 펀더멘털 관점에서 반도체와 국내 증시의 향방을 살펴봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-11-24-가격-조정에서-기간-조정으로-증시-수급과-반도체-투자-전략.html",
+      "video": "https://www.youtube.com/watch?v=mSTEAMbHed8",
+      "video_id": "mSTEAMbHed8",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
