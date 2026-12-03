@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T12:29:49",
+  "generated_at": "2026-12-03T00:41:17",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,36 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-03-825조-원의-슈퍼예산-확정-공공임대-확대와-미래대응-기금의-쟁점들",
+      "date": "2026-12-03",
+      "channel": "손에 잡히는 경제",
+      "title": "825조 원의 슈퍼예산 확정, 공공임대 확대와 미래대응 기금의 쟁점들",
+      "summary": "내년도 나라 살림이 825조 원 규모의 슈퍼예산으로 확정되었는데요, 미래대응 기금의 활용 방안과 공공임대 확대가 경제에 미칠 영향을 짚어봅니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-12-03-825조-원의-슈퍼예산-확정-공공임대-확대와-미래대응-기금의-쟁점들.html",
+      "video": "https://www.youtube.com/watch?v=h5xZlbom_Mo",
+      "video_id": "h5xZlbom_Mo",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-03-반등-이후-조정은-자연스럽다-외국인-수급과-5500선-다음-방향은",
+      "date": "2026-12-03",
+      "channel": "삼프로TV",
+      "title": "반등 이후 조정은 자연스럽다…외국인 수급과 5500선, 다음 방향은?",
+      "summary": "코스피 반등 이후의 자연스러운 조정 흐름과 외국인 수급 상황을 짚어보고, 향후 증시 방향성을 차분히 살펴봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-03-반등-이후-조정은-자연스럽다-외국인-수급과-5500선-다음-방향은.html",
+      "video": "https://www.youtube.com/watch?v=dZfBgpqGvM4",
+      "video_id": "dZfBgpqGvM4",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-12-02-가상자산-거래소들이-주식시장으로-향하는-이유",
       "date": "2026-12-02",
@@ -77,6 +107,36 @@
       "pv": 6,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-12-02-내년도-예산안-825조-원-확정-법정-시한-준수-국채-발행-줄이고-미래대응기금-신설",
+      "date": "2026-12-02",
+      "channel": "삼프로TV",
+      "title": "내년도 예산안 825조 원 확정, 법정 시한 준수… 국채 발행 줄이고 미래대응기금 신설",
+      "summary": "내년도 예산안이 국회 본회의를 통과했는데요, 825조 원 규모로 확정되며 법정 시한을 지켰습니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-12-02-내년도-예산안-825조-원-확정-법정-시한-준수-국채-발행-줄이고-미래대응기금-신설.html",
+      "video": "https://www.youtube.com/watch?v=EOhSWUSj0Mo",
+      "video_id": "EOhSWUSj0Mo",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-02-엔비디아-우회-수출-인정과-소환장-발부-그리고-글로벌-증시-흐름",
+      "date": "2026-12-02",
+      "channel": "삼프로TV",
+      "title": "엔비디아 우회 수출 인정과 소환장 발부, 그리고 글로벌 증시 흐름",
+      "summary": "엔비디아의 중국 우회 수출 인정과 미 법무부 소환장 발부 소식이 전해진 가운데, AI 인프라 투자와 빅테크의 실적 흐름이 글로벌 증시의 주요 변수로 떠올랐습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-02-엔비디아-우회-수출-인정과-소환장-발부-그리고-글로벌-증시-흐름.html",
+      "video": "https://www.youtube.com/watch?v=AUK8GhEtBg4",
+      "video_id": "AUK8GhEtBg4",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-12-01-코스피-저점-확인과-반도체-변압기-섹터의-수급-흐름-점검",
@@ -539,6 +599,21 @@
       "url": "2026-11-27-디지털자산-기본법-발의와-거래소-지분-제한을-둘러싼-쟁점.html",
       "video": "https://www.youtube.com/watch?v=qxsi-fM3tBk",
       "video_id": "qxsi-fM3tBk",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-27-미국장-급락과-하방-청산-외국인-공매도-환매수의-의미",
+      "date": "2026-11-27",
+      "channel": "삼프로TV",
+      "title": "미국장 급락과 하방 청산, 외국인 공매도 환매수의 의미",
+      "summary": "미국 증시 급락 이후 이어진 하방 청산과 외국인 공매도 환매수 움직임, 그리고 국내 증시에 미치는 영향을 짚어 봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-11-27-미국장-급락과-하방-청산-외국인-공매도-환매수의-의미.html",
+      "video": "https://www.youtube.com/watch?v=59oBAsQqs7o",
+      "video_id": "59oBAsQqs7o",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
