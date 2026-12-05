@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T02:39:38",
+  "generated_at": "2026-12-05T14:43:40",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -32,6 +32,21 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-05-ai-시대의-경영-방식-변화와-빅테크-기업의-영향력",
+      "date": "2026-12-05",
+      "channel": "손에 잡히는 경제",
+      "title": "AI 시대의 경영 방식 변화와 빅테크 기업의 영향력",
+      "summary": "AI 시대가 열리면서 인공지능과 빅테크 기업을 중심으로 경영 방식과 인재 채용 기준이 빠르게 바뀌고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-05-ai-시대의-경영-방식-변화와-빅테크-기업의-영향력.html",
+      "video": "https://www.youtube.com/watch?v=5G_MuOMlXfw",
+      "video_id": "5G_MuOMlXfw",
+      "pv": 6,
+      "scope": "battery",
+      "src": "unavailable"
     },
     {
       "id": "2026-12-04-인공지능-칩-밀반입-의혹과-친환경-데이터센터의-과제",
