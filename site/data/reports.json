@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T14:43:40",
+  "generated_at": "2026-12-06T01:53:35",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -47,6 +47,36 @@
       "pv": 6,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-12-05-급등락-오가는-증시-1월-변곡점을-앞둔-차분한-매매-전략",
+      "date": "2026-12-05",
+      "channel": "삼프로TV",
+      "title": "급등락 오가는 증시, 1월 변곡점을 앞둔 차분한 매매 전략",
+      "summary": "주식시장을 흔드는 변동성과 1월 변곡점을 앞두고, 시장 흐름을 차분히 짚어보는 매매 전략입니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-12-05-급등락-오가는-증시-1월-변곡점을-앞둔-차분한-매매-전략.html",
+      "video": "https://www.youtube.com/watch?v=aKGe3CD-X8Y",
+      "video_id": "aKGe3CD-X8Y",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-05-럭셔리는-코스피다-얼어붙은-명품-시장과-k자-양극화의-진실",
+      "date": "2026-12-05",
+      "channel": "슈카월드",
+      "title": "럭셔리는 코스피다, 얼어붙은 명품 시장과 K자 양극화의 진실",
+      "summary": "럭셔리 시장의 한파와 007 시리즈의 비하인드를 통해 바라본 명품 소비와 K자 양극화의 흐름입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-05-럭셔리는-코스피다-얼어붙은-명품-시장과-k자-양극화의-진실.html",
+      "video": "https://www.youtube.com/watch?v=CVTaooXMMjo",
+      "video_id": "CVTaooXMMjo",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-12-04-인공지능-칩-밀반입-의혹과-친환경-데이터센터의-과제",
@@ -749,6 +779,21 @@
       "url": "2026-11-30-12월-증시-향방-증안펀드와-주요-변수-점검.html",
       "video": "https://www.youtube.com/watch?v=R4P_6agTtYU",
       "video_id": "R4P_6agTtYU",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-30-20조-원-규모의-증안펀드가-한국-증시와-대출-시장에-미치는-영향",
+      "date": "2026-11-30",
+      "channel": "박종훈의 지식한방",
+      "title": "20조 원 규모의 증안펀드가 한국 증시와 대출 시장에 미치는 영향",
+      "summary": "정부가 증시 부양을 위해 추진하는 증안펀드 투입이 한국 경제와 대출 시장에 미치는 영향을 살펴봅니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-11-30-20조-원-규모의-증안펀드가-한국-증시와-대출-시장에-미치는-영향.html",
+      "video": "https://www.youtube.com/watch?v=wGrJtQzNjOo",
+      "video_id": "wGrJtQzNjOo",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
