@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T10:31:43",
+  "generated_at": "2026-12-06T14:42:12",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -89,6 +89,21 @@
       "url": "2026-12-06-석유에서-전기로의-대전환-커지는-중국의-에너지-무기화.html",
       "video": "https://www.youtube.com/watch?v=JDZDZV8uglQ",
       "video_id": "JDZDZV8uglQ",
+      "pv": 6,
+      "scope": "battery",
+      "src": "unavailable"
+    },
+    {
+      "id": "2026-12-06-반도체-다음은-에너지-한국-전력-산업이-맞이한-새로운-기회",
+      "date": "2026-12-06",
+      "channel": "손에 잡히는 경제",
+      "title": "반도체 다음은 에너지? 한국 전력 산업이 맞이한 새로운 기회",
+      "summary": "글로벌 전력 수요 폭증과 미중 갈등 속에서 한국의 전력 인프라 산업이 새로운 성장동력으로 주목받고 있죠.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-06-반도체-다음은-에너지-한국-전력-산업이-맞이한-새로운-기회.html",
+      "video": "https://www.youtube.com/watch?v=E0DdokVpvoI",
+      "video_id": "E0DdokVpvoI",
       "pv": 6,
       "scope": "battery",
       "src": "unavailable"
