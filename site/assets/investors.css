@@ -167,6 +167,42 @@
 }
 .reason b { margin-right: 4px; color: var(--c); font-size: 0.78rem; }
 
+/* 이럴 때 판다 — 사는 이유(회색)와 구분되게 옅은 주황. '팔 신호'를 놓치지 않게 */
+.reason.sell { background: #fff7ed; color: #7c2d12; }
+.reason.sell b { color: #c2410c; }
+
+/* 그 가치관을 갖게 된 계기 — 카드 안의 짧은 이야기 */
+.origin {
+  margin: 0 0 10px; padding: 9px 12px; border-left: 3px solid var(--c); border-radius: 0 8px 8px 0;
+  background: #fbfdff; font-size: 0.86rem; line-height: 1.65; color: #35404f;
+}
+.origin b { display: block; margin-bottom: 2px; font-size: 0.76rem; color: var(--c); }
+.origin p { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 투자 성향, 쉽게 말하면 */
+.eli5-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.eli5 {
+  padding: 14px 16px; background: var(--surface); border: 1px solid var(--border);
+  border-left: 5px solid var(--c); border-radius: var(--radius);
+}
+.eli5 h3 { margin: 0; font-size: 1.02rem; color: var(--c); }
+.eli5 .like { margin: 2px 0 8px; font-family: var(--comic); font-size: 1.12rem; color: var(--ink); }
+.eli5 p { margin: 0 0 8px; font-size: 0.88rem; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+.eli5 .risk { color: #7c2d12; font-size: 0.82rem; }
+.eli5 .risk b { margin-right: 4px; color: #c2410c; }
+.eli5-who { display: flex; flex-wrap: wrap; gap: 6px; }
+.eli5-who .ava { width: 30px; height: 30px; font-size: 0.78rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
+.eli5-who a { text-decoration: none; border-radius: 50%; }
+.metric-h { margin: 24px 0 8px; font-size: 1.02rem; }
+.metric-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 8px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.metric-list li { display: grid; grid-template-columns: 8.6em 1fr; gap: 10px; font-size: 0.86rem; line-height: 1.55; }
+.metric-list b { color: var(--accent-deep); }
+.legend-link a { color: var(--accent-deep); font-weight: 600; text-decoration: none; }
+.legend-link a:hover { text-decoration: underline; }
+
 /* ETF 목록(달리오·보글) — 표 대신 줄바꿈되는 목록. 휴대폰에서 카드 밖으로 넘치지 않는다 */
 .etf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .etf-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
@@ -188,6 +224,7 @@
 
 @media (max-width: 760px) {
   .theme-grid { grid-template-columns: 1fr; }
+  .metric-list li { grid-template-columns: 1fr; gap: 0; }
   .inv-grid { grid-template-columns: 1fr; }
   .inv { padding: 14px 14px 16px; }
   .say, .say.host { max-width: 100%; }

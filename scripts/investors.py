@@ -519,6 +519,7 @@ def render_legend() -> str:
     for key, (label, color) in R.CAMPS.items():
         names = " · ".join(p["short"] for p in R.INVESTORS if p["camp"] == key)
         items.append(f'<li style="--c:{color}"><i aria-hidden="true"></i><b>{E(label)}</b> {E(names)}</li>')
+    items.append('<li class="legend-link"><a href="#styles-h">성향이 뭔지 쉽게 보기 ↓</a></li>')
     return '<ul class="camp-legend" aria-label="투자 성향 색 구분">' + "".join(items) + "</ul>"
 
 
@@ -551,9 +552,10 @@ def _pick_list(picks: list[dict], empty: str) -> str:
     for x in picks:
         tag = f'<span class="tag">{E(x["tag"])}</span>' if x.get("tag") else ""
         chips = "".join(f"<li>{E(w)}</li>" for w in x["why"])
-        why = f'<p class="reason"><b>왜 골랐나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
+        why = f'<p class="reason buy"><b>왜 사나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
+        out_ = f'<p class="reason sell"><b>이럴 때 판다</b> {E(x["sell"])}</p>' if x.get("sell") else ""
         items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}</div>'
-                     f'<ul class="why">{chips}</ul>{why}</li>')
+                     f'<ul class="why">{chips}</ul>{why}{out_}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
 
 
@@ -601,6 +603,23 @@ def render_consensus(co: dict, picks: dict | None = None) -> str:
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
+def render_eli5() -> str:
+    """투자 성향을 비유로 — 처음 보는 사람도 카드와 토론을 읽을 수 있게(2026-12-08 사용자 요청)."""
+    cards = []
+    for st in R.STYLE_ELI5:
+        color = R.CAMPS[st["camp"]][1]
+        who = "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w])}</a>' for w in st["who"])
+        cards.append(f'<article class="eli5" style="--c:{color}"><h3>{E(st["name"])}</h3>'
+                     f'<p class="like">{E(st["like"])}</p><p>{E(st["text"])}</p>'
+                     f'<p class="risk"><b>조심할 점</b> {E(st["risk"])}</p><div class="eli5-who">{who}</div></article>')
+    metrics = "".join(f'<li><b>{E(n)}</b><span>{E(t)}</span></li>' for n, t in R.METRIC_ELI5)
+    return (f'<section aria-labelledby="styles-h"><h2 id="styles-h">투자 성향, 쉽게 말하면</h2>'
+            f'<p class="comic-note">같은 시장을 보고도 거장마다 고르는 종목이 다른 건, 무엇을 \'좋은 투자\'로 보는지가 '
+            f'다르기 때문입니다. 얼굴을 누르면 그 거장의 카드로 갑니다.</p>'
+            f'<div class="eli5-grid">{"".join(cards)}</div>'
+            f'<h3 class="metric-h">숫자 읽는 법</h3><ul class="metric-list">{metrics}</ul></section>')
+
+
 def render_cards(res: dict) -> str:
     cards = []
     for p in R.INVESTORS:
@@ -608,10 +627,12 @@ def render_cards(res: dict) -> str:
         looks = "".join(f"<li>{E(x)}</li>" for x in p["looks"])
         if p["id"] == "dalio":
             body = (f'<h4>한국 계좌로</h4>{_etf_list(res["etf"]["dalio"]["KR"], True)}'
-                    f'<h4>미국 계좌로</h4>{_etf_list(res["etf"]["dalio"]["US"], True)}')
+                    f'<h4>미국 계좌로</h4>{_etf_list(res["etf"]["dalio"]["US"], True)}'
+                    f'<p class="reason sell"><b>이럴 때 판다</b> {E(R.DALIO_SELL)}</p>')
         elif p["id"] == "bogle":
             body = (f'<h4>한국</h4>{_etf_list(res["etf"]["bogle"]["KR"], False)}'
-                    f'<h4>미국</h4>{_etf_list(res["etf"]["bogle"]["US"], False)}')
+                    f'<h4>미국</h4>{_etf_list(res["etf"]["bogle"]["US"], False)}'
+                    f'<p class="reason sell"><b>이럴 때 판다</b> {E(R.BOGLE_SELL)}</p>')
         else:
             empty = "오늘은 기준을 통과한 종목이 없습니다 — 기다리는 것도 이 방식의 일부입니다."
             body = (f'<h4>한국</h4>{_pick_list(res["picks"]["KR"].get(p["id"], []), empty)}'
@@ -621,7 +642,9 @@ def render_cards(res: dict) -> str:
             f'<header>{_avatar(p)}<div><h3>{E(p["name"])}</h3>'
             f'<p class="meta">{E(p["life"])} · {E(p["known"])}</p></div></header>'
             f'<p class="style-pill"><span class="camp">{E(camp)}</span>{E(R.STYLES[p["id"]].split(" · ", 1)[-1])}</p>'
-            f'<p class="creed">{E(p["creed"])}</p><ul class="looks" aria-label="보는 기준">{looks}</ul>{body}</article>')
+            f'<p class="creed">{E(p["creed"])}</p>'
+            f'<div class="origin"><b>이렇게 생각하게 된 계기</b><p>{E(p["origin"])}</p></div>'
+            f'<ul class="looks" aria-label="보는 기준">{looks}</ul>{body}</article>')
     return (f'<section aria-labelledby="inv-h"><h2 id="inv-h">거장별로 보면</h2>'
             f'<div class="inv-grid">{"".join(cards)}</div></section>')
 
@@ -644,7 +667,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=2" />
+  <link rel="stylesheet" href="../assets/investors.css?v=3" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -670,6 +693,7 @@ def render_page(res: dict) -> str:
     {render_debate(res["debate"], res["debate_source"])}
     {render_themes(res["themes"])}
     {render_consensus(res.get("consensus", {}), res["picks"])}
+    {render_eli5()}
     {render_cards(res)}
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>

@@ -550,6 +550,7 @@ def _inv_row(t: str, **kw) -> dict:
 
 def check_investor_screens() -> list[str]:
     """거장별 기준 숫자 — 경계값을 넘나드는 종목으로 통과·탈락을 고정한다."""
+    import re
     import investor_rules as R
     out = []
     ctx = {"median_per": 20.0}
@@ -589,16 +590,31 @@ def check_investor_screens() -> list[str]:
     if set(R.STYLES) != set(ids):
         out.append("  [성향] 성향 문구가 없는 거장이 있습니다")
     gp = R.s_graham(g, ctx)
-    if not gp or not all(k in gp[0]["reason"] for k in ("PER 8.0배", "PBR 0.80배", "안전마진")):
-        out.append(f"  [왜 골랐나] 그레이엄 이유가 지표를 쓰지 않습니다: {gp[0]['reason'] if gp else ''}")
+    if not gp or not all(k in gp[0]["reason"] for k in ("PER 8.0배", "PBR 0.80배", "약 8년", "떨이")):
+        out.append(f"  [왜 사나] 그레이엄 이유가 쉬운 말·지표를 쓰지 않습니다: {gp[0]['reason'] if gp else ''}")
+    if not gp or "15배" not in gp[0].get("sell", "") or "지금 8.0배" not in gp[0].get("sell", ""):
+        out.append("  [이럴 때 판다] 그레이엄 매도 신호가 기준(15배)과 지금 값을 함께 보여 주지 않습니다")
     full = _inv_row("F", per=12.0, pbr=1.1, roe=22.0, debt=40.0, opm=25.0, rev_g=18.0, eps_g=30.0, fcf_y=6.0,
                     ev_ebitda=6.0, beta=0.9, chg52=40.0, vs50=4.0, vs200=12.0, off_hi=-30.0, off_lo=8.0, net_cash=True)
     for pid in R.SCREENS:
-        text = R.reason(pid, full, {"median_per": 20.0}, 1.23, "")
-        if len(text) < 30 or "None" in text or "—" in text:
-            out.append(f"  [왜 골랐나] {pid} 이유 문장이 비었거나 값이 빠졌습니다: {text[:60]}")
+        for kind, text in (("왜 사나", R.reason(pid, full, {"median_per": 20.0}, 1.23, "")),
+                           ("이럴 때 판다", R.sell(pid, full, {"median_per": 20.0}, ""))):
+            # 줄표(' — ')는 문장 부호로 쓴다. 값이 빠지면 fp·fx 가 '—' 를 붙여 내놓는다(예: '(지금 —)')
+            if len(text) < 30 or "None" in text or re.search(r"\S—|—\S", text):
+                out.append(f"  [{kind}] {pid} 문장이 비었거나 값이 빠졌습니다: {text[:60]}")
     if set(R.ROLE_REASON) != {role for role, *_ in R.ALL_WEATHER} or not R.BOGLE_REASON:
-        out.append("  [왜 골랐나] 달리오 배분 몫·보글 설명이 빠졌습니다")
+        out.append("  [왜 사나] 달리오 배분 몫·보글 설명이 빠졌습니다")
+    if not (R.DALIO_SELL and R.BOGLE_SELL):
+        out.append("  [이럴 때 판다] 달리오·보글 매도 원칙이 빠졌습니다")
+    # 그 가치관을 갖게 된 계기 · 성향 쉬운 설명 · 숫자 읽는 법(2026-12-08)
+    for p in R.INVESTORS:
+        if len(p.get("origin", "")) < 60:
+            out.append(f"  [계기] {p['name']} 의 '이렇게 생각하게 된 계기'가 없습니다")
+    covered = {w for st in R.STYLE_ELI5 for w in st["who"]}
+    if covered != set(ids):
+        out.append(f"  [성향 설명] 쉬운 설명에 없는 거장: {sorted(set(ids) - covered)}")
+    if {"PER", "PBR", "ROE", "부채비율"} - {n for n, _ in R.METRIC_ELI5}:
+        out.append("  [숫자 읽는 법] PER·PBR·ROE·부채비율 설명이 빠졌습니다")
     return out
 
 
@@ -707,7 +723,8 @@ def check_investor_page_wiring() -> list[str]:
            "debate_source": "rule"}
     page = I.render_page(res)
     for need in ("투자 권유가 아닙니다", "가상 대화", "실제 인물의 발언이 아닙니다", "investors.css", 'href="../news/"',
-                 'class="camp-legend"', 'class="style-pill"'):
+                 'class="camp-legend"', 'class="style-pill"', "투자 성향, 쉽게 말하면", "숫자 읽는 법",
+                 "이렇게 생각하게 된 계기", 'href="#styles-h"'):
         if need not in page:
             out.append(f"  [페이지] '{need}' 가 없습니다")
     # 2026-12-08: ETF 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 목록으로 바꿨다. 표가 되살아나면 실패
@@ -716,12 +733,15 @@ def check_investor_page_wiring() -> list[str]:
     etf_page = I.render_page(etf_res)
     if 'class="etf-list"' not in etf_page or "<table" in etf_page or "경기가 좋아질 때" not in etf_page:
         out.append("  [ETF] 줄바꿈되는 목록(etf-list)과 몫별 설명이 아닙니다")
-    pick = {"t": "A", "name": "가", "code": "1", "why": ["PER 8.0배"], "tag": "", "reason": "싸서 고릅니다"}
+    pick = {"t": "A", "name": "가", "code": "1", "why": ["PER 8.0배"], "tag": "", "reason": "싸서 고릅니다",
+            "sell": "비싸지면 팝니다"}
     pick_page = I.render_page(dict(res, picks={"KR": {"graham": [pick], "buffett": [pick], "munger": [pick]}, "US": {}},
                                    consensus={"KR": [{"t": "A", "name": "가", "code": "1",
                                                       "who": ["graham", "buffett", "munger"], "camps": 1}], "US": []}))
     if pick_page.count("싸서 고릅니다") < 4 or "왜 함께 골랐나" not in pick_page:
-        out.append("  [왜 골랐나] 거장 카드·함께 고른 종목에 이유 문장이 나오지 않습니다")
+        out.append("  [왜 사나] 거장 카드·함께 고른 종목에 이유 문장이 나오지 않습니다")
+    if pick_page.count("비싸지면 팝니다") < 3 or "이럴 때 판다" not in pick_page:
+        out.append("  [이럴 때 판다] 거장 카드의 픽 아래에 매도 신호가 나오지 않습니다")
     for p in R.INVESTORS:
         if f'id="{p["id"]}"' not in page:
             out.append(f"  [페이지] {p['name']} 카드가 없습니다")
