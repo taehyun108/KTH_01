@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>통상현황 — 이차전지 리포트 아카이브</title>
   <meta name="description" content="미국·중국·유럽·일본·한국의 산업·통상 정책을 언제부터 언제까지인지 표와 그림으로 비교하고, 한국 배터리 산업에 미치는 영향을 정리했습니다." />
-  <link rel="stylesheet" href="../assets/style.css?v=51" />
+  <link rel="stylesheet" href="../assets/style.css?v=52" />
 </head>
 <body>
   <header class="report-hero">
@@ -286,7 +286,7 @@
 
           <!-- 막대 -->
           <rect x="170" y="66" width="480" height="13" rx="3" fill="#2563eb"/>
-          <text x="644" y="76" text-anchor="end" font-size="8.5" fill="#fff">2031년 종료</text>
+          <text x="644" y="76" text-anchor="end" font-size="10" fill="#fff">2031년 종료</text>
 
           <rect x="170" y="96" width="52" height="13" rx="3" fill="#93c5fd"/>
           <text x="228" y="106" font-size="9" fill="#b91c1c">✕ 2025.9.30 종료</text>
@@ -300,20 +300,20 @@
             <line x1="510" y1="126" x2="500" y2="139"/><line x1="550" y1="126" x2="540" y2="139"/>
             <line x1="590" y1="126" x2="580" y2="139"/><line x1="630" y1="126" x2="620" y2="139"/>
           </g>
-          <text x="410" y="136" text-anchor="middle" font-size="9" font-weight="700" fill="#1e3a8a">계속 바뀌는 중 — 최신 확인 필요</text>
+          <text x="410" y="136" text-anchor="middle" font-size="9" font-weight="700" fill="#1e3a8a" stroke="#bfdbfe" stroke-width="4" stroke-linejoin="round" paint-order="stroke">계속 바뀌는 중 — 최신 확인 필요</text>
 
           <rect x="309" y="156" width="341" height="13" rx="3" fill="#ea580c"/>
-          <text x="305" y="166" text-anchor="end" font-size="8.5" fill="#9a3412">유예 연장 · 2027.1.10 →</text>
+          <text x="305" y="166" text-anchor="end" font-size="10" fill="#9a3412">유예 연장 · 2027.1.10 →</text>
 
           <rect x="181" y="186" width="469" height="13" rx="3" fill="#dcfce7" stroke="#16a34a" stroke-dasharray="4 3"/>
-          <text x="186" y="196" font-size="8.5" fill="#15803d">법정 2025.2 — 계산법 위임법이 아직 없어 실제 신고는 대기</text>
+          <text x="186" y="196" font-size="10" fill="#15803d" stroke="#dcfce7" stroke-width="4" stroke-linejoin="round" paint-order="stroke">법정 2025.2 — 계산법 위임법이 아직 없어 실제 신고는 대기</text>
           <rect x="318" y="216" width="332" height="13" rx="3" fill="#16a34a"/>
           <rect x="347" y="246" width="303" height="13" rx="3" fill="#16a34a"/>
           <rect x="621" y="276" width="29" height="13" rx="3" fill="#16a34a"/>
-          <text x="617" y="286" text-anchor="end" font-size="8.5" fill="#15803d">2031.8 →</text>
+          <text x="617" y="286" text-anchor="end" font-size="10" fill="#15803d">2031.8 →</text>
 
           <rect x="307" y="302" width="343" height="13" rx="3" fill="#9333ea"/>
-          <text x="312" y="312" font-size="8.5" fill="#fff">2027~2036 · 2026.12.2 국회 통과</text>
+          <text x="312" y="312" font-size="10" fill="#fff">2027~2036 · 2026.12.2 국회 통과</text>
 
           <line x1="20" y1="336" x2="660" y2="336" stroke="#e3e8ef" stroke-width="1.5"/>
           <text x="340" y="360" text-anchor="middle" font-size="11" fill="#55617a">
@@ -530,45 +530,48 @@
           <text x="24" y="26" font-size="13" font-weight="700" fill="#1a2230">
             60kWh 팩 하나당 손익 <tspan font-size="10" font-weight="400" fill="#8b93a7">(팩 6,000달러 가정 · 2026-12-07 기준)</tspan></text>
 
+          <!-- 2026-12-08: 행 이름(x=150, 오른쪽 정렬)이 음수 막대의 금액(x=114)과 같은 자리를 써서 겹쳤다.
+               이름은 왼쪽 칸(x=24부터)에 따로 두고, 0 기준선을 x=300 으로 옮겨 음수 막대·금액이 그 사이에 들어가게 했다.
+               막대 길이는 그대로(팩 6,000달러 = 440). -->
           <!-- 0 기준선 -->
-          <line x1="230" y1="56" x2="230" y2="280" stroke="#8b93a7" stroke-width="1.5"/>
-          <text x="230" y="298" text-anchor="middle" font-size="9.5" fill="#8b93a7">0</text>
+          <line x1="300" y1="56" x2="300" y2="280" stroke="#8b93a7" stroke-width="1.5"/>
+          <text x="300" y="298" text-anchor="middle" font-size="10.5" fill="#8b93a7">0</text>
 
-          <g font-size="10.5" fill="#35404f" text-anchor="end">
-            <text x="150" y="84">① 중국 → 미국</text>
-            <text x="150" y="140">② 한국 → 미국</text>
-            <text x="150" y="196">③ 한국기업 · 미국생산</text>
-            <text x="150" y="252">④ 중국기업 · 미국생산</text>
+          <g font-size="11" fill="#35404f">
+            <text x="24" y="84">① 중국 → 미국</text>
+            <text x="24" y="140">② 한국 → 미국</text>
+            <text x="24" y="196">③ 한국기업 · 미국생산</text>
+            <text x="24" y="252">④ 중국기업 · 미국생산</text>
           </g>
 
           <!-- ① -110 (1500/6000*440 = 110) -->
-          <rect x="120" y="68" width="110" height="22" fill="#dc2626"/>
-          <text x="114" y="84" text-anchor="end" font-size="10" font-weight="700" fill="#b91c1c">−$1,500</text>
-          <text x="238" y="84" font-size="9.5" fill="#8b93a7">관세 25%</text>
+          <rect x="190" y="68" width="110" height="22" fill="#dc2626"/>
+          <text x="184" y="84" text-anchor="end" font-size="11" font-weight="700" fill="#b91c1c">−$1,500</text>
+          <text x="308" y="84" font-size="10.5" fill="#8b93a7">관세 25%</text>
 
           <!-- ② 0 ~ 12.5% (품목별) -->
-          <rect x="175" y="124" width="55" height="22" fill="#f97316" opacity="0.55"/>
-          <line x1="230" y1="124" x2="230" y2="146" stroke="#c2410c" stroke-width="2.5"/>
-          <text x="169" y="140" text-anchor="end" font-size="10" font-weight="700" fill="#c2410c">0 ~ −$750</text>
-          <text x="238" y="140" font-size="9.5" fill="#8b93a7">301조 0~12.5% · 품목별</text>
+          <rect x="245" y="124" width="55" height="22" fill="#f97316" opacity="0.55"/>
+          <line x1="300" y1="124" x2="300" y2="146" stroke="#c2410c" stroke-width="2.5"/>
+          <text x="239" y="140" text-anchor="end" font-size="11" font-weight="700" fill="#c2410c">0 ~ −$750</text>
+          <text x="308" y="140" font-size="10.5" fill="#8b93a7">301조 0~12.5% · 품목별</text>
 
           <!-- ③ +198 (2700/6000*440) -->
-          <rect x="230" y="180" width="198" height="22" fill="#16a34a"/>
-          <text x="436" y="196" font-size="10" font-weight="700" fill="#15803d">+$2,700</text>
-          <text x="510" y="196" font-size="9.5" fill="#8b93a7">45X ($45/kWh)</text>
+          <rect x="300" y="180" width="198" height="22" fill="#16a34a"/>
+          <text x="506" y="196" font-size="11" font-weight="700" fill="#15803d">+$2,700</text>
+          <text x="568" y="196" font-size="10.5" fill="#8b93a7">45X ($45/kWh)</text>
 
           <!-- ④ 0, 조건부 -->
-          <rect x="230" y="236" width="198" height="22" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="4 3"/>
-          <text x="436" y="252" font-size="10" fill="#64748b">0 ~ +$2,700</text>
-          <text x="530" y="252" font-size="9.5" fill="#b91c1c">FEOC 걸리면 0</text>
+          <rect x="300" y="236" width="198" height="22" fill="#e2e8f0" stroke="#94a3b8" stroke-dasharray="4 3"/>
+          <text x="506" y="252" font-size="11" fill="#64748b">0 ~ +$2,700</text>
+          <text x="590" y="252" font-size="10.5" fill="#b91c1c">FEOC 걸리면 0</text>
 
           <!-- 차이 표시 -->
-          <line x1="230" y1="308" x2="428" y2="308" stroke="#7e22ce" stroke-width="2"/>
-          <line x1="230" y1="302" x2="230" y2="314" stroke="#7e22ce" stroke-width="2"/>
-          <line x1="428" y1="302" x2="428" y2="314" stroke="#7e22ce" stroke-width="2"/>
-          <text x="329" y="328" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7e22ce">
+          <line x1="300" y1="308" x2="498" y2="308" stroke="#7e22ce" stroke-width="2"/>
+          <line x1="300" y1="302" x2="300" y2="314" stroke="#7e22ce" stroke-width="2"/>
+          <line x1="498" y1="302" x2="498" y2="314" stroke="#7e22ce" stroke-width="2"/>
+          <text x="399" y="328" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7e22ce">
             관세가 0이어도 남는 격차 = $2,700</text>
-          <text x="329" y="344" text-anchor="middle" font-size="10" fill="#8b93a7">
+          <text x="399" y="344" text-anchor="middle" font-size="10.5" fill="#8b93a7">
             관세는 계속 바뀌지만 <tspan font-weight="700">보조금 격차는 구조적</tspan>입니다</text>
 
           <text x="340" y="370" text-anchor="middle" font-size="10.5" fill="#8b93a7">
@@ -2178,5 +2181,6 @@
       }
     })();
   </script>
+  <script src="../assets/tables.js?v=1" defer></script>
 </body>
 </html>

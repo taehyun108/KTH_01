@@ -855,3 +855,35 @@ def check_trade_watch() -> list[str]:
     if "페이지는 자동으로 고치지 않습니다" not in body or "### 중국 (1)" not in body:
         out.append("  [이슈 본문] 안내 문구나 칸 제목이 빠졌습니다")
     return out
+
+
+# 휴대폰 가독성(2026-12-08 사용자 제보: 그림 속 글씨가 겹치고, 표가 옆으로 넘쳐 깨져 보임)
+def check_mobile_readability() -> list[str]:
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent / "site"
+    out = []
+    css = (root / "assets/style.css").read_text(encoding="utf-8")
+    m = re.search(r"\.diagram svg \{([^}]*)\}", css)
+    if not m or "min-width: 680px" not in m.group(1):
+        out.append("  [그림] 휴대폰에서도 680px 로 그려야 합니다 — 줄이면 9 단위 글씨가 7px 로 작아집니다")
+    if '.diagram text[font-size="9.5"]' not in css:
+        out.append("  [그림] 9~9.5 단위 글씨를 10.5 로 올리는 규칙이 없습니다")
+    if "table.stack tbody tr { display: block" not in css or "@media (max-width: 640px)" not in css:
+        out.append("  [표] 휴대폰에서 표를 줄마다 쌓는 규칙(table.stack)이 없습니다")
+    js = (root / "assets/tables.js").read_text(encoding="utf-8")
+    if "classList.contains('num')" not in js or "rowspan" not in js or "data-label" not in js:
+        out.append("  [표] tables.js 가 숫자 비교표·합친 칸을 건너뛰고 머리글을 붙이지 않습니다")
+    for page in ("trade/index.html", "glossary/index.html"):
+        html = (root / page).read_text(encoding="utf-8")
+        if "assets/tables.js" not in html:
+            out.append(f"  [표] {page} 가 tables.js 를 불러오지 않습니다")
+        # 그림 속 8.5 단위 이하 글씨는 작은 원 안의 원소·분자 기호(Li⁺·O₂·H₂O 등 세 글자 이하)만 허용한다
+        for svg in re.findall(r"<svg.*?</svg>", html, re.S):
+            for t in re.findall(r'<text[^>]*font-size="(\d+(?:\.\d+)?)"[^>]*>([^<]*)<', svg):
+                if float(t[0]) < 9 and len(t[1].strip()) > 3:
+                    out.append(f"  [그림 글씨] {page} '{t[1].strip()[:20]}' 이 {t[0]} 단위입니다 — 10 이상으로")
+    inv = (Path(__file__).resolve().parent / "investors.py").read_text(encoding="utf-8")
+    if '<table class="etf"' in inv:
+        out.append("  [투자 거장] ETF 4칸 표가 되살아났습니다 — 휴대폰에서 카드 밖으로 넘칩니다")
+    return out

@@ -114,11 +114,24 @@ html { -webkit-text-size-adjust: 100%; }
   background-size: 34px 100%, 34px 100%, 15px 100%, 15px 100%;
   background-attachment: local, local, scroll, scroll;
 }
+/* 2026-12-08: 그림은 모두 가로 680 기준으로 그렸다. 예전 최소 폭 520px 에서는 9 단위 글씨가
+   휴대폰에서 7px 까지 작아져 읽을 수 없었다 — 휴대폰에서도 PC 와 같은 680px 로 그리고 옆으로 민다. */
 .diagram svg {
   display: block; margin: 0 auto; height: auto;
-  width: 100%; min-width: 520px; max-width: 680px;
+  width: 100%; min-width: 680px; max-width: 680px;
 }
 .diagram text { font-family: inherit; }
+/* 그림 속 가장 작은 글씨(9~9.5 단위)를 10.5 로 — SVG 안의 px 는 그림 좌표 단위다.
+   움직이는 이온 표시(8~8.5 단위, 작은 원 안)는 원 밖으로 나가므로 건드리지 않는다. */
+.diagram text[font-size="9"], .diagram text[font-size="9.5"],
+.diagram g[font-size="9"] text, .diagram g[font-size="9.5"] text { font-size: 10.5px; }
+/* 좁은 화면 — 그림이 화면보다 넓다는 것을 글로도 알린다(그늘 표시만으로는 놓친다는 제보) */
+@media (max-width: 720px) {
+  .diagram::before {
+    content: "← 옆으로 밀어 그림 전체 보기 →"; display: block; position: sticky; left: 0;
+    margin: -4px 0 8px; font-size: 0.74rem; color: var(--text-faint); text-align: center;
+  }
+}
 .fig-cap {
   margin: 10px 0 0; font-size: 0.82rem; color: var(--text-faint);
   text-align: center; line-height: 1.5;
@@ -174,6 +187,27 @@ html { -webkit-text-size-adjust: 100%; }
 /* 항목이 많은 비교표 — 좁은 화면에서 가로 스크롤 */
 .tbl-scroll { overflow-x: auto; margin: 10px 0; }
 .tbl-scroll > table { min-width: 620px; margin: 0; }
+
+/* 2026-12-08: 휴대폰에서 글자 표는 620px 고정 폭이라 줄마다 옆으로 밀어 읽어야 했다.
+   ≤640px 에서는 줄 하나를 카드 하나로 쌓고, 각 칸 위에 머리글을 붙인다.
+   대상은 assets/tables.js 가 고른 표(.stack)뿐이다 — 숫자 비교표(.num)·합친 칸(rowspan·colspan)이
+   있는 표는 옆으로 밀기를 그대로 둔다. 스크립트가 없으면 지금처럼 가로 스크롤로 남는다. */
+@media (max-width: 640px) {
+  .report .tbl-scroll > table.stack, .report div.glossary > table.stack { min-width: 0; }
+  .report table.stack thead { display: none; }
+  .report table.stack tbody tr { display: block; padding: 11px 13px 13px; border-top: 1px solid var(--border); }
+  .report table.stack tbody tr:first-child { border-top: 0; }
+  .report table.stack tbody td {
+    display: block; width: auto !important; padding: 0; border: 0; background: none;
+    white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.65;
+  }
+  .report table.stack tbody td:first-child { font-weight: 700; color: var(--text); }
+  .report table.stack tbody td + td[data-label]::before {
+    content: attr(data-label); display: block; margin: 8px 0 1px;
+    font-size: 0.74rem; font-weight: 700; color: var(--accent-strong);
+  }
+  .report table.stack tbody td + td:not([data-label]) { margin-top: 6px; }
+}
 .report table.num td { font-variant-numeric: tabular-nums; }
 .report table.num th { white-space: nowrap; }
 

@@ -643,7 +643,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
-  <link rel="stylesheet" href="../assets/style.css?v=51" />
+  <link rel="stylesheet" href="../assets/style.css?v=52" />
   <link rel="stylesheet" href="../assets/investors.css?v=2" />
 </head>
 <body class="investors">
