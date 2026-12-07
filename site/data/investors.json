@@ -1,6 +1,6 @@
 {
  "date": "2026-12-07",
- "generated_at": "2026-12-08 08:29 KST",
+ "generated_at": "2026-12-08 08:35 KST",
  "market": {
   "코스피": {
    "last": 5223.94,
@@ -569,7 +569,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "금호티앤엘 사망 사고, 저장시설 내부 석탄 무너짐"
+       "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
       }
      }
     },
@@ -653,7 +653,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
+       "text": "SK하이닉스 용인 사업장 노동자 추락 사망 사고"
       }
      }
     },
@@ -699,9 +699,9 @@
        "source": "경향신문",
        "date": "2026-12-06",
        "kind": "news",
-       "cat": "안전·환경·노동",
+       "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 전삼노, 성과급 거부하며 법적 대응 주장"
+       "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
       }
      }
     },
@@ -785,7 +785,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
+       "text": "SK하이닉스 용인 사업장 노동자 추락 사망 사고"
       }
      }
     },
@@ -831,9 +831,9 @@
        "source": "경향신문",
        "date": "2026-12-06",
        "kind": "news",
-       "cat": "안전·환경·노동",
+       "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 전삼노, 성과급 거부하며 법적 대응 주장"
+       "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
       }
      }
     },
@@ -1020,7 +1020,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
+       "text": "SK하이닉스 용인 사업장 노동자 추락 사망 사고"
       }
      }
     },
@@ -1098,9 +1098,9 @@
        "source": "경향신문",
        "date": "2026-12-06",
        "kind": "news",
-       "cat": "안전·환경·노동",
+       "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 전삼노, 성과급 거부하며 법적 대응 주장"
+       "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
       }
      }
     }
@@ -1150,7 +1150,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "금호티앤엘 사망 사고, 저장시설 내부 석탄 무너짐"
+       "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
       }
      }
     },
@@ -1267,7 +1267,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
+       "text": "SK하이닉스 용인 사업장 노동자 추락 사망 사고"
       }
      }
     },
@@ -1505,6 +1505,20 @@
       "price": 24500.0,
       "px_date": "2026-12-07",
       "mkt": "KR"
+     },
+     "view": {
+      "act": "watch",
+      "text": "이슈가 실적·돈의 흐름을 바꾸는지 봅니다. 틀렸다 싶으면 빨리 접습니다.",
+      "top": {
+       "title": "화재 'HMM 플래티넘호' 결국 '공동해손' 선언",
+       "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE80TWdnWUFsQWlzVHJxc25adV9vU013QnFFZWw1dkZSdExoTDhBRnhSN3BxWEJpaXEyOWhVV3c1RDVzTlRVYzF5bkNNUUl0SmFxLVJsOHBuQUFGMUtqcXlZbVk4eVdPUQ?oc=5",
+       "source": "해양통신",
+       "date": "2026-11-10",
+       "kind": "news",
+       "cat": "안전·환경·노동",
+       "sev": "mid",
+       "text": "화재 발생한 HMM 플래티넘호 공동해손 선언"
+      }
      }
     }
    ],
@@ -1619,18 +1633,18 @@
      "t": "EXE",
      "code": "EXE",
      "name": "Expand Energy",
-     "score": 42.32,
+     "score": 42.542,
      "why": [
       "PER 7.2배",
       "PBR 1.04배",
-      "그레이엄 수보다 42% 쌈",
+      "그레이엄 수보다 43% 쌈",
       "부채비율 52%"
      ],
      "tag": "",
-     "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 지금 이익이 그대로면 약 7년 벌어 본전인 값(PER 7.2배)이고, 회사가 가진 재산과 비교하면 회사 재산과 비슷한 값입니다(PBR 1.04배). 적정가 추정치(그레이엄 수)보다 42% 싸서, 예상이 조금 빗나가도 크게 잃지 않는다는 계산입니다.",
+     "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 지금 이익이 그대로면 약 7년 벌어 본전인 값(PER 7.2배)이고, 회사가 가진 재산과 비교하면 회사 재산과 비슷한 값입니다(PBR 1.04배). 적정가 추정치(그레이엄 수)보다 43% 싸서, 예상이 조금 빗나가도 크게 잃지 않는다는 계산입니다.",
      "sell": "주가가 적정가 추정치(그레이엄 수)에 닿거나 PER이 15배를 넘으면(지금 7.2배) 더는 떨이가 아니라서 팝니다. 그레이엄은 '50% 오르거나 2년이 지나면 정리한다'는 단순한 규칙도 권했습니다.",
      "m": {
-      "per": 7.2079,
+      "per": 7.1524,
       "pbr": 1.0385,
       "roe": 14.624,
       "debt": 52.2607,
@@ -1727,7 +1741,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "mid",
-       "text": "Lennar 집단소송 제기"
+       "text": "레나 집단소송 제기"
       }
      }
     }
@@ -1796,7 +1810,7 @@
      "reason": "늘 손님이 줄 서는 맛집을 통째로 사는 느낌입니다. 주인 돈 100원으로 1년에 141원을 벌고(ROE 141.2%), 1만 원어치 팔면 7,268원이 남습니다(영업이익률 72.7%). 빚은 내 돈의 43% 수준이라 흔들림이 적고, 값도 이익의 5.8배(PER)라 과하지 않습니다.",
      "sell": "'영원히 보유'가 기본이라 거의 팔지 않습니다. 다만 경쟁자가 따라붙어 자본수익률(ROE)이 15% 아래로 내려가는 등 해자가 무너지거나(지금 141.2%), 경영진을 믿을 수 없게 되면 팝니다.",
      "m": {
-      "per": 5.7927,
+      "per": 5.8075,
       "pbr": 6.5705,
       "roe": 141.174,
       "debt": 43.0287,
@@ -1914,7 +1928,7 @@
      "reason": "'아주 좋은 회사'를 '적당한 값'에 사는 방식입니다. 주인 돈 100원으로 1년에 141원을 벌고(ROE 141.2%), 매출도 1년 새 378% 늘었습니다. 값은 이익의 5.8배(PER)로 싸지 않을 수 있지만, 이런 회사는 시간이 흐를수록 가치가 불어납니다.",
      "sell": "멍거도 거의 팔지 않습니다. 대신 '어떻게 하면 망할까'를 거꾸로 묻습니다 — 빚이 크게 늘거나(지금 부채비율 43%) 이익률이 무너지면(지금 영업이익률 72.7%) 미련 없이 정리합니다.",
      "m": {
-      "per": 5.7927,
+      "per": 5.8075,
       "pbr": 6.5705,
       "roe": 141.174,
       "debt": 43.0287,
@@ -2038,35 +2052,35 @@
      }
     },
     {
-     "t": "CF",
-     "code": "CF",
-     "name": "CF Industries",
-     "score": -0.267,
+     "t": "FOX",
+     "code": "FOX",
+     "name": "Fox Corporation (Class B)",
+     "score": -0.266,
      "why": [
       "PEG 0.27",
-      "PER 8.3배",
-      "이익성장 +31%",
-      "부채비율 81%"
+      "PER 13.3배",
+      "이익성장 +67%",
+      "부채비율 90%"
      ],
      "tag": "",
-     "reason": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다. 이익이 1년 새 31% 늘었는데 주가는 이익의 8.3배(PER)에 머물러, 성장 속도에 비해 쌉니다(PEG 0.27 — 1보다 작을수록 쌈). 무엇을 팔아 돈을 버는지 내가 설명할 수 있다면 담아 볼 만합니다.",
+     "reason": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다. 이익이 1년 새 67% 늘었는데 주가는 이익의 13.3배(PER)에 머물러, 성장 속도에 비해 쌉니다(PEG 0.27 — 1보다 작을수록 쌈, 성장률은 50%까지만 쳐서 계산). 무엇을 팔아 돈을 버는지 내가 설명할 수 있다면 담아 볼 만합니다.",
      "sell": "성장이 꺾이거나(이익 증가가 10% 아래로) PEG가 1을 넘으면(지금 0.27) 팝니다. 린치는 '처음 산 이유가 사라지면 판다'는 원칙을 강조했습니다.",
      "m": {
-      "per": 8.3047,
-      "pbr": 3.5607,
-      "roe": 30.855,
-      "debt": 81.1961,
-      "opm": 38.489,
-      "rev_g": 12.1,
-      "eps_g": 31.1,
-      "div": 1.7833,
-      "fcf_y": 9.2285,
-      "chg52": 55.7209,
-      "off_hi": -17.0471,
-      "off_lo": 56.139,
-      "vs200": -1.4598,
-      "peg": 0.267,
-      "price": 117.76,
+      "per": 13.2787,
+      "pbr": 2.2639,
+      "roe": 16.568,
+      "debt": 90.2996,
+      "opm": 22.295,
+      "rev_g": 22.3,
+      "eps_g": 66.7,
+      "div": 0.9133,
+      "fcf_y": 4.54,
+      "chg52": 0.0816,
+      "off_hi": -8.4562,
+      "off_lo": 41.5835,
+      "vs200": 11.9067,
+      "peg": 0.2656,
+      "price": 62.41,
       "px_date": "2026-12-07",
       "mkt": "US"
      }
@@ -2134,7 +2148,7 @@
      "reason": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다. 매출이 1년 새 378% 늘었는데도 1만 원어치 팔면 7,268원이 남을 만큼 장사가 잘되고(영업이익률 72.7%), 주인 돈 100원으로 1년에 141원을 법니다(ROE). 기술·헬스케어처럼 연구개발이 경쟁력인 업종이라 더 눈여겨봅니다.",
      "sell": "피셔는 '제대로 골랐다면 팔 때는 거의 없다'고 했습니다. 처음 판단이 틀렸거나, 매출 성장 15%·영업이익률 15% 기준을 더는 못 맞출 만큼 회사가 변했을 때만 팝니다.",
      "m": {
-      "per": 5.7927,
+      "per": 5.8075,
       "pbr": 6.5705,
       "roe": 141.174,
       "debt": 43.0287,
@@ -2167,7 +2181,7 @@
      "reason": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다. 매출이 1년 새 86% 늘었는데도 1만 원어치 팔면 4,882원이 남을 만큼 장사가 잘되고(영업이익률 48.8%), 주인 돈 100원으로 1년에 44원을 법니다(ROE). 기술·헬스케어처럼 연구개발이 경쟁력인 업종이라 더 눈여겨봅니다.",
      "sell": "피셔는 '제대로 골랐다면 팔 때는 거의 없다'고 했습니다. 처음 판단이 틀렸거나, 매출 성장 15%·영업이익률 15% 기준을 더는 못 맞출 만큼 회사가 변했을 때만 팝니다.",
      "m": {
-      "per": 37.6024,
+      "per": 39.6194,
       "pbr": 18.2167,
       "roe": 44.245,
       "debt": 110.466,
@@ -2180,7 +2194,7 @@
       "off_hi": -37.3293,
       "off_lo": 11.5899,
       "vs200": -15.5205,
-      "peg": 0.752,
+      "peg": 0.7924,
       "price": 310.22,
       "px_date": "2026-12-07",
       "mkt": "US"
@@ -2203,7 +2217,7 @@
      "reason": "모두가 겁먹고 던진 물건을 줍는 방식입니다. 1년 중 가장 비쌀 때보다 69% 싸졌지만, 주인 돈 100원으로 1년에 141원을 버는 회사이고 빚도 감당할 만합니다(부채비율 43%). '다들 싫어하지만 망하지는 않을 회사'가 막스가 찾는 곳입니다.",
      "sell": "시장 분위기가 '이건 무조건 오른다'로 바뀌어 모두가 낙관할 때 팝니다. 빚이 크게 늘거나 적자로 돌아서 '망하지는 않는다'는 전제가 깨지면 그 즉시 정리합니다.",
      "m": {
-      "per": 5.7927,
+      "per": 5.8075,
       "pbr": 6.5705,
       "roe": 141.174,
       "debt": 43.0287,
@@ -2294,14 +2308,14 @@
      "t": "FIS",
      "code": "FIS",
      "name": "Fidelity National Information Services",
-     "score": 102.442,
+     "score": 102.517,
      "why": [
-      "PER 3.9배 (시장 중앙값 22.6배)",
+      "PER 3.9배 (시장 중앙값 22.7배)",
       "52주 저점 대비 +1%",
       "ROE 23.0%"
      ],
      "tag": "",
-     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 3.9배(PER)로 시장 보통 수준(22.6배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 1% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 23.0%) 비관이 지나치다고 봅니다.",
+     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 3.9배(PER)로 시장 보통 수준(22.7배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 1% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 23.0%) 비관이 지나치다고 봅니다.",
      "sell": "낙관이 극에 달할 때 팝니다. 또 지금 가진 것보다 50% 이상 더 싼 매물을 찾으면 그쪽으로 갈아탔습니다.",
      "m": {
       "per": 3.8535,
@@ -2327,14 +2341,14 @@
      "t": "ECHO",
      "code": "ECHO",
      "name": "EchoStar",
-     "score": 88.883,
+     "score": 88.948,
      "why": [
-      "PER 3.4배 (시장 중앙값 22.6배)",
+      "PER 3.4배 (시장 중앙값 22.7배)",
       "52주 저점 대비 +16%",
       "ROE 82.3%"
      ],
      "tag": "",
-     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 3.4배(PER)로 시장 보통 수준(22.6배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 16% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 82.3%) 비관이 지나치다고 봅니다.",
+     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 3.4배(PER)로 시장 보통 수준(22.7배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 16% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 82.3%) 비관이 지나치다고 봅니다.",
      "sell": "낙관이 극에 달할 때 팝니다. 또 지금 가진 것보다 50% 이상 더 싼 매물을 찾으면 그쪽으로 갈아탔습니다.",
      "m": {
       "per": 3.3557,
@@ -2360,17 +2374,17 @@
      "t": "EXE",
      "code": "EXE",
      "name": "Expand Energy",
-     "score": 84.278,
+     "score": 84.664,
      "why": [
-      "PER 7.2배 (시장 중앙값 22.6배)",
+      "PER 7.2배 (시장 중앙값 22.7배)",
       "52주 저점 대비 +4%",
       "ROE 14.6%"
      ],
      "tag": "",
-     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 7.2배(PER)로 시장 보통 수준(22.6배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 4% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 14.6%) 비관이 지나치다고 봅니다.",
+     "reason": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다. 주가가 이익의 7.2배(PER)로 시장 보통 수준(22.7배)보다 훨씬 싸고, 1년 중 가장 쌀 때보다 4% 오르는 데 그쳤습니다. 그래도 꾸준히 이익을 내고 있어(ROE 14.6%) 비관이 지나치다고 봅니다.",
      "sell": "낙관이 극에 달할 때 팝니다. 또 지금 가진 것보다 50% 이상 더 싼 매물을 찾으면 그쪽으로 갈아탔습니다.",
      "m": {
-      "per": 7.2079,
+      "per": 7.1524,
       "pbr": 1.0385,
       "roe": 14.624,
       "debt": 52.2607,
@@ -2499,8 +2513,8 @@
        "date": "2026-11-25",
        "kind": "news",
        "cat": "회계",
-       "sev": "high",
-       "text": "전 매니저로부터 회계 부정 의혹 제기"
+       "sev": "mid",
+       "text": "팔로알토 네트웍스, 전직 임원에게 회계 부정 피소"
       }
      }
     }
@@ -2570,20 +2584,6 @@
       "price": 208.74,
       "px_date": "2026-12-07",
       "mkt": "US"
-     },
-     "view": {
-      "act": "watch",
-      "text": "이슈가 실적·돈의 흐름을 바꾸는지 봅니다. 틀렸다 싶으면 빨리 접습니다.",
-      "top": {
-       "title": "Okta Links ShinyHunters-Associated Vishing Group to New INCEPTION Data Leak Site",
-       "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBQdmluNlJBZlFpbzU4RGxseVhDR2h3bktjb2FGZkpiaWpJa0xzNmZ0WXpJQldVZDhsVEpyek1HSXczUHRFMnBmSGJYLUpHY1BOdU5GTlVnckh5OEZUQ1M4MTNlYXIyVTBxajFhUXJXMU9NU3RDNlY1NVlnZDhZUQ?oc=5",
-       "source": "The Hacker News",
-       "date": "2026-11-24",
-       "kind": "news",
-       "cat": "제품·소비자",
-       "sev": "mid",
-       "text": "Okta, 데이터 유출 사이트 연계 그룹 연결"
-      }
      }
     }
    ],
@@ -2626,7 +2626,7 @@
      "t": "SNDK",
      "code": "SNDK",
      "name": "Sandisk",
-     "score": 3.183,
+     "score": 3.179,
      "why": [
       "합산 점수 3.18",
       "52주 +264%",
@@ -2637,7 +2637,7 @@
      "reason": "회사 이야기는 보지 않고 숫자 점수만 봅니다. 오르는 흐름·평균선 위·이익 대비 싼 값·높은 수익성·작은 흔들림, 다섯 가지 점수를 합친 값(3.18)이 상위권이라 고른 것뿐입니다. 하나하나는 작은 확률 우위지만 수없이 반복하면 쌓입니다.",
      "sell": "점수가 떨어져 상위권에서 밀리면 기계적으로 팝니다. 이유는 묻지 않고, 정해진 날마다 다시 계산해 바꿉니다.",
      "m": {
-      "per": 5.7927,
+      "per": 5.8075,
       "pbr": 6.5705,
       "roe": 141.174,
       "debt": 43.0287,
@@ -2660,7 +2660,7 @@
      "t": "ECHO",
      "code": "ECHO",
      "name": "EchoStar",
-     "score": 1.723,
+     "score": 1.722,
      "why": [
       "합산 점수 1.72",
       "52주 +3%",
@@ -2747,14 +2747,14 @@
       "act": "hold",
       "text": "경영진과 회사를 믿을 수 있는지가 먼저입니다. 신뢰와 평판이 흔들리는 동안은 숫자가 좋아도 사지 않습니다.",
       "top": {
-       "title": "Nvidia Board Sued by Investor for Rehiring Huang After Affairs",
-       "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPOUJhNmZ3NWFsZDJFTTg4cEtTWkNyLVBzdTBnSG9RTFRWVUNxVTFYdi1hOUUyVXRJNXh4LVJKaUI1Nk9uQnE5SUFSSWJZS2I4OFhHWG1TY3NRVGtXSUFDNHhGZWtiMEk2NWtYazdkMVMxQzFydmdUSGw4SzJoWkVCLU0wVm5EME13UmFhMjNjWlpYekRCeHljaWdqcFREVmVwRGQzYkJHR3JKdXZrNnNoalpSMA?oc=5",
-       "source": "Bloomberg.com",
-       "date": "2026-12-07",
+       "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
+       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
+       "source": "한겨레",
+       "date": "2026-12-06",
        "kind": "news",
-       "cat": "지배구조",
+       "cat": "회계",
        "sev": "high",
-       "text": "엔비디아 이사회, 황인훈 재선임 관련 투자자 피소"
+       "text": "엔비디아, 재무보고에 중대한 결함으로 분기보고서 제출 연기"
       }
      }
     }
@@ -2804,7 +2804,7 @@
        "kind": "news",
        "cat": "지정학",
        "sev": "high",
-       "text": "대만 엔비디아 직원, AI서버 중국 밀수출 적발"
+       "text": "대만 엔비디아 직원, AI 서버 중국 밀수출 적발"
       }
      }
     }
@@ -2854,7 +2854,7 @@
        "kind": "news",
        "cat": "회계",
        "sev": "high",
-       "text": "엔비디아, 재무보고에 중대한 결함으로 분기보고서 연기"
+       "text": "엔비디아, 재무보고에 중대한 결함으로 분기보고서 제출 연기"
       }
      }
     }
@@ -2877,7 +2877,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "mid",
-    "text": "금호티앤엘 사망 사고, 저장시설 내부 석탄 무너짐"
+    "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
    }
   ],
   "000660.KS": [
@@ -2889,7 +2889,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "mid",
-    "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
+    "text": "SK하이닉스 용인 사업장 노동자 추락 사망 사고"
    }
   ],
   "005930.KS": [
@@ -2899,9 +2899,21 @@
     "source": "경향신문",
     "date": "2026-12-06",
     "kind": "news",
-    "cat": "안전·환경·노동",
+    "cat": "법률·규제",
     "sev": "low",
-    "text": "삼성전자 전삼노, 성과급 거부하며 법적 대응 주장"
+    "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
+   }
+  ],
+  "011200.KS": [
+   {
+    "title": "화재 'HMM 플래티넘호' 결국 '공동해손' 선언",
+    "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE80TWdnWUFsQWlzVHJxc25adV9vU013QnFFZWw1dkZSdExoTDhBRnhSN3BxWEJpaXEyOWhVV3c1RDVzTlRVYzF5bkNNUUl0SmFxLVJsOHBuQUFGMUtqcXlZbVk4eVdPUQ?oc=5",
+    "source": "해양통신",
+    "date": "2026-11-10",
+    "kind": "news",
+    "cat": "안전·환경·노동",
+    "sev": "mid",
+    "text": "화재 발생한 HMM 플래티넘호 공동해손 선언"
    }
   ],
   "LEN": [
@@ -2913,7 +2925,7 @@
     "kind": "news",
     "cat": "법률·규제",
     "sev": "mid",
-    "text": "Lennar 집단소송 제기"
+    "text": "레나 집단소송 제기"
    }
   ],
   "MU": [
@@ -2930,16 +2942,6 @@
   ],
   "NVDA": [
    {
-    "title": "Nvidia Board Sued by Investor for Rehiring Huang After Affairs",
-    "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPOUJhNmZ3NWFsZDJFTTg4cEtTWkNyLVBzdTBnSG9RTFRWVUNxVTFYdi1hOUUyVXRJNXh4LVJKaUI1Nk9uQnE5SUFSSWJZS2I4OFhHWG1TY3NRVGtXSUFDNHhGZWtiMEk2NWtYazdkMVMxQzFydmdUSGw4SzJoWkVCLU0wVm5EME13UmFhMjNjWlpYekRCeHljaWdqcFREVmVwRGQzYkJHR3JKdXZrNnNoalpSMA?oc=5",
-    "source": "Bloomberg.com",
-    "date": "2026-12-07",
-    "kind": "news",
-    "cat": "지배구조",
-    "sev": "high",
-    "text": "엔비디아 이사회, 황인훈 재선임 관련 투자자 피소"
-   },
-   {
     "title": "대만 엔비디아 직원, AI서버 74대 中밀수출…\"일부 日 경유\"",
     "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFA3R19xS1JzRXd1X21ua3FwaG1ENFdvRHhhaFVtdzdrU0JtNjFjVTNyRGI0RXBOWUhoTFF0aUdueEE4anVhMmNVaFZBX2VDY056cjlFN012WjgydDjSAWBBVV95cUxPX1BQQ3hjZ3hUTC01S3ZoVE9WbDFWR3BWal9vVkIzWmNYTUNSaWsxNERuVzNHWkZvQVJXMDV0TnBUYlFkdjEwNGZuVmdqTENwRkY2LV9raEJrdG10US1tREI?oc=5",
     "source": "연합뉴스",
@@ -2947,7 +2949,7 @@
     "kind": "news",
     "cat": "지정학",
     "sev": "high",
-    "text": "대만 엔비디아 직원, AI서버 중국 밀수출 적발"
+    "text": "대만 엔비디아 직원, AI 서버 중국 밀수출 적발"
    },
    {
     "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
@@ -2957,7 +2959,17 @@
     "kind": "news",
     "cat": "회계",
     "sev": "high",
-    "text": "엔비디아, 재무보고에 중대한 결함으로 분기보고서 연기"
+    "text": "엔비디아, 재무보고에 중대한 결함으로 분기보고서 제출 연기"
+   },
+   {
+    "title": "Nvidia Board Sued by Investor for Rehiring Huang After Affairs",
+    "url": "https://news.google.com/rss/articles/CBMiswFBVV95cUxPOUJhNmZ3NWFsZDJFTTg4cEtTWkNyLVBzdTBnSG9RTFRWVUNxVTFYdi1hOUUyVXRJNXh4LVJKaUI1Nk9uQnE5SUFSSWJZS2I4OFhHWG1TY3NRVGtXSUFDNHhGZWtiMEk2NWtYazdkMVMxQzFydmdUSGw4SzJoWkVCLU0wVm5EME13UmFhMjNjWlpYekRCeHljaWdqcFREVmVwRGQzYkJHR3JKdXZrNnNoalpSMA?oc=5",
+    "source": "Bloomberg.com",
+    "date": "2026-12-07",
+    "kind": "news",
+    "cat": "지배구조",
+    "sev": "mid",
+    "text": "엔비디아 이사회, 젠슨 황 재고용 관련 투자자 피소"
    }
   ],
   "PANW": [
@@ -2968,30 +2980,8 @@
     "date": "2026-11-25",
     "kind": "news",
     "cat": "회계",
-    "sev": "high",
-    "text": "전 매니저로부터 회계 부정 의혹 제기"
-   },
-   {
-    "title": "Palo Alto Networks sued by VP who alleges firing over fraud complaints",
-    "url": "https://news.google.com/rss/articles/CBMizgFBVV95cUxPY3l3WnI4QXdYaXIwckJvZFlfQ0dvczFtWHJuc0xNUkFheEpRaFVPMkVoVTlmUVZTZHlZd3NwUDRFOXRiQTNONFI0WUZ1SHFMeEZGb2NvczNieFBUaGdTcE5RTERRNHV6QUVXV3o0aVdOOVJrckxuZzRNZHU2STdfZGszZFlMaGx6cV9BOGJiZ2FXellCNnIwU05wbmdWeVhCZFotNXVCbG8zWi1jOWJfT0dVcTYweEhLUkdQVHBNZzZUQ0QzdnJPaXlTY29rdw?oc=5",
-    "source": "Human Resources Director",
-    "date": "2026-11-26",
-    "kind": "news",
-    "cat": "법률·규제",
     "sev": "mid",
-    "text": "팔로알토 네트웍스, 사기 소송 및 해고 관련 피소"
-   }
-  ],
-  "OKTA": [
-   {
-    "title": "Okta Links ShinyHunters-Associated Vishing Group to New INCEPTION Data Leak Site",
-    "url": "https://news.google.com/rss/articles/CBMifkFVX3lxTFBQdmluNlJBZlFpbzU4RGxseVhDR2h3bktjb2FGZkpiaWpJa0xzNmZ0WXpJQldVZDhsVEpyek1HSXczUHRFMnBmSGJYLUpHY1BOdU5GTlVnckh5OEZUQ1M4MTNlYXIyVTBxajFhUXJXMU9NU3RDNlY1NVlnZDhZUQ?oc=5",
-    "source": "The Hacker News",
-    "date": "2026-11-24",
-    "kind": "news",
-    "cat": "제품·소비자",
-    "sev": "mid",
-    "text": "Okta, 데이터 유출 사이트 연계 그룹 연결"
+    "text": "팔로알토 네트웍스, 전직 임원에게 회계 부정 피소"
    }
   ]
  },
@@ -3010,7 +3000,7 @@
    "count": 150
   },
   "US": {
-   "median_per": 22.6,
+   "median_per": 22.7,
    "median_pbr": 3.81,
    "median_roe": 16.7,
    "count": 503
@@ -3296,7 +3286,7 @@
     "name": "Sandisk",
     "code": "SNDK",
     "m": {
-     "per": 5.7927,
+     "per": 5.8075,
      "pbr": 6.5705,
      "roe": 141.174,
      "debt": 43.0287,
@@ -3390,107 +3380,92 @@
   {
    "who": "host",
    "to": null,
-   "text": "2026년 12월 7일 오늘의 증시 토론을 시작합니다!"
+   "text": "코스피 -0.3% (12/7)과 S&P500 -1.0% (12/7)인 오늘, 거장들의 토론을 시작합니다!"
   },
   {
    "who": "graham",
-   "to": null,
-   "text": "내재가치보다 충분히 싼 GS는 PER 3.9배, PBR 0.57배라네."
+   "to": "lynch",
+   "text": "시장 동업자가 변덕스럽다네. GS는 그레이엄 수보다 69% 쌈일세."
+  },
+  {
+   "who": "lynch",
+   "to": "graham",
+   "text": "아니죠 형님! GS는 PER 3.9배에 이익성장 +90%로 PEG가 0.08이거든요!"
   },
   {
    "who": "buffett",
-   "to": "graham",
-   "text": "허허 그레이엄, 훌륭한 해자를 가진 SK하이닉스는 ROE 92.5%라네."
+   "to": "munger",
+   "text": "SK하이닉스는 영업이익률 74.5%라네, 해자가 아주 깊어."
   },
   {
    "who": "munger",
    "to": "buffett",
-   "text": "버핏 말대로 SK하이닉스는 매출성장이 +327.9%야. 다만 용인 사업장 사망 사고는 주의해야지."
-  },
-  {
-   "who": "lynch",
-   "to": "munger",
-   "text": "효성은 PEG 0.10에 이익성장이 +62%인 데다 내가 잘 알거든요!"
+   "text": "맞아. SK하이닉스 매출성장 +327.9%지만 사망 사고 이슈는 늘 뒤집어 봐야지."
   },
   {
    "who": "fisher",
-   "to": "lynch",
-   "text": "SK스퀘어는 매출성장 +176%에 영업이익률 96.5%로 오래 품을 만하지요."
+   "to": "buffett",
+   "text": "SK스퀘어는 매출성장 +176%에 이익률 96.5%인 탁월한 성장주지요."
   },
   {
    "who": "klarman",
-   "to": "fisher",
-   "text": "금호석유화학은 PBR 0.38배에 FCF 수익률 6.7%입니다만, 사망 사고 이슈는 주의해야 합니다."
+   "to": "graham",
+   "text": "기회가 없을 땐 현금을 들고 기다립니다. 오늘은 내 기준을 통과한 US 종목이 없군요."
   },
   {
    "who": "marks",
-   "to": "klarman",
-   "text": "산일전기는 52주 고점 대비 -61%야. 2차적 사고로 위험을 통제하며 보네."
+   "to": "templeton",
+   "text": "Sandisk는 52주 고점 대비 -69%라 2차적으로 생각할 때 매력적이지."
   },
   {
    "who": "templeton",
    "to": "marks",
-   "text": "EchoStar는 52주 저점 대비 +16% 올랐지만 PER 3.4배로 비관 속에서 보지오."
+   "text": "허허, EchoStar는 PER 3.4배로 비관이 극에 달한 곳이지요."
   },
   {
    "who": "dalio",
-   "to": "templeton",
-   "text": "원칙대로라면 SPY 30%와 TLT 40%로 12/7 S&P500 -1.0% 같은 변동성을 버텨야 합니다."
+   "to": "bogle",
+   "text": "원칙대로라면 SPY 30%와 TLT 40%로 위험을 나눠 담아야 합니다."
+  },
+  {
+   "who": "bogle",
+   "to": "dalio",
+   "text": "건초더미에서 바늘을 찾지 말고 VOO를 통째로 사세요. 1년 +6.7%입니다."
   },
   {
    "who": "soros",
-   "to": "dalio",
-   "text": "시장은 늘 틀리지. 코스맥스는 200일선 대비 +49% 상승 추세가 스스로를 강화하고 있거든."
+   "to": "druckenmiller",
+   "text": "Moderna는 200일선 대비 +137% 추세가 스스로를 강화하고 있지."
   },
   {
    "who": "druckenmiller",
    "to": "soros",
-   "text": "맞습니다! 코스맥스는 이익성장 +376%라 크게 가야죠."
+   "text": "맞습니다! Marathon Petroleum은 이익성장 +490%라 크게 가야죠!"
   },
   {
    "who": "simons",
-   "to": "druckenmiller",
-   "text": "데이터상으로는 Moderna가 합산 점수 3.32로 가장 우위에 있네."
-  },
-  {
-   "who": "bogle",
-   "to": "simons",
-   "text": "건초더미에서 바늘을 찾지 말고 1년 +6.7%인 VOO나 사시지요."
-  },
-  {
-   "who": "simons",
-   "to": "bogle",
-   "text": "이야기는 필요 없네. 데이터가 모든 걸 말해주니까."
-  },
-  {
-   "who": "druckenmiller",
-   "to": "bogle",
-   "text": "인덱스만 사기엔 HMM 이익성장이 +448%로 너무 매력적이라오!"
-  },
-  {
-   "who": "bogle",
-   "to": "druckenmiller",
-   "text": "비용이 수익을 갉아먹으니 그냥 시장 전체를 사세요."
+   "to": "lynch",
+   "text": "이야기는 필요 없습니다. 데이터상 Modena 합산 점수는 3.32거든요."
   },
   {
    "who": "buffett",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아 이사회, 황인훈 재선임 관련 투자자 피소' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 재무보고에 중대한 결함으로 분기보고서 제출 연기' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "munger",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI 서버 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "fisher",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 재무보고에 중대한 결함으로 분기보고서 연기' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 재무보고에 중대한 결함으로 분기보고서 제출 연기' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "host",
    "to": null,
-   "text": "오늘의 증시 토론은 여기까지입니다!"
+   "text": "가치와 추세, 퀀트가 맞붙은 오늘의 증시 토론, 여기서 마칩니다!"
   }
  ],
  "debate_source": "ai"
