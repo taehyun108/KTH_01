@@ -997,6 +997,22 @@ def check_investor_issue_page() -> list[str]:
         out.append(f"  [분야·심각도] 재무보고 결함까지 낮췄습니다: {n0['cat']}·{n0['sev']}")
     if S.cap_sev("high", "SEC charges Acme with securities fraud in class action probe") != "high":
         out.append("  [심각도] 수사기관(SEC) 조치가 든 소송까지 낮췄습니다")
+    for t in ("Palo Alto Networks Accused by Ex-Manager of Accounting Fraud",
+              "Nvidia Board Sued by Investor for Rehiring Huang After Affairs"):
+        if S.cap_sev("high", t) != "mid":
+            out.append(f"  [심각도] 한 사람(전 직원·투자자)의 주장을 '높음'으로 둡니다: {t[:50]}")
+    # 그 회사가 위협을 분석·발표한 쪽이면 이슈가 아니다(Okta) — 그 회사가 당한 일은 그대로 이슈
+    if not S.reporter("OKTA", "Okta, Inc.", "US", "Okta Links ShinyHunters-Associated Vishing Group to New INCEPTION Data Leak Site"):
+        out.append("  [당사자] 보안 회사의 위협 분석 발표를 이슈로 잡습니다")
+    for t in ("Okta hit by data breach affecting customers", "Hackers breach Okta support system"):
+        if S.reporter("OKTA", "Okta, Inc.", "US", t):
+            out.append(f"  [당사자] 그 회사가 당한 일을 '발표한 쪽'으로 봤습니다: {t}")
+    nm = S.validate({"NVDA": [{"i": 1, "party": "당사자", "cat": "회계", "sev": "high", "text": "황인훈 관련 보고서 연기"}]},
+                    {"NVDA": [{"title": "엔비디아, 분기보고서 제출 연기", "kind": "news", "source": "H", "date": "2026-12-06"}]})
+    if "젠슨 황" not in nm["NVDA"][0]["text"]:
+        out.append("  [이름] 인물 이름을 한국 언론 표기로 바꾸지 않습니다(황인훈 → 젠슨 황)")
+    if R.issue_view("fisher", [{"cat": "회계", "sev": "mid", "text": "전 직원 주장"}])["act"] != "watch":
+        out.append("  [거장별 이슈] 피셔가 회계 '주장'(중간)만으로 보류합니다 — 중간 보류는 지배구조만")
     # 야후 코스피가 국내 ETF 보다 늦으면 KRX 지수로 바꾼다
     import datetime as _dt2
 

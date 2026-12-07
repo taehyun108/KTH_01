@@ -655,7 +655,7 @@ ISSUE_RULES: dict[str, dict[str, Any]] = {
               "hold_text": "처음 사려던 이유, 곧 '이익이 크는 이야기'가 이 이슈로 흔들립니다. "
                            "이야기가 다시 설 때까지 보류합니다.",
               "watch_text": "이 이슈가 이익 성장 이야기를 바꾸는지 분기마다 확인합니다."},
-    "fisher": {"hold": [({"지배구조", "회계"}, "mid"), ({"법률·규제", "지정학"}, "high")],
+    "fisher": {"hold": [({"지배구조"}, "mid"), ({"회계", "법률·규제", "지정학"}, "high")],
                "hold_text": "경영진의 정직성은 피셔가 꼽은 점검 항목 15가지의 마지막이자 가장 중요한 항목입니다. "
                             "여기에 물음표가 붙으면 다른 장점이 커도 사지 않습니다.",
                "watch_text": "고객·경쟁사·직원에게 직접 물어 확인하는 '소문 수집'을 더 해 봐야 할 대목입니다."},
@@ -695,11 +695,13 @@ def issue_view(pid: str, issues: list[dict] | None) -> dict[str, Any] | None:
         return None
     ranked = sorted(issues, key=lambda x: SEV_RANK.get(x.get("sev"), 0), reverse=True)
     focus = ISSUE_FOCUS.get(pid, ())
-    for cats, min_sev in rule["hold"]:
-        hits = [x for x in ranked if x.get("cat") in cats and SEV_RANK.get(x.get("sev"), 0) >= SEV_RANK[min_sev]]
-        if hits:
-            hits.sort(key=lambda x: focus.index(x["cat"]) if x.get("cat") in focus else len(focus))
-            return {"act": "hold", "text": rule["hold_text"], "top": hits[0]}
+    hits = [x for x in ranked if any(x.get("cat") in cats and SEV_RANK.get(x.get("sev"), 0) >= SEV_RANK[min_sev]
+                                     for cats, min_sev in rule["hold"])]
+    if hits:
+        # 더 무거운 이슈부터, 같은 무게면 그 거장의 원칙에 먼저 걸리는 분야
+        hits.sort(key=lambda x: (-SEV_RANK.get(x.get("sev"), 0),
+                                 focus.index(x["cat"]) if x.get("cat") in focus else len(focus)))
+        return {"act": "hold", "text": rule["hold_text"], "top": hits[0]}
     top = ranked[0]
     return {"act": "watch" if SEV_RANK.get(top.get("sev"), 0) >= 2 else "note", "text": rule["watch_text"], "top": top}
 

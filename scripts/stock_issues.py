@@ -87,9 +87,9 @@ _NOISE = re.compile(r"shareholders? (?:who|alert)|investors? (?:who (?:lost|purc
 
 
 # 직원·임원 한 사람이 낸 해고·보복 소송 — 주장일 뿐이라 '높음'까지는 올리지 않는다(2026-12-08: PANW)
-_PERSONAL_SUIT = re.compile(r"sued by (?:a |an |its |the )?(?:former |ex-)?(?:VP|vice president|employee|worker|executive"
-                            r"|manager|engineer|staffer)|wrongful (?:termination|dismissal)|retaliation (?:suit|lawsuit|claim)"
-                            r"|부당\s?해고", re.I)
+_PERSONAL_SUIT = re.compile(r"(?:sued|accused) by (?:a |an |its |the )?(?:former |ex-|an? ex-)?(?:VP|vice president|employee"
+                            r"|worker|executive|manager|engineer|staffer|investor|shareholder)|wrongful (?:termination|dismissal)"
+                            r"|retaliation (?:suit|lawsuit|claim)|부당\s?해고", re.I)
 
 
 # 주주·소비자가 낸 소송(사기 혐의 집단소송 포함)은 원고의 주장 단계 — 미국 종목엔 주가가 빠질 때마다 붙는다.
@@ -114,6 +114,20 @@ def fix_cat(cat: str, text: str, source: str) -> tuple[str, str]:
     if cat == "회계" and not _ACCT.search(source or ""):
         return "법률·규제", text.replace("회계 부정", "사기 혐의").replace("회계부정", "사기 혐의")
     return cat, text
+
+
+# 그 회사가 '조사·발표한 쪽'인 기사 — 'Okta Links … Vishing Group to … Data Leak Site'(보안 회사의 위협 분석)
+_REPORT_VERB = re.compile(r"^\W*(?P<subj>.{2,40}?)\s+(?:links?|ties|identifies|tracks|warns?|reports?|discovers|uncovers"
+                          r"|details|exposes|attributes|observes|spots|finds)\b", re.I)
+_THREAT = re.compile(r"hackers?|\bgroup\b|\bgang\b|campaign|threat|attackers?|malware|ransomware|vishing|phishing|botnet"
+                     r"|\bactors?\b", re.I)
+# 인물 이름은 한국 언론 표기로(모델이 黃仁勳 을 '황인훈'으로 읽었다)
+NAME_FIX = {"황인훈": "젠슨 황", "황런쉰": "젠슨 황"}
+
+
+def reporter(t: str, name: str, mkt: str, title: str) -> bool:
+    m = _REPORT_VERB.match(title or "")
+    return bool(m and _THREAT.search(title) and any(mentions(a, m.group("subj")) for a in aliases(t, name, mkt)))
 
 
 def is_noise(title: str) -> bool:
@@ -280,7 +294,9 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
             if key in seen:
                 continue
             seen.add(key)
-            if not is_noise(x["title"]) and rule_issue(f"{x['title']} {x.get('desc', '')}"):
+            if is_noise(x["title"]) or reporter(t, name, mkt, x["title"]):
+                continue
+            if rule_issue(f"{x['title']} {x.get('desc', '')}"):
                 risky.append(x)
         out[t] = risky[:PER_TICKER]
     return out, stat
@@ -331,7 +347,8 @@ def prompt_for(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) 
         "주주·소비자가 낸 소송(fraud lawsuit·class action 포함)은 법률·규제 mid — '회계'는 회계 처리·감사·재무보고 "
         "자체가 문제일 때만 쓴다.\n"
         "- text: 한국어 40자 이내 요약. 제목에 있는 사실만 쓴다 — 제목에 없는 숫자·낱말(예: 제목에 없는 '회계 부정')을 "
-        "보태지 말고, 누가 무엇을 주장했는지 그대로 쓴다. 의혹·주장은 '의혹'·'주장'이라고 써라.\n"
+        "보태지 말고, 누가 무엇을 주장했는지 그대로 쓴다. 의혹·주장은 '의혹'·'주장'이라고 써라. "
+        "인물 이름은 한국 언론 표기로(예: Jensen Huang → 젠슨 황).\n"
         "- i: 근거 제목 번호(그 종목 안의 번호). 같은 일을 다룬 제목이 여럿이면 하나로 묶어 대표 번호 하나만.\n"
         f"- 종목당 최대 {MAX_ISSUES}개. 이슈가 없으면 빈 배열.\n"
         '출력: {"티커": [{"i": 1, "party": "당사자", "cat": "법률·규제", "sev": "high", "text": "요약"}]} JSON 하나만.\n\n'
@@ -367,6 +384,8 @@ def validate(raw: Any, cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 continue
             used.add(i)
             cat, text = fix_cat(cat, text, f"{src['title']} {src.get('desc', '')}")
+            for wrong, right in NAME_FIX.items():
+                text = text.replace(wrong, right)
             keep.append(dict(src, cat=cat, sev=cap_sev(sev, src["title"]), text=text))
         keep.sort(key=lambda x: SEVS.index(x["sev"]))
         out[t] = keep[:MAX_ISSUES]
