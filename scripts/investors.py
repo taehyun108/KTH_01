@@ -1,0 +1,665 @@
+"""투자 거장 토론 탭 — 거장 13명의 원칙으로 오늘의 한국·미국 증시를 보고, 만화처럼 토론하게 한다(매일).
+
+흐름
+  1. 종목 — 한국: 거래소 상장 목록(FinanceDataReader) 시가총액 상위 N(보통주만) /
+           미국: S&P500. 지표는 야후 파이낸스(yfinance) info + 재무상태표(7일 캐시).
+     · 한국 종목은 야후에 PER·PBR 이 비어 있어 직접 계산한다:
+       PBR = 시가총액 ÷ 지배주주지분,  PER = PBR ÷ ROE(흑자일 때만)
+     · 부채비율 = 총부채 ÷ 총자본(비지배지분 포함) — 한국에서 흔히 쓰는 정의. 두 시장 모두 같은 식.
+  2. 선별 — investor_rules 의 규칙(그레이엄·버핏·…·사이먼스). 달리오는 올웨더 배분, 보글은 시장 전체 ETF.
+  3. 테마 — 국내 테마 ETF(이름으로 찾음)·미국 섹터/테마 ETF 의 1주·1개월·3개월 수익률 + 최근 7일 리포트 언급 수.
+  4. 토론 — Gemini(한도 소진 시 NVIDIA)가 위 숫자만으로 대사를 쓴다. 데이터 밖 숫자·종목이 든 대사는 버리고,
+     남는 게 적으면 규칙으로 만든 대사로 바꾼다. '가상 대화·투자 권유 아님'을 페이지에 밝힌다.
+  5. 결과 — site/data/investors.json, site/investors/index.html. 재무상태표 캐시는 cache/fundamentals.json.
+
+실행: PYTHONPATH=scripts python scripts/investors.py   (환경변수 INV_KR_TOP, INV_US_MAX, INV_NO_LLM=1)
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import investor_rules as R
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_JSON = ROOT / "site/data/investors.json"
+OUT_HTML = ROOT / "site/investors/index.html"
+CACHE = ROOT / "cache/fundamentals.json"
+REPORTS = ROOT / "site/data/reports.json"
+KR_TOP = int(os.getenv("INV_KR_TOP", "150"))
+US_MAX = int(os.getenv("INV_US_MAX", "520"))
+BS_TTL_DAYS = 7
+STOP_AFTER_FAILS = 15        # 연속 실패가 이만큼이면 야후가 막은 것으로 보고 그 시장은 접는다
+INDICES = {"코스피": "^KS11", "코스닥": "^KQ11", "S&P500": "^GSPC", "나스닥": "^IXIC",
+           "원/달러": "KRW=X", "VIX": "^VIX", "미 10년물": "^TNX"}
+
+
+# ── 1. 종목 지표 ─────────────────────────────────────────────────────────
+def kr_universe(n: int) -> list[dict]:
+    import FinanceDataReader as fdr
+    df = fdr.StockListing("KRX")
+    df = df[df["Market"].isin(["KOSPI", "KOSDAQ"])]
+    df = df[df["Code"].astype(str).str.endswith("0") & ~df["Name"].str.contains("스팩|리츠", regex=True)]
+    df = df.sort_values("Marcap", ascending=False).head(n)
+    return [{"t": f"{c}.{'KS' if m == 'KOSPI' else 'KQ'}", "code": c, "name": nm, "mkt": "KR",
+             "board": m, "mcap": float(mc)} for c, nm, m, mc in zip(df["Code"], df["Name"], df["Market"], df["Marcap"])]
+
+
+def us_universe(n: int) -> list[dict]:
+    import FinanceDataReader as fdr
+    df = fdr.StockListing("S&P500").head(n)
+    return [{"t": str(s).replace(".", "-"), "code": str(s), "name": nm, "mkt": "US", "sector_hint": sec}
+            for s, nm, sec in zip(df["Symbol"], df["Name"], df["Sector"])]
+
+
+def _num(v: Any) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f or f in (float("inf"), float("-inf")) else f
+
+
+def _bs_values(bs) -> dict[str, float | None]:
+    def first(*names):
+        for nm in names:
+            if nm in bs.index and len(bs.columns):
+                v = _num(bs.loc[nm].iloc[0])
+                if v is not None:
+                    return v
+        return None
+    return {"equity": first("Stockholders Equity", "Common Stock Equity"),
+            "total_equity": first("Total Equity Gross Minority Interest", "Stockholders Equity"),
+            "liab": first("Total Liabilities Net Minority Interest", "Total Liabilities")}
+
+
+def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
+    """야후 info·재무상태표 → investor_rules 가 기대하는 한 줄. 이상한 값은 None 으로 둔다."""
+    g = lambda k: _num(info.get(k))  # noqa: E731
+    pct = lambda k: (g(k) * 100) if g(k) is not None else None  # noqa: E731
+    price = g("currentPrice") or g("regularMarketPrice")
+    mcap = base.get("mcap") or g("marketCap")
+    eq, teq, liab = bs.get("equity"), bs.get("total_equity") or bs.get("equity"), bs.get("liab")
+    pbr = (mcap / eq) if mcap and eq and eq > 0 else None
+    roe = pct("returnOnEquity")
+    per = g("trailingPE") if base["mkt"] == "US" else None
+    if per is None and pbr and roe and roe > 0:
+        per = pbr / (roe / 100)
+    if per is not None and not (0 < per < 1000):
+        per = None
+    debt = (liab / teq * 100) if liab is not None and teq and teq > 0 else None
+    rate = g("trailingAnnualDividendRate")
+    div = (rate / price * 100) if rate and price else None
+    if div is not None and div > 25:
+        div = None
+    fcf = g("freeCashflow")
+    ev = g("enterpriseToEbitda")
+    rel = lambda a, b: ((a / b - 1) * 100) if a and b else None  # noqa: E731
+    cash, tdebt = g("totalCash"), g("totalDebt")
+    return {
+        "t": base["t"], "code": base["code"], "name": base["name"], "mkt": base["mkt"],
+        "sector": info.get("sector") or base.get("sector_hint"), "price": price, "mcap": mcap,
+        "per": per, "pbr": pbr, "roe": roe, "debt": debt, "opm": pct("operatingMargins"),
+        "rev_g": pct("revenueGrowth"), "eps_g": pct("earningsGrowth"), "div": div,
+        "fcf_y": (fcf / mcap * 100) if fcf is not None and mcap else None,
+        "ev_ebitda": ev if ev is not None and 0 < ev < 200 else None, "beta": g("beta"),
+        "chg52": pct("52WeekChange"), "vs50": rel(price, g("fiftyDayAverage")),
+        "vs200": rel(price, g("twoHundredDayAverage")), "off_hi": rel(price, g("fiftyTwoWeekHigh")),
+        "off_lo": rel(price, g("fiftyTwoWeekLow")),
+        "net_cash": bool(cash is not None and tdebt is not None and cash > tdebt),
+    }
+
+
+def load_cache() -> dict:
+    try:
+        return json.loads(CACHE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def fetch_rows(universe: list[dict], cache: dict, today: dt.date) -> tuple[list[dict], dict]:
+    import yfinance as yf
+    rows, fails, stats = [], 0, {"ok": 0, "fail": 0, "bs_new": 0, "stopped": False}
+    for base in universe:
+        if fails >= STOP_AFTER_FAILS:
+            stats["stopped"] = True
+            break
+        try:
+            tk = yf.Ticker(base["t"])
+            info = tk.info or {}
+            if not (info.get("currentPrice") or info.get("regularMarketPrice")):
+                raise ValueError("가격 없음")
+            c = cache.get(base["t"]) or {}
+            fresh = c.get("date") and (today - dt.date.fromisoformat(c["date"])).days < BS_TTL_DAYS
+            if not fresh:
+                vals = _bs_values(tk.balance_sheet)
+                if vals["equity"] is not None:
+                    cache[base["t"]] = {"date": today.isoformat(), **vals}
+                    c = cache[base["t"]]
+                    stats["bs_new"] += 1
+            rows.append(build_row(base, info, c))
+            stats["ok"] += 1
+            fails = 0
+        except Exception as exc:  # noqa: BLE001 — 한 종목 실패가 전체를 막지 않는다
+            fails += 1
+            stats["fail"] += 1
+            if stats["fail"] <= 5:
+                print(f"  [{base['t']}] {type(exc).__name__}: {str(exc)[:80]}", file=sys.stderr)
+    return rows, stats
+
+
+# ── 2. 테마·지수·ETF ─────────────────────────────────────────────────────
+def kr_etf_lookup() -> dict[str, tuple[str, float]]:
+    import FinanceDataReader as fdr
+    df = fdr.StockListing("ETF/KR")
+    return {str(n): (str(s), float(m or 0)) for n, s, m in zip(df["Name"], df["Symbol"], df["MarCap"])}
+
+
+def resolve_kr(names: list[str], lookup: dict[str, tuple[str, float]]) -> tuple[str, str] | None:
+    """이름 후보 → (ETF 이름, 코드). 정확히 같은 이름을 먼저, 없으면 이름에 단서가 든 것 중 가장 큰 것."""
+    exact = [(lookup[n][1], n) for n in names if n in lookup]
+    if exact:
+        n = max(exact)[1]
+        return n, lookup[n][0]
+    part = [(m, n) for n, (s, m) in lookup.items() if any(k in n for k in names)
+            and "레버리지" not in n and "인버스" not in n and "선물" not in n]
+    if part:
+        n = max(part)[1]
+        return n, lookup[n][0]
+    return None
+
+
+def returns(series) -> dict[str, float | None]:
+    s = series.dropna()
+    if len(s) < 2:
+        return {}
+    last = float(s.iloc[-1])
+
+    def back(k):
+        return round((last / float(s.iloc[-1 - k]) - 1) * 100, 1) if len(s) > k else None
+    return {"last": last, "d1": back(1), "w1": back(5), "m1": back(21), "m3": back(63),
+            "y1": round((last / float(s.iloc[0]) - 1) * 100, 1), "date": str(s.index[-1].date())}
+
+
+def fetch_prices(tickers: list[str]) -> dict[str, dict]:
+    import yfinance as yf
+    df = yf.download(sorted(set(tickers)), period="1y", progress=False, auto_adjust=True, threads=False)["Close"]
+    return {t: returns(df[t]) for t in df.columns}
+
+
+def report_buzz(today: dt.date, words: dict[str, list[str]]) -> dict[str, int]:
+    try:
+        d = json.loads(REPORTS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    items = d if isinstance(d, list) else next((v for v in d.values() if isinstance(v, list)), [])
+    since = (today - dt.timedelta(days=7)).isoformat()
+    recent = [f"{x.get('title', '')} {x.get('summary', '')}" for x in items if str(x.get("date", "")) >= since]
+    return {theme: sum(1 for t in recent if any(w in t for w in ws)) for theme, ws in words.items()}
+
+
+def theme_rows(today: dt.date, prices: dict, kr_map: dict[str, tuple[str, str]]) -> dict[str, list[dict]]:
+    words = {name: R.THEME_WORDS.get(name, [name]) for name, _ in R.KR_THEMES}
+    words.update({name: R.THEME_WORDS.get(name, [name.split("·")[0]]) for name, _ in R.US_THEMES})
+    buzz = report_buzz(today, words)
+    out: dict[str, list[dict]] = {"KR": [], "US": []}
+    for name, _ in R.KR_THEMES:
+        hit = kr_map.get(name)
+        p = prices.get(f"{hit[1]}.KS", {}) if hit else {}
+        if p.get("m1") is not None:
+            out["KR"].append({"name": name, "etf": hit[0], "code": hit[1], **p, "buzz": buzz.get(name, 0)})
+    for name, tk in R.US_THEMES:
+        p = prices.get(tk, {})
+        if p.get("m1") is not None:
+            out["US"].append({"name": name, "etf": tk, "code": tk, **p, "buzz": buzz.get(name, 0)})
+    for k in out:
+        out[k].sort(key=lambda x: x["m1"], reverse=True)
+    return out
+
+
+def etf_picks(prices: dict, kr_lookup: dict) -> dict[str, dict]:
+    def kr(names):
+        hit = resolve_kr(names, kr_lookup) if names else None
+        return (hit[0], hit[1], prices.get(f"{hit[1]}.KS", {})) if hit else None
+    dalio = {"KR": [], "US": []}
+    for role, w, us, krn in R.ALL_WEATHER:
+        dalio["US"].append({"role": role, "weight": w, "name": us, "code": us, **prices.get(us, {})})
+        k = kr(krn)
+        if k:
+            dalio["KR"].append({"role": role, "weight": w, "name": k[0], "code": k[1], **k[2]})
+        else:     # 국내 상장 대응 ETF 가 없으면 미국 ETF 로 채운다(원자재 등)
+            dalio["KR"].append({"role": role, "weight": w, "name": us, "code": us, **prices.get(us, {})})
+    bogle = {"KR": [], "US": []}
+    k = kr(R.BOGLE["KR"])
+    if k:
+        bogle["KR"].append({"name": k[0], "code": k[1], **k[2]})
+    for us in R.BOGLE["US"][:1]:
+        bogle["US"].append({"name": us, "code": us, **prices.get(us, {})})
+    return {"dalio": dalio, "bogle": bogle}
+
+
+# ── 3. 토론 ──────────────────────────────────────────────────────────────
+HOST = {"id": "host", "short": "사회자", "mark": "🎙", "camp": "host"}
+_NUM_RE = re.compile(r"\d[\d,]*\.?\d*")
+_BANNED = re.compile(r"목표\s?주가|목표가|매수하세요|매도하세요|팔아라|팔아야\s?합니다|사야\s?합니다|무조건|확실히 오릅")
+
+
+def _norm_nums(s: str) -> set[str]:
+    """'1,234.50' → {'1234.50', '1234.5'}, '07' → {'07', '7'} — 같은 값을 다르게 적어도 같은 숫자로 본다."""
+    out = set()
+    for n in _NUM_RE.findall(s or ""):
+        n = n.replace(",", "").rstrip(".")
+        if not n:
+            continue
+        out.add(n)
+        if "." in n:
+            out.add(n.rstrip("0").rstrip("."))
+        else:
+            out.add(str(int(n)))
+    return out
+
+
+def debate_payload(res: dict) -> dict:
+    inv = []
+    for p in R.INVESTORS:
+        e = {"id": p["id"], "name": p["short"], "creed": p["creed"], "voice": p["voice"]}
+        for m in ("KR", "US"):
+            if p["id"] == "dalio":
+                e[m] = [{"name": x["name"], "why": f"{x['role']} {R.fp(x['weight'], 1)} · 1개월 {R.fp(x.get('m1'), 1, True)}"}
+                        for x in res["etf"]["dalio"][m]]
+                continue
+            if p["id"] == "bogle":
+                e[m] = [{"name": x["name"], "why": f"시장 전체 · 1년 {R.fp(x.get('y1'), 1, True)}"}
+                        for x in res["etf"]["bogle"][m]]
+                continue
+            picks = res["picks"][m].get(p["id"], [])
+            e[m] = [{"name": x["name"], "why": " · ".join(x["why"][:3]) + (f" [{x['tag']}]" if x.get("tag") else "")}
+                    for x in picks[:2]]
+        inv.append(e)
+    mk = {k: R.fp(v.get("d1"), 1, True) for k, v in res["market"].items() if v.get("d1") is not None}
+    th = {m: {"뜨거운": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][:3]],
+              "식은": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][-2:]]}
+          for m in ("KR", "US")}
+    return {"date": res["date"], "market": mk, "themes": th, "investors": inv}
+
+
+def debate_prompt(payload: dict) -> str:
+    ids = ", ".join(f"{p['id']}({p['short']})" for p in R.INVESTORS)
+    return (
+        "너는 경제 웹툰 작가다. 아래 데이터만 근거로, 유명 투자자 13명이 오늘의 한국·미국 증시를 두고 "
+        "토론하는 만화 대사를 한국어로 써라.\n"
+        "규칙:\n"
+        f"1) 등장인물 id: host(사회자), {ids}. 첫 줄과 마지막 줄은 host.\n"
+        "2) 투자자마다 최소 한 번, 자기 KR 또는 US 목록의 종목 1~2개를 들어 자기 가치관으로 이유를 말한다. "
+        "목록이 비었으면 '오늘은 내 기준을 통과한 종목이 없다'는 식으로 자기 원칙을 말한다.\n"
+        "3) 토론이어야 한다: 서로 반박하거나 맞장구치는 대사를 6개 이상 넣고 to 에 상대 id 를 적어라 "
+        "(가치파 대 추세파, 종목 고르기 대 인덱스, 퀀트 대 이야기 등).\n"
+        "4) 숫자는 데이터에 적힌 값을 그대로만 쓴다. 새 숫자·목표주가·수익률 전망을 만들지 마라.\n"
+        "5) 종목·ETF 이름은 데이터에 있는 것만 쓴다.\n"
+        "6) 실제 인물의 실제 발언을 인용하는 것처럼 꾸미지 마라. 이 대화는 가상이다.\n"
+        "7) '사라·팔아라' 같은 매매 지시 대신 '내 기준으로는 ~가 눈에 띈다'처럼 말한다.\n"
+        "8) 대사 하나는 90자 이내, 각자 voice 의 말투로. 전체 18~26줄.\n"
+        '출력: {"lines":[{"who":"host 또는 투자자 id","to":"상대 id 또는 null","text":"대사"}]} JSON 하나만.\n\n'
+        "데이터:\n" + json.dumps(payload, ensure_ascii=False))
+
+
+def validate_lines(lines: Any, payload_text: str, allowed_names: set[str], other_names: set[str]) -> list[dict]:
+    """데이터 밖 숫자·종목, 매매 지시가 든 대사는 버린다."""
+    ids = {p["id"] for p in R.INVESTORS} | {"host"}
+    allowed_nums = _norm_nums(payload_text) | {"1", "2", "3", "13"}
+    others = {n for n in other_names if len(n) >= 3 and n not in allowed_names
+              and not any(n in a for a in allowed_names)}
+    out = []
+    for ln in lines if isinstance(lines, list) else []:
+        if not isinstance(ln, dict):
+            continue
+        who, text = str(ln.get("who", "")).strip(), str(ln.get("text", "")).strip()
+        to = ln.get("to") if ln.get("to") in ids and ln.get("to") != who else None
+        if who not in ids or not text or len(text) > 140 or _BANNED.search(text):
+            continue
+        if _norm_nums(text) - allowed_nums:
+            continue
+        if any(n in text for n in others):
+            continue
+        out.append({"who": who, "to": to, "text": text})
+    return out
+
+
+HOOK = {"graham": "안전마진부터 보게나.", "buffett": "해자가 있는 좋은 사업이 먼저라네.",
+        "munger": "위대한 기업만 본다.", "lynch": "성장보다 싼 회사가 핵심이거든요!",
+        "fisher": "오래 클 회사를 고르지요.", "klarman": "자산보다 한참 싸야 합니다만.",
+        "marks": "남들이 두려워할 때가 기회일 수 있습니다.", "templeton": "비관의 끝을 찾지요.",
+        "soros": "추세가 스스로를 키울 때 올라탑니다.", "druckenmiller": "확신이 서면 크게 갑니다!",
+        "simons": "데이터상으로는 이렇습니다."}
+REBUTTALS = [
+    ("graham", "soros", "추세는 가격일 뿐 가치가 아닐세. 오른 이유를 숫자로 설명할 수 있나?"),
+    ("soros", "graham", "시장이 틀렸다는 것과 언제 바로잡힐지는 전혀 다른 문제죠."),
+    ("lynch", "graham", "싼 것만 찾다 보면 크는 회사를 다 놓치거든요!"),
+    ("munger", "lynch", "성장도 좋지만 해자가 없으면 그 성장은 결국 남의 것이 돼."),
+    ("marks", "druckenmiller", "모두가 확신할 때가 가장 위험할 때일 수 있습니다."),
+    ("druckenmiller", "marks", "그래서 틀리면 바로 접는 겁니다. 기다리다 놓치는 것도 손실이죠."),
+    ("simons", "buffett", "해자는 재기 어렵습니다. 저는 측정되는 것만 믿습니다."),
+    ("buffett", "simons", "허허, 나는 10년 뒤에도 사람들이 찾을 사업이면 충분하다네."),
+    ("templeton", "marks", "같은 생각입니다. 가장 외면받는 곳에 가장 큰 기회가 있지요."),
+    ("bogle", None, "다들 좋은 말씀인데, 수수료와 세금을 빼면 대부분은 시장을 못 이깁니다."),
+    ("dalio", None, "누가 맞을지 모르니, 저는 이 견해들을 전부 섞어 담아 둡니다."),
+]
+
+
+def template_debate(res: dict) -> list[dict]:
+    mk = res["market"]
+    head = "오늘 장 마감 기준입니다."
+    if mk.get("코스피", {}).get("d1") is not None and mk.get("S&P500", {}).get("d1") is not None:
+        head += f" 코스피 {R.fp(mk['코스피']['d1'], 1, True)}, S&P500 {R.fp(mk['S&P500']['d1'], 1, True)}."
+    lines = [{"who": "host", "to": None, "text": head + " 거장들의 눈에는 무엇이 보였을까요?"}]
+    for p in R.INVESTORS:
+        pid = p["id"]
+        if pid == "dalio":
+            lines.append({"who": pid, "to": None, "text": "저는 종목보다 배분입니다. 주식 30, 장기채 40, 중기채 15, "
+                                                          "금과 원자재 7.5씩 — 어느 계절에도 버티게요."})
+            continue
+        if pid == "bogle":
+            lines.append({"who": pid, "to": None, "text": "바늘 찾기는 그만두고 건초더미를 통째로 사세요. "
+                                                          "한국은 코스피200, 미국은 S&P500 이면 충분합니다."})
+            continue
+        names = [x["name"] for m in ("KR", "US") for x in res["picks"][m].get(pid, [])[:1]]
+        if names:
+            lines.append({"who": pid, "to": None,
+                          "text": f"{HOOK[pid]} 내 기준으로는 {'·'.join(names)} 쪽이 눈에 띕니다."})
+        else:
+            lines.append({"who": pid, "to": None, "text": f"{HOOK[pid]} 오늘은 기준을 통과한 종목이 없네요. "
+                                                          "기다리는 것도 투자입니다."})
+    lines += [{"who": a, "to": b, "text": t} for a, b, t in REBUTTALS]
+    lines.append({"who": "host", "to": None, "text": "가치파는 싼 회사, 추세파는 오르는 회사, 인덱스파는 시장 전체. "
+                                                     "근거 숫자는 아래 카드에서 확인하세요."})
+    return lines
+
+
+def llm_debate(payload: dict) -> list[dict] | None:
+    if os.getenv("INV_NO_LLM") == "1":
+        return None
+    try:
+        import generate_report as g
+        from google.genai import types
+        client = g._get_client()
+        model = g._resolve_model(client)
+        resp = g._generate(client, model, types, debate_prompt(payload))
+        data = json.loads(g._strip_fences(resp.text))
+        return data.get("lines") if isinstance(data, dict) else data
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 — 토론이 없어도 페이지는 나간다
+        print(f"  토론 생성 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+        return None
+
+
+def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
+    payload = debate_payload(res)
+    text = json.dumps(payload, ensure_ascii=False)
+    allowed = {x["name"] for m in ("KR", "US") for ps in res["picks"][m].values() for x in ps}
+    allowed |= {x["name"] for m in ("KR", "US") for x in res["themes"][m]}
+    allowed |= {x.get("etf", "") for m in ("KR", "US") for x in res["themes"][m]}
+    allowed |= {x["name"] for k in ("dalio", "bogle") for m in ("KR", "US") for x in res["etf"][k][m]}
+    raw = llm_debate(payload)
+    lines = validate_lines(raw, text, allowed, universe_names) if raw else []
+    speakers = {ln["who"] for ln in lines} - {"host"}
+    if len(lines) >= 12 and len(speakers) >= 9:
+        return lines, "ai"
+    return template_debate(res), "rule"
+
+
+# ── 4. 페이지 ────────────────────────────────────────────────────────────
+E = html.escape
+
+
+def _cls(v: float | None) -> str:
+    return "" if v is None else ("up" if v > 0 else "down" if v < 0 else "")
+
+
+def _chg(v: float | None, nd: int = 1) -> str:
+    if v is None:
+        return '<span class="chg">—</span>'
+    arrow = "▲" if v > 0 else "▼" if v < 0 else "–"
+    return f'<span class="chg {_cls(v)}">{arrow} {abs(v):,.{nd}f}%</span>'
+
+
+def _avatar(p: dict) -> str:
+    color = R.CAMPS.get(p.get("camp"), ("", "#0284c7"))[1]
+    return f'<span class="ava" style="--c:{color}" aria-hidden="true">{E(p["mark"])}</span>'
+
+
+def render_market(market: dict) -> str:
+    cells = []
+    for name, v in market.items():
+        if v.get("last") is None:
+            continue
+        nd = 2 if name in ("미 10년물", "VIX") else 1 if name == "원/달러" else 2
+        cells.append(f'<li><span class="mk-name">{E(name)}</span><span class="mk-val">{v["last"]:,.{nd}f}</span>'
+                     f'{_chg(v.get("d1"), 2)}</li>')
+    return f'<ul class="market-strip" aria-label="오늘의 지수">{"".join(cells)}</ul>'
+
+
+def render_debate(lines: list[dict], source: str) -> str:
+    out, side = [], 0
+    for i, ln in enumerate(lines):
+        p = HOST if ln["who"] == "host" else R.BY_ID[ln["who"]]
+        if ln["who"] == "host":
+            out.append(f'<div class="say host" style="--i:{i}"><p class="caption"><b>사회자</b> {E(ln["text"])}</p></div>')
+            continue
+        side ^= 1
+        to = R.BY_ID.get(ln.get("to") or "", {}).get("short")
+        to_html = f'<span class="to">↪ {E(to)}에게</span>' if to else ""
+        color = R.CAMPS[p["camp"]][1]
+        out.append(f'<div class="say {"left" if side else "right"}" style="--i:{i};--c:{color}">{_avatar(p)}'
+                   f'<div class="bubble"><span class="who">{E(p["short"])}</span>{to_html}<p>{E(ln["text"])}</p></div></div>')
+    note = ("AI가 아래 표의 숫자만으로 쓴 가상 대화입니다." if source == "ai"
+            else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 표로 만든 기본 대사입니다.")
+    return (f'<section class="comic" aria-labelledby="comic-h"><h2 id="comic-h">오늘의 토론</h2>'
+            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다.</p>'
+            f'<div class="panel">{"".join(out)}</div></section>')
+
+
+def render_themes(themes: dict) -> str:
+    def col(m: str, title: str) -> str:
+        rows = themes.get(m, [])
+        if not rows:
+            return f'<div class="theme-col"><h3>{title}</h3><p class="empty">테마 가격을 받지 못했습니다.</p></div>'
+        span = max(abs(x["m1"]) for x in rows) or 1
+
+        def li(x):
+            w = min(abs(x["m1"]) / span * 100, 100)
+            buzz = f'<span class="buzz">리포트 {x["buzz"]}건</span>' if x.get("buzz") else ""
+            return (f'<li><span class="th-name">{E(x["name"])}</span>'
+                    f'<span class="bar {_cls(x["m1"])}"><i style="width:{w:.0f}%"></i></span>'
+                    f'{_chg(x["m1"])}<span class="th-etf">{E(x["etf"])} · 1주 {R.fp(x.get("w1"), 1, True)}</span>{buzz}</li>')
+        hot, cold = rows[:5], rows[-3:] if len(rows) > 5 else []
+        cold_html = (f'<p class="th-sub">식은 테마 — 역발상 투자자들이 보는 곳</p><ul class="themes">{"".join(map(li, cold))}</ul>'
+                     if cold else "")
+        return (f'<div class="theme-col"><h3>{title}</h3><p class="th-sub">달아오른 테마 (1개월 수익률)</p>'
+                f'<ul class="themes">{"".join(map(li, hot))}</ul>{cold_html}</div>')
+    return (f'<section class="theme-wrap" aria-labelledby="theme-h"><h2 id="theme-h">주목할 테마</h2>'
+            f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
+
+
+def _pick_list(picks: list[dict], empty: str) -> str:
+    if not picks:
+        return f'<p class="empty">{E(empty)}</p>'
+    items = []
+    for x in picks:
+        tag = f'<span class="tag">{E(x["tag"])}</span>' if x.get("tag") else ""
+        chips = "".join(f"<li>{E(w)}</li>" for w in x["why"])
+        items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}</div>'
+                     f'<ul class="why">{chips}</ul></li>')
+    return f'<ol class="picks">{"".join(items)}</ol>'
+
+
+def _etf_list(rows: list[dict], show_weight: bool) -> str:
+    if not rows:
+        return '<p class="empty">ETF 가격을 받지 못했습니다.</p>'
+    trs = "".join(
+        f'<tr><td>{E(r.get("role", ""))}{" " + R.fp(r["weight"], 1) if show_weight else ""}</td>'
+        f'<td>{E(r["name"])}</td><td class="num">{_chg(r.get("m1"))}</td><td class="num">{_chg(r.get("y1"))}</td></tr>'
+        for r in rows)
+    head = "<th>역할·비중</th>" if show_weight else "<th></th>"
+    return (f'<table class="etf"><thead><tr>{head}<th>ETF</th><th>1개월</th><th>1년</th></tr></thead>'
+            f'<tbody>{trs}</tbody></table>')
+
+
+def render_cards(res: dict) -> str:
+    cards = []
+    for p in R.INVESTORS:
+        camp, color = R.CAMPS[p["camp"]]
+        looks = "".join(f"<li>{E(x)}</li>" for x in p["looks"])
+        if p["id"] == "dalio":
+            body = (f'<h4>한국 계좌로</h4>{_etf_list(res["etf"]["dalio"]["KR"], True)}'
+                    f'<h4>미국 계좌로</h4>{_etf_list(res["etf"]["dalio"]["US"], True)}')
+        elif p["id"] == "bogle":
+            body = (f'<h4>한국</h4>{_etf_list(res["etf"]["bogle"]["KR"], False)}'
+                    f'<h4>미국</h4>{_etf_list(res["etf"]["bogle"]["US"], False)}')
+        else:
+            empty = "오늘은 기준을 통과한 종목이 없습니다 — 기다리는 것도 이 방식의 일부입니다."
+            body = (f'<h4>한국</h4>{_pick_list(res["picks"]["KR"].get(p["id"], []), empty)}'
+                    f'<h4>미국</h4>{_pick_list(res["picks"]["US"].get(p["id"], []), empty)}')
+        cards.append(
+            f'<article class="inv" id="{p["id"]}" style="--c:{color}">'
+            f'<header>{_avatar(p)}<div><h3>{E(p["name"])}</h3>'
+            f'<p class="meta">{E(p["life"])} · {E(p["known"])} · <span class="camp">{E(camp)}</span></p></div></header>'
+            f'<p class="creed">{E(p["creed"])}</p><ul class="looks" aria-label="보는 기준">{looks}</ul>{body}</article>')
+    return (f'<section aria-labelledby="inv-h"><h2 id="inv-h">거장별로 보면</h2>'
+            f'<div class="inv-grid">{"".join(cards)}</div></section>')
+
+
+def render_page(res: dict) -> str:
+    ctxk, ctxu = res["ctx"]["KR"], res["ctx"]["US"]
+    kr_d = res["market"].get("코스피", {}).get("date", res["date"])
+    us_d = res["market"].get("S&P500", {}).get("date", res["date"])
+
+    def med(c):
+        return f'PER 중앙값 {R.fx(c.get("median_per"))} · PBR 중앙값 {R.fx(c.get("median_pbr"), nd=2)} · {c.get("count", 0)}종목'
+    return f"""<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>투자 거장 토론 — 이차전지 리포트 아카이브</title>
+  <meta name="description" content="벤저민 그레이엄부터 존 보글까지, 투자 거장 13명의 원칙으로 오늘의 한국·미국 증시 테마와 종목을 PER·PBR·ROE·부채비율로 짚어 봅니다." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="../assets/style.css?v=51" />
+  <link rel="stylesheet" href="../assets/investors.css?v=1" />
+</head>
+<body class="investors">
+  <header class="report-hero">
+    <div class="wrap">
+      <div class="hero-meta">
+        <span class="hero-tag">투자 거장</span><span>·</span><span>매일 장 마감 후 갱신</span>
+        <nav class="top-nav">
+          <a class="home-btn" href="../investors/?v=1" aria-current="page" title="지금 보고 있는 페이지">투자 거장</a>
+          <a class="home-btn" href="../trade/?v=46" title="나라별 통상정책 현황">통상현황</a>
+          <a class="home-btn" href="../glossary/?v=46" title="이차전지 용어집">용어집</a>
+          <a class="home-btn" href="../news/" title="홈으로">홈</a>
+        </nav>
+      </div>
+      <h1 class="inv-title">투자 거장 토론</h1>
+      <p class="hero-sub">그레이엄의 안전마진부터 보글의 인덱스까지 — 거장 13명의 원칙을 숫자로 옮겨
+        오늘의 한국·미국 증시를 봅니다. 한국 {E(kr_d)} · 미국 {E(us_d)} 장 마감 기준.</p>
+    </div>
+  </header>
+  <main class="wrap report">
+    <p class="notice">투자 권유가 아닙니다. 공개된 투자 원칙을 단순화한 기준에 지표를 대입한 결과이고,
+      토론은 가상 대화입니다. 실제 인물이 이 종목을 고른 것이 아닙니다.</p>
+    {render_market(res["market"])}
+    {render_debate(res["debate"], res["debate_source"])}
+    {render_themes(res["themes"])}
+    {render_cards(res)}
+    <section class="method" aria-labelledby="m-h">
+      <h2 id="m-h">이렇게 만들었습니다</h2>
+      <ul>
+        <li>한국: 거래소 상장 보통주 시가총액 상위 {KR_TOP}종목({E(med(ctxk))}). 미국: S&amp;P500({E(med(ctxu))}).</li>
+        <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 PBR ÷ ROE 로 계산했고(적자면 비움),
+          부채비율은 총부채 ÷ 총자본입니다. 성장률은 최근 분기의 전년 대비라 들쭉날쭉할 수 있습니다.</li>
+        <li>테마는 대표 ETF 수익률이고, '리포트 N건'은 이 사이트의 최근 7일 리포트에서 그 테마가 언급된 횟수입니다.</li>
+        <li>기준은 각 투자자의 책·서한·인터뷰로 알려진 원칙을 단순화한 것입니다. 실제 판단에는 사업의 질·경영진·가격 같은
+          숫자 밖의 요소가 훨씬 큽니다.</li>
+        <li>데이터는 늦거나 틀릴 수 있습니다. 중요한 숫자는 공시·증권사 자료로 다시 확인하세요.</li>
+      </ul>
+      <p class="stamp">생성 {E(res["generated_at"])} · 토론 {"AI 작성" if res["debate_source"] == "ai" else "기본 대사"}</p>
+    </section>
+  </main>
+  <footer class="wrap site-foot"><p>이 페이지의 어떤 내용도 특정 종목의 매수·매도를 권하지 않습니다. 투자 판단과 책임은 본인에게 있습니다.</p></footer>
+</body>
+</html>
+"""
+
+
+# ── 5. 실행 ──────────────────────────────────────────────────────────────
+def main() -> int:
+    today = dt.date.fromisoformat(os.getenv("INV_TODAY", "") or dt.date.today().isoformat())
+    cache = load_cache()
+    stats: dict[str, Any] = {}
+    rows: dict[str, list[dict]] = {}
+    names: set[str] = set()
+    for m, uni in (("KR", lambda: kr_universe(KR_TOP)), ("US", lambda: us_universe(US_MAX))):
+        try:
+            base = uni()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{m}] 종목 목록 실패 — {type(exc).__name__}: {exc}", file=sys.stderr)
+            base = []
+        names |= {b["name"] for b in base}
+        t0 = time.time()
+        rows[m], stats[m] = fetch_rows(base, cache, today) if base else ([], {"ok": 0})
+        print(f"[{m}] 지표 {stats[m]} · {time.time() - t0:.0f}s")
+    if not rows["KR"] and not rows["US"]:
+        print("::error::두 시장 모두 지표를 받지 못했습니다 — 어제 페이지를 그대로 둡니다")
+        return 1
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False, sort_keys=True, indent=0), encoding="utf-8")
+
+    picks, ctx = {}, {}
+    for m in ("KR", "US"):
+        picks[m], ctx[m] = R.run_screens(rows[m])
+
+    kr_lookup = {}
+    try:
+        kr_lookup = kr_etf_lookup()
+    except Exception as exc:  # noqa: BLE001
+        print(f"국내 ETF 목록 실패 — {type(exc).__name__}", file=sys.stderr)
+    kr_map = {name: hit for name, cands in R.KR_THEMES if (hit := resolve_kr(cands, kr_lookup))}
+    tickers = list(INDICES.values()) + [f"{c}.KS" for _, c in kr_map.values()] + [t for _, t in R.US_THEMES]
+    tickers += [us for _, _, us, _ in R.ALL_WEATHER] + R.BOGLE["US"]
+    for _, _, _, krn in R.ALL_WEATHER:
+        if krn and (hit := resolve_kr(krn, kr_lookup)):
+            tickers.append(f"{hit[1]}.KS")
+    if (hit := resolve_kr(R.BOGLE["KR"], kr_lookup)):
+        tickers.append(f"{hit[1]}.KS")
+    try:
+        prices = fetch_prices(tickers)
+    except Exception as exc:  # noqa: BLE001
+        print(f"가격 실패 — {type(exc).__name__}", file=sys.stderr)
+        prices = {}
+
+    res: dict[str, Any] = {
+        "date": today.isoformat(),
+        "generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
+        "market": {k: prices.get(t, {}) for k, t in INDICES.items()},
+        "themes": theme_rows(today, prices, kr_map),
+        "picks": picks, "ctx": ctx, "etf": etf_picks(prices, kr_lookup), "stats": stats,
+    }
+    res["debate"], res["debate_source"] = make_debate(res, names)
+    OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
+    OUT_HTML.write_text(render_page(res), encoding="utf-8")
+    n = sum(len(v) for m in ("KR", "US") for v in picks[m].values())
+    print(f"완료 — 픽 {n}개 · 테마 KR {len(res['themes']['KR'])}/US {len(res['themes']['US'])} · "
+          f"토론 {len(res['debate'])}줄({res['debate_source']})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

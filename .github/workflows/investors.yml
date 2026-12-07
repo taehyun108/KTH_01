@@ -1,0 +1,70 @@
+name: Investor debate
+
+# 투자 거장 토론 탭(site/investors) — 평일 장 마감 뒤 하루 한 번 갱신한다.
+#   지표: 야후 파이낸스(yfinance)·거래소 목록(FinanceDataReader) — 키 없음
+#   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 규칙 대사로 대신한다
+on:
+  schedule:
+    - cron: "40 7 * * 1-5"     # 평일 16:40 KST — 한국은 당일 마감, 미국은 전날 마감
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# reports.json 을 쓰는 워크플로들과 같은 그룹 — main 에 동시에 push 하다 한쪽이 거부되지 않게
+concurrency:
+  group: site-data-writer
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt yfinance finance-datareader
+
+      - name: Build investor page
+        env:
+          PYTHONUNBUFFERED: "1"
+          TEXT_BACKEND: gemini
+          GEMINI_API_KEY: ${{ secrets.KTH_01_GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.KTH_01_GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.KTH_01_GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.KTH_01_GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.KTH_01_GEMINI_API_KEY_5 }}
+          NVIDIA_API_KEY: ${{ secrets.KTH_01_NVIDIA_API_KEY }}
+          NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
+          NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
+        run: PYTHONPATH=scripts python scripts/investors.py
+
+      # archive.yml 과 같은 방식 — 원격이 앞서 있으면 받아 붙인 뒤 다시 push 한다.
+      - name: Commit investor page
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/investors site/data/investors.json cache/fundamentals.json
+          if git diff --cached --quiet; then
+            echo "변경 사항 없음"
+            exit 0
+          fi
+          git commit -m "chore: update investor debate"
+          for i in 1 2 3 4 5; do
+            if git push; then
+              echo "push 완료 (시도 $i)"
+              exit 0
+            fi
+            echo "push 거부됨 — 원격을 받아 붙인 뒤 다시 시도합니다 ($i/5)"
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "::error::원격 변경과 충돌해 자동으로 합치지 못했습니다"
+              exit 1
+            fi
+            sleep $((i * 5))
+          done
+          echo "::error::5회 시도했지만 push 하지 못했습니다"
+          exit 1

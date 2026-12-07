@@ -536,3 +536,148 @@ def check_chain_reaches_battery() -> list[str]:
     if d["implication"]:
         out.append("  [고리를 비우면 남는 게 없음] 빈 표가 남습니다")
     return out
+
+
+# ── 투자 거장 토론 탭(2026-12-07) ────────────────────────────────────────────
+def _inv_row(t: str, **kw) -> dict:
+    base = {"t": t, "code": t, "name": f"종목{t}", "mkt": "KR", "sector": "Industrials"}
+    keys = ("per", "pbr", "roe", "debt", "opm", "rev_g", "eps_g", "div", "fcf_y", "ev_ebitda", "beta",
+            "chg52", "vs50", "vs200", "off_hi", "off_lo")
+    base.update({k: None for k in keys})
+    base.update(kw)
+    return base
+
+
+def check_investor_screens() -> list[str]:
+    """거장별 기준 숫자 — 경계값을 넘나드는 종목으로 통과·탈락을 고정한다."""
+    import investor_rules as R
+    out = []
+    ctx = {"median_per": 20.0}
+    g = [_inv_row("A", per=8, pbr=0.8, debt=50), _inv_row("B", per=20, pbr=0.8, debt=50),
+         _inv_row("C", per=14, pbr=1.6, debt=50), _inv_row("D", per=12, pbr=1.4, debt=120)]
+    if [p["t"] for p in R.s_graham(g, ctx)] != ["A"]:
+        out.append(f"  [그레이엄] PER 15·PBR 1.5·부채 100% 기준이 틀립니다: {[p['t'] for p in R.s_graham(g, ctx)]}")
+    ly = [_inv_row("L1", per=20, eps_g=400, debt=30), _inv_row("L2", per=20, eps_g=15, debt=30)]
+    got = R.s_lynch(ly, ctx)
+    if [p["t"] for p in got] != ["L1"] or "PEG 0.40" not in got[0]["why"][0]:
+        out.append(f"  [린치] 성장률을 50% 로 묶은 PEG 가 아닙니다: {got}")
+    kl = [_inv_row("K1", pbr=0.6, debt=80, fcf_y=8, net_cash=True), _inv_row("K2", pbr=0.6, debt=80, fcf_y=8),
+          _inv_row("K3", pbr=0.6, debt=30, fcf_y=-1), _inv_row("K4", pbr=0.6, debt=30, fcf_y=5, ev_ebitda=12)]
+    if [p["t"] for p in R.s_klarman(kl, ctx)] != ["K1"]:
+        out.append(f"  [클라만] 순현금/부채·FCF·EV/EBITDA 기준이 틀립니다: {[p['t'] for p in R.s_klarman(kl, ctx)]}")
+    tp = [_inv_row("T1", per=10, off_lo=5, roe=8), _inv_row("T2", per=13, off_lo=5, roe=8),
+          _inv_row("T3", per=10, off_lo=40, roe=8)]
+    if [p["t"] for p in R.s_templeton(tp, ctx)] != ["T1"]:
+        out.append("  [템플턴] 시장 중앙값의 60%·52주 저점 20% 이내 기준이 틀립니다")
+    so = [_inv_row("S1", chg52=80, vs50=5, vs200=20, off_hi=-3, per=90), _inv_row("S2", chg52=80, vs50=-1, vs200=20, off_hi=-3)]
+    got = R.s_soros(so, ctx)
+    if [p["t"] for p in got] != ["S1"] or got[0]["tag"] != "거품 경계":
+        out.append("  [소로스] 추세 조건이나 '거품 경계' 표시가 틀립니다")
+    if R.s_templeton(tp, {}) != []:
+        out.append("  [템플턴] 시장 중앙값이 없으면 고르지 말아야 합니다")
+    rows = [_inv_row(f"Q{i}", chg52=i * 10, vs200=i, per=10 + i, roe=5 + i, beta=1.0) for i in range(8)]
+    sim = R.s_simons(rows, ctx)
+    if not sim or sim[0]["t"] != "Q7":
+        out.append(f"  [사이먼스] 요인 합산 1위가 틀립니다: {[p['t'] for p in sim]}")
+    ids = [p["id"] for p in R.INVESTORS]
+    if len(ids) != 13 or set(R.SCREENS) | {"dalio", "bogle"} != set(ids):
+        out.append("  [명단] 거장 13명과 선별 규칙이 맞지 않습니다")
+    return out
+
+
+def check_investor_rows() -> list[str]:
+    """야후 값 → 지표: 한국은 PBR=시총/지배지분, PER=PBR/ROE, 부채비율=총부채/총자본. 이상값은 버린다."""
+    import investors as I
+    out = []
+    info = {"currentPrice": 100.0, "returnOnEquity": 0.2, "operatingMargins": 0.3, "52WeekChange": 0.5,
+            "twoHundredDayAverage": 80.0, "fiftyTwoWeekHigh": 125.0, "trailingAnnualDividendRate": 40.0,
+            "enterpriseToEbitda": 500.0, "freeCashflow": 50.0, "totalCash": 10.0, "totalDebt": 5.0}
+    bs = {"equity": 400.0, "total_equity": 500.0, "liab": 250.0}
+    r = I.build_row({"t": "X.KS", "code": "X", "name": "x", "mkt": "KR", "mcap": 1000.0}, info, bs)
+    checks = {"pbr": 2.5, "per": 12.5, "debt": 50.0, "roe": 20.0, "opm": 30.0, "chg52": 50.0,
+              "vs200": 25.0, "off_hi": -20.0, "fcf_y": 5.0}
+    for k, want in checks.items():
+        if r.get(k) is None or abs(r[k] - want) > 1e-6:
+            out.append(f"  [한국 {k}] {r.get(k)} (기대 {want})")
+    if r["div"] is not None:
+        out.append("  [배당] 40% 같은 비정상 배당수익률은 버려야 합니다")
+    if r["ev_ebitda"] is not None:
+        out.append("  [EV/EBITDA] 범위 밖(500배) 값은 버려야 합니다")
+    if not r["net_cash"]:
+        out.append("  [순현금] 현금 > 차입금인데 순현금으로 보지 않았습니다")
+    us = I.build_row({"t": "Y", "code": "Y", "name": "y", "mkt": "US"},
+                     dict(info, trailingPE=33.0, marketCap=1000.0), bs)
+    if us["per"] != 33.0:
+        out.append("  [미국 PER] 야후 trailingPE 를 써야 합니다")
+    loss = I.build_row({"t": "Z.KS", "code": "Z", "name": "z", "mkt": "KR", "mcap": 1000.0},
+                       dict(info, returnOnEquity=-0.1), bs)
+    if loss["per"] is not None:
+        out.append("  [적자 기업] PER 을 비워 둬야 합니다")
+    return out
+
+
+def check_investor_debate_guard() -> list[str]:
+    """토론 대사 — 데이터 밖 숫자·종목, 매매 지시, 모르는 화자는 버리고 기본 대사로 대신할 수 있어야 한다."""
+    import investors as I
+    import investor_rules as R
+    out = []
+    payload = '{"date": "2026-12-07", "x": "PER 6.0배 · ROE 41.6%", "m": "+1,234.5%"}'
+    lines = [
+        {"who": "graham", "to": "soros", "text": "PER 6배면 안전마진이 있다네."},          # 6.0 → 6 허용
+        {"who": "buffett", "to": None, "text": "ROE 41.6% 라네, 허허."},
+        {"who": "lynch", "to": None, "text": "이건 PEG 0.3 이거든요!"},                     # 데이터에 없는 숫자
+        {"who": "soros", "to": None, "text": "목표주가는 두 배죠."},                         # 매매 지시류
+        {"who": "nobody", "to": None, "text": "안녕"},                                       # 모르는 화자
+        {"who": "simons", "to": "simons", "text": "데이터상 12월 7일 기준입니다."},           # 07 → 7 허용, 자기 자신에게는 to 없음
+        {"who": "munger", "to": None, "text": "카카오뱅크 같은 건 안 봐."},                  # 목록 밖 종목
+        {"who": "host", "to": None, "text": "1,234.5% 라니 놀랍군요."},
+    ]
+    got = I.validate_lines(lines, payload, {"삼성전자"}, {"삼성전자", "카카오뱅크"})
+    whos = [x["who"] for x in got]
+    if whos != ["graham", "buffett", "simons", "host"]:
+        out.append(f"  [대사 거르기] 남은 화자가 {whos} 입니다(기대 graham·buffett·simons·host)")
+    if got and got[2]["to"] is not None:
+        out.append("  [대사 거르기] 자기 자신에게 하는 반박 표시는 지워야 합니다")
+    res = {"market": {"코스피": {"d1": 1.2}, "S&P500": {"d1": -0.4}},
+           "picks": {"KR": {"graham": [{"name": "삼성전자"}]}, "US": {}}}
+    tmpl = I.template_debate(res)
+    speakers = {x["who"] for x in tmpl}
+    if speakers != {p["id"] for p in R.INVESTORS} | {"host"}:
+        out.append(f"  [기본 대사] 13명+사회자가 모두 나오지 않습니다: {sorted(speakers)}")
+    if any(I._BANNED.search(x["text"]) for x in tmpl):
+        out.append("  [기본 대사] 매매 지시 표현이 들어 있습니다")
+    if not any("삼성전자" in x["text"] for x in tmpl if x["who"] == "graham"):
+        out.append("  [기본 대사] 그레이엄의 픽이 대사에 없습니다")
+    return out
+
+
+def check_investor_page_wiring() -> list[str]:
+    """페이지 면책 문구·카드·네비게이션, 매일 워크플로·배포 연결."""
+    from pathlib import Path
+    import investors as I
+    import investor_rules as R
+    root = Path(__file__).resolve().parent.parent
+    out = []
+    empty = {"KR": [], "US": []}
+    res = {"date": "2026-12-07", "generated_at": "t", "market": {}, "themes": empty,
+           "picks": {"KR": {}, "US": {}}, "ctx": {"KR": {}, "US": {}},
+           "etf": {"dalio": empty, "bogle": empty}, "debate": [{"who": "host", "to": None, "text": "시작"}],
+           "debate_source": "rule"}
+    page = I.render_page(res)
+    for need in ("투자 권유가 아닙니다", "가상 대화", "실제 인물의 발언이 아닙니다", "investors.css", 'href="../news/"'):
+        if need not in page:
+            out.append(f"  [페이지] '{need}' 가 없습니다")
+    for p in R.INVESTORS:
+        if f'id="{p["id"]}"' not in page:
+            out.append(f"  [페이지] {p['name']} 카드가 없습니다")
+    for nav in ("site/news/index.html", "site/trade/index.html", "site/glossary/index.html"):
+        if "../investors/" not in (root / nav).read_text(encoding="utf-8"):
+            out.append(f"  [네비게이션] {nav} 에 투자 거장 탭 링크가 없습니다")
+    wf = (root / ".github/workflows/investors.yml").read_text(encoding="utf-8")
+    for need in ("group: site-data-writer", "cron:", "contents: write", "cache/fundamentals.json",
+                 "git rebase origin/main", "TEXT_BACKEND: gemini"):
+        if need not in wf:
+            out.append(f"  [워크플로] {need} 가 없습니다")
+    if '"Investor debate"' not in (root / ".github/workflows/pages.yml").read_text(encoding="utf-8"):
+        out.append("  [배포] pages.yml 이 Investor debate 실행 뒤에 다시 배포하지 않습니다")
+    return out

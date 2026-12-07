@@ -11,7 +11,7 @@ on:
       - "site/**"
       - ".github/workflows/pages.yml"
   workflow_run:
-    workflows: ["Build report archive", "Summarize submitted URL", "Delete report"]
+    workflows: ["Build report archive", "Summarize submitted URL", "Delete report", "Investor debate"]
     types: [completed]
   workflow_dispatch:
   # 배포가 실패하면 다음 커밋이 있을 때까지 사이트가 옛 내용에 머문다.
