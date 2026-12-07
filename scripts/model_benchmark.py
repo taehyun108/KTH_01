@@ -90,16 +90,27 @@ def main() -> None:
         print("[NVIDIA — 무료 체험]")
         for m in NVIDIA:
             run(m, lambda m=m: chat("https://integrate.api.nvidia.com/v1/chat/completions", k, m, p), text, m)
-    if os.getenv("NVIDIA_API_KEY", "") and only == "nvidia-long":
+    if os.getenv("NVIDIA_API_KEY", "") and only.startswith("nvidia-long"):
         # 실전 크기: 리포트 전체 형식(JSON_SPEC) + 자막 3만 자 — 출력이 길어 타임아웃이 나는지 본다.
+        # 'nvidia-long:<모델 id>' 로 하나만 볼 수 있다(죽은 모델마다 90초씩 기다리지 않게).
         import nvidia_models
-        long_p = g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(cached[0], 30000)
+        models = [only.split(":", 1)[1]] if ":" in only else NVIDIA
+        full = cached[0]
+        long_p = g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(full, 30000)
         print(f"[NVIDIA 실전 크기] 프롬프트 {len(long_p):,}자 · 조각 간격 {nvidia_models.TIMEOUT_SEC}s · 전체 {nvidia_models.TOTAL_SEC}s")
-        for m in NVIDIA:
+        need = ("title", "summary", "sections", "battery_implication", "implication")
+        for m in models:
             t = time.time()
             try:
                 raw = nvidia_models.generate(long_p, m)
-                ok = "JSON✓" if raw.strip().lstrip("`json\n ").startswith("{") else "JSON✗"
+                try:
+                    data = json.loads(g._strip_fences(raw))
+                    miss = [k for k in need if not data.get(k)]
+                    bad = g.unsupported_numbers(data, {"title": "", "description": ""}, full)
+                    ok = (f"JSON✓ 빠진 칸 {miss or '없음'} · 섹션 {len(data.get('sections') or [])}개"
+                          f" · 환각 {len(bad)}건{bad[:4] if bad else ''}")
+                except ValueError:
+                    ok = "JSON✗"
                 print(f"  {m:42} {time.time() - t:5.1f}s 출력 {len(raw):,}자 {ok}")
             except Exception as exc:  # noqa: BLE001
                 print(f"  {m:42} {time.time() - t:5.1f}s 실패 — {exc}")
