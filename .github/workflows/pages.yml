@@ -52,6 +52,12 @@ jobs:
         with:
           timeout: 1200000        # 20분 (기본 10분)
 
+      # 2026-12-07: 'Fetching artifact metadata failed'(GitHub 쪽 일시 오류)로 두 번 실패했다.
+      # 재시도가 실패 직후 바로 붙으면 같은 오류를 또 맞는다 — 1분 쉬었다가 다시 한다.
+      - name: 재시도 전 대기
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
       - name: Deploy (재시도)
         if: steps.deployment.outcome == 'failure'
         id: deployment_retry
