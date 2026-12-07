@@ -1,17 +1,45 @@
 {
-  "version": 2,
   "skills": {
+    "fact-check-workflow": {
+      "commit": "dc20f2fcce314195ff3bf6b5057f36153df293eb",
+      "computedHash": "d257ca5469911116e3a9735061dfb83a2c2315fa97cb926689b505de4aad6a10",
+      "skillPath": "journalism-core/skills/fact-check-workflow/SKILL.md",
+      "source": "jamditis/claude-skills-journalism",
+      "sourceType": "github"
+    },
     "find-skills": {
-      "source": "vercel-labs/skills",
-      "sourceType": "github",
+      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
       "skillPath": "skills/find-skills/SKILL.md",
-      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f"
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
     },
     "improve-codebase-architecture": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "llm-evaluation": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "3986d5cdb5f5e240b16555d5d94c7759f741432b3c0595c0833a3c4ba31613dc",
+      "skillPath": "plugins/llm-application-dev/skills/llm-evaluation/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "prompt-engineering-patterns": {
+      "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
+      "computedHash": "19df76da97709cf86875b769626a5c178ce20f9cc9e5e3bf96821518a736b38c",
+      "skillPath": "plugins/llm-application-dev/skills/prompt-engineering-patterns/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "sector-overview": {
+      "commit": "18162e3e891fc005e5e44523e392e73a1a202da8",
+      "computedHash": "a3ee6e076af4845052248e13765ec1e18a9230242154f97a8c38e81975f36be9",
+      "skillPath": "plugins/vertical-plugins/equity-research/skills/sector-overview/SKILL.md",
+      "source": "anthropics/financial-services",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
