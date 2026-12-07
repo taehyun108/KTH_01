@@ -107,17 +107,26 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     ev = g("enterpriseToEbitda")
     rel = lambda a, b: ((a / b - 1) * 100) if a and b else None  # noqa: E731
     cash, tdebt = g("totalCash"), g("totalDebt")
+    fcf_y = (fcf / mcap * 100) if fcf is not None and mcap else None
+    rev_g, eps_g = pct("revenueGrowth"), pct("earningsGrowth")
+    # 2026-12-07 첫 실행: 전년 이익이 거의 0 이던 회사의 '+6,910%', 자본이 바닥난 회사의 'ROE 2,679%',
+    # 보험사의 'FCF 수익률 279%' 가 선별 1위로 올라왔다. 기저효과·업종 특성이라 비교에 쓰지 않는다.
+    keep = lambda v, lo, hi: v if v is not None and lo <= v <= hi else None  # noqa: E731
+    roe, rev_g, eps_g, fcf_y = keep(roe, -100, 150), keep(rev_g, -95, 500), keep(eps_g, -95, 500), keep(fcf_y, -50, 50)
+    sector = info.get("sector") or base.get("sector_hint")
+    net_cash = bool(cash is not None and tdebt is not None and cash > tdebt)
+    if sector == "Financial Services":
+        # 은행·보험의 부채는 영업 재료라 부채비율·현금흐름을 다른 업종과 견줄 수 없다
+        debt, fcf_y, net_cash = None, None, False
     return {
         "t": base["t"], "code": base["code"], "name": base["name"], "mkt": base["mkt"],
-        "sector": info.get("sector") or base.get("sector_hint"), "price": price, "mcap": mcap,
+        "sector": sector, "price": price, "mcap": mcap,
         "per": per, "pbr": pbr, "roe": roe, "debt": debt, "opm": pct("operatingMargins"),
-        "rev_g": pct("revenueGrowth"), "eps_g": pct("earningsGrowth"), "div": div,
-        "fcf_y": (fcf / mcap * 100) if fcf is not None and mcap else None,
+        "rev_g": rev_g, "eps_g": eps_g, "div": div, "fcf_y": fcf_y,
         "ev_ebitda": ev if ev is not None and 0 < ev < 200 else None, "beta": g("beta"),
         "chg52": pct("52WeekChange"), "vs50": rel(price, g("fiftyDayAverage")),
         "vs200": rel(price, g("twoHundredDayAverage")), "off_hi": rel(price, g("fiftyTwoWeekHigh")),
-        "off_lo": rel(price, g("fiftyTwoWeekLow")),
-        "net_cash": bool(cash is not None and tdebt is not None and cash > tdebt),
+        "off_lo": rel(price, g("fiftyTwoWeekLow")), "net_cash": net_cash,
     }
 
 
@@ -252,6 +261,22 @@ def etf_picks(prices: dict, kr_lookup: dict) -> dict[str, dict]:
     return {"dalio": dalio, "bogle": bogle}
 
 
+def consensus(picks: dict[str, dict[str, list[dict]]], min_n: int = 3, top: int = 6) -> dict[str, list[dict]]:
+    """시장별로 거장 여럿이 함께 고른 종목 — 학파가 다른 거장이 겹칠수록 위로."""
+    out: dict[str, list[dict]] = {}
+    for m, by in picks.items():
+        seen: dict[str, dict] = {}
+        for pid, ps in by.items():
+            for x in ps:
+                e = seen.setdefault(x["t"], {"name": x["name"], "code": x["code"], "who": []})
+                e["who"].append(pid)
+        rows = [dict(e, camps=len({R.BY_ID[w]["camp"] for w in e["who"]})) for e in seen.values()
+                if len(e["who"]) >= min_n]
+        rows.sort(key=lambda e: (len(e["who"]), e["camps"]), reverse=True)
+        out[m] = rows[:top]
+    return out
+
+
 # ── 3. 토론 ──────────────────────────────────────────────────────────────
 HOST = {"id": "host", "short": "사회자", "mark": "🎙", "camp": "host"}
 _NUM_RE = re.compile(r"\d[\d,]*\.?\d*")
@@ -294,7 +319,9 @@ def debate_payload(res: dict) -> dict:
     th = {m: {"뜨거운": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][:3]],
               "식은": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][-2:]]}
           for m in ("KR", "US")}
-    return {"date": res["date"], "market": mk, "themes": th, "investors": inv}
+    co = {m: [f"{x['name']}({len(x['who'])}명이 함께 고름)" for x in res.get("consensus", {}).get(m, [])[:3]]
+          for m in ("KR", "US")}
+    return {"date": res["date"], "market": mk, "themes": th, "consensus": co, "investors": inv}
 
 
 def debate_prompt(payload: dict) -> str:
@@ -415,6 +442,8 @@ def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
     raw = llm_debate(payload)
     lines = validate_lines(raw, text, allowed, universe_names) if raw else []
     speakers = {ln["who"] for ln in lines} - {"host"}
+    if raw:
+        print(f"  토론: 받은 {len(raw) if isinstance(raw, list) else 0}줄 중 {len(lines)}줄 통과 · 화자 {len(speakers)}명")
     if len(lines) >= 12 and len(speakers) >= 9:
         return lines, "ai"
     return template_debate(res), "rule"
@@ -517,6 +546,23 @@ def _etf_list(rows: list[dict], show_weight: bool) -> str:
             f'<tbody>{trs}</tbody></table>')
 
 
+def render_consensus(co: dict) -> str:
+    def col(m: str, title: str) -> str:
+        rows = co.get(m, [])
+        if not rows:
+            return (f'<div class="co-col"><h3>{title}</h3><p class="empty">오늘은 세 명 이상이 겹친 종목이 없습니다 — '
+                    '거장들의 시각이 갈린 날입니다.</p></div>')
+        lis = "".join(
+            f'<li><div class="co-name"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span></div>'
+            f'<div class="co-who" aria-label="고른 거장">'
+            + "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w])}</a>' for w in x["who"])
+            + f'</div><span class="co-n">{len(x["who"])}명</span></li>' for x in rows)
+        return f'<div class="co-col"><h3>{title}</h3><ul class="consensus">{lis}</ul></div>'
+    return (f'<section aria-labelledby="co-h"><h2 id="co-h">여러 거장이 함께 고른 종목</h2>'
+            f'<p class="comic-note">학파가 다른 거장의 기준을 동시에 통과할수록 위에 둡니다. 얼굴을 누르면 그 거장의 근거로 갑니다.</p>'
+            f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
+
+
 def render_cards(res: dict) -> str:
     cards = []
     for p in R.INVESTORS:
@@ -584,6 +630,7 @@ def render_page(res: dict) -> str:
     {render_market(res["market"])}
     {render_debate(res["debate"], res["debate_source"])}
     {render_themes(res["themes"])}
+    {render_consensus(res.get("consensus", {}))}
     {render_cards(res)}
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>
@@ -592,6 +639,8 @@ def render_page(res: dict) -> str:
         <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 PBR ÷ ROE 로 계산했고(적자면 비움),
           부채비율은 총부채 ÷ 총자본입니다. 성장률은 최근 분기의 전년 대비라 들쭉날쭉할 수 있습니다.</li>
         <li>테마는 대표 ETF 수익률이고, '리포트 N건'은 이 사이트의 최근 7일 리포트에서 그 테마가 언급된 횟수입니다.</li>
+        <li>전년 대비 500%를 넘는 성장률, 150%를 넘는 ROE, 50%를 넘는 현금흐름 수익률은 기저효과·자본 잠식으로 보고 쓰지 않습니다.
+          은행·보험은 부채가 영업 재료라 부채비율 기준이 있는 거장의 선별에서 빠집니다.</li>
         <li>기준은 각 투자자의 책·서한·인터뷰로 알려진 원칙을 단순화한 것입니다. 실제 판단에는 사업의 질·경영진·가격 같은
           숫자 밖의 요소가 훨씬 큽니다.</li>
         <li>데이터는 늦거나 틀릴 수 있습니다. 중요한 숫자는 공시·증권사 자료로 다시 확인하세요.</li>
@@ -668,6 +717,7 @@ def main() -> int:
         "picks": picks, "ctx": ctx, "stats": stats,
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
+    res["consensus"] = consensus(picks)
     res["debate"], res["debate_source"] = make_debate(res, names)
     OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)

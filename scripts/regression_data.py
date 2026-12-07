@@ -557,10 +557,11 @@ def check_investor_screens() -> list[str]:
          _inv_row("C", per=14, pbr=1.6, debt=50), _inv_row("D", per=12, pbr=1.4, debt=120)]
     if [p["t"] for p in R.s_graham(g, ctx)] != ["A"]:
         out.append(f"  [그레이엄] PER 15·PBR 1.5·부채 100% 기준이 틀립니다: {[p['t'] for p in R.s_graham(g, ctx)]}")
-    ly = [_inv_row("L1", per=20, eps_g=400, debt=30), _inv_row("L2", per=20, eps_g=15, debt=30)]
+    ly = [_inv_row("L1", per=20, eps_g=80, debt=30), _inv_row("L2", per=20, eps_g=15, debt=30),
+          _inv_row("L3", per=5, eps_g=400, debt=30)]
     got = R.s_lynch(ly, ctx)
     if [p["t"] for p in got] != ["L1"] or "PEG 0.40" not in got[0]["why"][0]:
-        out.append(f"  [린치] 성장률을 50% 로 묶은 PEG 가 아닙니다: {got}")
+        out.append(f"  [린치] 성장률 50% 상한 PEG·100% 넘는 급증주 제외가 틀립니다: {[p['t'] for p in got]}")
     kl = [_inv_row("K1", pbr=0.6, debt=80, fcf_y=8, net_cash=True), _inv_row("K2", pbr=0.6, debt=80, fcf_y=8),
           _inv_row("K3", pbr=0.6, debt=30, fcf_y=-1), _inv_row("K4", pbr=0.6, debt=30, fcf_y=5, ev_ebitda=12)]
     if [p["t"] for p in R.s_klarman(kl, ctx)] != ["K1"]:
@@ -613,6 +614,23 @@ def check_investor_rows() -> list[str]:
                        dict(info, returnOnEquity=-0.1), bs)
     if loss["per"] is not None:
         out.append("  [적자 기업] PER 을 비워 둬야 합니다")
+    # 2026-12-07 첫 실행의 이상값 — 기저효과·자본 잠식·업종 특성
+    odd = I.build_row({"t": "W", "code": "W", "name": "w", "mkt": "US"},
+                      dict(info, trailingPE=10.0, marketCap=1000.0, returnOnEquity=26.8, earningsGrowth=69.1,
+                           revenueGrowth=0.2, freeCashflow=2790.0), bs)
+    for k in ("roe", "eps_g", "fcf_y"):
+        if odd[k] is not None:
+            out.append(f"  [이상값 {k}] {odd[k]:,.0f} 를 그대로 썼습니다 — 비교에서 빼야 합니다")
+    if odd["rev_g"] is None:
+        out.append("  [정상값] 매출성장 20% 까지 지웠습니다")
+    fin = I.build_row({"t": "F", "code": "F", "name": "f", "mkt": "KR", "mcap": 1000.0},
+                      dict(info, sector="Financial Services"), bs)
+    if fin["debt"] is not None or fin["fcf_y"] is not None or fin["net_cash"]:
+        out.append("  [금융사] 부채비율·현금흐름·순현금을 다른 업종과 같이 쓰면 안 됩니다")
+    co = I.consensus({"KR": {"graham": [{"t": "A", "name": "가", "code": "1"}], "buffett": [{"t": "A", "name": "가", "code": "1"}],
+                             "lynch": [{"t": "A", "name": "가", "code": "1"}, {"t": "B", "name": "나", "code": "2"}]}})
+    if [x["name"] for x in co["KR"]] != ["가"] or co["KR"][0]["camps"] != 2:
+        out.append(f"  [함께 고른 종목] 세 명 이상·학파 수 계산이 틀립니다: {co}")
     return out
 
 

@@ -49,7 +49,7 @@ INVESTORS: list[dict[str, Any]] = [
      "life": "1944년생", "known": "피델리티 마젤란 펀드",
      "creed": "아는 회사에 투자하세요. 이익이 꾸준히 크는데 주가는 그 성장률보다 싼 회사, "
               "곧 PEG 1 이하가 큰 수익의 씨앗입니다.",
-     "looks": ["PEG 1 이하", "이익성장 10% 이상", "PER 30배 이하", "부채비율 100% 이하"],
+     "looks": ["PEG 1 이하", "이익성장 10~100%", "PER 30배 이하", "부채비율 100% 이하"],
      "voice": "친근한 동네 형 같은 말투(~거든요!, ~잖아요)"},
     {"id": "fisher", "name": "필립 피셔", "short": "피셔", "mark": "피", "camp": "growth",
      "life": "1907–2004", "known": "『위대한 기업에 투자하라』",
@@ -223,7 +223,8 @@ def s_lynch(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
     c = []
     for r in rows:
         per, g, debt = r.get("per"), r.get("eps_g"), r.get("debt")
-        if not ok(per, g, debt) or not (g >= 10 and 0 < per <= 30 and debt <= 100):
+        # 린치의 '고성장주'는 연 20~25% 안팎으로 꾸준히 크는 회사다. 수백 % 급증은 회복주·경기주라 따로 본다.
+        if not ok(per, g, debt) or not (10 <= g <= 100 and 0 < per <= 30 and debt <= 100):
             continue
         peg = per / min(g, 50.0)          # 한 분기 급증(수백 %)이 PEG 를 왜곡하지 않게 성장률은 50% 로 묶는다
         if peg > 1.0:

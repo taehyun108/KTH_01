@@ -103,6 +103,15 @@
   font-size: 0.74rem; background: var(--accent-soft); color: var(--accent-deep);
 }
 
+/* ---------- 함께 고른 종목 ---------- */
+.consensus { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.consensus li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name n" "who who"; gap: 4px 10px; }
+.co-name { grid-area: name; display: flex; align-items: baseline; gap: 8px; }
+.co-n { grid-area: n; font-weight: 700; color: var(--accent-deep); }
+.co-who { grid-area: who; display: flex; flex-wrap: wrap; gap: 6px; }
+.co-who .ava { width: 32px; height: 32px; font-size: 0.82rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
+.co-who a { text-decoration: none; border-radius: 50%; }
+
 /* ---------- 거장 카드 ---------- */
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
 .inv {
