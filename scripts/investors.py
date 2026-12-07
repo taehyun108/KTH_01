@@ -445,8 +445,20 @@ def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
     if raw:
         print(f"  토론: 받은 {len(raw) if isinstance(raw, list) else 0}줄 중 {len(lines)}줄 통과 · 화자 {len(speakers)}명")
     if len(lines) >= 12 and len(speakers) >= 9:
-        return lines, "ai"
+        return fill_missing(lines, res), "ai"
     return template_debate(res), "rule"
+
+
+def fill_missing(lines: list[dict], res: dict) -> list[dict]:
+    """검증에서 대사가 빠진 거장은 기본 대사로 채운다 — 13명이 모두 한 번은 말하게(마지막 사회자 줄 앞에)."""
+    have = {ln["who"] for ln in lines}
+    extra = [ln for ln in template_debate(res)
+             if ln["who"] not in have and ln["who"] != "host" and ln["to"] is None]
+    if not extra:
+        return lines
+    if lines and lines[-1]["who"] == "host":
+        return lines[:-1] + extra + lines[-1:]
+    return lines + extra
 
 
 # ── 4. 페이지 ────────────────────────────────────────────────────────────

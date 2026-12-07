@@ -666,6 +666,14 @@ def check_investor_debate_guard() -> list[str]:
         out.append("  [기본 대사] 매매 지시 표현이 들어 있습니다")
     if not any("삼성전자" in x["text"] for x in tmpl if x["who"] == "graham"):
         out.append("  [기본 대사] 그레이엄의 픽이 대사에 없습니다")
+    # AI 대사에서 빠진 거장은 기본 대사로 채우고, 마지막 사회자 줄은 그대로 끝에 둔다
+    ai = [{"who": "host", "to": None, "text": "시작"}, {"who": "graham", "to": None, "text": "가"},
+          {"who": "host", "to": None, "text": "끝"}]
+    filled = I.fill_missing(ai, res)
+    if {x["who"] for x in filled} != {p["id"] for p in R.INVESTORS} | {"host"} or filled[-1]["text"] != "끝":
+        out.append("  [빠진 거장 채우기] 13명이 모두 말하지 않거나 마지막 사회자 줄이 밀렸습니다")
+    if sum(1 for x in filled if x["who"] == "graham") != 1:
+        out.append("  [빠진 거장 채우기] 이미 말한 거장의 대사를 또 넣었습니다")
     return out
 
 
