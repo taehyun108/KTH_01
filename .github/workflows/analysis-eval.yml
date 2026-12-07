@@ -41,6 +41,7 @@ jobs:
           EVAL_N: ${{ github.event.inputs.n }}
           JUDGE_MODEL: ${{ github.event.inputs.judge }}
           GEMINI_API_KEY: ${{ secrets.KTH_01_GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.KTH_01_OPENAI_API_KEY }}
           TEXT_BACKEND: gemini
         run: PYTHONPATH=scripts python scripts/eval_analysis.py
       - name: Keep raw results
