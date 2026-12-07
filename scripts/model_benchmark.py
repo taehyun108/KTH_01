@@ -14,9 +14,11 @@ import time
 
 import generate_report as g
 import transcript_cache
+from nvidia_models import PROBE_CANDIDATES
 
 KEYS = ("5293", "5300", "5362")
-NVIDIA = ["minimaxai/minimax-m3.1-flash", "deepseek-ai/deepseek-v4.1-flash"]
+# NVIDIA 후보는 nvidia_models.PROBE_CANDIDATES 와 같다(카탈로그에서 수시로 은퇴하므로 한 곳에서만 고친다).
+NVIDIA = list(PROBE_CANDIDATES)
 GEMINI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 
 

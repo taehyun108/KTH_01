@@ -231,14 +231,17 @@ def generate(prompt: str, model: str | None = None) -> str:
 # 왕복하는 대신, 쓸 만한 순서로 여러 후보를 실제로 호출해 처음 성공하는 것을
 # 찾는다. 임베딩(*-embed-*)·안전성 분류기(*nemoguard*)·코드 전용·초대형은
 # 뺐다 — 우리가 필요한 건 JSON 을 돌려주는 범용 텍스트 응답이다.
+# 2026-12-07 갱신: 예전 후보 6개는 모두 단종(HTTP 410, 9/1~11/15 은퇴)이었다. 카탈로그(32개)에
+# 남아 있는 범용 모델로 바꿨다 — 빠른 것(활성 파라미터가 작은 것)부터.
 PROBE_CANDIDATES = [
-    "ibm/granite-3.0-8b-instruct",
-    "ibm/granite-3.0-3b-a800m-instruct",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "google/gemma-3-12b-it",
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "google/gemma-3-4b-it",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "minimaxai/minimax-m3.1-flash",
-    "nvidia/mistral-nemo-minitron-8b-8k-instruct",
-    "nvidia/nemotron-nano-3-30b-a3b",
-    "google/codegemma-7b",
-    "meta/llama-3.2-11b-vision-instruct",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "nvidia/nemotron-3-ultra-550b-a55b",
 ]
 
 

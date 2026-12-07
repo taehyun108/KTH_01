@@ -27,8 +27,8 @@ def nvidia() -> None:
     print(f"[NVIDIA] 현재 기본 모델 {nvidia_models.DEFAULT_MODEL} / 키 {nvidia_models.key_count()}개")
     try:
         ids = nvidia_models.list_models()
-        print("  ", len(ids), "개 중 일부:", ", ".join(i for i in ids if any(k in i for k in
-              ("minimax", "llama-3.3", "llama-4", "gpt-oss", "qwen", "deepseek", "mistral-small", "gemma", "nemotron"))) [:600])
+        # 카탈로그가 32개 남짓으로 줄었다(2026-12) — 걸러 내지 않고 전부 찍는다.
+        print("  ", len(ids), "개:", ", ".join(ids)[:4000])
     except Exception as exc:  # noqa: BLE001
         print("   목록 조회 실패:", exc.__class__.__name__, str(exc)[:100])
 
