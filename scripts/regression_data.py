@@ -961,6 +961,13 @@ def check_investor_issue_page() -> list[str]:
         out.append(f"  [보류 대사] 보류한 거장의 대사를 넣지 않았거나 순서가 틀립니다: {fixed}")
     if len(I.ensure_hold_lines(fixed, res)) != len(fixed):
         out.append("  [보류 대사] 이미 말했는데 또 넣었습니다")
+    # 담아 둔(주의) 종목을 '보류'라고 말하는 AI 대사는 버린다 — 보류 종목도 함께 말하면 둔다
+    fh = dict(res, picks={"KR": {"klarman": [dict(keep, t="K", name="금호석유화학")]},
+                          "US": {"simons": [keep], "buffett": [dict(keep, t="M", name="Micron")]}})
+    if not I.false_hold({"who": "klarman", "text": "금호석유화학은 사망 사고 주의가 있어 보류입니다만."}, fh):
+        out.append("  [보류 대사] 담아 둔 종목을 '보류'라고 한 대사를 거르지 않습니다")
+    if I.false_hold({"who": "buffett", "text": "Micron은 좋지만 Nvidia는 이슈로 보류라네."}, fh):
+        out.append("  [보류 대사] 보류 종목을 함께 말한 대사까지 버렸습니다")
     # 같은 종목을 보류해도 거장마다 자기 원칙에 걸린 이슈를 든다(버핏 지배구조 · 멍거 지정학 · 피셔 회계)
     import investor_rules as R
     nv = [{"cat": "지배구조", "sev": "high", "text": "g"}, {"cat": "지정학", "sev": "high", "text": "j"},

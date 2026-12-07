@@ -495,12 +495,25 @@ def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
     allowed |= {x["name"] for m in ("KR", "US") for hs in res.get("holds", {}).get(m, {}).values() for x in hs}
     raw = llm_debate(payload)
     lines = validate_lines(raw, text, allowed, universe_names) if raw else []
+    lines = [ln for ln in lines if not false_hold(ln, res)]
     speakers = {ln["who"] for ln in lines} - {"host"}
     if raw:
         print(f"  토론: 받은 {len(raw) if isinstance(raw, list) else 0}줄 중 {len(lines)}줄 통과 · 화자 {len(speakers)}명")
     if len(lines) >= 12 and len(speakers) >= 9:
         return ensure_hold_lines(fill_missing(lines, res), res), "ai"
     return template_debate(res), "rule"
+
+
+def false_hold(ln: dict, res: dict) -> bool:
+    """'보류'라고 말했는데 그 거장은 그 종목을 픽에 담아 뒀다(이슈는 '주의') — 카드와 어긋나는 대사.
+    2026-12-08: 클라만이 '주의'로 담은 금호석유화학을 토론에서 '보류'라고 말했다. 보류한 종목도 함께 말하면 둔다."""
+    who = ln.get("who")
+    if "보류" not in ln.get("text", "") or who not in R.BY_ID:
+        return False
+    kept = {x["name"] for m in ("KR", "US") for x in res.get("picks", {}).get(m, {}).get(who, [])}
+    held = {x["name"] for m in ("KR", "US") for x in res.get("holds", {}).get(m, {}).get(who, [])}
+    said = lambda names: any(n and n in ln["text"] for n in names)  # noqa: E731
+    return said(kept - held) and not said(held)
 
 
 def ensure_hold_lines(lines: list[dict], res: dict) -> list[dict]:
