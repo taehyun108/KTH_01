@@ -86,6 +86,16 @@ _NOISE = re.compile(r"shareholders? (?:who|alert)|investors? (?:who (?:lost|purc
                     r"|on behalf of (?:investors|shareholders)", re.I)
 
 
+# 직원·임원 한 사람이 낸 해고·보복 소송 — 주장일 뿐이라 '높음'까지는 올리지 않는다(2026-12-08: PANW)
+_PERSONAL_SUIT = re.compile(r"sued by (?:a |an |its |the )?(?:former |ex-)?(?:VP|vice president|employee|worker|executive"
+                            r"|manager|engineer|staffer)|wrongful (?:termination|dismissal)|retaliation (?:suit|lawsuit|claim)"
+                            r"|부당\s?해고", re.I)
+
+
+def cap_sev(sev: str, title: str) -> str:
+    return "mid" if sev == "high" and _PERSONAL_SUIT.search(title or "") else sev
+
+
 def is_noise(title: str) -> bool:
     return bool(_NOISE.search(title or ""))
 
@@ -105,7 +115,7 @@ def rule_issue(title: str) -> dict[str, str] | None:
     if not cat:
         return None
     if _HIGH.search(title):
-        sev = "high"
+        sev = cap_sev("high", title)
     elif _LOW.search(title):
         sev = "low"
     else:
@@ -296,7 +306,8 @@ def prompt_for(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) 
         "그 회사가 발표·분석한 쪽이면 '무관'. 당사자인 것만 남는다.\n"
         "- 심각도(sev): high = 기소·수사기관 소환·압수수색·회계 부정·경영진 비리나 갑작스러운 퇴진·수출통제 위반 의혹처럼 "
         "회사의 신뢰나 사업 근간을 흔들 수 있는 일 / mid = 소송·규제 조사·청문회·과징금·파업·리콜처럼 비용이 들지만 "
-        "근간은 아닌 일 / low = 그 밖에 지켜볼 일(개인 한 명이 낸 고용·해고 소송, 노조 소식 등).\n"
+        "근간은 아닌 일 / low = 그 밖에 지켜볼 일(개인 한 명이 낸 고용·해고 소송, 노조 소식 등). "
+        "사업장 사고는 사망 사고라도 mid 다 — 회사의 존립을 흔드는 대형 참사·환경 재앙일 때만 high.\n"
         "- text: 한국어 40자 이내 요약. 제목에 있는 사실만 쓴다 — 제목에 없는 숫자·낱말(예: 제목에 없는 '회계 부정')을 "
         "보태지 말고, 누가 무엇을 주장했는지 그대로 쓴다. 의혹·주장은 '의혹'·'주장'이라고 써라.\n"
         "- i: 근거 제목 번호(그 종목 안의 번호). 같은 일을 다룬 제목이 여럿이면 하나로 묶어 대표 번호 하나만.\n"
@@ -333,7 +344,7 @@ def validate(raw: Any, cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
             if not text or len(text) > 60 or _nums(text) - _source_nums(f"{src['title']} {src.get('desc', '')}"):
                 continue
             used.add(i)
-            keep.append(dict(src, cat=cat, sev=sev, text=text))
+            keep.append(dict(src, cat=cat, sev=cap_sev(sev, src["title"]), text=text))
         keep.sort(key=lambda x: SEVS.index(x["sev"]))
         out[t] = keep[:MAX_ISSUES]
     return out

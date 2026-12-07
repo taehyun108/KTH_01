@@ -961,6 +961,47 @@ def check_investor_issue_page() -> list[str]:
         out.append(f"  [보류 대사] 보류한 거장의 대사를 넣지 않았거나 순서가 틀립니다: {fixed}")
     if len(I.ensure_hold_lines(fixed, res)) != len(fixed):
         out.append("  [보류 대사] 이미 말했는데 또 넣었습니다")
+    # 같은 종목을 보류해도 거장마다 자기 원칙에 걸린 이슈를 든다(버핏 지배구조 · 멍거 지정학 · 피셔 회계)
+    import investor_rules as R
+    nv = [{"cat": "지배구조", "sev": "high", "text": "g"}, {"cat": "지정학", "sev": "high", "text": "j"},
+          {"cat": "회계", "sev": "high", "text": "a"}]
+    tops = {p: R.issue_view(p, nv)["top"]["text"] for p in ("buffett", "munger", "fisher")}
+    if tops != {"buffett": "g", "munger": "j", "fisher": "a"}:
+        out.append(f"  [보류 이유] 거장마다 자기 원칙의 이슈를 들지 않습니다: {tops}")
+    # 사업장 사고·리콜은 '주의' — 보류는 법·지배구조·회계·지정학만(2026-12-08: 사망 사고로 SK하이닉스 보류)
+    for p in R.ISSUE_RULES:
+        v = R.issue_view(p, [{"cat": "안전·환경·노동", "sev": "high", "text": "사고"}])
+        if v and v["act"] == "hold":
+            out.append(f"  [보류 범위] {p} 가 사업장 사고로 보류합니다 — 주의로 남겨야 합니다")
+    import stock_issues as S
+    if S.cap_sev("high", "Palo Alto Networks sued by VP who alleges firing over fraud complaints") != "mid":
+        out.append("  [심각도] 직원 한 사람의 해고 소송을 '높음'으로 둡니다")
+    # 야후 코스피가 국내 ETF 보다 늦으면 KRX 지수로 바꾼다
+    import datetime as _dt2
+
+    class _Ser:
+        def __init__(self, vals, days):
+            self.iloc, self.index = vals, [_dt2.datetime(2026, 12, d) for d in days]
+
+        def dropna(self):
+            return self
+
+        def __len__(self):
+            return len(self.iloc)
+    calls = []
+
+    def _reader(code, start):
+        calls.append(code)
+        return {"Close": _Ser([100.0, 95.0, 96.9], [3, 4, 7])}
+    mk = I.kr_index_fallback({"코스피": {"date": "2026-12-04", "d1": -5.0}, "S&P500": {"date": "2026-12-07"}},
+                             {"069500.KS": {"date": "2026-12-07"}}, _dt2.date(2026, 12, 8), _reader)
+    if mk["코스피"].get("date") != "2026-12-07" or mk["코스피"].get("d1") != 2.0 or "KS11" not in calls:
+        out.append(f"  [국내 지수] 야후가 늦을 때 KRX 지수로 바꾸지 않습니다: {mk['코스피']}")
+    calls.clear()
+    I.kr_index_fallback({"코스피": {"date": "2026-12-07"}, "코스닥": {"date": "2026-12-07"}},
+                        {"069500.KS": {"date": "2026-12-07"}}, _dt2.date(2026, 12, 8), _reader)
+    if calls:
+        out.append("  [국내 지수] 야후 시세가 최신인데도 다시 받습니다")
     # 지수 시세가 늦게 들어온 날 — 종목 가격 날짜는 종목 것을, 지수에는 날짜를 붙인다(2026-12-08: 코스피 12/4)
     late = dict(res, market={"코스피": {"date": "2026-12-04", "last": 5000.0, "d1": -5.0},
                              "S&P500": {"date": "2026-12-07", "last": 7000.0, "d1": -1.0}},

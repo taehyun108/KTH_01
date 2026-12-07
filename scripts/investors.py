@@ -217,6 +217,32 @@ def fetch_prices(tickers: list[str]) -> dict[str, dict]:
     return {t: returns(df[t]) for t in df.columns}
 
 
+def kr_index_fallback(market: dict, prices: dict, today: dt.date, reader=None) -> dict:
+    """야후의 코스피·코스닥 시세가 국내 ETF 시세보다 늦으면 FinanceDataReader(KRX) 지수로 바꾼다.
+    2026-12-08: 야후 ^KS11 이 12/4 에 멈춰 12/4 의 -5% 를 '오늘'로 보여 줬다(국내 ETF 는 12/7 까지 있었다)."""
+    kr_dates = [str(v.get("date")) for t, v in prices.items() if str(t).endswith(".KS") and v.get("date")]
+    if not kr_dates:
+        return market
+    asof = max(kr_dates)
+    if reader is None:
+        import FinanceDataReader as fdr
+        reader = fdr.DataReader
+    out = dict(market)
+    for name, code in (("코스피", "KS11"), ("코스닥", "KQ11")):
+        have = str(out.get(name, {}).get("date") or "")
+        if have >= asof:
+            continue
+        try:
+            got = returns(reader(code, (today - dt.timedelta(days=370)).isoformat())["Close"])
+        except Exception as exc:  # noqa: BLE001 — 못 받으면 야후 값을 그대로 두고 페이지에 날짜를 붙인다
+            print(f"  {name} 지수 보완 실패 — {type(exc).__name__}: {str(exc)[:80]}", file=sys.stderr)
+            continue
+        if str(got.get("date") or "") > have:
+            print(f"  {name}: 야후 {have or '없음'} → KRX {got['date']}")
+            out[name] = got
+    return out
+
+
 def report_buzz(today: dt.date, words: dict[str, list[str]]) -> dict[str, int]:
     try:
         d = json.loads(REPORTS.read_text(encoding="utf-8"))
@@ -1023,7 +1049,9 @@ def main() -> int:
     res: dict[str, Any] = {
         "date": today.isoformat(),
         "generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
-        "market": {k: prices.get(t, {}) for k, t in INDICES.items()},
+        "market": safe("국내 지수 보완", lambda: kr_index_fallback({k: prices.get(t, {}) for k, t in INDICES.items()},
+                                                                 prices, today),
+                       {k: prices.get(t, {}) for k, t in INDICES.items()}),
         "themes": safe("테마", lambda: theme_rows(today, prices, kr_map), dict(empty)),
         "picks": picks, "holds": holds, "issues": {t: v for t, v in issues.items() if v}, "issue_stat": istat,
         "ctx": ctx, "stats": stats,

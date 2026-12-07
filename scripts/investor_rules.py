@@ -634,6 +634,9 @@ SEV_RANK = {"low": 1, "mid": 2, "high": 3}
 SEV_KO = {"high": "높음", "mid": "중간", "low": "낮음"}
 ACT_KO = {"hold": "보류", "watch": "주의", "note": "참고"}
 _ALL = frozenset(ISSUE_CATS)
+# 보류 대상 — 법·지배구조·회계·지정학. 사업장 사고·리콜·정보 유출은 '주의'로 남긴다(2026-12-08: 노동자 사망 사고
+# 한 건으로 멍거가 SK하이닉스를 보류했다 — 안타까운 일이지만 회사의 존립·신뢰를 가르는 이슈와는 결이 다르다)
+_TRUST = frozenset({"법률·규제", "지배구조", "회계", "지정학"})
 
 # hold: [(분야들, 이 심각도 이상이면 보류)] — 비어 있으면 이슈로는 빼지 않는다
 ISSUE_RULES: dict[str, dict[str, Any]] = {
@@ -645,7 +648,7 @@ ISSUE_RULES: dict[str, dict[str, Any]] = {
                 "hold_text": "경영진과 회사를 믿을 수 있는지가 먼저입니다. 신뢰와 평판이 흔들리는 동안은 "
                              "숫자가 좋아도 사지 않습니다.",
                 "watch_text": "해자를 갉아먹는 일인지, 지나가는 소음인지 지켜봅니다."},
-    "munger": {"hold": [(_ALL, "high")],
+    "munger": {"hold": [(_TRUST, "high")],
                "hold_text": "'어떻게 하면 망할까'부터 뒤집어 봅니다. 큰 법적·평판 위험은 피해야 할 길이라 비켜섭니다.",
                "watch_text": "작은 흠도 쌓이면 해자가 무너집니다. 경영진이 어떻게 대응하는지 봅니다."},
     "lynch": {"hold": [({"법률·규제", "회계", "지배구조", "지정학"}, "high")],
@@ -668,11 +671,18 @@ ISSUE_RULES: dict[str, dict[str, Any]] = {
     "soros": {"hold": [], "hold_text": "",
               "watch_text": "나쁜 소식이 '오르니 사고, 사니 오르는' 고리를 끊는지 지켜봅니다. "
                             "주가가 200일선 아래로 꺾이면 바로 내립니다."},
-    "druckenmiller": {"hold": [(_ALL, "high")],
+    "druckenmiller": {"hold": [(_TRUST, "high")],
                       "hold_text": "크게 걸려면 확신이 있어야 합니다. 큰 이슈가 풀릴 때까지 비켜서 있다가 방향이 보이면 다시 봅니다.",
                       "watch_text": "이슈가 실적·돈의 흐름을 바꾸는지 봅니다. 틀렸다 싶으면 빨리 접습니다."},
     "simons": {"hold": [], "hold_text": "",
                "watch_text": "모델은 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐입니다."},
+}
+# 보류 이유로 먼저 짚는 분야 — 같은 종목을 보류해도 거장마다 자기 원칙에 걸린 이슈를 말한다
+# (버핏은 경영진·평판, 멍거는 망할 길(법·지정학), 피셔는 회계·정직성, 그레이엄은 숫자를 믿을 수 있는지)
+ISSUE_FOCUS: dict[str, tuple[str, ...]] = {
+    "graham": ("회계", "법률·규제", "지배구조"), "buffett": ("지배구조", "법률·규제", "회계", "지정학"),
+    "munger": ("지정학", "법률·규제", "회계", "지배구조"), "lynch": ("법률·규제", "지정학", "회계", "지배구조"),
+    "fisher": ("회계", "지배구조", "법률·규제", "지정학"), "druckenmiller": ("지정학", "법률·규제", "회계", "지배구조"),
 }
 # 선별 규칙마다 기본 픽 수 — 이슈로 빠진 자리는 다음 후보로 채운다
 SCREEN_N = {pid: 3 for pid in ISSUE_RULES} | {"druckenmiller": 2}
@@ -684,10 +694,12 @@ def issue_view(pid: str, issues: list[dict] | None) -> dict[str, Any] | None:
     if not issues or not rule:
         return None
     ranked = sorted(issues, key=lambda x: SEV_RANK.get(x.get("sev"), 0), reverse=True)
+    focus = ISSUE_FOCUS.get(pid, ())
     for cats, min_sev in rule["hold"]:
-        for x in ranked:
-            if x.get("cat") in cats and SEV_RANK.get(x.get("sev"), 0) >= SEV_RANK[min_sev]:
-                return {"act": "hold", "text": rule["hold_text"], "top": x}
+        hits = [x for x in ranked if x.get("cat") in cats and SEV_RANK.get(x.get("sev"), 0) >= SEV_RANK[min_sev]]
+        if hits:
+            hits.sort(key=lambda x: focus.index(x["cat"]) if x.get("cat") in focus else len(focus))
+            return {"act": "hold", "text": rule["hold_text"], "top": hits[0]}
     top = ranked[0]
     return {"act": "watch" if SEV_RANK.get(top.get("sev"), 0) >= 2 else "note", "text": rule["watch_text"], "top": top}
 
