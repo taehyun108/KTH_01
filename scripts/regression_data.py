@@ -583,6 +583,20 @@ def check_investor_screens() -> list[str]:
     ids = [p["id"] for p in R.INVESTORS]
     if len(ids) != 13 or set(R.SCREENS) | {"dalio", "bogle"} != set(ids):
         out.append("  [명단] 거장 13명과 선별 규칙이 맞지 않습니다")
+    # 성향 표시와 '왜 골랐나' — 거장마다 있어야 하고, 이유 문장은 그 종목의 숫자를 그대로 쓴다(2026-12-08)
+    if set(R.STYLES) != set(ids):
+        out.append("  [성향] 성향 문구가 없는 거장이 있습니다")
+    gp = R.s_graham(g, ctx)
+    if not gp or not all(k in gp[0]["reason"] for k in ("PER 8.0배", "PBR 0.80배", "안전마진")):
+        out.append(f"  [왜 골랐나] 그레이엄 이유가 지표를 쓰지 않습니다: {gp[0]['reason'] if gp else ''}")
+    full = _inv_row("F", per=12.0, pbr=1.1, roe=22.0, debt=40.0, opm=25.0, rev_g=18.0, eps_g=30.0, fcf_y=6.0,
+                    ev_ebitda=6.0, beta=0.9, chg52=40.0, vs50=4.0, vs200=12.0, off_hi=-30.0, off_lo=8.0, net_cash=True)
+    for pid in R.SCREENS:
+        text = R.reason(pid, full, {"median_per": 20.0}, 1.23, "")
+        if len(text) < 30 or "None" in text or "—" in text:
+            out.append(f"  [왜 골랐나] {pid} 이유 문장이 비었거나 값이 빠졌습니다: {text[:60]}")
+    if set(R.ROLE_REASON) != {role for role, *_ in R.ALL_WEATHER} or not R.BOGLE_REASON:
+        out.append("  [왜 골랐나] 달리오 배분 몫·보글 설명이 빠졌습니다")
     return out
 
 
@@ -690,9 +704,22 @@ def check_investor_page_wiring() -> list[str]:
            "etf": {"dalio": empty, "bogle": empty}, "debate": [{"who": "host", "to": None, "text": "시작"}],
            "debate_source": "rule"}
     page = I.render_page(res)
-    for need in ("투자 권유가 아닙니다", "가상 대화", "실제 인물의 발언이 아닙니다", "investors.css", 'href="../news/"'):
+    for need in ("투자 권유가 아닙니다", "가상 대화", "실제 인물의 발언이 아닙니다", "investors.css", 'href="../news/"',
+                 'class="camp-legend"', 'class="style-pill"'):
         if need not in page:
             out.append(f"  [페이지] '{need}' 가 없습니다")
+    # 2026-12-08: ETF 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 목록으로 바꿨다. 표가 되살아나면 실패
+    etf_res = dict(res, etf={"dalio": {"KR": [{"role": "주식", "weight": 30.0, "name": "KODEX 200", "code": "069500",
+                                               "m1": 1.0, "y1": 2.0}], "US": []}, "bogle": empty})
+    etf_page = I.render_page(etf_res)
+    if 'class="etf-list"' not in etf_page or "<table" in etf_page or "경기가 좋아질 때" not in etf_page:
+        out.append("  [ETF] 줄바꿈되는 목록(etf-list)과 몫별 설명이 아닙니다")
+    pick = {"t": "A", "name": "가", "code": "1", "why": ["PER 8.0배"], "tag": "", "reason": "싸서 고릅니다"}
+    pick_page = I.render_page(dict(res, picks={"KR": {"graham": [pick], "buffett": [pick], "munger": [pick]}, "US": {}},
+                                   consensus={"KR": [{"t": "A", "name": "가", "code": "1",
+                                                      "who": ["graham", "buffett", "munger"], "camps": 1}], "US": []}))
+    if pick_page.count("싸서 고릅니다") < 4 or "왜 함께 골랐나" not in pick_page:
+        out.append("  [왜 골랐나] 거장 카드·함께 고른 종목에 이유 문장이 나오지 않습니다")
     for p in R.INVESTORS:
         if f'id="{p["id"]}"' not in page:
             out.append(f"  [페이지] {p['name']} 카드가 없습니다")

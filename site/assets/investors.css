@@ -69,7 +69,21 @@
 }
 .bubble p { margin: 2px 0 0; font-family: var(--comic); font-size: 1.16rem; line-height: 1.38; color: var(--ink); }
 .who { font-size: 0.8rem; font-weight: 800; color: var(--c); }
-.to { margin-left: 6px; font-size: 0.76rem; color: var(--text-dim); }
+/* 말풍선 이름 옆 성향 — 학파 색 테두리의 작은 이름표 */
+.camp-tag {
+  margin-left: 6px; padding: 0 6px; border: 1px solid var(--c); border-radius: 999px;
+  font-size: 0.7rem; font-weight: 700; color: var(--c); white-space: nowrap;
+}
+.to { margin-left: 6px; font-size: 0.76rem; color: var(--text-dim); white-space: nowrap; }
+
+/* 성향 범례 — 얼굴 테두리 색이 무엇을 뜻하는지 */
+.camp-legend {
+  list-style: none; margin: 0 0 14px; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.82rem; color: var(--text-dim);
+}
+.camp-legend li { display: flex; align-items: center; gap: 6px; }
+.camp-legend i { width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--c); background: #fff; }
+.camp-legend b { color: var(--c); }
 /* 말꼬리: 먹선 삼각형 위에 흰 삼각형을 겹친다 */
 .say .bubble::before, .say .bubble::after { content: ""; position: absolute; border-style: solid; }
 .say.left .bubble::before { left: -15px; bottom: 11px; border-width: 8px 15px 8px 0; border-color: transparent var(--ink) transparent transparent; }
@@ -111,6 +125,11 @@
 .co-who { grid-area: who; display: flex; flex-wrap: wrap; gap: 6px; }
 .co-who .ava { width: 32px; height: 32px; font-size: 0.82rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
 .co-who a { text-decoration: none; border-radius: 50%; }
+.co-why { grid-column: 1 / -1; font-size: 0.86rem; }
+.co-why summary { cursor: pointer; color: var(--accent-deep); font-weight: 600; padding: 2px 0; }
+.co-why ul { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 7px; }
+.co-why li { padding-left: 10px; border-left: 3px solid var(--c); line-height: 1.6; color: #35404f; }
+.co-why li b { color: var(--c); margin-right: 4px; }
 
 /* ---------- 거장 카드 ---------- */
 .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
@@ -122,7 +141,13 @@
 .inv h3 { margin: 0; font-size: 1.08rem; }
 .inv .meta { margin: 2px 0 0; color: var(--text-faint); font-size: 0.78rem; line-height: 1.45; }
 .camp { color: var(--c); font-weight: 700; }
-.creed { margin: 12px 0 10px; font-size: 0.94rem; line-height: 1.62; }
+/* 카드 성향 — 학파(색) + 그 안의 결 */
+.style-pill {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0;
+  font-size: 0.82rem; color: var(--text-dim);
+}
+.style-pill .camp { padding: 1px 9px; border-radius: 999px; background: var(--c); color: #fff; font-size: 0.78rem; }
+.creed { margin: 10px 0 10px; font-size: 0.94rem; line-height: 1.62; }
 .looks { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .looks li { padding: 2px 7px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 0.76rem; color: var(--text-dim); }
 .inv h4 { margin: 14px 0 6px; font-size: 0.84rem; color: var(--text-dim); }
@@ -135,11 +160,23 @@
   font-size: 0.8rem; color: var(--text-dim); font-variant-numeric: tabular-nums;
 }
 .empty { margin: 2px 0; color: var(--text-faint); font-size: 0.86rem; line-height: 1.5; }
+/* 왜 골랐나 — 그 거장의 원칙을 이 종목의 숫자로 풀어 쓴 문장 */
+.reason {
+  margin: 6px 0 0; padding: 7px 10px; border-radius: 8px; background: var(--surface-2);
+  font-size: 0.84rem; line-height: 1.62; color: #35404f; word-break: keep-all; overflow-wrap: anywhere;
+}
+.reason b { margin-right: 4px; color: var(--c); font-size: 0.78rem; }
 
-.investors .report table.etf { font-size: 0.82rem; border-radius: 8px; }
-.investors .report table.etf thead th { padding: 6px 8px; font-size: 0.76rem; }
-.investors .report table.etf tbody td { padding: 6px 8px; }
-.investors .report table.etf td.num { text-align: right; white-space: nowrap; }
+/* ETF 목록(달리오·보글) — 표 대신 줄바꿈되는 목록. 휴대폰에서 카드 밖으로 넘치지 않는다 */
+.etf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.etf-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.etf-role {
+  padding: 0 8px; border-radius: 6px; background: var(--c); color: #fff;
+  font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+}
+.etf-name { overflow-wrap: anywhere; }
+.etf-ret { flex-basis: 100%; font-size: 0.8rem; color: var(--text-dim); }
+.etf-list .reason { flex-basis: 100%; margin-top: 2px; }
 
 /* ---------- 만든 방법 ---------- */
 .method { color: var(--text-dim); font-size: 0.9rem; line-height: 1.65; }
@@ -151,6 +188,8 @@
 
 @media (max-width: 760px) {
   .theme-grid { grid-template-columns: 1fr; }
+  .inv-grid { grid-template-columns: 1fr; }
+  .inv { padding: 14px 14px 16px; }
   .say, .say.host { max-width: 100%; }
   .ava { width: 38px; height: 38px; font-size: 0.95rem; }
   .bubble p, .caption { font-size: 1.06rem; }

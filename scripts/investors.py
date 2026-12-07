@@ -268,7 +268,7 @@ def consensus(picks: dict[str, dict[str, list[dict]]], min_n: int = 3, top: int 
         seen: dict[str, dict] = {}
         for pid, ps in by.items():
             for x in ps:
-                e = seen.setdefault(x["t"], {"name": x["name"], "code": x["code"], "who": []})
+                e = seen.setdefault(x["t"], {"t": x["t"], "name": x["name"], "code": x["code"], "who": []})
                 e["who"].append(pid)
         rows = [dict(e, camps=len({R.BY_ID[w]["camp"] for w in e["who"]})) for e in seen.values()
                 if len(e["who"]) >= min_n]
@@ -502,14 +502,24 @@ def render_debate(lines: list[dict], source: str) -> str:
         side ^= 1
         to = R.BY_ID.get(ln.get("to") or "", {}).get("short")
         to_html = f'<span class="to">↪ {E(to)}에게</span>' if to else ""
-        color = R.CAMPS[p["camp"]][1]
+        camp, color = R.CAMPS[p["camp"]]
         out.append(f'<div class="say {"left" if side else "right"}" style="--i:{i};--c:{color}">{_avatar(p)}'
-                   f'<div class="bubble"><span class="who">{E(p["short"])}</span>{to_html}<p>{E(ln["text"])}</p></div></div>')
+                   f'<div class="bubble"><span class="who">{E(p["short"])}</span>'
+                   f'<span class="camp-tag">{E(camp)}</span>{to_html}<p>{E(ln["text"])}</p></div></div>')
     note = ("AI가 아래 표의 숫자만으로 쓴 가상 대화입니다." if source == "ai"
             else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 표로 만든 기본 대사입니다.")
     return (f'<section class="comic" aria-labelledby="comic-h"><h2 id="comic-h">오늘의 토론</h2>'
-            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다.</p>'
+            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다.</p>{render_legend()}'
             f'<div class="panel">{"".join(out)}</div></section>')
+
+
+def render_legend() -> str:
+    """얼굴 테두리 색 = 투자 성향(학파). 누가 어느 쪽인지 이름까지 적는다."""
+    items = []
+    for key, (label, color) in R.CAMPS.items():
+        names = " · ".join(p["short"] for p in R.INVESTORS if p["camp"] == key)
+        items.append(f'<li style="--c:{color}"><i aria-hidden="true"></i><b>{E(label)}</b> {E(names)}</li>')
+    return '<ul class="camp-legend" aria-label="투자 성향 색 구분">' + "".join(items) + "</ul>"
 
 
 def render_themes(themes: dict) -> str:
@@ -541,24 +551,40 @@ def _pick_list(picks: list[dict], empty: str) -> str:
     for x in picks:
         tag = f'<span class="tag">{E(x["tag"])}</span>' if x.get("tag") else ""
         chips = "".join(f"<li>{E(w)}</li>" for w in x["why"])
+        why = f'<p class="reason"><b>왜 골랐나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
         items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}</div>'
-                     f'<ul class="why">{chips}</ul></li>')
+                     f'<ul class="why">{chips}</ul>{why}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
 
 
 def _etf_list(rows: list[dict], show_weight: bool) -> str:
+    """ETF 목록. 2026-12-08: 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 줄바꿈되는 목록으로 바꾸고 각 몫의 역할을 붙였다."""
     if not rows:
         return '<p class="empty">ETF 가격을 받지 못했습니다.</p>'
-    trs = "".join(
-        f'<tr><td>{E(r.get("role", ""))}{" " + R.fp(r["weight"], 1) if show_weight else ""}</td>'
-        f'<td>{E(r["name"])}</td><td class="num">{_chg(r.get("m1"))}</td><td class="num">{_chg(r.get("y1"))}</td></tr>'
-        for r in rows)
-    head = "<th>역할·비중</th>" if show_weight else "<th></th>"
-    return (f'<table class="etf"><thead><tr>{head}<th>ETF</th><th>1개월</th><th>1년</th></tr></thead>'
-            f'<tbody>{trs}</tbody></table>')
+    lis = []
+    for r in rows:
+        role = (f'<span class="etf-role">{E(r.get("role", ""))} {r["weight"]:g}%</span>' if show_weight else "")
+        why = R.ROLE_REASON.get(r.get("role", ""), "") if show_weight else R.BOGLE_REASON
+        lis.append(f'<li>{role}<b class="etf-name">{E(r["name"])}</b>'
+                   f'<span class="etf-ret">1개월 {_chg(r.get("m1"))} · 1년 {_chg(r.get("y1"))}</span>'
+                   + (f'<p class="reason">{E(why)}</p>' if why else "") + "</li>")
+    return '<ul class="etf-list">' + "".join(lis) + "</ul>"
 
 
-def render_consensus(co: dict) -> str:
+def render_consensus(co: dict, picks: dict | None = None) -> str:
+    """여러 거장이 함께 고른 종목 — 얼굴 줄 아래에 거장마다 '왜 골랐나'를 접어 둔다."""
+    picks = picks or {}
+
+    def reasons(m: str, x: dict) -> str:
+        rows = []
+        for w in x["who"]:
+            hit = next((p for p in picks.get(m, {}).get(w, []) if p.get("t") == x.get("t")), None)
+            if hit and hit.get("reason"):
+                rows.append(f'<li style="--c:{R.CAMPS[R.BY_ID[w]["camp"]][1]}"><b>{E(R.BY_ID[w]["short"])}</b> '
+                            f'{E(hit["reason"])}</li>')
+        return (f'<details class="co-why"><summary>왜 함께 골랐나 ({len(rows)}명)</summary><ul>{"".join(rows)}</ul></details>'
+                if rows else "")
+
     def col(m: str, title: str) -> str:
         rows = co.get(m, [])
         if not rows:
@@ -568,10 +594,10 @@ def render_consensus(co: dict) -> str:
             f'<li><div class="co-name"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span></div>'
             f'<div class="co-who" aria-label="고른 거장">'
             + "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w])}</a>' for w in x["who"])
-            + f'</div><span class="co-n">{len(x["who"])}명</span></li>' for x in rows)
+            + f'</div><span class="co-n">{len(x["who"])}명</span>{reasons(m, x)}</li>' for x in rows)
         return f'<div class="co-col"><h3>{title}</h3><ul class="consensus">{lis}</ul></div>'
     return (f'<section aria-labelledby="co-h"><h2 id="co-h">여러 거장이 함께 고른 종목</h2>'
-            f'<p class="comic-note">학파가 다른 거장의 기준을 동시에 통과할수록 위에 둡니다. 얼굴을 누르면 그 거장의 근거로 갑니다.</p>'
+            f'<p class="comic-note">학파가 다른 거장의 기준을 동시에 통과할수록 위에 둡니다. 얼굴을 누르면 그 거장의 카드로 갑니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -593,7 +619,8 @@ def render_cards(res: dict) -> str:
         cards.append(
             f'<article class="inv" id="{p["id"]}" style="--c:{color}">'
             f'<header>{_avatar(p)}<div><h3>{E(p["name"])}</h3>'
-            f'<p class="meta">{E(p["life"])} · {E(p["known"])} · <span class="camp">{E(camp)}</span></p></div></header>'
+            f'<p class="meta">{E(p["life"])} · {E(p["known"])}</p></div></header>'
+            f'<p class="style-pill"><span class="camp">{E(camp)}</span>{E(R.STYLES[p["id"]].split(" · ", 1)[-1])}</p>'
             f'<p class="creed">{E(p["creed"])}</p><ul class="looks" aria-label="보는 기준">{looks}</ul>{body}</article>')
     return (f'<section aria-labelledby="inv-h"><h2 id="inv-h">거장별로 보면</h2>'
             f'<div class="inv-grid">{"".join(cards)}</div></section>')
@@ -617,7 +644,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=51" />
-  <link rel="stylesheet" href="../assets/investors.css?v=1" />
+  <link rel="stylesheet" href="../assets/investors.css?v=2" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -642,7 +669,7 @@ def render_page(res: dict) -> str:
     {render_market(res["market"])}
     {render_debate(res["debate"], res["debate_source"])}
     {render_themes(res["themes"])}
-    {render_consensus(res.get("consensus", {}))}
+    {render_consensus(res.get("consensus", {}), res["picks"])}
     {render_cards(res)}
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>

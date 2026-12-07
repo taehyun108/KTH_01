@@ -19,10 +19,20 @@ from typing import Any, Callable
 Row = dict[str, Any]
 
 CAMPS = {
-    "value": ("가치", "#0f766e"),
-    "growth": ("성장", "#7c3aed"),
+    "value": ("가치투자", "#0f766e"),
+    "growth": ("성장주 투자", "#7c3aed"),
     "macro": ("매크로·추세", "#c2410c"),
     "quant": ("퀀트·인덱스", "#475569"),
+}
+# 학파 안에서도 결이 다르다 — 카드·말풍선에 '성향'으로 보여 준다(2026-12-08 사용자 요청)
+STYLES = {
+    "graham": "가치투자 · 안전마진(딥밸류)", "buffett": "가치투자 · 우량주 장기보유",
+    "munger": "가치투자 · 위대한 기업(퀄리티)", "lynch": "성장주 · 성장 대비 싼 주식(GARP)",
+    "fisher": "성장주 · 탁월한 기업 장기보유", "klarman": "가치투자 · 역발상 안전마진",
+    "marks": "역발상 · 시장 사이클", "templeton": "역발상 · 글로벌 바겐 헌팅",
+    "dalio": "매크로 · 자산배분(올웨더)", "soros": "매크로 · 추세 추종(재귀성)",
+    "druckenmiller": "매크로 · 추세 집중투자", "simons": "퀀트 · 통계·알고리즘",
+    "bogle": "인덱스 · 패시브 장기투자",
 }
 
 # 순서 = 페이지 카드 순서. 말투(voice)는 토론 대사 생성에만 쓴다.
@@ -162,22 +172,87 @@ def ok(*vals: Any) -> bool:
     return all(v is not None and not (isinstance(v, float) and math.isnan(v)) for v in vals)
 
 
-def _pick(r: Row, score: float, why: list[str], tag: str = "") -> dict[str, Any]:
+def _pick(r: Row, score: float, why: list[str], tag: str = "", reason: str = "") -> dict[str, Any]:
     return {"t": r["t"], "code": r.get("code", r["t"]), "name": r["name"], "score": round(score, 3),
-            "why": [w for w in why if w], "tag": tag}
+            "why": [w for w in why if w], "tag": tag, "reason": reason}
 
 
-def _top(cands: list[tuple[float, Row, list[str], str]], n: int) -> list[dict[str, Any]]:
+def _top(cands: list[tuple], n: int, pid: str = "", ctx: dict | None = None) -> list[dict[str, Any]]:
+    """점수 순 상위 n. pid 를 주면 그 거장의 말로 '왜 골랐나' 한두 문장을 붙인다(숫자는 지표 그대로)."""
     cands.sort(key=lambda x: x[0], reverse=True)
     out, seen = [], set()
     for score, r, why, tag in cands:
         if r["t"] in seen:
             continue
         seen.add(r["t"])
-        out.append(_pick(r, score, why, tag))
+        out.append(_pick(r, score, why, tag, reason(pid, r, ctx or {}, score, tag) if pid else ""))
         if len(out) >= n:
             break
     return out
+
+
+def reason(pid: str, r: Row, ctx: dict, score: float = 0.0, tag: str = "") -> str:
+    """그 거장이 이 종목을 왜 고르는지 — 원칙을 이 종목의 숫자로 풀어 쓴 문장. 지어낸 숫자는 없다."""
+    g = r.get
+    if pid == "graham":
+        disc = (1 - math.sqrt(g("per") * g("pbr") / 22.5)) * 100
+        return (f"PER {fx(g('per'))}·PBR {fx(g('pbr'), nd=2)}로 이익과 자산 모두에 비해 값이 쌉니다. "
+                f"그레이엄 수(적정가 추정)보다 {fp(disc, 0)} 낮고 부채비율도 {fp(g('debt'), 0)}라, "
+                "예상이 빗나가도 손실을 견딜 안전마진이 있다고 봅니다.")
+    if pid == "buffett":
+        return (f"ROE {fp(g('roe'))}·영업이익률 {fp(g('opm'))}는 경쟁자가 쉽게 따라오지 못하는 해자의 흔적입니다. "
+                f"부채비율 {fp(g('debt'), 0)}로 빚에 기대지 않고 벌고, PER {fx(g('per'))}면 "
+                "이런 사업을 사기에 지나친 값은 아니라고 봅니다.")
+    if pid == "munger":
+        return (f"투입한 자본 대비 {fp(g('roe'))}를 버는(ROE) 드문 사업이고 영업이익률도 {fp(g('opm'))}입니다. "
+                f"매출까지 {fp(g('rev_g'), 0, True)} 늘고 있어, 평범한 회사를 싸게 사느니 "
+                f"이런 위대한 기업을 제값(PER {fx(g('per'))})에 사겠다는 판단입니다.")
+    if pid == "lynch":
+        peg = g("per") / min(g("eps_g"), 50.0)
+        return (f"이익이 {fp(g('eps_g'), 0, True)} 늘었는데 PER은 {fx(g('per'))}에 그쳐 PEG가 {fx(peg, '', 2)}입니다. "
+                f"성장 속도에 비해 주가가 싸다는 뜻이고, 부채비율 {fp(g('debt'), 0)}로 버틸 체력도 있어 "
+                "사업을 이해할 수 있다면 담아 볼 성장주로 봅니다.")
+    if pid == "fisher":
+        rd = " 연구개발이 경쟁력인 업종이라 가점을 줬습니다." if g("sector") in ("Technology", "Healthcare") else ""
+        return (f"매출이 {fp(g('rev_g'), 0, True)} 늘면서도 영업이익률 {fp(g('opm'))}·ROE {fp(g('roe'))}를 지킵니다. "
+                f"성장과 수익성을 함께 갖춘 회사를 깊이 알고 오래 갖고 가는 후보입니다.{rd}")
+    if pid == "klarman":
+        cash = "쌓인 현금이 빚보다 많고(순현금)" if g("net_cash") else f"부채비율 {fp(g('debt'), 0)}로 재무가 탄탄하고"
+        return (f"PBR {fx(g('pbr'), nd=2)}로 장부상 순자산보다 싸게 거래되며, {cash} 잉여현금흐름 수익률도 "
+                f"{fp(g('fcf_y'))}입니다. 최악을 가정해도 잃을 것이 적은, 남들이 외면한 안전마진 종목으로 봅니다.")
+    if pid == "marks":
+        return (f"52주 고점보다 {fp(-g('off_hi'), 0)} 떨어져 시장의 공포가 가격에 들어갔지만, "
+                f"ROE {fp(g('roe'))}·부채비율 {fp(g('debt'), 0)}로 망할 회사는 아닙니다. "
+                "모두가 팔 때 한 번 더 생각해 사는 역발상 후보입니다.")
+    if pid == "templeton":
+        return (f"PER {fx(g('per'))}로 시장 중앙값({fx(ctx.get('median_per'))})보다 훨씬 싸고, 주가도 "
+                f"52주 저점에서 {fp(g('off_lo'), 0)}밖에 오르지 않았습니다. 비관이 깊은 곳에서 흑자(ROE "
+                f"{fp(g('roe'))})를 내는 회사를 줍는 바겐 헌팅입니다.")
+    if pid == "soros":
+        tail = (" 다만 PER이 높아 거품을 경계합니다 — 추세가 꺾이면 바로 내립니다." if tag
+                else " 추세가 꺾이는 신호가 나오면 바로 내립니다.")
+        return (f"52주 동안 {fp(g('chg52'), 0, True)} 오르고 200일선보다 {fp(g('vs200'), 0)} 위에 있어, "
+                f"상승이 기대를 키우고 기대가 다시 상승을 부르는 추세가 살아 있습니다.{tail}")
+    if pid == "druckenmiller":
+        parts = [f"이익 {fp(g('eps_g'), 0, True)}" if ok(g("eps_g")) else "", f"매출 {fp(g('rev_g'), 0, True)}" if ok(g("rev_g")) else ""]
+        grow = "·".join(p for p in parts if p)
+        return (f"{grow} 성장에 주가도 200일선보다 {fp(g('vs200'), 0)} 위입니다. 실적과 가격이 같은 방향일 때 "
+                "크게 거는 집중 투자 후보이고, 틀리면 빨리 접습니다.")
+    if pid == "simons":
+        return (f"모멘텀·추세·가치·수익성·저변동성 5개 요인을 합친 점수가 {fx(score, '', 2)}로 상위입니다. "
+                "회사의 이야기보다 과거 데이터에서 유리했던 특징을 기계적으로 따르는 방식입니다.")
+    return ""
+
+
+# 달리오 배분의 각 몫이 맡는 일, 보글의 시장 전체 — ETF 아래에 붙이는 설명
+ROLE_REASON = {
+    "주식": "경기가 좋아질 때 수익을 내는 몫입니다.",
+    "장기채": "경기가 식고 금리가 내릴 때 버팀목이 됩니다. 주식과 반대로 움직이는 때가 많아 비중이 가장 큽니다.",
+    "중기채": "장기채보다 덜 흔들리며 전체 변동을 줄이는 완충입니다.",
+    "금": "물가가 뛰거나 화폐 가치가 흔들릴 때를 대비합니다.",
+    "원자재": "물가가 오르는 국면에서 강한 몫입니다.",
+}
+BOGLE_REASON = "시장 전체를 담아 한 종목이 무너져도 흔들리지 않고, 낮은 보수로 시장 수익률을 거의 그대로 가져갑니다."
 
 
 # ── 투자자별 선별 ────────────────────────────────────────────────────────
@@ -190,7 +265,7 @@ def s_graham(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         disc = (1 - math.sqrt(per * pbr / 22.5)) * 100          # 그레이엄 수 대비 할인율
         c.append((disc, r, [f"PER {fx(per)}", f"PBR {fx(pbr, nd=2)}",
                             f"그레이엄 수보다 {fp(disc, 0)} 쌈", f"부채비율 {fp(debt, 0)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "graham", ctx)
 
 
 def s_buffett(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -204,7 +279,7 @@ def s_buffett(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         score = min(roe, 60) + min(opm, 60) * 0.5 - max(0.0, per - 15) * 1.5
         c.append((score, r, [f"ROE {fp(roe)}", f"영업이익률 {fp(opm)}", f"부채비율 {fp(debt, 0)}",
                              f"PER {fx(per)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "buffett", ctx)
 
 
 def s_munger(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -216,7 +291,7 @@ def s_munger(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
             continue
         c.append((min(roe, 80) + min(opm, 80), r, [f"ROE {fp(roe)}", f"영업이익률 {fp(opm)}",
                                                     f"매출성장 {fp(rev, sign=True)}", f"PER {fx(per)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "munger", ctx)
 
 
 def s_lynch(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -231,7 +306,7 @@ def s_lynch(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
             continue
         c.append((-peg, r, [f"PEG {fx(peg, '', 2)}", f"PER {fx(per)}", f"이익성장 {fp(g, 0, True)}",
                             f"부채비율 {fp(debt, 0)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "lynch", ctx)
 
 
 def s_fisher(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -243,7 +318,7 @@ def s_fisher(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         bonus = 10.0 if r.get("sector") in ("Technology", "Healthcare") else 0.0
         c.append((min(rev, 60) + min(opm, 60) + bonus, r,
                   [f"매출성장 {fp(rev, 0, True)}", f"영업이익률 {fp(opm)}", f"ROE {fp(roe)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "fisher", ctx)
 
 
 def s_klarman(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -263,7 +338,7 @@ def s_klarman(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         c.append(((1 - pbr) * 100 + min(fcf, 30), r,
                   [f"PBR {fx(pbr, nd=2)}", f"FCF 수익률 {fp(fcf)}", cash,
                    f"EV/EBITDA {fx(ev)}" if ok(ev) else ""], ""))
-    return _top(c, n)
+    return _top(c, n, "klarman", ctx)
 
 
 def s_marks(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -276,7 +351,7 @@ def s_marks(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
             continue
         c.append((-off + min(roe, 40) * 0.5, r, [f"52주 고점 대비 {fp(off, 0, True)}", f"ROE {fp(roe)}",
                                                  f"부채비율 {fp(debt, 0)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "marks", ctx)
 
 
 def s_templeton(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -291,7 +366,7 @@ def s_templeton(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         c.append(((1 - per / med) * 100 + (20 - lo), r,
                   [f"PER {fx(per)} (시장 중앙값 {fx(med)})", f"52주 저점 대비 {fp(lo, 0, True)}",
                    f"ROE {fp(roe)}"], ""))
-    return _top(c, n)
+    return _top(c, n, "templeton", ctx)
 
 
 def s_soros(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
@@ -303,7 +378,7 @@ def s_soros(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         tag = "거품 경계" if ok(r.get("per")) and r["per"] > 60 else ""
         c.append((min(ch, 300) + v200, r, [f"52주 {fp(ch, 0, True)}", f"200일선 대비 {fp(v200, 0, True)}",
                                            f"고점 대비 {fp(off, 0, True)}"], tag))
-    return _top(c, n)
+    return _top(c, n, "soros", ctx)
 
 
 def s_druckenmiller(rows: list[Row], ctx: dict, n: int = 2) -> list[dict]:
@@ -318,7 +393,7 @@ def s_druckenmiller(rows: list[Row], ctx: dict, n: int = 2) -> list[dict]:
         c.append((score, r, [f"이익성장 {fp(eg, 0, True)}" if ok(eg) else "",
                              f"매출성장 {fp(rg, 0, True)}" if ok(rg) else "",
                              f"200일선 대비 {fp(v200, 0, True)}"], "집중"))
-    return _top(c, n)
+    return _top(c, n, "druckenmiller", ctx)
 
 
 def _z(vals: list[float]) -> tuple[float, float]:
@@ -352,7 +427,7 @@ def s_simons(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         score = statistics.fmean(zs)
         c.append((score, r, [f"합산 점수 {fx(score, '', 2)}", f"52주 {fp(r.get('chg52'), 0, True)}",
                              f"ROE {fp(r.get('roe'))}", f"PER {fx(r.get('per'))}"], ""))
-    return _top(c, n)
+    return _top(c, n, "simons", ctx)
 
 
 SCREENS: dict[str, Callable[..., list[dict]]] = {
