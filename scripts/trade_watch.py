@@ -35,16 +35,17 @@ DAYS = int(os.getenv("TRADE_WATCH_DAYS", "7"))
 MAX_ITEMS = int(os.getenv("TRADE_WATCH_MAX_ITEMS", "30"))
 UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; weekly trade watch)"}
 
-# 페이지 칸 — 위에서부터 먼저 맞는 것으로 분류한다(중국·유럽이 '관세'보다 앞: "중국 흑연 관세"는 중국 칸).
+# 페이지 칸 — 제목에서 <가장 먼저> 나온 낱말의 칸으로 분류한다(같은 자리면 위에 적힌 칸).
+#   "유럽, '중국산' 규제…"는 유럽, "'한국판 IRA' 국내생산세액공제"는 한국 — 정책을 내는 쪽이 보통 먼저 나온다.
 SECTIONS: list[tuple[str, str]] = [
     ("중국", r"중국|China|Chinese|MOFCOM|상무부|희토류|rare earth|흑연|graphite|갈륨|게르마늄|안티몬"),
     ("유럽", r"\bEU\b|유럽|European|Europe|배터리 ?규정|Battery Regulation|배터리 ?여권|passport|탄소발자국"
              r"|carbon footprint|CBAM|CRMA|NZIA|Industrial Accelerator|산업가속화"),
     ("일본", r"일본|Japan|Japanese"),
-    ("미국 보조금·세제", r"45X|30D|FEOC|foreign entity|금지 외국|세액공제 ?\(?미국|IRA|Inflation Reduction"
+    ("미국 보조금·세제", r"45X|30D|FEOC|foreign entity|금지 외국|\bIRA\b|Inflation Reduction"
                       r"|OBBBA|One Big Beautiful|IRS|Treasury|AMPC|advanced manufacturing"),
     ("미국 관세", r"301|232|관세|tariff|USTR|무역대표부|CBP|customs|무역법|IEEPA|reciprocal"),
-    ("한국", r"국내생산세액공제|산업통상|산업부|기획재정부|기재부|특별법|국회|한국판 IRA|K-배터리|이차전지 지원"),
+    ("한국", r"한국판 IRA|국내생산세액공제|산업통상|산업부|기획재정부|기재부|특별법|국회|K-배터리|이차전지 지원"),
 ]
 SECTION_ORDER = [s for s, _ in SECTIONS] + ["기타"]
 _SEC_RE = [(name, re.compile(rx, re.I)) for name, rx in SECTIONS]
@@ -54,6 +55,13 @@ FEDREG_AGENCIES = ["trade-representative-office-of-united-states", "internationa
 # 연방관보는 기관 공고가 많다(반덤핑 개별 건 등). 배터리·한국·핵심 조항이 걸린 것만 남긴다.
 FEDREG_KEEP = re.compile(r"Korea|battery|batteries|lithium|graphite|critical mineral|section 301|section 232"
                          r"|foreign entity|rare earth|electric vehicle|cobalt|nickel|semiconductor", re.I)
+# 철강 반덤핑 연례 재심 같은 정례 공고는 '한국'이 들어 있어도 배터리와 무관하면 뺀다
+FEDREG_ROUTINE = re.compile(r"Antidumping|Countervailing|Sunset Review|Scope Ruling", re.I)
+FEDREG_BATTERY = re.compile(r"battery|batteries|lithium|graphite|critical mineral|cobalt|nickel|rare earth", re.I)
+# 뉴스 검색어에 걸려도 정책·통상 낱말이 하나도 없으면(시황·기술 기사) 뺀다
+GNEWS_KEEP = re.compile(r"관세|규정|규제|수출통제|수출 통제|세액공제|보조금|301|232|공급망|광물|희토류|흑연|여권|탄소"
+                        r"|tariff|regulation|export control|FEOC|45X|IRA|passport|CBAM|supply chain|critical mineral"
+                        r"|rare earth|graphite|local[- ]content|Made in Europe|Accelerator", re.I)
 GNEWS_QUERIES = [
     ("배터리 관세", "ko"), ("301조 한국 관세", "ko"), ("중국 수출통제 배터리", "ko"),
     ("흑연 수출통제", "ko"), ("EU 배터리 규정", "ko"), ("국내생산세액공제", "ko"), ("45X 세액공제 FEOC", "ko"),
@@ -66,10 +74,12 @@ USTR_KEEP = re.compile(r"Korea|battery|batteries|critical mineral|section 301|se
 
 
 def classify(text: str) -> str:
-    for name, rx in _SEC_RE:
-        if rx.search(text):
-            return name
-    return "기타"
+    best = None
+    for order, (name, rx) in enumerate(_SEC_RE):
+        m = rx.search(text)
+        if m and (best is None or (m.start(), order) < best[0]):
+            best = ((m.start(), order), name)
+    return best[1] if best else "기타"
 
 
 def _norm_title(t: str) -> str:
@@ -92,6 +102,8 @@ def fetch_fedreg(since: dt.date) -> list[dict]:
         text = f"{d.get('title', '')} {d.get('abstract') or ''}"
         if not FEDREG_KEEP.search(text):
             continue
+        if FEDREG_ROUTINE.search(d.get("title", "")) and not FEDREG_BATTERY.search(text):
+            continue
         out.append({"title": d.get("title", ""), "desc": (d.get("abstract") or "")[:600],
                     "url": d.get("html_url", ""), "date": d.get("publication_date", ""),
                     "source": "미국 연방관보", "kind": d.get("type", "")})
@@ -107,6 +119,8 @@ def fetch_gnews(query: str, lang: str) -> list[dict]:
     r.raise_for_status()
     out = []
     for e in feedparser.parse(r.content).entries[:8]:
+        if not GNEWS_KEEP.search(e.get("title", "")):
+            continue
         pub = e.get("published_parsed")
         src = (e.get("source") or {}).get("title", "") if isinstance(e.get("source"), dict) else ""
         out.append({"title": e.get("title", ""), "desc": re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:300],

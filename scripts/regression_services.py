@@ -812,7 +812,10 @@ def check_trade_watch() -> list[str]:
              "Treasury issues FEOC guidance for the 45X credit": "미국 보조금·세제",
              "국내생산세액공제 시행령 입법예고": "한국",
              "일본 배터리 공장 보조금 확대": "일본",
-             "글로벌 ESS 수요 급증에 배터리 가격 반등": "기타"}
+             "글로벌 ESS 수요 급증에 배터리 가격 반등": "기타",
+             # 2026-12-07 첫 시험 실행에서 엇나갔던 것 — 정책을 내는 쪽이 먼저 나온다
+             "'한국판 IRA' 국내생산세액공제 내년 도입…7개 전략산업": "한국",
+             "자동차냐 배터리냐…유럽, '중국산' 규제 앞두고 갈등 고조": "유럽"}
     for title, want in cases.items():
         got = tw.classify(title)
         if got != want:
