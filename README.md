@@ -175,7 +175,7 @@ Gemini 1번 키 → 2번 키 → … → (한도 소진 시) NVIDIA
 
 > GitHub Models(무료)는 2026-11-13 현재 서비스가 응답하지 않아 **꺼 두었습니다.**
 > 돌아온 것을 확인하면 워크플로 env 에 `GH_MODELS_ENABLED=1` 을 넣으면 맨 앞 경로로 다시 켜집니다.
-> 기본 모델: NVIDIA `minimax-m3.1-flash` · Gemini `gemini-3.5-flash-lite`
+> 기본 모델: NVIDIA `nemotron-3.5-bolt-e4b`(2026-12-07 교체 — 이전 모델은 응답 없음) · Gemini `gemini-3.5-flash-lite`
 > (같은 과제로 비용·정확도를 재려면 Actions 의 **Benchmark models** 를 수동 실행).
 
 (영상 직접 분석은 이 순서와 무관하게 항상 Gemini 전용입니다.)

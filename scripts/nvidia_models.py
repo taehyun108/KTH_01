@@ -38,7 +38,12 @@ ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 # 돼 있었다(HTTP 404 "Function ... Not found for account") — list_models()
 # 가 돌려주는 목록만으로는 호출 가능 여부를 알 수 없었다.
 # NVIDIA_MODEL 로 바꿀 수 있다. 또 틀리면 probe_working_model() 을 다시 돌려라.
-DEFAULT_MODEL = os.getenv("NVIDIA_MODEL", "minimaxai/minimax-m3.1-flash")
+# 2026-12-07: minimax-m3.1-flash 가 한 줄짜리 요청에도 시간 초과라 예비 경로가 죽어 있었다(OpenAI 를 뺀 뒤로는
+#   유일한 예비다). 카탈로그 후보 8개를 같은 과제로 재 보니 nemotron-3.5-bolt-e4b 만 제대로 답했다 —
+#   6천 자 요약 2.6초·핵심수치 3/3·환각 0, 실전 크기(프롬프트 31,826자) 17.5초·JSON 필수 칸 전부·환각 0.
+#   (lightning-30b·super-120b·ultra-550b·nano-omni 는 출력 상한 2천 토큰을 다 쓰고 JSON 을 못 끝냈고,
+#    gemma-3-12b·4b 는 이 계정에 배포가 없었다(404).) 출력이 Gemini 보다 짧은 편이다.
+DEFAULT_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
 # 2026-11-13: 180초 기본값 때문에 응답 없는 요청 하나가 3분을 통째로 붙잡았다(ReadTimeout 뒤 Gemini 로 감).
 # 90초로 줄인다. 너무 줄이면 긴 리포트 생성이 정상인데도 잘리므로 60초까지는 내리지 않는다.
 # 2026-11-13 실행: 프롬프트 8천~1만 자에도 90초를 다 채우고 실패(2회) + 503(1회) — 한 번도 응답하지 못했다.
@@ -234,9 +239,9 @@ def generate(prompt: str, model: str | None = None) -> str:
 # 2026-12-07 갱신: 예전 후보 6개는 모두 단종(HTTP 410, 9/1~11/15 은퇴)이었다. 카탈로그(32개)에
 # 남아 있는 범용 모델로 바꿨다 — 빠른 것(활성 파라미터가 작은 것)부터.
 PROBE_CANDIDATES = [
+    "nvidia/nemotron-3.5-bolt-e4b",
     "nvidia/nemotron-3.5-lightning-30b-a3b",
     "google/gemma-3-12b-it",
-    "nvidia/nemotron-3.5-bolt-e4b",
     "google/gemma-3-4b-it",
     "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "minimaxai/minimax-m3.1-flash",
