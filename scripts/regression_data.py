@@ -502,4 +502,37 @@ def check_generic_tail_trim() -> list[str]:
     keep = "금리가 내리면 전기차 수요가 늘 수 있죠. 다만 연결은 약합니다. 셀 업체 가동률이 먼저 오를 겁니다."
     if g.trim_generic_tail(keep, True) != keep:
         out.append("  [결론 문장] 일반론이 아닌 마지막 문장을 뗐습니다")
+    # 2026-12-07 첫 운영분에서 빠져나간 변형들
+    for tail in ("당장은 무리한 투자보다는 차분한 관찰이 필요한 시점이죠.",
+                 "방향성이 뚜렷해질 때까지는 신중한 접근이 필요합니다."):
+        b = "금리가 내리면 전기차 수요가 늘 수 있죠. 다만 연결은 약합니다. " + tail
+        if g.trim_generic_tail(b, True) != b[: -len(tail) - 1]:
+            out.append(f"  [일반론 꼬리 변형] '{tail[-14:]}' 이 남았습니다")
+    return out
+
+
+def check_chain_reaches_battery() -> list[str]:
+    """배터리 리포트의 연결 고리에 배터리 낱말이 하나도 없으면 고리를 비운다(2026-12-07 첫 운영분).
+    산업 전반 요약(scope=general)은 배터리에 닿을 필요가 없으니 건드리지 않는다."""
+    import generate_report as g
+    out = []
+    off = {"chain": ["AI 발전", "보안 취약점 부각", "보안 장비 교체 수요"], "segments": ["장비"],
+           "direction": "중립", "counterpoint": "규제가 완화되면 반대일 수 있습니다.",
+           "watch": [{"what": "12월 FOMC", "why": "금리 경로"}]}
+    on = dict(off, chain=["금리 인하", "할부 부담 감소", "전기차 수요 회복"])
+    d = g.normalize_fields({"battery_implication": "", "implication": dict(off), "_scope": "battery"})
+    if d["implication"].get("chain"):
+        out.append("  [배터리에 닿지 않는 고리] 비우지 않고 표에 실었습니다")
+    if not d["implication"].get("watch"):
+        out.append("  [고리만 비워야 함] 확인할 것까지 지웠습니다")
+    d = g.normalize_fields({"battery_implication": "", "implication": dict(on), "_scope": "battery"})
+    if len(d["implication"].get("chain", [])) != 3:
+        out.append("  [배터리에 닿는 고리] 멀쩡한 고리를 지웠습니다")
+    d = g.normalize_fields({"battery_implication": "", "implication": dict(off), "_scope": "general"})
+    if len(d["implication"].get("chain", [])) != 3:
+        out.append("  [산업 전반 요약] 배터리 기준으로 고리를 지웠습니다")
+    bare = dict(off, counterpoint="", watch=[])
+    d = g.normalize_fields({"battery_implication": "", "implication": bare, "_scope": "battery"})
+    if d["implication"]:
+        out.append("  [고리를 비우면 남는 게 없음] 빈 표가 남습니다")
     return out

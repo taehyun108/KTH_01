@@ -1204,7 +1204,15 @@ def normalize_implication(v: Any) -> dict[str, Any]:
     return out if (out["chain"] or out["counterpoint"] or out["watch"]) else {}
 
 
-_GENERIC_TAIL = re.compile(r"(지켜봐야|지켜볼 필요|지켜볼 일|지켜볼 지점|차분히 (?:확인|살펴|지켜)|주목할 필요|눈여겨볼 필요)")
+_GENERIC_TAIL = re.compile(r"(지켜봐야|지켜볼 필요|지켜볼 일|지켜볼 지점|차분히 (?:확인|살펴|지켜)|주목할 필요|눈여겨볼 필요"
+                           # 2026-12-07 첫 운영분: 표현만 바꾼 같은 일반론이 필터를 빠져나갔다
+                           r"|관찰이 필요|신중한 (?:접근|판단|대응)이 필요|신중할 필요|주시할 필요|주시해야)")
+
+# 배터리 리포트의 '연결 고리'는 배터리에 닿아야 경로다. 첫 운영분에서 "AI 발전 → 보안 취약점 부각 →
+# 보안 장비 교체 수요"처럼 배터리 낱말이 하나도 없는 고리가 '이차전지 산업 시사점' 표에 실렸다.
+# 연결이 약하면 고리를 비우라는 분석 원칙을 모델이 놓칠 때를 여기서 막는다(첫 칸=영상 속 사실은 빼고 본다).
+_BATTERY_REACH = re.compile(r"배터리|이차전지|2차전지|셀|양극|음극|전해|분리막|리튬|니켈|코발트|망간|흑연|광물|소재"
+                            r"|전기차|EV|ESS|에너지\s?저장|충전|완성차|자동차|LFP|NCM|전구체")
 
 
 def trim_generic_tail(text: str, has_watch: bool) -> str:
@@ -1237,6 +1245,12 @@ def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
         if k in data:
             data[k] = _as_text(data[k])
     data["implication"] = normalize_implication(data.get("implication"))
+    impl = data["implication"]
+    if (data.get("_scope") != "general" and impl.get("chain")
+            and not any(_BATTERY_REACH.search(c) for c in impl["chain"][1:])):
+        impl["chain"] = []
+        if not (impl["counterpoint"] or impl["watch"]):
+            data["implication"] = {}
     data["battery_implication"] = trim_generic_tail(data["battery_implication"],
                                                     bool(data["implication"].get("watch")))
     ov = data.get("overview")
