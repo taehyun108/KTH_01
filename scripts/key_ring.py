@@ -7,7 +7,7 @@
   · 한도·잔액으로 막힌(401·429 등) 키는 '소진'으로 표시하고 다음 키로 넘어간다.
   · 로그에는 키 값 대신 번호만 찍는다.
 
-공급자 모듈(gemini_keys·openai_models·nvidia_models)은 어떤 환경변수를 읽고
+공급자 모듈(gemini_keys·nvidia_models)은 어떤 환경변수를 읽고
 어디로 요청을 보내는지만 알면 된다.
 """
 from __future__ import annotations

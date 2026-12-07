@@ -1,11 +1,10 @@
-"""NVIDIA(NIM) — 텍스트 처리의 <2순위> 예비 경로. GitHub Models 다음, Gemini·OpenAI 앞이다.
+"""NVIDIA(NIM) — 텍스트 처리의 예비 경로. Gemini 한도가 바닥났을 때만 쓴다.
 
-순서가 왜 이런가 (사용자 지정, 2026-10-28)
-  GitHub Models(무료) → NVIDIA → Gemini(텍스트) → OpenAI(과금, 마지막).
-  Gemini 를 완전히 건너뛰지는 않는다 — 유튜브 영상을 <직접> 보는 것은 구글
-  서버가 영상을 가져오는 Gemini 고유 기능이라, 자막·설명이 없는 영상은
-  여기서도 끝까지 Gemini 몫이다. 이 경로는 '자막·설명글이 있는 영상의
-  텍스트 처리'만 넘겨받는다.
+순서 (사용자 지정, 2026-11-15 · 2026-12-07 갱신)
+  Gemini(주력) → 한도 소진 시 GitHub Models(기본 꺼 둠) → NVIDIA. OpenAI 는 쓰지 않는다.
+  유튜브 영상을 <직접> 보는 것은 구글 서버가 영상을 가져오는 Gemini 고유
+  기능이라, 자막·설명이 없는 영상은 끝까지 Gemini 몫이다. 이 경로는
+  '자막·설명글이 있는 영상의 텍스트 처리'만 넘겨받는다.
 
 등록 (저장소 Settings → Secrets and variables → Actions)
   KTH_01_NVIDIA_API_KEY      ← 하나만 쓸 거면 이 이름 하나로 충분하다
@@ -16,8 +15,8 @@
 
   한 키가 한도·잔액으로 막히면(401·429) 다음 키로 갈아탄다.
 
-build.nvidia.com(NIM API 카탈로그) 키는 OpenAI 호환 엔드포인트를 쓴다 —
-그래서 openai_models.py 와 거의 같은 모양이다. 다른 것은 주소와 기본 모델뿐이다.
+build.nvidia.com(NIM API 카탈로그) 키는 OpenAI 호환 형식(chat/completions)의
+엔드포인트를 쓴다 — 형식만 같을 뿐 OpenAI 계정·키와는 무관하다.
 
 키가 없어도 파이프라인은 지금과 똑같이 돈다(예비 경로가 하나 적을 뿐이다).
 """

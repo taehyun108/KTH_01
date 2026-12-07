@@ -22,19 +22,6 @@ def gemini() -> None:
             print("  ", m.name.split("/")[-1])
 
 
-def openai() -> None:
-    import requests
-    key = os.getenv("OPENAI_API_KEY", "")
-    if not key:
-        print("[OpenAI] 키 없음"); return
-    r = requests.get("https://api.openai.com/v1/models", headers={"Authorization": f"Bearer {key}"}, timeout=30)
-    print(f"[OpenAI] HTTP {r.status_code}")
-    if r.status_code == 200:
-        ids = sorted(m["id"] for m in r.json().get("data", []))
-        print("  ", ", ".join(i for i in ids if i.startswith(("gpt", "o1", "o3", "o4", "chatgpt")) and "audio" not in i
-                             and "realtime" not in i and "image" not in i and "tts" not in i and "transcribe" not in i))
-
-
 def nvidia() -> None:
     import nvidia_models
     print(f"[NVIDIA] 현재 기본 모델 {nvidia_models.DEFAULT_MODEL} / 키 {nvidia_models.key_count()}개")
@@ -47,7 +34,7 @@ def nvidia() -> None:
 
 
 if __name__ == "__main__":
-    for fn in (gemini, openai, nvidia):
+    for fn in (gemini, nvidia):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001

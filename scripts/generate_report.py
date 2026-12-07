@@ -310,8 +310,7 @@ MIN_CONTEXT_CHARS = 200
 # 가운데를 덜어 내는 편이 손실이 가장 적다.
 #
 # 2026-11-13: 12,000자 → 30,000자. 12,000자로는 2~4만 자짜리 방송 자막의 가운데 절반 이상이 잘렸다.
-# Gemini 가 주력이고(Gemini → NVIDIA(예비) → OpenAI),
-# 대부분의 방송(약 2.7만 자)이 통째로 들어간다. 입력이 약 2.5배가 되므로 OpenAI 폴백 비용도 비례해 늘어난다.
+# Gemini 가 주력이고(Gemini → NVIDIA(예비)), 대부분의 방송(약 2.7만 자)이 통째로 들어간다.
 # 되돌리려면 환경변수 MAX_TRANSCRIPT_CHARS=12000 만 주면 된다.
 MAX_TRANSCRIPT_CHARS = int(os.getenv("MAX_TRANSCRIPT_CHARS", "30000"))
 _TAIL_RATIO = 0.3      # 상한의 30% 는 끝부분에 배정
@@ -609,8 +608,10 @@ class _TextResp:
 def _fallback(prompt: str, why: str):
     """Gemini 가 막혔을 때 다른 경로로 대신 처리한다.
 
-    순서는 GitHub Models(무료) → NVIDIA → OpenAI(과금, 마지막).
-    (2026-11-15: NVIDIA 는 주경로에서 빠지고 여기서만 쓴다.) 쓸 수 없으면 None 을 돌려준다 — 호출자는 원래 오류를
+    순서는 GitHub Models(무료, 기본 꺼 둠) → NVIDIA.
+    (2026-11-15: NVIDIA 는 주경로에서 빠지고 여기서만 쓴다.
+     2026-12-07: OpenAI 는 쓰지 않는다 — 사용자 결정. 유일한 과금 경로였고 등록된 키도 인증에 실패했다.)
+    쓸 수 없으면 None 을 돌려준다 — 호출자는 원래 오류를
     그대로 올린다. 즉 예비 경로가 없거나 실패해도 지금까지의 동작에서
     나빠지는 것은 없다.
     """
@@ -628,15 +629,6 @@ def _fallback(prompt: str, why: str):
             return _TextResp(nvidia_models.generate(prompt))
         except nvidia_models.NvidiaUnavailable as exc:
             print(f"  [예비] NVIDIA 실패 — {exc}", file=sys.stderr)
-
-    import openai_models
-    if openai_models.available():
-        print(f"  [예비] {why} — OpenAI 로 넘깁니다(과금되는 경로입니다).",
-              file=sys.stderr)
-        try:
-            return _TextResp(openai_models.generate(prompt))
-        except openai_models.OpenAIUnavailable as exc:
-            print(f"  [예비] OpenAI 실패 — {exc}", file=sys.stderr)
     return None
 
 
@@ -662,7 +654,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
     """429 는 서버 제안 대기 후 재시도. <하루> 한도 소진일 때만 실행을 접는다.
 
     기본은 Gemini 가 먼저다(2026-11-15 사용자 지정 — NVIDIA 가 응답하지 못해 순서를 되돌림).
-    Gemini 한도가 바닥나면 _fallback 이 GitHub Models → NVIDIA → OpenAI 순으로 받는다.
+    Gemini 한도가 바닥나면 _fallback 이 GitHub Models(꺼 둠) → NVIDIA 순으로 받는다.
     """
     global _throttle_fails
 
@@ -676,7 +668,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
 
     # 2026-11-15: NVIDIA 를 주경로에서 뺐다. 실전 크기(프롬프트 3만 자)에서 minimax 는 240초에도 끝내지 못했고
     # deepseek 는 60초간 무응답이라, 매 실행 앞에서 시간만 쓰고 Gemini 로 내려왔다.
-    # 이제 Gemini 가 먼저이고, NVIDIA 는 Gemini 한도가 바닥났을 때 OpenAI(과금) 앞의 예비로만 남는다(_fallback).
+    # 이제 Gemini 가 먼저이고, NVIDIA 는 Gemini 한도가 바닥났을 때의 예비로만 남는다(_fallback).
 
     cfg = types.GenerateContentConfig(
         response_mime_type="application/json", temperature=0.4, max_output_tokens=8192)

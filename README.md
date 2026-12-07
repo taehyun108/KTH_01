@@ -151,35 +151,37 @@ Actions 탭 → **Test Telegram notification** → `Run workflow`
 |---|---|
 | `KTH_01_GEMINI_API_KEY` | 지금까지 쓰던 것. 그대로 두세요 |
 | `KTH_01_GEMINI_API_KEY_2` ~ `_5` | 두 번째부터. 넣은 개수만큼 하루 처리량이 늘어납니다 |
-| `KTH_01_NVIDIA_API_KEY` | 텍스트 처리의 **예비**(무료) — Gemini 한도가 바닥났을 때 OpenAI 앞에서만 시도 |
+| `KTH_01_NVIDIA_API_KEY` | 텍스트 처리의 **예비**(무료) — Gemini 한도가 바닥났을 때만 시도 |
 | `KTH_01_NVIDIA_API_KEY_2` ~ `_3` | NVIDIA 도 여러 개 등록하면 한도·잔액이 바닥난 키를 건너뛰고 다음 키로 갈아탑니다 |
-| `KTH_01_OPENAI_API_KEY` | 마지막 예비. **유일하게 과금되는 경로**라 위가 다 막혔을 때만 쓰입니다 |
-| `KTH_01_OPENAI_API_KEY_2` ~ `_3` | OpenAI 도 여러 개 등록하면 한도·잔액이 바닥난 키를 건너뛰고 다음 키로 갈아탑니다 |
+
+> 🚫 **OpenAI 는 2026-12-07 부터 쓰지 않습니다**(유일한 과금 경로였고, 등록된 키는 인증에 실패했습니다).
+> 코드·워크플로 어디에서도 키를 읽지 않으니 `KTH_01_OPENAI_API_KEY`(`_2`·`_3`) 시크릿은 지우셔도 됩니다.
+> 다시 붙이면 회귀 검사(`check_no_openai`)가 실패합니다.
 
 > ⚠️ 이름은 반드시 **밑줄 포함 `_2`·`_3`** 형태입니다.
-> `KTH_01_OPENAI_API_KEY1`처럼 밑줄 없이 붙이면 **인식되지 않습니다.**
+> `KTH_01_NVIDIA_API_KEY1`처럼 밑줄 없이 붙이면 **인식되지 않습니다.**
 >
 > ⚠️ Gemini 키는 **서로 다른 구글 계정**에서 발급해야 합니다.
 > 같은 계정에서 키만 여러 개 만들면 한도는 **그대로 하나**입니다.
-> NVIDIA·OpenAI 도 같은 조직·결제 계정의 키는 잔액을 공유하므로 효과가 없습니다.
+> NVIDIA 도 같은 계정의 키는 한도를 공유하므로 효과가 없습니다.
 >
-> NVIDIA·OpenAI 둘 다 영상을 직접 보지 못해 **자막·설명글이 있는 건에만**
+> NVIDIA 는 영상을 직접 보지 못해 **자막·설명글이 있는 건에만**
 > 쓰입니다(영상 직접 분석은 Gemini 고유 기능이라 대체 경로가 없습니다).
 > 걱정되면 등록하지 않으셔도 됩니다 — 없으면 그냥 꺼져 있습니다.
 
 처리 순서(텍스트)는 다음과 같습니다 — **2026-11-15 부터 Gemini 가 먼저**입니다
 (NVIDIA 가 실전 크기 리포트에서 응답하지 못해 주경로에서 뺐습니다):
-Gemini 1번 키 → 2번 키 → … → (한도 소진 시) NVIDIA → OpenAI(과금, 마지막)
+Gemini 1번 키 → 2번 키 → … → (한도 소진 시) NVIDIA
 
 > GitHub Models(무료)는 2026-11-13 현재 서비스가 응답하지 않아 **꺼 두었습니다.**
 > 돌아온 것을 확인하면 워크플로 env 에 `GH_MODELS_ENABLED=1` 을 넣으면 맨 앞 경로로 다시 켜집니다.
-> 기본 모델: NVIDIA `minimax-m3.1-flash` · Gemini `gemini-3.5-flash-lite` · OpenAI `gpt-4o-mini`
+> 기본 모델: NVIDIA `minimax-m3.1-flash` · Gemini `gemini-3.5-flash-lite`
 > (같은 과제로 비용·정확도를 재려면 Actions 의 **Benchmark models** 를 수동 실행).
 
 (영상 직접 분석은 이 순서와 무관하게 항상 Gemini 전용입니다.)
 
 실행 로그 끝에 `Gemini 키: 키 3개 중 1개 소진 · 지금 2/3번 키` 로 찍히니,
-더 넣을지 판단하실 수 있습니다. NVIDIA·OpenAI 도 쓰인 횟수가 같은 줄에 남습니다.
+더 넣을지 판단하실 수 있습니다. NVIDIA 도 쓰인 횟수가 같은 줄에 남습니다.
 
 ### 등록한 키가 실제로 작동하는지 바로 확인
 
@@ -187,7 +189,6 @@ Actions 탭에서 각각 수동 실행해 보세요 — 리포트를 만들지 �
 확인하므로 가볍습니다.
 
 - **Test NVIDIA key** → `nvidia_models.generate()` 한 번 호출
-- **Test OpenAI key** → `openai_models.generate()` 한 번 호출
 
 
 ## 🎬 긴 영상 — 끝까지 봅니다
@@ -218,7 +219,7 @@ Actions 탭에서 각각 수동 실행해 보세요 — 리포트를 만들지 �
   `PROMPT_VERSION` 을 올리면 기존 리포트 전체의 말투 재작성이 돌기 때문에, 분석 개선은 새 리포트부터 적용합니다.
 - **측정** — Actions → **Evaluate analysis quality** 를 수동 실행합니다.
   `heuristic`(무료): 발행된 리포트를 규칙으로 채점해 버전·월별로 비교 /
-  `ab`: 같은 사실로 옛 지시와 새 지시를 각각 생성해 Gemini·OpenAI 심판이 순서를 바꿔 두 번 비교합니다.
+  `ab`: 같은 사실로 옛 지시와 새 지시를 각각 생성해 Gemini 심판이 순서를 바꿔 두 번 비교합니다.
 
 ## ⚙️ 실제 채널 연동
 

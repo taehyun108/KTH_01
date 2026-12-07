@@ -428,7 +428,7 @@ def main() -> int:
         import gh_models as _gh
         from generate_report import TEXT_BACKEND
         who = ("Gemini(주력)" if TEXT_BACKEND != "gh"
-               else "GitHub Models(주력)" if _gh.ENABLED else "Gemini(주력) → 한도 소진 시 NVIDIA → OpenAI(GitHub Models 는 꺼 둠)")
+               else "GitHub Models(주력)" if _gh.ENABLED else "Gemini(주력) → 한도 소진 시 NVIDIA(GitHub Models 는 꺼 둠 · OpenAI 는 쓰지 않음)")
         print(f"  텍스트 처리: {who}"
               + (f" · 남은 한도 {_gh.LAST_QUOTA}" if _gh.LAST_QUOTA else ""))
     except Exception:
@@ -438,12 +438,9 @@ def main() -> int:
     try:
         import gemini_keys
         import nvidia_models
-        import openai_models
         line = f"  Gemini 키: {gemini_keys.summary()}"
         if nvidia_models.key_count():
             line += f" · NVIDIA({nvidia_models.summary()}) 예비 {nvidia_models.usage()}건"
-        if openai_models.key_count():
-            line += f" · OpenAI({openai_models.summary()}) 예비 {openai_models.usage()}건(과금)"
         print(line)
     except Exception:  # noqa: BLE001
         pass

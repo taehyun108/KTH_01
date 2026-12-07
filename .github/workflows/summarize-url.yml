@@ -60,9 +60,6 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.KTH_01_NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
           NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
-          OPENAI_API_KEY: ${{ secrets.KTH_01_OPENAI_API_KEY }}
-          OPENAI_API_KEY_2: ${{ secrets.KTH_01_OPENAI_API_KEY_2 }}
-          OPENAI_API_KEY_3: ${{ secrets.KTH_01_OPENAI_API_KEY_3 }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           VIDEO_URL: ${{ inputs.video_url }}
         run: python scripts/summarize_url.py

@@ -10,7 +10,7 @@ import sys
 # archive.yml 과 summarize-url.yml 은 <같은> KTH_01_GEMINI_API_KEY 하루 한도를
 # 나눠 쓴다. archive.yml 이 하루 4회로 먼저 돌며 한도를 다 쓰면, 그 뒤에
 # 즐겨찾기 탭에서 URL 을 제출한 사람은 예비 경로 하나 없이 바로 실패한다
-# — 한쪽만 예비 경로(추가 키·GitHub Models·OpenAI)를 갖고 있으면 이 일이
+# — 한쪽만 예비 경로(추가 키·GitHub Models·NVIDIA)를 갖고 있으면 이 일이
 # 조용히 반복된다(2026-10-28 발견). 두 워크플로가 같은 것을 받는지 고정한다.
 def check_transcripts_module() -> list[str]:
     """자막 확보 사다리의 단일 입구 — 순서·캐시 우회·약한 출처·음성 인식 호출 조건."""

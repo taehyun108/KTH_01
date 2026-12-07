@@ -7,7 +7,7 @@
              규칙 채점은 거칠다. 추세를 보는 용도이고, 품질 판단은 ab 모드의 심판에 맡긴다.
   ab         (Gemini 사용) 최근 리포트 N건의 01~06(사실 부분)을 '사실 메모'로 고정하고,
              07 만 A(2026-12-07 이전 지시) · B(현재 generate_report 의 분석 원칙·구조·제도 메모)로
-             각각 생성한다. 더 강한 모델을 심판으로 쓰고, 위치 편향을 줄이려 순서를 바꿔 두 번
+             각각 생성한다. 쓸 수 있는 가장 강한 Gemini 모델을 심판으로 쓰고, 위치 편향을 줄이려 순서를 바꿔 두 번
              비교한다(두 번 모두 이겨야 승, 갈리면 무승부). 메모에 없는 단위 수치도 센다.
 
 실행: PYTHONPATH=scripts python scripts/eval_analysis.py heuristic
@@ -210,40 +210,6 @@ def _judge(prompt: str, state: dict) -> dict:
     raise RuntimeError(f"심판 호출 실패 — {last}")
 
 
-_OPENAI_JUDGES = ("gpt-5.6-luna", "gpt-4.1-mini", "gpt-4o-mini")
-
-
-def _judge_openai(prompt: str, state: dict) -> dict:
-    """다른 계열 심판 — 생성기와 같은 모델이 심판을 보면 자기 글을 편드는 경향이 있어 함께 본다."""
-    import requests
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not key:
-        raise RuntimeError("OPENAI_API_KEY 없음")
-    order = [m for m in [os.getenv("OPENAI_JUDGE_MODEL", "").strip(), state.get("model")] if m] + \
-        [m for m in _OPENAI_JUDGES if m != state.get("model")]
-    last = ""
-    for model in order:
-        for attempt in range(3):
-            body = {"model": model, "messages": [{"role": "user", "content": prompt}],
-                    "response_format": {"type": "json_object"}}
-            if not model.startswith("gpt-5") and not model.startswith("gpt-6"):
-                body["temperature"] = 0
-            r = requests.post("https://api.openai.com/v1/chat/completions", json=body, timeout=120,
-                              headers={"Authorization": f"Bearer {key}"})
-            if r.status_code == 200:
-                state["model"] = model
-                return json.loads(r.json()["choices"][0]["message"]["content"])
-            if r.status_code in (401, 403):
-                # 키 자체가 틀렸다 — 재시도해 봐야 같다. 본문(가려진 키 일부 포함)은 로그에 남기지 않는다.
-                state["disabled"] = f"HTTP {r.status_code} — 키 인증 실패"
-                raise RuntimeError(f"OpenAI 심판 사용 불가 — {state['disabled']}")
-            last = f"{model}: HTTP {r.status_code}"
-            if r.status_code in (400, 404):
-                break
-            time.sleep(6 * (attempt + 1))
-    raise RuntimeError(f"OpenAI 심판 실패 — {last}")
-
-
 def _numbers_outside(text: str, memo: str) -> list[str]:
     import generate_report as g
     have = {g._norm_num(n) for n in g._NUM_ANY.findall(memo)}
@@ -268,8 +234,6 @@ def ab(n: int = 8) -> dict:
             + g.TONE_RULES + "\n")
     task = "\n\n아래 '사실 메모'는 유튜브 경제 영상을 요약한 것이다. 이 메모만 근거로 07 시사점을 써라.\n"
     judges = [("gemini", _judge)]
-    if os.getenv("OPENAI_API_KEY", "").strip():
-        judges.append(("openai", _judge_openai))
     jstate: dict[str, dict] = {name: {} for name, _ in judges}
     rows = []
     print(f"A/B — 표본 {len(sample)}건 · 생성 모델은 운영과 동일 · 제도 메모 {len(background)}자")
