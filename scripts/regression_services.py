@@ -797,3 +797,58 @@ def check_401_body_not_logged() -> list[str]:
                     os.environ[k] = v
             importlib.reload(importlib.import_module(mod_name))
     return out
+
+
+# 통상 주간 점검(2026-12-07) — 페이지를 고치지 않고 이슈로만 알린다. 분류·숫자 방어·날짜 점검을 고정한다.
+def check_trade_watch() -> list[str]:
+    import datetime as dt
+    from pathlib import Path
+    import policy_facts as pf
+    import trade_watch as tw
+    out = []
+    cases = {"USTR Proposes Section 301 Tariffs on Korea": "미국 관세",
+             "중국 상무부, 흑연 수출통제 유예 연장": "중국",
+             "EU Battery Regulation: battery passport delegated act": "유럽",
+             "Treasury issues FEOC guidance for the 45X credit": "미국 보조금·세제",
+             "국내생산세액공제 시행령 입법예고": "한국",
+             "일본 배터리 공장 보조금 확대": "일본",
+             "글로벌 ESS 수요 급증에 배터리 가격 반등": "기타"}
+    for title, want in cases.items():
+        got = tw.classify(title)
+        if got != want:
+            out.append(f"  [분류] '{title[:24]}' → {got} (기대 {want})")
+    item = {"title": "USTR proposes up to 15% tariff on Korea", "desc": "Comments due January 5."}
+    if tw.safe_summary("USTR, 한국산에 최대 25% 관세 제안", item):
+        out.append("  [요약 숫자] 원문에 없는 25% 를 걸러 내지 못했습니다")
+    if not tw.safe_summary("USTR, 한국산에 최대 15% 관세 제안 — 1월 5일까지 의견", item):
+        out.append("  [요약 숫자] 원문에 있는 숫자('January 5' → 1월 5일)까지 버렸습니다")
+    html = ('<div class="callout-title">⚠ 기준일 — 2026년 12월 7일</div>'
+            '<div class="callout-title">⏳ 다음 고비 — 2027년 1월 5일·10일·25일·27일</div>')
+    base, nexts = tw.page_dates(html)
+    want_n = [dt.date(2027, 1, d) for d in (5, 10, 25, 27)]
+    if base != dt.date(2026, 12, 7) or nexts != want_n:
+        out.append(f"  [날짜 읽기] 기준일 {base} · 고비 {nexts}")
+    joined = "\n".join(tw.date_checks(dt.date(2027, 1, 12), html))
+    if "'다음 고비' 2027-01-05 가 7일 지났습니다" not in joined:
+        out.append("  [지난 고비] 1월 5일이 지났다는 경고가 없습니다")
+    if "2027-01-25 (D-13)" not in joined:
+        out.append("  [다가오는 고비] 1월 25일 D-13 표시가 없습니다")
+    drop = dt.date.fromisoformat(pf.AS_OF) + dt.timedelta(days=pf.MAX_AGE_DAYS)
+    if f"(D-5)" not in "\n".join(tw.date_checks(drop - dt.timedelta(days=5), html)):
+        out.append("  [제도 메모 만료] 빠지기 5일 전 경고가 없습니다")
+    if "들어가지 않습니다" not in "\n".join(tw.date_checks(drop + dt.timedelta(days=1), html)):
+        out.append("  [제도 메모 만료] 이미 빠졌다는 경고가 없습니다")
+    root = Path(__file__).resolve().parent.parent
+    if tw.page_dates((root / "site/trade/index.html").read_text(encoding="utf-8"))[0] is None:
+        out.append("  [실제 페이지] '⚠ 기준일 — YYYY년 M월 D일' 문구를 읽지 못합니다 — 점검이 기준일을 놓칩니다")
+    wf = (root / ".github/workflows/trade-watch.yml").read_text(encoding="utf-8")
+    if "contents: write" in wf:
+        out.append("  [워크플로] 페이지를 고칠 수 있는 권한(contents: write)이 있습니다 — 알림만 해야 합니다")
+    for need in ("issues: write", "cron:", "NVIDIA_API_KEY:"):
+        if need not in wf:
+            out.append(f"  [워크플로] {need} 가 없습니다")
+    body = tw.build_body(dt.date(2027, 1, 12), [{"title": "t [x]", "url": "u", "source": "s", "section": "중국"}],
+                         ["c"], [], 0)
+    if "페이지는 자동으로 고치지 않습니다" not in body or "### 중국 (1)" not in body:
+        out.append("  [이슈 본문] 안내 문구나 칸 제목이 빠졌습니다")
+    return out

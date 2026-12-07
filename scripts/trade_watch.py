@@ -1,0 +1,330 @@
+"""통상현황 주간 점검 — 새 소식을 모아 GitHub 이슈 한 건으로 알린다(페이지는 고치지 않는다).
+
+왜 이렇게 하나 (2026-12-07 검토)
+  예전 주간 갱신은 Claude 예약 작업이 웹 검색으로 1차 출처를 확인하고 페이지를 직접 고쳤다.
+  사용량 크레딧이 없으면 서지 못해 멈췄고, NVIDIA 무료 모델은 검색을 못 하며 16만 자 페이지를
+  다룰 수 없다. 그래서 '찾아서 알려 주는 것'까지만 자동으로 하고, 반영은 사람이 확인한 뒤에 한다.
+
+하는 일
+  1. 최근 N일 새 소식 수집 — 미국 연방관보 API(USTR·ITA·BIS 공고), USTR 보도자료 RSS,
+     구글 뉴스 RSS(한국어·영어 검색어). 키가 필요 없다.
+     (정책브리핑 RSS 는 Actions(해외)에서 접속 시간 초과라 뺐다 — 2026-12-07 출처 점검.
+      한국 쪽 소식은 한국어 뉴스 검색어가 대신 받는다.)
+  2. 페이지의 어느 칸과 관련되는지 규칙으로 분류한다(모델 없이).
+  3. NVIDIA 로 항목마다 한 줄 한국어 요약을 붙인다. 원문에 없는 숫자가 들어간 요약은 버린다.
+     NVIDIA 가 안 되면 제목·링크만 낸다 — 알림 자체는 멈추지 않는다.
+  4. 날짜 점검 — 페이지 기준일 경과, '다음 고비' 날짜, 리포트 제도 메모(policy_facts)의
+     기준일 만료(45일)와 항목별 유효기한.
+  5. 이슈 한 건(제목 '[통상 점검] …')을 만든다. GITHUB_TOKEN 이 없으면 본문만 출력한다.
+
+실행: PYTHONPATH=scripts python scripts/trade_watch.py [--dry-run]
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TRADE_PAGE = ROOT / "site/trade/index.html"
+DAYS = int(os.getenv("TRADE_WATCH_DAYS", "7"))
+MAX_ITEMS = int(os.getenv("TRADE_WATCH_MAX_ITEMS", "30"))
+UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; weekly trade watch)"}
+
+# 페이지 칸 — 위에서부터 먼저 맞는 것으로 분류한다(중국·유럽이 '관세'보다 앞: "중국 흑연 관세"는 중국 칸).
+SECTIONS: list[tuple[str, str]] = [
+    ("중국", r"중국|China|Chinese|MOFCOM|상무부|희토류|rare earth|흑연|graphite|갈륨|게르마늄|안티몬"),
+    ("유럽", r"\bEU\b|유럽|European|Europe|배터리 ?규정|Battery Regulation|배터리 ?여권|passport|탄소발자국"
+             r"|carbon footprint|CBAM|CRMA|NZIA|Industrial Accelerator|산업가속화"),
+    ("일본", r"일본|Japan|Japanese"),
+    ("미국 보조금·세제", r"45X|30D|FEOC|foreign entity|금지 외국|세액공제 ?\(?미국|IRA|Inflation Reduction"
+                      r"|OBBBA|One Big Beautiful|IRS|Treasury|AMPC|advanced manufacturing"),
+    ("미국 관세", r"301|232|관세|tariff|USTR|무역대표부|CBP|customs|무역법|IEEPA|reciprocal"),
+    ("한국", r"국내생산세액공제|산업통상|산업부|기획재정부|기재부|특별법|국회|한국판 IRA|K-배터리|이차전지 지원"),
+]
+SECTION_ORDER = [s for s, _ in SECTIONS] + ["기타"]
+_SEC_RE = [(name, re.compile(rx, re.I)) for name, rx in SECTIONS]
+
+FEDREG_AGENCIES = ["trade-representative-office-of-united-states", "international-trade-administration",
+                   "industry-and-security-bureau"]
+# 연방관보는 기관 공고가 많다(반덤핑 개별 건 등). 배터리·한국·핵심 조항이 걸린 것만 남긴다.
+FEDREG_KEEP = re.compile(r"Korea|battery|batteries|lithium|graphite|critical mineral|section 301|section 232"
+                         r"|foreign entity|rare earth|electric vehicle|cobalt|nickel|semiconductor", re.I)
+GNEWS_QUERIES = [
+    ("배터리 관세", "ko"), ("301조 한국 관세", "ko"), ("중국 수출통제 배터리", "ko"),
+    ("흑연 수출통제", "ko"), ("EU 배터리 규정", "ko"), ("국내생산세액공제", "ko"), ("45X 세액공제 FEOC", "ko"),
+    ("USTR Section 301 Korea", "en"), ("EU Battery Regulation passport", "en"),
+    ("China export controls battery graphite", "en"), ("Industrial Accelerator Act batteries", "en"),
+]
+USTR_RSS = "https://ustr.gov/rss.xml"
+USTR_KEEP = re.compile(r"Korea|battery|batteries|critical mineral|section 301|section 232|tariff|China"
+                       r"|overcapacity|export control|supply chain", re.I)
+
+
+def classify(text: str) -> str:
+    for name, rx in _SEC_RE:
+        if rx.search(text):
+            return name
+    return "기타"
+
+
+def _norm_title(t: str) -> str:
+    t = re.sub(r"\s+-\s+[^-]{1,30}$", "", t or "")      # 구글 뉴스 ' - 언론사' 꼬리
+    return re.sub(r"[\W_]+", "", t).lower()[:60]
+
+
+# ── 수집 ────────────────────────────────────────────────────────────────
+def fetch_fedreg(since: dt.date) -> list[dict]:
+    import requests
+    params = {"per_page": 50, "order": "newest",
+              "conditions[publication_date][gte]": since.isoformat(),
+              "conditions[agencies][]": FEDREG_AGENCIES,
+              "fields[]": ["title", "abstract", "publication_date", "html_url", "type", "document_number"]}
+    r = requests.get("https://www.federalregister.gov/api/v1/documents.json", params=params,
+                     headers=UA, timeout=30)
+    r.raise_for_status()
+    out = []
+    for d in r.json().get("results", []):
+        text = f"{d.get('title', '')} {d.get('abstract') or ''}"
+        if not FEDREG_KEEP.search(text):
+            continue
+        out.append({"title": d.get("title", ""), "desc": (d.get("abstract") or "")[:600],
+                    "url": d.get("html_url", ""), "date": d.get("publication_date", ""),
+                    "source": "미국 연방관보", "kind": d.get("type", "")})
+    return out
+
+
+def fetch_gnews(query: str, lang: str) -> list[dict]:
+    import feedparser
+    import requests
+    hl = "hl=ko&gl=KR&ceid=KR:ko" if lang == "ko" else "hl=en-US&gl=US&ceid=US:en"
+    q = urllib.parse.quote(f"{query} when:{DAYS}d")
+    r = requests.get(f"https://news.google.com/rss/search?q={q}&{hl}", headers=UA, timeout=30)
+    r.raise_for_status()
+    out = []
+    for e in feedparser.parse(r.content).entries[:8]:
+        pub = e.get("published_parsed")
+        src = (e.get("source") or {}).get("title", "") if isinstance(e.get("source"), dict) else ""
+        out.append({"title": e.get("title", ""), "desc": re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:300],
+                    "url": e.get("link", ""), "date": dt.date(*pub[:3]).isoformat() if pub else "",
+                    "source": src or "뉴스", "kind": "news"})
+    return out
+
+
+def fetch_ustr(since: dt.date) -> list[dict]:
+    import feedparser
+    import requests
+    r = requests.get(USTR_RSS, headers=UA, timeout=20)
+    r.raise_for_status()
+    out = []
+    for e in feedparser.parse(r.content).entries:
+        pub = e.get("published_parsed") or e.get("updated_parsed")
+        day = dt.date(*pub[:3]) if pub else None
+        title = e.get("title", "")
+        desc = re.sub(r"<[^>]+>", " ", e.get("summary", ""))[:400]
+        if (day and day < since) or not USTR_KEEP.search(f"{title} {desc}"):
+            continue
+        out.append({"title": title, "desc": desc, "url": e.get("link", ""),
+                    "date": day.isoformat() if day else "", "source": "USTR 보도자료", "kind": "press"})
+    return out
+
+
+def collect(today: dt.date) -> tuple[list[dict], list[str]]:
+    since = today - dt.timedelta(days=DAYS)
+    items: list[dict] = []
+    errors: list[str] = []
+    jobs = [("연방관보", lambda: fetch_fedreg(since)), ("USTR", lambda: fetch_ustr(since))]
+    jobs += [(f"뉴스 '{q}'", (lambda q=q, lang=lang: fetch_gnews(q, lang))) for q, lang in GNEWS_QUERIES]
+    for name, fn in jobs:
+        try:
+            items += fn()
+        except Exception as exc:  # noqa: BLE001 — 출처 하나가 막혀도 나머지는 낸다
+            errors.append(f"{name}: {type(exc).__name__}")
+    return dedupe(items), errors
+
+
+def dedupe(items: list[dict]) -> list[dict]:
+    seen, out = set(), []
+    for it in sorted(items, key=lambda x: x.get("date", ""), reverse=True):
+        key = _norm_title(it["title"])
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        it["section"] = classify(f"{it['title']} {it.get('desc', '')}")
+        out.append(it)
+    return out[:MAX_ITEMS]
+
+
+# ── 요약(NVIDIA, 선택) ───────────────────────────────────────────────────
+_NUM = re.compile(r"\d[\d,.]*")
+
+
+_MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
+                                       "sep", "oct", "nov", "dec"), start=1)}
+
+
+def _nums(s: str) -> set[str]:
+    return {n.replace(",", "").rstrip(".") for n in _NUM.findall(s or "")}
+
+
+def _source_nums(s: str) -> set[str]:
+    """원문 숫자 + 영어 달 이름의 숫자('January 5' 를 '1월 5일'로 옮겨도 지어낸 것이 아니다)."""
+    got = _nums(s)
+    for word in re.findall(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?", s or "", re.I):
+        got.add(str(_MONTHS[word[:3].lower()]))
+    return got
+
+
+def safe_summary(summary: str, item: dict) -> str:
+    """원문(제목·설명)에 없는 숫자가 들어간 요약은 버린다 — 관세율·날짜를 지어내면 안 된다."""
+    s = (summary or "").strip().strip('"').strip()
+    if not s or len(s) > 140:
+        return ""
+    if _nums(s) - _source_nums(f"{item['title']} {item.get('desc', '')}"):
+        return ""
+    return s
+
+
+def summarize(items: list[dict]) -> int:
+    if not items:
+        return 0
+    try:
+        import nvidia_models
+        if not nvidia_models.available():
+            return 0
+        lines = "\n".join(f"{i + 1}. {it['title']} :: {it.get('desc', '')[:200]}" for i, it in enumerate(items))
+        prompt = ("아래는 배터리·통상 관련 새 소식 목록이다. 항목마다 한국어 한 문장(60자 안팎)으로 "
+                  "'무엇이 바뀌었거나 제안됐는지'만 요약하라. 원문에 없는 숫자·날짜·국가는 쓰지 마라. "
+                  f"반드시 JSON 문자열 배열 하나만 출력하라(길이 {len(items)}, 순서 유지).\n\n{lines}")
+        raw = nvidia_models.generate(prompt)
+        m = re.search(r"\[.*\]", raw, re.S)
+        arr = json.loads(m.group(0)) if m else []
+    except Exception as exc:  # noqa: BLE001 — 요약이 없어도 알림은 나간다
+        print(f"  요약 건너뜀 — {type(exc).__name__}", file=sys.stderr)
+        return 0
+    if not isinstance(arr, list) or len(arr) != len(items):
+        return 0
+    n = 0
+    for it, s in zip(items, arr):
+        it["summary"] = safe_summary(s if isinstance(s, str) else "", it)
+        n += bool(it["summary"])
+    return n
+
+
+# ── 날짜 점검(모델 없이) ─────────────────────────────────────────────────
+def _kdate(y: str, m: str, d: str) -> dt.date:
+    return dt.date(int(y), int(m), int(d))
+
+
+def page_dates(html: str) -> tuple[dt.date | None, list[dt.date]]:
+    """통상 페이지의 기준일과 '다음 고비' 날짜들(예: '2027년 1월 5일·10일·25일·27일')."""
+    base = None
+    m = re.search(r"기준일 — (\d{4})년 (\d{1,2})월 (\d{1,2})일", html)
+    if m:
+        base = _kdate(*m.groups())
+    nexts: list[dt.date] = []
+    m = re.search(r"다음 고비 — ([^<]+)<", html)
+    if m:
+        for y, mo, days in re.findall(r"(\d{4})년 (\d{1,2})월 ((?:\d{1,2}일·?)+)", m.group(1)):
+            nexts += [_kdate(y, mo, d) for d in re.findall(r"(\d{1,2})일", days)]
+    return base, nexts
+
+
+def date_checks(today: dt.date, html: str) -> list[str]:
+    import policy_facts as pf
+    out = []
+    base, nexts = page_dates(html)
+    if base:
+        age = (today - base).days
+        out.append(f"페이지 기준일 {base} — {age}일 지났습니다" + (" (2주 넘음 · 점검 권장)" if age > 14 else ""))
+    else:
+        out.append("페이지 기준일을 찾지 못했습니다 — 상단 '⚠ 기준일 —' 문구가 바뀌었는지 확인하세요")
+    for d in nexts:
+        gap = (d - today).days
+        if gap < 0:
+            out.append(f"'다음 고비' {d} 가 {-gap}일 지났습니다 — 결과를 반영하고 문구를 바꿔야 합니다")
+        elif gap <= 30:
+            out.append(f"'다음 고비' {d} (D-{gap})")
+    as_of = dt.date.fromisoformat(pf.AS_OF)
+    drop = as_of + dt.timedelta(days=pf.MAX_AGE_DAYS)
+    left = (drop - today).days
+    if left < 0:
+        out.append(f"리포트 제도 메모(policy_facts) 기준일 {as_of} 이 {pf.MAX_AGE_DAYS}일을 넘어 "
+                   "지금 리포트에 들어가지 않습니다 — 갱신하고 AS_OF 를 올려 주세요")
+    elif left <= 21:
+        out.append(f"리포트 제도 메모 기준일 {as_of} — {drop} 이 지나면 리포트에서 빠집니다 (D-{left})")
+    for fact, until in pf.FACTS:
+        if not until:
+            continue
+        gap = (dt.date.fromisoformat(until) - today).days
+        if gap < 0:
+            out.append(f"제도 메모 항목 유효기한 지남({until}): {fact[:40]}…")
+        elif gap <= 21:
+            out.append(f"제도 메모 항목 유효기한 임박({until}, D-{gap}): {fact[:40]}…")
+    return out
+
+
+# ── 이슈 본문·게시 ───────────────────────────────────────────────────────
+def build_body(today: dt.date, items: list[dict], checks: list[str], errors: list[str],
+               summarized: int) -> str:
+    lines = [f"통상현황 주간 점검 — {today} 기준 최근 {DAYS}일", "",
+             "> 자동 수집 결과입니다. **페이지는 자동으로 고치지 않습니다.** 반영할 것을 고른 뒤 "
+             "세션에서 \"통상현황 갱신해줘\"라고 하시면 1차 출처를 확인해 고칩니다.", ""]
+    lines += ["### ⏰ 날짜 점검"] + [f"- [ ] {c}" for c in checks] + [""]
+    if not items:
+        lines += ["### 새 소식", "이번 주에 걸린 항목이 없습니다.", ""]
+    for sec in SECTION_ORDER:
+        rows = [it for it in items if it.get("section") == sec]
+        if not rows:
+            continue
+        lines.append(f"### {sec} ({len(rows)})")
+        for it in rows:
+            title = it["title"].replace("[", "(").replace("]", ")")
+            extra = f" — {it['summary']}" if it.get("summary") else ""
+            lines.append(f"- [ ] [{title}]({it['url']}){extra} · {it['source']} · {it.get('date', '')}")
+        lines.append("")
+    note = f"요약: NVIDIA {summarized}/{len(items)}건" if items else "요약 없음"
+    if errors:
+        note += f" · 열지 못한 출처: {', '.join(errors)}"
+    lines += ["---", f"<sub>{note} · 원문에 없는 숫자가 들어간 요약은 버렸습니다 · scripts/trade_watch.py</sub>"]
+    return "\n".join(lines)
+
+
+def post_issue(title: str, body: str) -> str:
+    import requests
+    repo, token = os.getenv("GITHUB_REPOSITORY", ""), os.getenv("GITHUB_TOKEN", "")
+    if not (repo and token):
+        return ""
+    r = requests.post(f"https://api.github.com/repos/{repo}/issues",
+                      headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                      json={"title": title, "body": body}, timeout=30)
+    r.raise_for_status()
+    return r.json().get("html_url", "")
+
+
+def main() -> int:
+    today = dt.date.fromisoformat(os.getenv("TRADE_WATCH_TODAY", "") or dt.date.today().isoformat())
+    items, errors = collect(today)
+    summarized = summarize(items)
+    checks = date_checks(today, TRADE_PAGE.read_text(encoding="utf-8"))
+    body = build_body(today, items, checks, errors, summarized)
+    urgent = sum(1 for c in checks if "지났" in c or "D-" in c)
+    title = f"[통상 점검] {today} — 새 소식 {len(items)}건 · 날짜 확인 {urgent}건"
+    print(title)
+    print(body)
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        Path(summary_path).write_text(f"## {title}\n\n{body}\n", encoding="utf-8")
+    if "--dry-run" in sys.argv:
+        return 0
+    url = post_issue(title, body)
+    print(f"이슈: {url or '만들지 않음(토큰 없음)'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

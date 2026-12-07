@@ -1,0 +1,44 @@
+name: Weekly trade watch
+
+# 통상현황 주간 점검 — 최근 7일 새 소식과 날짜 경고를 이슈 한 건으로 알린다.
+# 페이지는 고치지 않는다(contents: read). 반영은 사람이 확인한 뒤 세션에서 한다.
+# 2026-12-07: Claude 예약 작업(주간 최신화)이 사용량 크레딧이 없어 멈춘 뒤, 무료로 도는 반자동 방식으로 대체.
+#   수집: 연방관보 API·USTR RSS·구글 뉴스 RSS(키 없음) / 요약: NVIDIA(없거나 실패하면 제목·링크만)
+on:
+  schedule:
+    - cron: "13 0 * * 1"     # 매주 월요일 09:13 KST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "1 이면 이슈를 만들지 않고 본문만 출력"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Collect news and open the weekly issue
+        env:
+          PYTHONUNBUFFERED: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NVIDIA_API_KEY: ${{ secrets.KTH_01_NVIDIA_API_KEY }}
+          NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
+          NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "1" ]; then
+            PYTHONPATH=scripts python scripts/trade_watch.py --dry-run
+          else
+            PYTHONPATH=scripts python scripts/trade_watch.py
+          fi
