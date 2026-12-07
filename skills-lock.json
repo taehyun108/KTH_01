@@ -13,6 +13,20 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "idea-generation": {
+      "commit": "18162e3e891fc005e5e44523e392e73a1a202da8",
+      "computedHash": "429e0d4031f7fede3ade922990e345db1937322d86c0030fed1e7ed2fe014fb8",
+      "skillPath": "plugins/vertical-plugins/equity-research/skills/idea-generation/SKILL.md",
+      "source": "anthropics/financial-services",
+      "sourceType": "github"
+    },
     "improve-codebase-architecture": {
       "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
@@ -38,6 +52,13 @@
       "computedHash": "a3ee6e076af4845052248e13765ec1e18a9230242154f97a8c38e81975f36be9",
       "skillPath": "plugins/vertical-plugins/equity-research/skills/sector-overview/SKILL.md",
       "source": "anthropics/financial-services",
+      "sourceType": "github"
+    },
+    "yfinance-data": {
+      "commit": "a0850786e72aa23b92862f9f1635b0de506fe206",
+      "computedHash": "750aea542970ba0878c79c34b73025a85d7f6d827df85df05d0fc6e30c81f566",
+      "skillPath": "plugins/market-analysis/skills/yfinance-data/SKILL.md",
+      "source": "himself65/finance-skills",
       "sourceType": "github"
     }
   },
