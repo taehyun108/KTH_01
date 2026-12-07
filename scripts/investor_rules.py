@@ -209,7 +209,8 @@ def reason(pid: str, r: Row, ctx: dict, score: float = 0.0, tag: str = "") -> st
                 f"이런 위대한 기업을 제값(PER {fx(g('per'))})에 사겠다는 판단입니다.")
     if pid == "lynch":
         peg = g("per") / min(g("eps_g"), 50.0)
-        return (f"이익이 {fp(g('eps_g'), 0, True)} 늘었는데 PER은 {fx(g('per'))}에 그쳐 PEG가 {fx(peg, '', 2)}입니다. "
+        capped = " (성장률은 50%까지만 쳐서 계산)" if g("eps_g") > 50 else ""
+        return (f"이익이 {fp(g('eps_g'), 0, True)} 늘었는데 PER은 {fx(g('per'))}에 그쳐 PEG가 {fx(peg, '', 2)}{capped}입니다. "
                 f"성장 속도에 비해 주가가 싸다는 뜻이고, 부채비율 {fp(g('debt'), 0)}로 버틸 체력도 있어 "
                 "사업을 이해할 수 있다면 담아 볼 성장주로 봅니다.")
     if pid == "fisher":

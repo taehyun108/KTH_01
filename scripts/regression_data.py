@@ -562,6 +562,8 @@ def check_investor_screens() -> list[str]:
     got = R.s_lynch(ly, ctx)
     if [p["t"] for p in got] != ["L1"] or "PEG 0.40" not in got[0]["why"][0]:
         out.append(f"  [린치] 성장률 50% 상한 PEG·100% 넘는 급증주 제외가 틀립니다: {[p['t'] for p in got]}")
+    elif "50%까지만" not in got[0]["reason"]:
+        out.append("  [린치] 성장률을 50% 로 묶어 계산했다는 설명이 이유 문장에 없습니다(독자 계산과 어긋남)")
     kl = [_inv_row("K1", pbr=0.6, debt=80, fcf_y=8, net_cash=True), _inv_row("K2", pbr=0.6, debt=80, fcf_y=8),
           _inv_row("K3", pbr=0.6, debt=30, fcf_y=-1), _inv_row("K4", pbr=0.6, debt=30, fcf_y=5, ev_ebitda=12)]
     if [p["t"] for p in R.s_klarman(kl, ctx)] != ["K1"]:
