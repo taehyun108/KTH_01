@@ -976,6 +976,20 @@ def check_investor_issue_page() -> list[str]:
     import stock_issues as S
     if S.cap_sev("high", "Palo Alto Networks sued by VP who alleges firing over fraud complaints") != "mid":
         out.append("  [심각도] 직원 한 사람의 해고 소송을 '높음'으로 둡니다")
+    # 주주 '사기 혐의' 소송은 법률·규제·중간 / 재무보고 결함(10-Q 연기)은 회계·높음 그대로
+    pan = {"PANW": [{"title": "Palo Alto Networks (PANW) Hit With Fraud Lawsuit After $4.5 Billion AI Deal",
+                     "kind": "news", "source": "Y", "date": "2026-11-26", "url": "https://p"}],
+           "NVDA": [{"title": "엔비디아, 분기보고서 제출 연기…'재무보고에 중대한 결함'", "kind": "news", "source": "H",
+                     "date": "2026-12-06", "url": "https://n"}]}
+    got2 = S.validate({"PANW": [{"i": 1, "party": "당사자", "cat": "회계", "sev": "high", "text": "회계 부정 관련 소송 피소"}],
+                       "NVDA": [{"i": 1, "party": "당사자", "cat": "회계", "sev": "high", "text": "분기보고서 제출 연기"}]}, pan)
+    p0, n0 = got2["PANW"][0], got2["NVDA"][0]
+    if (p0["cat"], p0["sev"], p0["text"]) != ("법률·규제", "mid", "사기 혐의 관련 소송 피소"):
+        out.append(f"  [분야·심각도] 주주 사기 혐의 소송을 바로잡지 않았습니다: {p0['cat']}·{p0['sev']}·{p0['text']}")
+    if (n0["cat"], n0["sev"]) != ("회계", "high"):
+        out.append(f"  [분야·심각도] 재무보고 결함까지 낮췄습니다: {n0['cat']}·{n0['sev']}")
+    if S.cap_sev("high", "SEC charges Acme with securities fraud in class action probe") != "high":
+        out.append("  [심각도] 수사기관(SEC) 조치가 든 소송까지 낮췄습니다")
     # 야후 코스피가 국내 ETF 보다 늦으면 KRX 지수로 바꾼다
     import datetime as _dt2
 
