@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-07T02:03:44",
+  "generated_at": "2026-12-07T04:39:40",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -44,6 +44,36 @@
       "url": "2026-12-07-지지부진한-증시-흐름과-내년도-금리-방향성-점검.html",
       "video": "https://www.youtube.com/watch?v=_RUpw42sCSM",
       "video_id": "_RUpw42sCSM",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-07-미국-전력망-대개혁과-변압기-톱픽-점검",
+      "date": "2026-12-07",
+      "channel": "삼프로TV",
+      "title": "미국 전력망 대개혁과 변압기 톱픽 점검",
+      "summary": "미국의 전력망 관련 법안 통과로 국내 전력기기 업체의 미국 투자와 수주가 한층 더 탄력을 받을 전망입니다.",
+      "category": "global-policy",
+      "relation": "indirect",
+      "url": "2026-12-07-미국-전력망-대개혁과-변압기-톱픽-점검.html",
+      "video": "https://www.youtube.com/watch?v=C6eGGncJzw0",
+      "video_id": "C6eGGncJzw0",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-07-나스닥과-뉴욕증권거래소의-23시간-거래-시작",
+      "date": "2026-12-07",
+      "channel": "슈카월드",
+      "title": "나스닥과 뉴욕증권거래소의 23시간 거래 시작",
+      "summary": "나스닥과 뉴욕증권거래소가 23시간 거래 시대를 열었습니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-07-나스닥과-뉴욕증권거래소의-23시간-거래-시작.html",
+      "video": "https://www.youtube.com/watch?v=6aMlCrVpMMQ",
+      "video_id": "6aMlCrVpMMQ",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
