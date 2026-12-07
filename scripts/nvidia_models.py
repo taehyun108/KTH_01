@@ -192,13 +192,15 @@ def generate(prompt: str, model: str | None = None) -> str:
                 print(f"  [예비] NVIDIA HTTP {res.status_code} — {_label()} 로 갈아탑니다",
                       file=sys.stderr)
                 continue
-            detail = res.text[:200].replace("\n", " ")
+            # ※ 401 응답 본문에는 키 일부가 (가려진 채) 실린다 — 공개 저장소의 Actions 로그에 남기지 않는다
+            #   (2026-12-07: 평가 워크플로 로그에 "Incorrect API key provided: sk-…" 가 그대로 찍혔다).
+            detail = "" if res.status_code == 401 else res.text[:200].replace("\n", " ")
             hint = " — 키가 잘못됐습니다" if res.status_code == 401 else " — 한도 또는 잔액을 확인하세요"
             raise NvidiaUnavailable(f"HTTP {res.status_code}{hint} {detail}")
 
         if res.status_code != 200:
             _fails += 1
-            # 응답 본문에 키는 실리지 않는다(요청 헤더에만 있다).
+            # 401 이 아닌 오류 본문에는 키가 실리지 않는다(401 은 위에서 따로 처리).
             detail = res.text[:200].replace("\n", " ")
             raise NvidiaUnavailable(f"HTTP {res.status_code} {detail}")
 

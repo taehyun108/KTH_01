@@ -815,3 +815,46 @@ def check_rss_fail_streak() -> list[str]:
         fr.time.sleep = orig_sleep
         fr._rss_fail_streak = 0
     return out
+
+
+def check_401_body_not_logged() -> list[str]:
+    """키가 틀렸을 때(401) 응답 본문을 예외 메시지에 싣지 않는다 — 본문에 가려진 키 일부가 있고,
+    공개 저장소의 Actions 로그는 누구나 본다(2026-12-07 평가 로그에서 실제로 찍혔다)."""
+    import importlib
+    import os
+    import sys
+    import types
+    out = []
+    body = '{"error":{"message":"Incorrect API key provided: sk-proj-AB12****WXYZ"}}'
+
+    class _R:
+        status_code, text = 401, body
+        headers = {"content-type": "application/json"}
+
+        def json(self):
+            import json as _j
+            return _j.loads(self.text)
+
+    for mod_name, env, exc_name in (("openai_models", "OPENAI_API_KEY", "OpenAIUnavailable"),
+                                    ("nvidia_models", "NVIDIA_API_KEY", "NvidiaUnavailable")):
+        saved = {k: os.environ.get(k) for k in os.environ if k.startswith(env)}
+        try:
+            for k in saved:
+                os.environ.pop(k, None)
+            os.environ[env] = "test-key-1"
+            m = importlib.import_module(mod_name)
+            m = importlib.reload(m)
+            sys.modules["requests"] = types.SimpleNamespace(post=lambda *a, **k: _R())
+            try:
+                m.generate("p")
+                out.append(f"  [{mod_name}] 401 인데 예외가 나지 않았습니다")
+            except getattr(m, exc_name) as exc:
+                if "sk-" in str(exc) or "Incorrect API key" in str(exc):
+                    out.append(f"  [{mod_name}] 401 응답 본문(가려진 키 일부)이 메시지에 실립니다: {str(exc)[:60]}")
+        finally:
+            os.environ.pop(env, None)
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+            importlib.reload(importlib.import_module(mod_name))
+    return out

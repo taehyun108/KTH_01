@@ -365,3 +365,141 @@ def check_normalize_fields() -> list[str]:
     except Exception as exc:  # noqa: BLE001
         out.append(f"  [렌더링] 목록 필드에서 죽었습니다 — {exc.__class__.__name__}: {exc}")
     return out
+
+
+def check_implication_structure() -> list[str]:
+    """07 구조 필드(implication)가 어떤 모양으로 와도 렌더링이 죽지 않고, 있으면 표로 나온다(2026-12-07)."""
+    import generate_report as g
+    out = []
+    n = g.normalize_implication({"chain": "금리 인하 → 할부 부담 감소 → 전기차 수요", "segments": ["EV", "ESS", "EV"],
+                                 "direction": "부정적", "counterpoint": "보조금이 다시 생기면 달라집니다",
+                                 "watch": ["12월 FOMC", {"what": "11월 전기차 판매", "why": "수요 회복 확인"}]})
+    if n.get("chain") != ["금리 인하", "할부 부담 감소", "전기차 수요"]:
+        out.append(f"  [연결 고리 문자열 → 목록] {n.get('chain')}")
+    if n.get("segments") != ["전기차", "ESS"]:
+        out.append(f"  [위치 별칭·중복] {n.get('segments')}")
+    if n.get("direction") != "부정":
+        out.append(f"  [방향 '부정적' → '부정'] {n.get('direction')!r}")
+    if [w["what"] for w in n.get("watch", [])] != ["12월 FOMC", "11월 전기차 판매"]:
+        out.append(f"  [확인할 것 정규화] {n.get('watch')}")
+    for bad in (None, "문자열", ["목록"], {"chain": ["하나뿐"]}, {}):
+        if g.normalize_implication(bad) != {}:
+            out.append(f"  [쓸 게 없으면 빈 값] {bad!r} → {g.normalize_implication(bad)}")
+    base = {"title": "제목", "meta_description": "요약", "summary": "요약", "relation": "indirect",
+            "_transcript_source": "gemini-video", "overview": {}, "sections": [{"heading": "h", "body": "b"}],
+            "glossary": [], "battery_implication": "본문"}
+    meta = {"channel": "삼프로TV", "video_id": "abc"}
+    try:
+        old = g.render_html(g.normalize_fields(dict(base)), meta, "2026-12-07")
+        if 'class="glossary impl"' in old:
+            out.append("  [옛 리포트] implication 이 없는데 구조 표가 나왔습니다")
+        new = g.render_html(g.normalize_fields(dict(base, implication={
+            "chain": ["관세 15% 제안", "대미 수출 셀 가격 부담"], "segments": ["셀"], "direction": "부정",
+            "watch": [{"what": "1월 25일 공청회", "why": "확정 세율"}]})), meta, "2026-12-07")
+        for need in ('class="glossary impl"', "연결 고리", "관세 15% 제안 → 대미 수출 셀 가격 부담",
+                     "부정 — 나빠지는 쪽", "1월 25일 공청회"):
+            if need not in new:
+                out.append(f"  [구조 표] '{need}' 가 렌더링되지 않았습니다")
+        gen = dict(base)
+        gen.pop("battery_implication")
+        gen["industry_implication"] = "일반 범위 본문"
+        page = g.render_html(g.normalize_fields(gen), meta, "2026-12-07")
+        if "일반 범위 본문" not in page:
+            out.append("  [키 보정] industry_implication 으로 온 본문이 07 에 실리지 않았습니다")
+    except Exception as exc:  # noqa: BLE001
+        out.append(f"  [렌더링] 예외 — {exc.__class__.__name__}: {exc}")
+    return out
+
+
+def check_policy_facts() -> list[str]:
+    """현재 제도 메모는 시한이 지나면 빠지고, 메모 전체가 낡으면 프롬프트에 넣지 않는다."""
+    from datetime import date, timedelta
+    import policy_facts as pf
+    out = []
+    as_of = date.fromisoformat(pf.AS_OF)
+    if not pf.active_facts(as_of):
+        out.append("  [기준일 당일] 쓸 사실이 하나도 없습니다")
+    for fact, until in pf.FACTS:
+        if until and fact in pf.active_facts(date.fromisoformat(until) + timedelta(days=1)):
+            out.append(f"  [시한 만료] {until} 이 지났는데 남아 있습니다: {fact[:30]}")
+    stale = as_of + timedelta(days=pf.MAX_AGE_DAYS + 1)
+    if pf.active_facts(stale) or pf.background_block(stale):
+        out.append("  [낡은 메모] 기준일이 오래됐는데 프롬프트에 들어갑니다")
+    if "영상 밖 정보" not in pf.background_block(as_of):
+        out.append("  [안내] '영상 밖 정보' 표시가 빠졌습니다")
+    return out
+
+
+def check_background_numbers_allowed() -> list[str]:
+    """자막 없는 리포트의 환각 수치 검사가 '현재 제도 메모' 수치는 근거로 인정해야 한다
+    (안 그러면 메모를 쓴 정상 리포트가 '입력에 없는 수치'로 기각된다)."""
+    import generate_report as g
+    import policy_facts as pf
+    out = []
+    saved = pf.active_facts
+    try:
+        pf.active_facts = lambda today=None: ["대미 관세는 합계 12.5%가 기준이다."]
+        data = {"battery_implication": "현재 제도로는 합계 12.5% 관세가 붙습니다", "title": "t"}
+        if g.unsupported_numbers(data, {"title": "x", "description": ""}, "자막 없음"):
+            out.append("  [메모 수치] 현재 제도 메모의 12.5% 를 환각으로 잡았습니다")
+        data["battery_implication"] = "관세가 37.5% 로 오릅니다"
+        if "37.5" not in g.unsupported_numbers(data, {"title": "x", "description": ""}, "자막 없음"):
+            out.append("  [진짜 환각] 메모에도 입력에도 없는 37.5% 를 놓쳤습니다")
+    finally:
+        pf.active_facts = saved
+    return out
+
+
+def check_analysis_prompt() -> list[str]:
+    """분석 원칙·구조 스펙이 두 프롬프트(배터리·일반)와 영상 직접 분석 경로에 모두 실려야 한다."""
+    import inspect
+    import generate_report as g
+    out = []
+    if g.ANALYSIS_RULES not in g.SYSTEM_PROMPT or g.ANALYSIS_RULES not in g.SYSTEM_PROMPT_GENERAL:
+        out.append("  [분석 원칙] 시스템 프롬프트에 빠졌습니다")
+    for name, spec in (("배터리", g.JSON_SPEC), ("일반", g.JSON_SPEC_GENERAL)):
+        for key in ('"implication"', '"chain"', '"counterpoint"', '"watch"', '"battery_implication"'):
+            if key not in spec:
+                out.append(f"  [{name} 스펙] {key} 가 없습니다")
+    if "industry_implication 에는" in g.SYSTEM_PROMPT_GENERAL:
+        out.append("  [일반 프롬프트] 없는 키 이름(industry_implication)을 지시하고 있습니다")
+    for fn in (g.analyze, g.analyze_video_direct):
+        if "_background(scope)" not in inspect.getsource(fn):
+            out.append(f"  [{fn.__name__}] 현재 제도 메모를 붙이지 않습니다")
+    if '"av": ANALYSIS_VERSION' not in inspect.getsource(g.process_video):
+        out.append("  [메타] 리포트에 분석 버전(av)을 남기지 않습니다")
+    return out
+
+
+def check_eval_heuristic() -> list[str]:
+    """규칙 채점이 일반론과 구조 있는 분석을 실제로 가르는지(점수가 뒤집히면 지표가 무의미하다)."""
+    import eval_analysis as ev
+    out = []
+    flat = ev.score_text("배터리 산업도 영향을 받을 수 있는데요. 차분히 지켜봐야 할 때입니다.")
+    deep = ev.score_text("금리가 내리면 할부 부담이 줄어 전기차 수요가 늘고, 셀 가동률과 양극재 판매로 이어집니다. "
+                         "다만 보조금이 끝난 미국은 예외일 수 있죠. 연결 고리 금리 인하 → 전기차 수요 → 셀 "
+                         "다음에 확인할 것 12월 전기차 판매 실적", has_table=True)
+    if not (deep["depth"] >= 4 > flat["depth"]):
+        out.append(f"  [규칙 채점] 깊이 점수가 구분하지 못합니다 — 일반론 {flat['depth']} · 분석 {deep['depth']}")
+    if flat["generic"] < 1:
+        out.append("  [일반론 탐지] '차분히 지켜봐야' 를 세지 못했습니다")
+    return out
+
+
+def check_generic_tail_trim() -> list[str]:
+    """'다음에 확인할 것' 표가 있을 때만, 본문 끝의 '지켜봐야' 일반론 한 문장을 뗀다(2026-12-07 A/B)."""
+    import generate_report as g
+    out = []
+    body = ("금리가 내리면 할부 부담이 줄어 전기차 수요가 늘 수 있죠. 다만 연결은 약한 편입니다. "
+            "결국 금리 인하 속도를 차분히 지켜봐야 합니다.")
+    if g.trim_generic_tail(body, True).endswith("지켜봐야 합니다."):
+        out.append("  [일반론 꼬리] 표가 있는데도 '지켜봐야' 문장이 남았습니다")
+    if g.trim_generic_tail(body, False) != body:
+        out.append("  [표 없음] 확인할 것 표가 없는데 문장을 뗐습니다(정보 손실)")
+    short = "연결은 약합니다. 데이터센터 투자를 지켜볼 지점입니다."
+    if g.trim_generic_tail(short, True) != short:
+        out.append("  [짧은 본문] 두 문장짜리 본문에서 문장을 뗐습니다")
+    keep = "금리가 내리면 전기차 수요가 늘 수 있죠. 다만 연결은 약합니다. 셀 업체 가동률이 먼저 오를 겁니다."
+    if g.trim_generic_tail(keep, True) != keep:
+        out.append("  [결론 문장] 일반론이 아닌 마지막 문장을 뗐습니다")
+    return out

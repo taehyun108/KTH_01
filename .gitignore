@@ -3,3 +3,4 @@ __pycache__/
 .env
 drafts/
 .pipeline_state.json
+eval_out/
