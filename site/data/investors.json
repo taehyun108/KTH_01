@@ -1,6 +1,6 @@
 {
  "date": "2026-12-07",
- "generated_at": "2026-12-08 08:20 KST",
+ "generated_at": "2026-12-08 08:25 KST",
  "market": {
   "코스피": {
    "last": 5223.94,
@@ -39,7 +39,7 @@
    "date": "2026-12-07"
   },
   "원/달러": {
-   "last": 1312.3499755859375,
+   "last": 1312.5799560546875,
    "d1": -0.3,
    "w1": -1.4,
    "m1": -3.2,
@@ -569,7 +569,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "금호석유화학 종속회사 금호티앤엘에서 사망 사고 발생"
+       "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
       }
      }
     },
@@ -653,7 +653,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망 사고 발생"
+       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
       }
      }
     },
@@ -701,7 +701,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 DX직원들 성과급 지급정지 소송 임박"
+       "text": "삼성전자 DX직원들 반도체 성과급 지급정지 소송 임박"
       }
      }
     },
@@ -785,7 +785,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망 사고 발생"
+       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
       }
      }
     },
@@ -833,7 +833,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 DX직원들 성과급 지급정지 소송 임박"
+       "text": "삼성전자 DX직원들 반도체 성과급 지급정지 소송 임박"
       }
      }
     },
@@ -1020,7 +1020,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망 사고 발생"
+       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
       }
      }
     },
@@ -1100,7 +1100,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "low",
-       "text": "삼성전자 DX직원들 성과급 지급정지 소송 임박"
+       "text": "삼성전자 DX직원들 반도체 성과급 지급정지 소송 임박"
       }
      }
     }
@@ -1150,7 +1150,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "금호석유화학 종속회사 금호티앤엘에서 사망 사고 발생"
+       "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
       }
      }
     },
@@ -1267,7 +1267,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "mid",
-       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망 사고 발생"
+       "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
       }
      }
     },
@@ -1727,7 +1727,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "mid",
-       "text": "Lennar, 밀로즈 분할 관련 집단소송 직면"
+       "text": "레나, 밀로즈 분사 관련 집단소송 피소"
       }
      }
     }
@@ -2446,20 +2446,6 @@
       "price": 455.14,
       "px_date": "2026-12-07",
       "mkt": "US"
-     },
-     "view": {
-      "act": "watch",
-      "text": "나쁜 소식이 '오르니 사고, 사니 오르는' 고리를 끊는지 지켜봅니다. 주가가 200일선 아래로 꺾이면 바로 내립니다.",
-      "top": {
-       "title": "Palo Alto Networks (PANW) Hit With Fraud Lawsuit After $4.5 Billion AI Deal",
-       "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOcmxHNlNucUZHZWgxU1FfbVhwbGxhRDFMd19ieXNDcVRHZ01aZG91dGY2N0dVUl9zNUtQcXRQR281Q050X0dYWjdOczIyai1aUUJWdjBvZzU4UHNlRGJZRTlBMUVKNXN2eFNXYldyb0hrSG56di1Pcl9zMjBJZDVwaTBTYXhCV1hoaTNKM2xPT0Q2YnFHTU8w?oc=5",
-       "source": "Yahoo Finance",
-       "date": "2026-11-26",
-       "kind": "news",
-       "cat": "회계",
-       "sev": "high",
-       "text": "팔로알토 네트웍스, 회계 부정 관련 소송 피소"
-      }
      }
     }
    ],
@@ -2698,7 +2684,7 @@
        "kind": "news",
        "cat": "회계",
        "sev": "high",
-       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함"
+       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대 결함"
       }
      }
     }
@@ -2748,7 +2734,7 @@
        "kind": "news",
        "cat": "지정학",
        "sev": "high",
-       "text": "대만 엔비디아 직원, AI서버 중국 밀수출 적발"
+       "text": "대만 엔비디아 직원, AI서버 74대 中 밀수출 적발"
       }
      }
     }
@@ -2798,7 +2784,7 @@
        "kind": "news",
        "cat": "회계",
        "sev": "high",
-       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함"
+       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대 결함"
       }
      }
     }
@@ -2821,7 +2807,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "mid",
-    "text": "금호석유화학 종속회사 금호티앤엘에서 사망 사고 발생"
+    "text": "금호석유화학 종속회사 금호티앤엘 사망 사고 발생"
    }
   ],
   "000660.KS": [
@@ -2833,7 +2819,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "mid",
-    "text": "SK하이닉스 용인 사업장서 노동자 추락 사망 사고 발생"
+    "text": "SK하이닉스 용인 사업장서 노동자 추락 사망"
    }
   ],
   "005930.KS": [
@@ -2845,7 +2831,7 @@
     "kind": "news",
     "cat": "법률·규제",
     "sev": "low",
-    "text": "삼성전자 DX직원들 성과급 지급정지 소송 임박"
+    "text": "삼성전자 DX직원들 반도체 성과급 지급정지 소송 임박"
    }
   ],
   "LEN": [
@@ -2857,7 +2843,7 @@
     "kind": "news",
     "cat": "법률·규제",
     "sev": "mid",
-    "text": "Lennar, 밀로즈 분할 관련 집단소송 직면"
+    "text": "레나, 밀로즈 분사 관련 집단소송 피소"
    }
   ],
   "NVDA": [
@@ -2869,7 +2855,7 @@
     "kind": "news",
     "cat": "지정학",
     "sev": "high",
-    "text": "대만 엔비디아 직원, AI서버 중국 밀수출 적발"
+    "text": "대만 엔비디아 직원, AI서버 74대 中 밀수출 적발"
    },
    {
     "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
@@ -2879,19 +2865,7 @@
     "kind": "news",
     "cat": "회계",
     "sev": "high",
-    "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함"
-   }
-  ],
-  "PANW": [
-   {
-    "title": "Palo Alto Networks (PANW) Hit With Fraud Lawsuit After $4.5 Billion AI Deal",
-    "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOcmxHNlNucUZHZWgxU1FfbVhwbGxhRDFMd19ieXNDcVRHZ01aZG91dGY2N0dVUl9zNUtQcXRQR281Q050X0dYWjdOczIyai1aUUJWdjBvZzU4UHNlRGJZRTlBMUVKNXN2eFNXYldyb0hrSG56di1Pcl9zMjBJZDVwaTBTYXhCV1hoaTNKM2xPT0Q2YnFHTU8w?oc=5",
-    "source": "Yahoo Finance",
-    "date": "2026-11-26",
-    "kind": "news",
-    "cat": "회계",
-    "sev": "high",
-    "text": "팔로알토 네트웍스, 회계 부정 관련 소송 피소"
+    "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대 결함"
    }
   ]
  },
@@ -2900,7 +2874,7 @@
   "scanned": 35,
   "queries": 42,
   "fail": 0,
-  "flagged": 6
+  "flagged": 5
  },
  "ctx": {
   "KR": {
@@ -3290,97 +3264,92 @@
   {
    "who": "host",
    "to": null,
-   "text": "자, 2026-12-07 오늘의 증시 토론을 시작합니다. 코스피 -0.3%, S&P500 -1.0%로 마감된 날이군요."
+   "text": "12월 7일 증시 토론을 시작합니다. 오늘 코스피 -0.3%, S&P500 -1.0%로 마감됐네요."
   },
   {
    "who": "graham",
    "to": null,
-   "text": "내재가치보다 69% 싼 GS 같은 주식을 보게나. 안전마진이 있을 때만 사야 하네."
-  },
-  {
-   "who": "bogle",
-   "to": "graham",
-   "text": "개별 종목 고를 시간에 그냥 시장 전체를 사는 게 낫다네. VOO나 보게나."
+   "text": "원칙대로 GS가 그레이엄 수보다 69% 쌉니다. 안전마진이 있을 때만 사야지요."
   },
   {
    "who": "buffett",
-   "to": "bogle",
-   "text": "허허, 보글 말도 맞지만 ROE 92.5%인 SK하이닉스 같은 훌륭한 기업을 보면 마음이 흔들리지."
+   "to": "graham",
+   "text": "그레이엄, 싸기만 한 기업보다 해자가 넓은 SK하이닉스가 ROE 92.5%로 더 훌륭하다네."
   },
   {
    "who": "munger",
    "to": "buffett",
-   "text": "잠깐, SK하이닉스는 용인 사업장 사망 사고 이슈가 있어. 경영진 신뢰를 먼저 따져봐야지."
-  },
-  {
-   "who": "fisher",
-   "to": "munger",
-   "text": "매출 성장이 +328%에 영업이익률 74.5%인 기업이라면 신중하게 오래 보유할 가치가 있지요."
+   "text": "맞아 버핏, ROE만 볼 게 아니라 어떻게 망하는지 뒤집어 봐야지. SK하이닉스는 사망 사고 주의가 있어."
   },
   {
    "who": "lynch",
-   "to": "fisher",
-   "text": "맞아요! 효성은 PEG 0.10으로 이익 성장 대비 주가가 아주 싸거든요."
+   "to": "munger",
+   "text": "아는 회사에 투자해야죠! 효성은 PEG 0.10으로 이익이 꾸준히 크잖아요."
+  },
+  {
+   "who": "fisher",
+   "to": "lynch",
+   "text": "매출 성장이 계속되는 SK스퀘어 같은 탁월한 성장 기업을 아주 오래 보유해야지요."
   },
   {
    "who": "klarman",
-   "to": null,
-   "text": "오늘 내 기준엔 금호석유화학 같은 안전마진 높은 자산만 눈에 띌 뿐입니다만."
+   "to": "fisher",
+   "text": "기회가 없을 땐 현금을 듭니다. 금호석유화학은 사망 사고 주의가 있어 보류입니다만."
   },
   {
    "who": "marks",
    "to": "klarman",
-   "text": "클라만, 52주 고점 대비 -59%까지 떨어진 SK하이닉스를 보면 지금 사이클이 어디쯤인지 2차적으로 생각해야지."
+   "text": "2차적으로 생각해보면, SK하이닉스는 52주 고점 대비 -59%로 공포 속 기회입니다."
   },
   {
    "who": "templeton",
    "to": "marks",
-   "text": "비관이 극에 달할 때가 기회지요. PER 3.9배인 Fidelity National Information Services를 보게나, 허허."
+   "text": "비관이 극에 달한 지금, EchoStar가 52주 저점 대비 +16% 올랐지요."
   },
   {
    "who": "dalio",
    "to": "templeton",
-   "text": "원칙대로라면 미래는 모르니 SPY 30.0%, TLT 40.0% 등으로 위험을 분산해야 합니다."
+   "text": "미래는 몰라요. 저는 SPY 30.0%, TLT 40.0%로 위험을 나눠 담습니다."
   },
   {
    "who": "soros",
    "to": "dalio",
-   "text": "시장은 늘 틀리지. 모더나는 200일선 대비 +137% 추세가 스스로를 강화하고 있잖아."
+   "text": "시장은 늘 틀리지요. 코스맥스는 200일선 대비 +49%로 추세가 스스로를 강화하고 있습니다."
   },
   {
    "who": "druckenmiller",
    "to": "soros",
-   "text": "맞습니다! 코스맥스는 200일선 대비 +49%니 이익 흐름을 믿고 크게 가야죠!"
+   "text": "맞습니다 소로스! 코스맥스는 이익성장 +376%라 아주 크게 가야죠."
   },
   {
    "who": "simons",
    "to": "druckenmiller",
-   "text": "이야기는 빼게. 데이터상으로는 코스맥스 합산 점수가 1.26일 뿐이야."
+   "text": "이야기는 필요 없어요. 데이터상 코스맥스는 합산 점수 1.26입니다."
   },
   {
    "who": "bogle",
    "to": "simons",
-   "text": "그 복잡한 퀀트 말고 비용 적은 VOO와 KODEX 200으로 시장 전체를 사세요."
+   "text": "바늘을 왜 찾나요? 그냥 VOO를 사서 시장 전체를 보유하세요."
   },
   {
    "who": "buffett",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대 결함' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "munger",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 74대 中 밀수출 적발' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "fisher",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함' 이슈가 있어 이번엔 보류합니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대 결함' 이슈가 있어 이번엔 보류합니다."
   },
   {
    "who": "host",
    "to": null,
-   "text": "가치, 퀀트, 인덱스까지 열띤 토론이군요. 2026-12-07 장세에서 각자의 원칙을 잘 지키시길 바랍니다!"
+   "text": "오늘 투자자분들의 다양한 기준을 들었습니다. 성투하시길 바랍니다!"
   }
  ],
  "debate_source": "ai"
