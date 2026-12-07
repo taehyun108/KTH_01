@@ -1,0 +1,196 @@
+"""외부 데이터 출처가 GitHub Actions 에서 실제로 열리는지 한 번에 확인한다(수동 진단 전용).
+
+왜 필요한가
+  개발 샌드박스는 증권·정부 사이트 대부분이 막혀 있어, 출처를 고를 근거를 여기서만 얻을 수 있다.
+  투자자 관점 탭(한국·미국 지표)과 통상 변경 감지(연방관보·뉴스 RSS)에 쓸 후보를 같은 조건에서 잰다.
+  키는 쓰지 않는다. 각 출처는 실패해도 다음으로 넘어가며, 무엇이 왜 안 되는지만 짧게 찍는다.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import sys
+import time
+import traceback
+
+UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; data source check)"}
+
+
+def section(name: str):
+    print(f"\n=== {name}", flush=True)
+
+
+def attempt(label: str, fn) -> None:
+    t = time.time()
+    try:
+        msg = fn()
+        print(f"  ✓ {label} ({time.time() - t:.1f}s) {msg}", flush=True)
+    except Exception as exc:  # noqa: BLE001
+        last = traceback.format_exception_only(type(exc), exc)[-1].strip()
+        print(f"  ✗ {label} ({time.time() - t:.1f}s) {last[:220]}", flush=True)
+
+
+def krx() -> None:
+    section("한국 — pykrx (KRX 정보데이터시스템)")
+    from pykrx import stock
+    day = {}
+
+    def bday():
+        day["d"] = stock.get_nearest_business_day_in_a_week()
+        return day["d"]
+    attempt("최근 영업일", bday)
+    d = day.get("d") or dt.date.today().strftime("%Y%m%d")
+
+    def fund():
+        df = stock.get_market_fundamental(d, market="ALL")
+        s = df.loc["005930"].to_dict() if "005930" in df.index else {}
+        return f"{len(df)}종목 · 열 {list(df.columns)} · 삼성전자 {s}"
+    attempt("PER·PBR·EPS·BPS·배당(전 종목)", fund)
+
+    def cap():
+        df = stock.get_market_cap(d, market="ALL")
+        return f"{len(df)}종목 · 열 {list(df.columns)}"
+    attempt("시가총액(전 종목)", cap)
+
+    def k200():
+        t = stock.get_index_portfolio_deposit_file("1028")
+        return f"코스피200 구성 {len(t)}종목"
+    attempt("코스피200 구성", k200)
+
+    def etf():
+        end = d
+        start = (dt.datetime.strptime(d, "%Y%m%d") - dt.timedelta(days=40)).strftime("%Y%m%d")
+        df = stock.get_etf_ohlcv_by_date(start, end, "305720")
+        return f"KODEX 2차전지산업 {len(df)}일 · 마지막 종가 {df['종가'].iloc[-1] if len(df) else '-'}"
+    attempt("테마 ETF 가격", etf)
+
+
+def fdr() -> None:
+    section("한국·미국 — FinanceDataReader")
+    import FinanceDataReader as fdr_
+
+    def listing():
+        df = fdr_.StockListing("KRX")
+        return f"{len(df)}종목 · 열 {list(df.columns)[:14]}"
+    attempt("KRX 상장 목록", listing)
+
+    def price():
+        df = fdr_.DataReader("005930", (dt.date.today() - dt.timedelta(days=30)).isoformat())
+        return f"삼성전자 {len(df)}일"
+    attempt("삼성전자 가격", price)
+
+    def sp500():
+        df = fdr_.StockListing("S&P500")
+        return f"{len(df)}종목 · 열 {list(df.columns)[:8]}"
+    attempt("S&P500 목록", sp500)
+
+
+def yahoo() -> None:
+    section("미국·한국 — yfinance (Yahoo)")
+    import yfinance as yf
+    keys = ("trailingPE", "forwardPE", "priceToBook", "returnOnEquity", "debtToEquity",
+            "currentRatio", "revenueGrowth", "earningsGrowth", "profitMargins", "dividendYield",
+            "trailingPegRatio", "beta", "marketCap", "52WeekChange", "freeCashflow", "sector")
+    for tk in ("AAPL", "BRK-B", "005930.KS", "373220.KS", "247540.KQ"):
+        def info(tk=tk):
+            i = yf.Ticker(tk).info
+            have = {k: i.get(k) for k in keys if i.get(k) is not None}
+            miss = [k for k in keys if i.get(k) is None]
+            return f"있음 {len(have)}/{len(keys)} · 없음 {miss} · PER {have.get('trailingPE')} PBR {have.get('priceToBook')} ROE {have.get('returnOnEquity')} D/E {have.get('debtToEquity')}"
+        attempt(f"info {tk}", info)
+        time.sleep(1)
+
+    def batch():
+        df = yf.download(["AAPL", "MSFT", "NVDA", "SPY", "QQQ", "SOXX", "LIT", "005930.KS"],
+                         period="3mo", progress=False, auto_adjust=True, threads=False)
+        return f"모양 {df.shape}"
+    attempt("가격 일괄(8종목·3개월)", batch)
+
+    def bulk_info():
+        tks = ["MSFT", "NVDA", "GOOGL", "AMZN", "META", "JPM", "XOM", "JNJ", "KO", "PG",
+               "V", "MA", "HD", "COST", "PEP", "MRK", "ABBV", "AVGO", "ORCL", "CVX"]
+        ok = 0
+        for tk in tks:
+            try:
+                if yf.Ticker(tk).info.get("trailingPE") is not None:
+                    ok += 1
+            except Exception:  # noqa: BLE001
+                pass
+        return f"연속 20종목 info 중 PER 받은 것 {ok}/20 (속도 제한 확인)"
+    attempt("연속 info 20건", bulk_info)
+
+    def screen():
+        r = yf.screen("undervalued_large_caps", count=25)
+        q = r.get("quotes", [])
+        return f"{len(q)}건 · 필드 예 {sorted(q[0].keys())[:20] if q else '-'}"
+    attempt("야후 스크리너(predefined)", screen)
+
+
+def sec() -> None:
+    section("미국 — SEC EDGAR XBRL frames (전 기업 한 번에)")
+    import requests
+    hdr = {"User-Agent": "KTH_01 report archive (github.com/taehyun108/KTH_01)"}
+
+    def frames():
+        r = requests.get("https://data.sec.gov/api/xbrl/frames/us-gaap/StockholdersEquity/USD/CY2025Q3I.json",
+                         headers=hdr, timeout=30)
+        n = len(r.json().get("data", [])) if r.status_code == 200 else 0
+        return f"HTTP {r.status_code} · {n}개 기업"
+    attempt("자본총계 frames", frames)
+
+
+def trade_sources() -> None:
+    section("통상 변경 감지 — 연방관보 API · 뉴스 RSS")
+    import feedparser
+    import requests
+    since = (dt.date.today() - dt.timedelta(days=7)).isoformat()
+
+    def fedreg():
+        url = "https://www.federalregister.gov/api/v1/documents.json"
+        params = {"per_page": 20, "order": "newest",
+                  "conditions[publication_date][gte]": since,
+                  "conditions[agencies][]": ["trade-representative-office-of-united-states",
+                                             "international-trade-administration",
+                                             "industry-and-security-bureau"],
+                  "fields[]": ["title", "publication_date", "html_url", "agencies", "type"]}
+        r = requests.get(url, params=params, headers=UA, timeout=30)
+        j = r.json() if r.status_code == 200 else {}
+        res = j.get("results", [])
+        return f"HTTP {r.status_code} · 최근 7일 {j.get('count', 0)}건 · 예 {[x.get('title', '')[:60] for x in res[:3]]}"
+    attempt("연방관보(USTR·ITA·BIS, 7일)", fedreg)
+
+    def fedreg_term():
+        url = "https://www.federalregister.gov/api/v1/documents.json"
+        params = {"per_page": 10, "order": "newest", "conditions[term]": "Korea battery OR \"section 301\" Korea",
+                  "conditions[publication_date][gte]": (dt.date.today() - dt.timedelta(days=60)).isoformat()}
+        r = requests.get(url, params=params, headers=UA, timeout=30)
+        j = r.json() if r.status_code == 200 else {}
+        return f"HTTP {r.status_code} · 60일 {j.get('count', 0)}건 · 예 {[x.get('title', '')[:60] for x in j.get('results', [])[:3]]}"
+    attempt("연방관보 검색어(한국·301조, 60일)", fedreg_term)
+
+    for q in ("배터리 관세 when:7d", "중국 수출통제 배터리 when:7d", "EU battery regulation when:7d",
+              "USTR Section 301 Korea when:7d"):
+        def gnews(q=q):
+            import urllib.parse
+            hl = "hl=ko&gl=KR&ceid=KR:ko" if any("가" <= c <= "힣" for c in q) else "hl=en-US&gl=US&ceid=US:en"
+            url = f"https://news.google.com/rss/search?q={urllib.parse.quote(q)}&{hl}"
+            f = feedparser.parse(requests.get(url, headers=UA, timeout=30).content)
+            return f"{len(f.entries)}건 · 예 {[e.get('title', '')[:50] for e in f.entries[:2]]}"
+        attempt(f"구글 뉴스 RSS '{q}'", gnews)
+
+    for url in ("https://www.korea.kr/rss/pressrelease.xml", "https://www.korea.kr/rss/policy.xml",
+                "https://ustr.gov/rss.xml"):
+        def rss(url=url):
+            r = requests.get(url, headers=UA, timeout=30)
+            f = feedparser.parse(r.content)
+            return f"HTTP {r.status_code} · {len(f.entries)}건 · 예 {[e.get('title', '')[:40] for e in f.entries[:2]]}"
+        attempt(f"RSS {url}", rss)
+
+
+if __name__ == "__main__":
+    which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
+    for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources)):
+        if name in which:
+            try:
+                fn()
+            except Exception as exc:  # noqa: BLE001
+                print(f"  ✗ {name} 전체 실패 — {type(exc).__name__}: {str(exc)[:200]}")

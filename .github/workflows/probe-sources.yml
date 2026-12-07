@@ -1,0 +1,30 @@
+name: Probe data sources
+
+# 투자자 관점 탭·통상 변경 감지에 쓸 외부 출처가 Actions 에서 열리는지 확인한다(수동, 커밋 없음, 키 없음).
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "krx·fdr·yahoo·sec·trade 중 일부(공백 구분). 비우면 전부"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pykrx finance-datareader yfinance
+      - name: Probe
+        env:
+          PYTHONUNBUFFERED: "1"
+          ONLY: ${{ github.event.inputs.only }}
+        # 입력값은 env 로만 넘긴다(명령줄에 직접 끼우면 셸 주입 통로가 된다)
+        run: PYTHONPATH=scripts python scripts/probe_sources.py $ONLY
