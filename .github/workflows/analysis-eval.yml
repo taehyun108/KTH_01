@@ -1,0 +1,52 @@
+name: Evaluate analysis quality
+
+# 리포트 '07 시사점'의 분석 깊이를 잰다(수동 실행).
+#   heuristic — 발행된 리포트 전체를 규칙으로 채점(무료). 분석 버전(av)·월별 추세.
+#   ab        — 최근 리포트 N건의 사실 부분을 고정하고 07 만 옛 지시(A)·현재 지시(B)로 생성해
+#               더 강한 Gemini 모델이 순서를 바꿔 두 번 심판한다(호출 약 4N회).
+# 키 값은 출력하지 않는다. 결과 원본은 eval_out/ab_results.json 아티팩트로 남긴다.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "heuristic(무료) 또는 ab(Gemini 사용)"
+        required: false
+        default: "ab"
+      n:
+        description: "ab 표본 수"
+        required: false
+        default: "8"
+      judge:
+        description: "심판 모델(비우면 pro → flash 순으로 자동)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run evaluation
+        env:
+          PYTHONUNBUFFERED: "1"
+          EVAL_MODE: ${{ github.event.inputs.mode }}
+          EVAL_N: ${{ github.event.inputs.n }}
+          JUDGE_MODEL: ${{ github.event.inputs.judge }}
+          GEMINI_API_KEY: ${{ secrets.KTH_01_GEMINI_API_KEY }}
+          TEXT_BACKEND: gemini
+        run: PYTHONPATH=scripts python scripts/eval_analysis.py
+      - name: Keep raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analysis-eval
+          path: eval_out/
+          if-no-files-found: ignore
