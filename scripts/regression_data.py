@@ -766,3 +766,178 @@ def check_investor_page_wiring() -> list[str]:
     if I.US_TICKER_FIX.get("BRKB") != "BRK-B":
         out.append("  [미국 티커] 버크셔(BRKB)를 야후 표기 BRK-B 로 바꾸지 않습니다")
     return out
+
+
+def check_investor_metrics() -> list[str]:
+    """모든 픽에 같은 지표 칸 + 현재가(2026-12-08 사용자 요청 — '어떤 건 PBR, 어떤 건 PEG' 가 아니라 전부)."""
+    import investors as I
+    import investor_rules as R
+    out = []
+    full = _inv_row("A", per=20.0, pbr=1.2, roe=22.0, debt=40.0, opm=25.0, rev_g=18.0, eps_g=80.0, div=2.0,
+                    fcf_y=6.0, ev_ebitda=6.0, beta=0.9, chg52=40.0, vs50=4.0, vs200=12.0, off_hi=-12.4, off_lo=8.0,
+                    net_cash=True, price=98700.0)
+    if R.peg(full) is None or abs(R.peg(full) - 0.4) > 1e-9:
+        out.append(f"  [PEG] 성장률을 50% 로 묶어 계산해야 합니다(20 ÷ 50 = 0.40): {R.peg(full)}")
+    if R.peg(dict(full, eps_g=-5.0)) is not None or R.peg(dict(full, per=None)) is not None:
+        out.append("  [PEG] 역성장·PER 없음이면 비워야 합니다")
+    pk = R.s_fisher([full], {})
+    m = pk[0].get("m", {}) if pk else {}
+    missing = [k for k, _, _ in R.METRICS if k not in m] + [k for k in ("price", "mkt") if k not in m]
+    if not pk or missing:
+        out.append(f"  [지표 칸] 픽에 빠진 지표: {missing}")
+    cases = [(R.metric_text(0.8, "x2"), "0.80배"), (R.metric_text(-12.4, "ps0"), "-12%"), (R.metric_text(None, "p"), "—"),
+             (R.metric_text(0.4, "r"), "0.40"), (R.price_text(98700.0, "KR"), "98,700원"),
+             (R.price_text(181.234, "US"), "$181.23"), (R.price_text(None, "US"), "—")]
+    for got, want in cases:
+        if got != want:
+            out.append(f"  [표기] {got!r} (기대 {want!r})")
+    html = I._pick_list(pk, "", "fisher", "2026-12-08", {})
+    for need in ("현재가", "98,700원", "12/8 종가", "PEG", "0.40", "배당수익률", "FCF 수익률", "200일선 대비"):
+        if need not in html:
+            out.append(f"  [픽 칸] '{need}' 가 없습니다")
+    for _, label, _ in R.METRICS:
+        if f"<dt>{label}</dt>" not in html:
+            out.append(f"  [픽 칸] 지표 '{label}' 칸이 없습니다")
+    if html.count('class="mc key"') != len(R.KEY_METRICS["fisher"]):
+        out.append("  [픽 칸] 그 거장이 보는 칸(굵게)이 맞지 않습니다")
+    gp = R.s_graham([_inv_row("G", per=8.0, pbr=0.8, debt=50.0, price=1000.0)], {})
+    gh = I._pick_list(gp, "", "graham", "2026-12-08", {})
+    if "<li>PER 8.0배</li>" in gh or "그레이엄 수보다" not in gh:
+        out.append("  [칩] 지표 칸과 겹치는 칩은 빼고, 칸에 없는 정보(그레이엄 수 할인)는 남겨야 합니다")
+    if set(R.KEY_METRICS) != set(R.SCREENS):
+        out.append("  [굵은 칸] 선별 규칙이 있는 거장마다 '보는 칸'이 있어야 합니다")
+    co = I.consensus({"US": {w: [dict(pk[0], t="A")] for w in ("buffett", "munger", "fisher")}})
+    if not co["US"] or not co["US"][0].get("m"):
+        out.append("  [함께 고른 종목] 지표(m)를 넘기지 않습니다")
+    else:
+        ch = I.render_consensus(co, {}, {"market": {"S&P500": {"date": "2026-12-07"}}})
+        if "현재가" not in ch or "PEG 0.40" not in ch:
+            out.append("  [함께 고른 종목] 현재가·PEG 가 나오지 않습니다")
+    return out
+
+
+def check_stock_issue_rules() -> list[str]:
+    """사회적 이슈 — 낱말 판정, 회사 이름 알아보기, 모델 판정 거르기, 거장별 보류·주의(2026-12-08 사용자 요청)."""
+    import stock_issues as S
+    import investor_rules as R
+    out = []
+    want = {
+        "Nvidia receives DOJ subpoena over chip exports": ("법률·규제", "high"),
+        "Senators press Nvidia on China smuggling": ("지정학", "high"),
+        "엔비디아 CEO 교체설": ("지배구조", "mid"),
+        "삼성전자 노조 파업 돌입": ("안전·환경·노동", "mid"),
+        "삼성전자 노조 출범": ("안전·환경·노동", "low"),
+        "OO 회장 횡령 혐의 기소": ("지배구조", "high"),
+        "EU antitrust probe into Microsoft": ("법률·규제", "mid"),
+    }
+    for title, exp in want.items():
+        got = S.rule_issue(title)
+        if not got or (got["cat"], got["sev"]) != exp:
+            out.append(f"  [낱말 판정] {title!r} → {got} (기대 {exp})")
+    for title in ("Nvidia strikes deal with OpenAI", "삼성전자 특허소송 승소", "Micron wins patent lawsuit appeal",
+                  "Micron probe card supplier", "Apple hearing aid feature", "Nvidia shares fall as death cross forms",
+                  "삼성전자 목표가 상향"):
+        if S.rule_issue(title):
+            out.append(f"  [낱말 판정] 이슈가 아닌데 잡았습니다: {title!r} → {S.rule_issue(title)}")
+    for name, text, exp in (("GS", "GS건설 현장 사고", False), ("GS", "GS의 지배구조", True), ("SK", "SKT 해킹", False),
+                            ("SK", "SK이노베이션 소송", False), ("효성", "효성이 소송 당해", True),
+                            ("Nvidia", "Nvidia's DOJ subpoena", True)):
+        if S.mentions(name, text) != exp:
+            out.append(f"  [이름] {name!r} in {text!r} → {not exp} (기대 {exp})")
+    if not S.about("NVDA", "Nvidia", "US", "Why $NVDA fell") or S.about("MU", "Micron Technology", "US", "MU stock"):
+        out.append("  [이름] 미국 티커는 3글자 이상·대문자 그대로일 때만 알아봐야 합니다")
+    cands = {"NVDA": [{"title": "Nvidia receives DOJ subpoena in 2026", "kind": "news", "source": "R", "date": "2026-12-02",
+                       "url": "https://x"},
+                      {"title": "Senators press Nvidia", "kind": "news", "source": "B", "date": "2026-12-01", "url": "https://y"}]}
+    raw = {"NVDA": [{"i": 1, "cat": "법률·규제", "sev": "high", "text": "미 법무부 소환장(2026)"},
+                    {"i": 1, "cat": "법률·규제", "sev": "high", "text": "중복 번호"},              # 같은 근거 두 번
+                    {"i": 2, "cat": "법률·규제", "sev": "mid", "text": "상원 30명 압박"},          # 제목에 없는 숫자
+                    {"i": 3, "cat": "법률·규제", "sev": "mid", "text": "없는 번호"},
+                    {"i": 2, "cat": "기타", "sev": "mid", "text": "모르는 분야"}],
+           "ZZZ": [{"i": 1, "cat": "회계", "sev": "high", "text": "모르는 티커"}]}
+    got = S.validate(raw, cands)
+    if [x["text"] for x in got.get("NVDA", [])] != ["미 법무부 소환장(2026)"] or "ZZZ" in got:
+        out.append(f"  [모델 판정 거르기] {got}")
+    elif got["NVDA"][0].get("url") != "https://x":
+        out.append("  [모델 판정 거르기] 근거 제목의 출처·링크를 붙이지 않습니다")
+    legal = [{"cat": "법률·규제", "sev": "high", "text": "소환장"}]
+    acct = [{"cat": "회계", "sev": "high", "text": "회계 부정"}]
+    gov_mid = [{"cat": "지배구조", "sev": "mid", "text": "경영진 논란"}]
+    exp_act = [("buffett", legal, "hold"), ("munger", legal, "hold"), ("graham", legal, "hold"),
+               ("simons", legal, "watch"), ("soros", legal, "watch"), ("klarman", legal, "watch"),
+               ("klarman", acct, "hold"), ("fisher", gov_mid, "hold"), ("buffett", gov_mid, "watch"),
+               ("simons", [{"cat": "제품·소비자", "sev": "low", "text": "장애"}], "note")]
+    for pid, iss, act in exp_act:
+        v = R.issue_view(pid, iss)
+        if not v or v["act"] != act or not v["text"]:
+            out.append(f"  [거장별 이슈] {pid} {iss[0]['cat']}·{iss[0]['sev']} → {v and v['act']} (기대 {act})")
+    if set(R.ISSUE_RULES) != set(R.SCREENS):
+        out.append("  [거장별 이슈] 선별 규칙이 있는 거장마다 이슈 원칙이 있어야 합니다")
+    cs = {"buffett": [{"t": t, "name": t, "code": t} for t in ("A", "B", "C", "D", "E")]}
+    picks, holds = R.apply_issues(cs, {"A": legal, "E": legal})
+    if [x["t"] for x in picks["buffett"]] != ["B", "C", "D"] or [x["t"] for x in holds["buffett"]] != ["A"]:
+        out.append(f"  [보류 채우기] 픽 {[x['t'] for x in picks['buffett']]} · 보류 {[x['t'] for x in holds['buffett']]} "
+                   "(기대 B·C·D / A — 원래 뽑히지 않았을 E 는 보류 목록에 넣지 않는다)")
+    need = R.pending({"US": cs}, {"A": legal})
+    if set(need) != {"B", "C", "D"}:
+        out.append(f"  [다시 점검] 보류로 빈 자리의 다음 후보를 점검하지 않습니다: {sorted(need)}")
+    # 뉴스 요청이 모두 실패한 날은 '위험 기사 없음'이 아니라 '점검 못 함'이어야 한다
+    import datetime as _dt
+    import os as _os
+    saved = (S._gnews, S.time.sleep, _os.environ.get("INV_NO_LLM"), _os.environ.get("INV_NO_NEWS"))
+
+    def _boom(q, lang):
+        raise RuntimeError("blocked")
+    try:
+        S._gnews, S.time.sleep = _boom, (lambda _s: None)
+        _os.environ["INV_NO_LLM"] = "1"
+        _os.environ.pop("INV_NO_NEWS", None)
+        _, st = S.scan({"NVDA": ("Nvidia", "US")}, _dt.date(2026, 12, 8))
+        if st.get("mode") != "error":
+            out.append(f"  [뉴스 실패] 요청이 모두 실패했는데 점검 방식이 {st.get('mode')} 입니다(기대 error)")
+    finally:
+        S._gnews, S.time.sleep = saved[0], saved[1]
+        for k, v in (("INV_NO_LLM", saved[2]), ("INV_NO_NEWS", saved[3])):
+            if v is None:
+                _os.environ.pop(k, None)
+            else:
+                _os.environ[k] = v
+    import investors as I
+    if "javascript:" in I._sources([{"url": "javascript:alert(1)", "text": "x", "sev": "high", "cat": "회계"}]):
+        out.append("  [링크] 피드가 준 http(s)·내부 링크가 아닌 주소를 그대로 걸었습니다")
+    return out
+
+
+def check_investor_issue_page() -> list[str]:
+    """이슈가 있으면 픽 아래 '사회적 이슈'·거장의 판단, 카드의 '이슈로 보류한 종목', 이슈 점검 칸이 나와야 한다."""
+    import investors as I
+    out = []
+    empty = {"KR": [], "US": []}
+    iss = [{"cat": "법률·규제", "sev": "high", "text": "미 법무부 소환장", "title": "Nvidia receives DOJ subpoena",
+            "url": "https://example.com/a", "source": "Reuters", "date": "2026-12-02", "kind": "news"}]
+    m = {"price": 181.23, "mkt": "US", "per": 40.0}
+    keep = {"t": "NVDA", "name": "Nvidia", "code": "NVDA", "why": [], "tag": "", "reason": "", "sell": "", "m": m,
+            "view": {"act": "watch", "text": "모델은 뉴스를 읽지 않습니다.", "top": iss[0]}}
+    held = dict(keep, view={"act": "hold", "text": "신뢰가 먼저입니다.", "top": iss[0]})
+    res = {"date": "2026-12-08", "generated_at": "t", "market": {"S&P500": {"date": "2026-12-07"}}, "themes": empty,
+           "picks": {"KR": {}, "US": {"simons": [keep]}}, "holds": {"KR": {}, "US": {"buffett": [held]}},
+           "issues": {"NVDA": iss}, "issue_stat": {"mode": "ai", "scanned": 40},
+           "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
+           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule"}
+    page = I.render_page(res)
+    for need in ("사회적 이슈 점검", "이슈로 보류한 종목", "버핏의 판단 — 보류", "사이먼스의 판단 — 주의", "미 법무부 소환장",
+                 "원문: Nvidia receives DOJ subpoena", 'rel="noopener"', "보류 — 버핏", "그대로 담음 — 사이먼스",
+                 "$181.23", "12/7 종가", "AI가 제목을 읽고 판정"):
+        if need not in page:
+            out.append(f"  [이슈 페이지] '{need}' 가 없습니다")
+    pl = I.debate_payload(dict(res, etf={"dalio": empty, "bogle": empty}, consensus={}))
+    buf = next(x for x in pl["investors"] if x["id"] == "buffett")
+    if buf.get("US_보류", [{}])[0].get("issue") != "미 법무부 소환장":
+        out.append("  [토론 자료] 보류한 종목과 이슈를 토론 자료에 넘기지 않습니다")
+    if not any("보류" in ln["text"] for ln in I.template_debate(res) if ln["who"] == "buffett"):
+        out.append("  [기본 대사] 보류한 거장이 보류를 말하지 않습니다")
+    off = I.render_page(dict(res, issues={}, holds={"KR": {}, "US": {}}, issue_stat={"mode": "off"},
+                             picks={"KR": {}, "US": {}}))
+    if "숫자 기준만" not in off:
+        out.append("  [이슈 페이지] 뉴스 점검을 못 한 날이라는 안내가 없습니다")
+    return out

@@ -118,14 +118,23 @@
 }
 
 /* ---------- 함께 고른 종목 ---------- */
-.consensus { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
-.consensus li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name n" "who who"; gap: 4px 10px; }
-.co-name { grid-area: name; display: flex; align-items: baseline; gap: 8px; }
-.co-n { grid-area: n; font-weight: 700; color: var(--accent-deep); }
-.co-who { grid-area: who; display: flex; flex-wrap: wrap; gap: 6px; }
+.consensus { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 12px; }
+.consensus > li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px;
+  padding-bottom: 12px; border-bottom: 1px dashed var(--border);
+}
+.consensus > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.co-name { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.co-m { flex-basis: 100%; margin: 0; font-size: 0.78rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.co-issue {
+  flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px;
+  font-size: 0.8rem; line-height: 1.5; color: #7f1d1d;
+}
+.co-n { flex: none; font-weight: 700; color: var(--accent-deep); }
+.co-who { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; }
 .co-who .ava { width: 32px; height: 32px; font-size: 0.82rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
 .co-who a { text-decoration: none; border-radius: 50%; }
-.co-why { grid-column: 1 / -1; font-size: 0.86rem; }
+.co-why { flex-basis: 100%; font-size: 0.86rem; }
 .co-why summary { cursor: pointer; color: var(--accent-deep); font-weight: 600; padding: 2px 0; }
 .co-why ul { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; gap: 7px; }
 .co-why li { padding-left: 10px; border-left: 3px solid var(--c); line-height: 1.6; color: #35404f; }
@@ -151,8 +160,64 @@
 .looks { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .looks li { padding: 2px 7px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 0.76rem; color: var(--text-dim); }
 .inv h4 { margin: 14px 0 6px; font-size: 0.84rem; color: var(--text-dim); }
-.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.picks > li { padding-bottom: 14px; border-bottom: 1px dashed var(--border); }
+.picks > li:last-child { border-bottom: 0; padding-bottom: 0; }
 .pk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+
+/* 현재가 — 이름 줄 오른쪽 끝(좁으면 다음 줄 오른쪽) */
+.px { margin-left: auto; display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.px-l, .px small { font-size: 0.7rem; color: var(--text-faint); }
+.px b { font-size: 0.94rem; }
+
+/* 지표 칸 — 모든 픽에 같은 칸을 다. 그 거장이 보는 칸(key)은 학파 색 테두리 */
+.mgrid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 4px;
+  margin: 8px 0 0; font-variant-numeric: tabular-nums;
+}
+.mc { padding: 3px 7px 4px; border-radius: 6px; background: var(--surface-2); min-width: 0; }
+.mc dt { font-size: 0.68rem; line-height: 1.35; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc dd { margin: 0; font-size: 0.84rem; font-weight: 600; color: var(--text); white-space: nowrap; }
+.mc.key { background: #fff; box-shadow: inset 0 0 0 1.5px var(--c); }
+.mc.key dt { color: var(--c); font-weight: 700; }
+
+/* 사회적 이슈 — 보류(빨강) · 주의(주황) · 참고(회색) */
+.issue { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #fecaca; background: #fef2f2; }
+.issue.watch { border-color: #fed7aa; background: #fff7ed; }
+.issue.note { border-color: var(--border); background: var(--surface-2); }
+.issue-h { margin: 0 0 5px; font-size: 0.78rem; color: #b91c1c; }
+.issue-src { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.82rem; line-height: 1.5; }
+.issue-src li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.issue-src a { color: inherit; text-decoration: underline; text-decoration-color: rgba(26, 34, 48, 0.28); overflow-wrap: anywhere; }
+.sev { padding: 0 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; white-space: nowrap; }
+.sev.high { background: #dc2626; color: #fff; }
+.sev.mid { background: #d97706; color: #fff; }
+.sev.low { background: var(--surface); color: var(--text-dim); border: 1px solid var(--border); }
+.icat { font-size: 0.72rem; font-weight: 700; color: #9a3412; white-space: nowrap; }
+.isrc { font-size: 0.72rem; color: var(--text-faint); white-space: nowrap; }
+.orig { flex-basis: 100%; font-size: 0.72rem; color: var(--text-faint); overflow-wrap: anywhere; }
+.issue-view { margin: 6px 0 0; font-size: 0.82rem; line-height: 1.6; color: #35404f; word-break: keep-all; overflow-wrap: anywhere; }
+.issue-view b { margin-right: 4px; font-size: 0.78rem; color: var(--c, #b91c1c); }
+
+/* 이슈로 보류한 종목 — 숫자 기준은 통과했지만 이번에 뺀 것 */
+.held { margin: 12px 0 0; padding: 9px 11px; border: 1px dashed #fca5a5; border-radius: 8px; background: #fffafa; }
+.held-h { margin: 0 0 7px; font-size: 0.82rem; font-weight: 700; color: #991b1b; }
+.held-h small { display: block; font-weight: 400; color: var(--text-faint); }
+.held ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+
+/* 사회적 이슈 점검 칸 */
+.issue-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.issue-list > li {
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--border);
+  border-left: 4px solid #dc2626; border-radius: var(--radius); min-width: 0;
+}
+.issue-list .issue-src { margin-top: 6px; }
+.iss-who { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; }
+.w-hold { color: #991b1b; font-weight: 700; }
+.w-keep { color: var(--text-dim); }
 .code { font-size: 0.74rem; color: var(--text-faint); }
 .tag { padding: 0 7px; border-radius: 999px; font-size: 0.72rem; background: #fee2e2; color: #991b1b; }
 .why {
@@ -226,6 +291,7 @@
   .theme-grid { grid-template-columns: 1fr; }
   .metric-list li { grid-template-columns: 1fr; gap: 0; }
   .inv-grid { grid-template-columns: 1fr; }
+  .issue-list { grid-template-columns: 1fr; }
   .inv { padding: 14px 14px 16px; }
   .say, .say.host { max-width: 100%; }
   .ava { width: 38px; height: 38px; font-size: 0.95rem; }

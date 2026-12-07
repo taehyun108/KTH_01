@@ -185,9 +185,68 @@ def ok(*vals: Any) -> bool:
     return all(v is not None and not (isinstance(v, float) and math.isnan(v)) for v in vals)
 
 
+def peg(r: Row) -> float | None:
+    """PEG = PER ÷ 이익성장률. 성장률은 50% 로 묶는다 — 한 분기 급증이 값을 왜곡하지 않게(린치 선별과 같은 식).
+    적자·역성장이면 계산하지 않는다."""
+    per, g = r.get("per"), r.get("eps_g")
+    if not ok(per, g) or per <= 0 or g <= 0:
+        return None
+    return per / min(g, 50.0)
+
+
+# 종목마다 같은 칸을 모두 보여 준다(2026-12-08 사용자 요청 — '어떤 건 PBR, 어떤 건 PEG' 가 아니라 전부).
+# (키, 이름, 표기) — 표기: x=배, x2=배(소수 둘째), r=비율(소수 둘째), p=%, ps=부호 붙은 %, p0=정수 %
+METRICS: list[tuple[str, str, str]] = [
+    ("per", "PER", "x"), ("pbr", "PBR", "x2"), ("peg", "PEG", "r"), ("roe", "ROE", "p"),
+    ("debt", "부채비율", "p0"), ("opm", "영업이익률", "p"), ("rev_g", "매출성장", "ps0"), ("eps_g", "이익성장", "ps0"),
+    ("div", "배당수익률", "p"), ("fcf_y", "FCF 수익률", "p"), ("chg52", "52주 수익률", "ps0"),
+    ("off_hi", "고점 대비", "ps0"), ("off_lo", "저점 대비", "ps0"), ("vs200", "200일선 대비", "ps0"),
+]
+# 거장이 실제로 보는 칸 — 카드에서 굵게 표시한다
+KEY_METRICS: dict[str, set[str]] = {
+    "graham": {"per", "pbr", "debt"}, "buffett": {"roe", "opm", "debt", "per"},
+    "munger": {"roe", "opm", "debt", "rev_g", "per"}, "lynch": {"peg", "eps_g", "per", "debt"},
+    "fisher": {"rev_g", "opm", "roe"}, "klarman": {"pbr", "fcf_y", "debt"},
+    "marks": {"off_hi", "debt", "roe"}, "templeton": {"per", "off_lo", "roe"},
+    "soros": {"chg52", "vs200", "off_hi"}, "druckenmiller": {"eps_g", "rev_g", "vs200"},
+    "simons": {"chg52", "vs200", "per", "roe"},
+}
+
+
+def metric_text(v: float | None, kind: str) -> str:
+    if not ok(v):
+        return "—"
+    if kind == "x":
+        return fx(v)
+    if kind == "x2":
+        return fx(v, nd=2)
+    if kind == "r":
+        return f"{v:.2f}"
+    if kind == "p0":
+        return fp(v, 0)
+    if kind == "ps0":
+        return fp(v, 0, True)
+    return fp(v)
+
+
+def price_text(price: float | None, mkt: str) -> str:
+    if not ok(price):
+        return "—"
+    return f"{price:,.0f}원" if mkt == "KR" else f"${price:,.2f}"
+
+
+def metrics_of(r: Row) -> dict[str, Any]:
+    m = {k: (round(r[k], 4) if ok(r.get(k)) else None) for k, _, _ in METRICS if k != "peg"}
+    p = peg(r)
+    m["peg"] = round(p, 4) if p is not None else None
+    m["price"] = r.get("price")
+    m["mkt"] = r.get("mkt")
+    return m
+
+
 def _pick(r: Row, score: float, why: list[str], tag: str = "", reason: str = "", sell_text: str = "") -> dict[str, Any]:
     return {"t": r["t"], "code": r.get("code", r["t"]), "name": r["name"], "score": round(score, 3),
-            "why": [w for w in why if w], "tag": tag, "reason": reason, "sell": sell_text}
+            "why": [w for w in why if w], "tag": tag, "reason": reason, "sell": sell_text, "m": metrics_of(r)}
 
 
 def _top(cands: list[tuple], n: int, pid: str = "", ctx: dict | None = None) -> list[dict[str, Any]]:
@@ -361,9 +420,13 @@ METRIC_ELI5: list[tuple[str, str]] = [
     ("ROE", "주인 돈 100원으로 1년에 몇 원을 버는지. 15% 넘으면 장사를 잘하는 편."),
     ("부채비율", "내 돈 대비 빌린 돈. 100%면 빚과 내 돈이 같다. 낮을수록 튼튼하다."),
     ("영업이익률", "1만 원어치 팔면 본업으로 몇 원이 남는지."),
-    ("PEG", "PER을 이익 성장률로 나눈 값. 1보다 작으면 '크는 속도에 비해 싸다'."),
+    ("PEG", "PER을 이익 성장률로 나눈 값. 1보다 작으면 '크는 속도에 비해 싸다'. "
+            "이 페이지는 성장률을 50%까지만 넣어 계산하고, 적자·역성장이면 비워 둡니다."),
+    ("배당수익률", "주가 대비 1년 배당금. 3%면 100만 원어치 주식에서 1년에 3만 원을 받는 셈."),
     ("잉여현금흐름 수익률", "실제로 통장에 쌓이는 돈이 회사 값(시가총액)의 몇 %인지."),
     ("52주 고점 대비", "최근 1년 중 가장 비쌀 때보다 얼마나 싸졌는지."),
+    ("52주 저점 대비", "최근 1년 중 가장 쌀 때보다 얼마나 올랐는지. 작을수록 바닥 근처."),
+    ("52주 수익률", "1년 전 이맘때보다 주가가 얼마나 올랐는지."),
     ("200일선", "최근 약 10개월 평균 가격. 주가가 그 위면 오르는 흐름, 아래면 내리는 흐름."),
 ]
 
@@ -561,6 +624,110 @@ SCREENS: dict[str, Callable[..., list[dict]]] = {
 }
 
 
+# ── 사회적 이슈 ─────────────────────────────────────────────────────────
+# 2026-12-08 사용자 요청 — '엔비디아는 지금 이슈가 있는데 추천한다. 거장들의 의견에 사회적 이슈도 고려하게.'
+# 이슈는 stock_issues 가 뉴스 제목·이 사이트 리포트에서 찾는다(분야·심각도). 여기서는 거장마다 그 이슈를
+# 자기 원칙으로 어떻게 다루는지만 정한다 — 보류(hold: 이번 픽에서 뺀다) · 주의(watch) · 참고(note).
+ISSUE_CATS = ("법률·규제", "지배구조", "회계", "지정학", "안전·환경·노동", "제품·소비자")
+SEV_RANK = {"low": 1, "mid": 2, "high": 3}
+SEV_KO = {"high": "높음", "mid": "중간", "low": "낮음"}
+ACT_KO = {"hold": "보류", "watch": "주의", "note": "참고"}
+_ALL = frozenset(ISSUE_CATS)
+
+# hold: [(분야들, 이 심각도 이상이면 보류)] — 비어 있으면 이슈로는 빼지 않는다
+ISSUE_RULES: dict[str, dict[str, Any]] = {
+    "graham": {"hold": [({"회계", "법률·규제", "지배구조"}, "high")],
+               "hold_text": "회계·법적 문제는 숫자로 값을 매길 수 없는 위험이라 안전마진을 계산할 수 없습니다. "
+                            "숫자가 싸 보여도 이번에는 미뤄 둡니다.",
+               "watch_text": "숫자 밖의 위험이 있으니, 그만큼 더 싸야 안전마진이 남는다고 봅니다."},
+    "buffett": {"hold": [({"지배구조", "회계", "법률·규제", "지정학"}, "high")],
+                "hold_text": "경영진과 회사를 믿을 수 있는지가 먼저입니다. 신뢰와 평판이 흔들리는 동안은 "
+                             "숫자가 좋아도 사지 않습니다.",
+                "watch_text": "해자를 갉아먹는 일인지, 지나가는 소음인지 지켜봅니다."},
+    "munger": {"hold": [(_ALL, "high")],
+               "hold_text": "'어떻게 하면 망할까'부터 뒤집어 봅니다. 큰 법적·평판 위험은 피해야 할 길이라 비켜섭니다.",
+               "watch_text": "작은 흠도 쌓이면 해자가 무너집니다. 경영진이 어떻게 대응하는지 봅니다."},
+    "lynch": {"hold": [({"법률·규제", "회계", "지배구조", "지정학"}, "high")],
+              "hold_text": "처음 사려던 이유, 곧 '이익이 크는 이야기'가 이 이슈로 흔들립니다. "
+                           "이야기가 다시 설 때까지 보류합니다.",
+              "watch_text": "이 이슈가 이익 성장 이야기를 바꾸는지 분기마다 확인합니다."},
+    "fisher": {"hold": [({"지배구조", "회계"}, "mid"), ({"법률·규제", "지정학"}, "high")],
+               "hold_text": "경영진의 정직성은 피셔가 꼽은 점검 항목 15가지의 마지막이자 가장 중요한 항목입니다. "
+                            "여기에 물음표가 붙으면 다른 장점이 커도 사지 않습니다.",
+               "watch_text": "고객·경쟁사·직원에게 직접 물어 확인하는 '소문 수집'을 더 해 봐야 할 대목입니다."},
+    "klarman": {"hold": [({"회계"}, "high")],
+                "hold_text": "숫자를 믿을 수 없으면 안전마진도 계산할 수 없습니다. 회계 문제는 할인 폭과 상관없이 피합니다.",
+                "watch_text": "남들이 이 이슈로 피한 덕에 싸졌을 수 있습니다. 최악을 가정해도 잃을 게 적은 값인지 따집니다."},
+    "marks": {"hold": [({"회계"}, "high")],
+              "hold_text": "'망하지는 않을 회사'라는 전제를 확인할 수 없어 보류합니다.",
+              "watch_text": "공포가 지나친 것인지, 정말 회사를 흔들 일인지 한 번 더 생각합니다(2차적 사고)."},
+    "templeton": {"hold": [({"회계"}, "high")],
+                  "hold_text": "비관 속 바겐세일을 찾지만, 회계를 믿을 수 없는 회사는 예외입니다.",
+                  "watch_text": "나쁜 뉴스로 다들 외면할 때가 바겐세일일 수 있습니다. 견딜 체력이 있는지만 봅니다."},
+    "soros": {"hold": [], "hold_text": "",
+              "watch_text": "나쁜 소식이 '오르니 사고, 사니 오르는' 고리를 끊는지 지켜봅니다. "
+                            "주가가 200일선 아래로 꺾이면 바로 내립니다."},
+    "druckenmiller": {"hold": [(_ALL, "high")],
+                      "hold_text": "크게 걸려면 확신이 있어야 합니다. 큰 이슈가 풀릴 때까지 비켜서 있다가 방향이 보이면 다시 봅니다.",
+                      "watch_text": "이슈가 실적·돈의 흐름을 바꾸는지 봅니다. 틀렸다 싶으면 빨리 접습니다."},
+    "simons": {"hold": [], "hold_text": "",
+               "watch_text": "모델은 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐입니다."},
+}
+# 선별 규칙마다 기본 픽 수 — 이슈로 빠진 자리는 다음 후보로 채운다
+SCREEN_N = {pid: 3 for pid in ISSUE_RULES} | {"druckenmiller": 2}
+
+
+def issue_view(pid: str, issues: list[dict] | None) -> dict[str, Any] | None:
+    """그 거장이 이 종목의 이슈를 어떻게 보나 → {'act': hold|watch|note, 'text', 'top'(가장 무거운 이슈)} 또는 None."""
+    rule = ISSUE_RULES.get(pid)
+    if not issues or not rule:
+        return None
+    ranked = sorted(issues, key=lambda x: SEV_RANK.get(x.get("sev"), 0), reverse=True)
+    for cats, min_sev in rule["hold"]:
+        for x in ranked:
+            if x.get("cat") in cats and SEV_RANK.get(x.get("sev"), 0) >= SEV_RANK[min_sev]:
+                return {"act": "hold", "text": rule["hold_text"], "top": x}
+    top = ranked[0]
+    return {"act": "watch" if SEV_RANK.get(top.get("sev"), 0) >= 2 else "note", "text": rule["watch_text"], "top": top}
+
+
+def apply_issues(cands: dict[str, list[dict]], issues: dict[str, list[dict]]) -> tuple[dict, dict]:
+    """넉넉히 뽑은 후보 → (최종 픽, 이슈로 보류한 종목). 보류한 자리는 점수 순 다음 후보가 채운다.
+    보류 목록에는 '이슈가 없었다면 뽑혔을' 종목만 남긴다."""
+    picks, holds = {}, {}
+    for pid, cs in cands.items():
+        n = SCREEN_N.get(pid, 3)
+        keep, held = [], []
+        for c in cs:
+            if len(keep) >= n:
+                break
+            v = issue_view(pid, issues.get(c["t"]))
+            if v and v["act"] == "hold":
+                held.append(dict(c, view=v))
+                continue
+            keep.append(dict(c, view=v) if v else dict(c))
+        picks[pid], holds[pid] = keep, held
+    return picks, holds
+
+
+def pending(cands: dict[str, dict[str, list[dict]]], known: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:
+    """아직 이슈를 안 본 후보 중, 지금 기준으로 픽 자리에 들어올 수 있는 것 → {티커: (이름, 시장)}."""
+    need: dict[str, tuple[str, str]] = {}
+    for m, by in cands.items():
+        for pid, cs in by.items():
+            n, kept = SCREEN_N.get(pid, 3), 0
+            for c in cs:
+                if kept >= n:
+                    break
+                if c["t"] not in known:
+                    need.setdefault(c["t"], (c["name"], m))
+                    kept += 1
+                    continue
+                v = issue_view(pid, known[c["t"]])
+                kept += 0 if (v and v["act"] == "hold") else 1
+    return need
+
+
 def market_ctx(rows: list[Row]) -> dict[str, Any]:
     pers = [r["per"] for r in rows if ok(r.get("per")) and 0 < r["per"] < 200]
     pbrs = [r["pbr"] for r in rows if ok(r.get("pbr")) and 0 < r["pbr"] < 50]
@@ -571,7 +738,8 @@ def market_ctx(rows: list[Row]) -> dict[str, Any]:
             "count": len(rows)}
 
 
-def run_screens(rows: list[Row]) -> tuple[dict[str, list[dict]], dict[str, Any]]:
-    """한 시장의 종목들 → {투자자 id: 픽 목록}, 시장 요약. 달리오·보글은 ETF 라 여기서 빠진다."""
+def run_screens(rows: list[Row], extra: int = 0) -> tuple[dict[str, list[dict]], dict[str, Any]]:
+    """한 시장의 종목들 → {투자자 id: 픽 목록}, 시장 요약. 달리오·보글은 ETF 라 여기서 빠진다.
+    extra 만큼 후보를 더 뽑아 두면 apply_issues 가 이슈로 빠진 자리를 채운다."""
     ctx = market_ctx(rows)
-    return {pid: fn(rows, ctx) for pid, fn in SCREENS.items()}, ctx
+    return {pid: fn(rows, ctx, n=SCREEN_N.get(pid, 3) + extra) for pid, fn in SCREENS.items()}, ctx
