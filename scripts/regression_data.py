@@ -730,7 +730,7 @@ def check_investor_page_wiring() -> list[str]:
             out.append(f"  [네비게이션] {nav} 에 투자 거장 탭 링크가 없습니다")
     wf = (root / ".github/workflows/investors.yml").read_text(encoding="utf-8")
     for need in ("group: site-data-writer", "cron:", "contents: write", "cache/fundamentals.json",
-                 "git rebase origin/main", "TEXT_BACKEND: gemini"):
+                 "git rebase -X theirs origin/main", "ref: main", "TEXT_BACKEND: gemini"):
         if need not in wf:
             out.append(f"  [워크플로] {need} 가 없습니다")
     if '"Investor debate"' not in (root / ".github/workflows/pages.yml").read_text(encoding="utf-8"):
