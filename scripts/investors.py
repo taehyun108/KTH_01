@@ -108,6 +108,14 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     fcf = g("freeCashflow")
     ev = g("enterpriseToEbitda")
     rel = lambda a, b: ((a / b - 1) * 100) if a and b else None  # noqa: E731
+    # 가격의 실제 날짜 — 지수 시세가 하루 늦게 들어오는 날이 있어(2026-12-08: 코스피 12/4, 종목 12/7) 종목 것을 쓴다
+    px_date = None
+    if g("regularMarketTime"):
+        tz = dt.timezone(dt.timedelta(hours=9 if base["mkt"] == "KR" else -5))
+        try:
+            px_date = dt.datetime.fromtimestamp(g("regularMarketTime"), tz).date().isoformat()
+        except (OverflowError, OSError, ValueError):
+            px_date = None
     cash, tdebt = g("totalCash"), g("totalDebt")
     fcf_y = (fcf / mcap * 100) if fcf is not None and mcap else None
     rev_g, eps_g = pct("revenueGrowth"), pct("earningsGrowth")
@@ -122,7 +130,7 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
         debt, fcf_y, net_cash = None, None, False
     return {
         "t": base["t"], "code": base["code"], "name": base["name"], "mkt": base["mkt"],
-        "sector": sector, "price": price, "mcap": mcap,
+        "sector": sector, "price": price, "px_date": px_date, "mcap": mcap,
         "per": per, "pbr": pbr, "roe": roe, "debt": debt, "opm": pct("operatingMargins"),
         "rev_g": rev_g, "eps_g": eps_g, "div": div, "fcf_y": fcf_y,
         "ev_ebitda": ev if ev is not None and 0 < ev < 200 else None, "beta": g("beta"),
@@ -322,7 +330,8 @@ def debate_payload(res: dict) -> dict:
             if held:
                 e[f"{m}_보류"] = [{"name": x["name"], "issue": x["view"]["top"]["text"]} for x in held[:2]]
         inv.append(e)
-    mk = {k: R.fp(v.get("d1"), 1, True) for k, v in res["market"].items() if v.get("d1") is not None}
+    mk = {k: f'{R.fp(v.get("d1"), 1, True)} ({_close_label(v.get("date", "")).replace(" 종가", "")})'
+          for k, v in res["market"].items() if v.get("d1") is not None}
     th = {m: {"뜨거운": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][:3]],
               "식은": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][-2:]]}
           for m in ("KR", "US")}
@@ -346,7 +355,9 @@ def debate_prompt(payload: dict) -> str:
         "5) 종목·ETF 이름은 데이터에 있는 것만 쓴다.\n"
         "6) 실제 인물의 실제 발언을 인용하는 것처럼 꾸미지 마라. 이 대화는 가상이다.\n"
         "7) '사라·팔아라' 같은 매매 지시 대신 '내 기준으로는 ~가 눈에 띈다'처럼 말한다.\n"
-        "8) 대사 하나는 90자 이내, 각자 voice 의 말투로. 전체 18~26줄.\n"
+        "8) 대사 하나는 90자 이내, 각자 voice 의 말투로. 전체 18~26줄. voice 는 말투 힌트일 뿐이다 — "
+        "괄호 속 예시 표현을 그대로 끼워 넣지 마라.\n"
+        "8-1) market 의 등락에는 괄호 속 날짜가 붙어 있다. 그 날짜의 등락이니 '오늘'이라고 단정하지 말고 날짜와 함께 말하라.\n"
         "9) 사회적 이슈: 'KR_보류'·'US_보류'가 있는 투자자는 숫자는 통과했지만 이슈 때문에 그 종목을 보류했다 — "
         "자기 원칙으로 왜 보류했는지 말한다(가치파는 경영진 신뢰·평판). 종목에 [이슈: …]가 붙어 있으면 "
         "그 이슈를 어떻게 보는지 한마디 한다(역발상파는 공포 속 기회, 퀀트는 뉴스를 보지 않음). "
@@ -400,9 +411,12 @@ REBUTTALS = [
 
 def template_debate(res: dict) -> list[dict]:
     mk = res["market"]
-    head = "오늘 장 마감 기준입니다."
+    head = "최근 장 마감 기준입니다."
     if mk.get("코스피", {}).get("d1") is not None and mk.get("S&P500", {}).get("d1") is not None:
-        head += f" 코스피 {R.fp(mk['코스피']['d1'], 1, True)}, S&P500 {R.fp(mk['S&P500']['d1'], 1, True)}."
+        kd = _close_label(mk["코스피"].get("date", "")).replace(" 종가", "")
+        ud = _close_label(mk["S&P500"].get("date", "")).replace(" 종가", "")
+        head += (f" 코스피 {R.fp(mk['코스피']['d1'], 1, True)}({kd}), "
+                 f"S&P500 {R.fp(mk['S&P500']['d1'], 1, True)}({ud}).")
     lines = [{"who": "host", "to": None, "text": head + " 거장들의 눈에는 무엇이 보였을까요?"}]
     for p in R.INVESTORS:
         pid = p["id"]
@@ -459,8 +473,33 @@ def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
     if raw:
         print(f"  토론: 받은 {len(raw) if isinstance(raw, list) else 0}줄 중 {len(lines)}줄 통과 · 화자 {len(speakers)}명")
     if len(lines) >= 12 and len(speakers) >= 9:
-        return fill_missing(lines, res), "ai"
+        return ensure_hold_lines(fill_missing(lines, res), res), "ai"
     return template_debate(res), "rule"
+
+
+def ensure_hold_lines(lines: list[dict], res: dict) -> list[dict]:
+    """이슈로 종목을 보류한 거장은 토론에서 그 사실을 꼭 말하게 한다(AI 대사가 빠뜨린 날 — 2026-12-08 첫 실행).
+    같은 종목을 그대로 담은 거장이 있으면 그 거장에게 하는 말로 둔다."""
+    extra = []
+    for p in R.INVESTORS:
+        pid = p["id"]
+        for m in ("KR", "US"):
+            held = res.get("holds", {}).get(m, {}).get(pid, [])
+            if not held:
+                continue
+            x = held[0]
+            if any(ln["who"] == pid and x["name"] in ln["text"] for ln in lines + extra):
+                continue
+            issue = str(x["view"]["top"].get("text") or "")
+            issue = issue if len(issue) <= 40 else issue[:39] + "…"
+            keepers = [q for q, ps in res.get("picks", {}).get(m, {}).items() if any(y["t"] == x["t"] for y in ps)]
+            extra.append({"who": pid, "to": keepers[0] if keepers and keepers[0] != pid else None,
+                          "text": f"{x['name']}도 숫자 기준은 통과했지만 '{issue}' 이슈가 있어 이번엔 보류합니다."})
+    if not extra:
+        return lines
+    if lines and lines[-1]["who"] == "host":
+        return lines[:-1] + extra + lines[-1:]
+    return lines + extra
 
 
 def fill_missing(lines: list[dict], res: dict) -> list[dict]:
@@ -495,14 +534,19 @@ def _avatar(p: dict) -> str:
     return f'<span class="ava" style="--c:{color}" aria-hidden="true">{E(p["mark"])}</span>'
 
 
-def render_market(market: dict) -> str:
+def render_market(market: dict, asof: dict | None = None) -> str:
+    """지수 띠. 지수 시세가 그 시장 기준일보다 늦게 들어왔으면 날짜를 붙인다(하루 전 등락을 오늘 것으로 읽지 않게)."""
+    asof = asof or {}
     cells = []
     for name, v in market.items():
         if v.get("last") is None:
             continue
         nd = 2 if name in ("미 10년물", "VIX") else 1 if name == "원/달러" else 2
+        mk = "KR" if name in KR_IDX else "US" if name in US_IDX else ""
+        stale = bool(mk and v.get("date") and asof.get(mk) and str(v["date"]) < str(asof[mk]))
+        tag = f'<small class="mk-date">{E(_close_label(v["date"]).replace(" 종가", ""))} 기준</small>' if stale else ""
         cells.append(f'<li><span class="mk-name">{E(name)}</span><span class="mk-val">{v["last"]:,.{nd}f}</span>'
-                     f'{_chg(v.get("d1"), 2)}</li>')
+                     f'{_chg(v.get("d1"), 2)}{tag}</li>')
     return f'<ul class="market-strip" aria-label="오늘의 지수">{"".join(cells)}</ul>'
 
 
@@ -571,7 +615,7 @@ def _close_label(date: str) -> str:
 def _price(m: dict | None, date: str) -> str:
     m = m or {}
     return (f'<span class="px"><span class="px-l">현재가</span><b>{E(R.price_text(m.get("price"), m.get("mkt") or ""))}</b>'
-            f'<small>{E(_close_label(date))}</small></span>')
+            f'<small>{E(_close_label(m.get("px_date") or date))}</small></span>')
 
 
 def _metric_grid(m: dict | None, pid: str = "") -> str:
@@ -767,9 +811,16 @@ def render_eli5() -> str:
             f'<h3 class="metric-h">숫자 읽는 법</h3><ul class="metric-list">{metrics}</ul></section>')
 
 
+KR_IDX, US_IDX = ("코스피", "코스닥"), ("S&P500", "나스닥", "VIX", "미 10년물")
+
+
 def _px_date(res: dict, m: str) -> str:
-    idx = "코스피" if m == "KR" else "S&P500"
-    return str(res.get("market", {}).get(idx, {}).get("date") or res.get("date", ""))
+    """그 시장의 '장 마감 기준일' — 지수·테마 ETF·종목 시세 가운데 가장 늦은 날(어느 하나가 늦게 들어와도 맞게)."""
+    ds = [str(res.get("market", {}).get(k, {}).get("date") or "") for k in (KR_IDX if m == "KR" else US_IDX)]
+    ds += [str(x.get("date") or "") for x in res.get("themes", {}).get(m, [])]
+    ds += [str((x.get("m") or {}).get("px_date") or "") for ps in res.get("picks", {}).get(m, {}).values() for x in ps]
+    ds = [d for d in ds if d]
+    return max(ds) if ds else str(res.get("date", ""))
 
 
 def render_cards(res: dict) -> str:
@@ -807,8 +858,7 @@ def render_cards(res: dict) -> str:
 
 def render_page(res: dict) -> str:
     ctxk, ctxu = res["ctx"]["KR"], res["ctx"]["US"]
-    kr_d = res["market"].get("코스피", {}).get("date", res["date"])
-    us_d = res["market"].get("S&P500", {}).get("date", res["date"])
+    kr_d, us_d = _px_date(res, "KR"), _px_date(res, "US")
 
     def med(c):
         return f'PER 중앙값 {R.fx(c.get("median_per"))} · PBR 중앙값 {R.fx(c.get("median_pbr"), nd=2)} · {c.get("count", 0)}종목'
@@ -823,7 +873,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=4" />
+  <link rel="stylesheet" href="../assets/investors.css?v=5" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -845,7 +895,7 @@ def render_page(res: dict) -> str:
   <main class="wrap report">
     <p class="notice">투자 권유가 아닙니다. 공개된 투자 원칙을 단순화한 기준에 지표를 대입한 결과이고,
       토론은 가상 대화입니다. 실제 인물이 이 종목을 고른 것이 아닙니다.</p>
-    {render_market(res["market"])}
+    {render_market(res["market"], {"KR": kr_d, "US": us_d})}
     {render_debate(res["debate"], res["debate_source"])}
     {render_themes(res["themes"])}
     {render_consensus(res.get("consensus", {}), res["picks"], res)}

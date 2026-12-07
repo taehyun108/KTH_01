@@ -642,6 +642,13 @@ def check_investor_rows() -> list[str]:
                      dict(info, trailingPE=33.0, marketCap=1000.0), bs)
     if us["per"] != 33.0:
         out.append("  [미국 PER] 야후 trailingPE 를 써야 합니다")
+    # 2026-12-07 15:30 KST(06:30 UTC) 시세 → 한국 날짜 12-07, 2026-12-07 16:00 EST(21:00 UTC) → 미국 날짜 12-07
+    kr_t = I.build_row({"t": "X.KS", "code": "X", "name": "x", "mkt": "KR", "mcap": 1000.0},
+                       dict(info, regularMarketTime=1796625000), bs)
+    us_t = I.build_row({"t": "Y", "code": "Y", "name": "y", "mkt": "US"},
+                       dict(info, trailingPE=33.0, marketCap=1000.0, regularMarketTime=1796680800), bs)
+    if kr_t.get("px_date") != "2026-12-07" or us_t.get("px_date") != "2026-12-07":
+        out.append(f"  [가격 날짜] 거래소 시간대로 날짜를 읽지 않습니다: {kr_t.get('px_date')} / {us_t.get('px_date')}")
     loss = I.build_row({"t": "Z.KS", "code": "Z", "name": "z", "mkt": "KR", "mcap": 1000.0},
                        dict(info, returnOnEquity=-0.1), bs)
     if loss["per"] is not None:
@@ -856,6 +863,15 @@ def check_stock_issue_rules() -> list[str]:
                     {"i": 2, "cat": "기타", "sev": "mid", "text": "모르는 분야"}],
            "ZZZ": [{"i": 1, "cat": "회계", "sev": "high", "text": "모르는 티커"}]}
     got = S.validate(raw, cands)
+    # 피해자·무관(그 회사가 발표·분석한 쪽)이면 그 회사의 이슈가 아니다 — 2026-12-08 첫 실행의 Okta 오판
+    party = S.validate({"NVDA": [{"i": 2, "party": "무관", "cat": "법률·규제", "sev": "mid", "text": "상원 압박"}]}, cands)
+    if party.get("NVDA"):
+        out.append("  [당사자] 그 회사가 당사자가 아닌 판정을 남겼습니다")
+    for t, exp in (("Robbins LLP Urges LEN Shareholders Who Lost Money Investing in Lennar to Contact the Firm", True),
+                   ("ROSEN, A TOP RANKED LAW FIRM, Encourages Nvidia Investors to Secure Counsel", True),
+                   ("Lennar sued by homeowners over defects", False), ("Nvidia receives DOJ subpoena", False)):
+        if S.is_noise(t) != exp:
+            out.append(f"  [로펌 광고] {t[:50]!r} → {not exp} (기대 {exp})")
     if [x["text"] for x in got.get("NVDA", [])] != ["미 법무부 소환장(2026)"] or "ZZZ" in got:
         out.append(f"  [모델 판정 거르기] {got}")
     elif got["NVDA"][0].get("url") != "https://x":
@@ -936,6 +952,28 @@ def check_investor_issue_page() -> list[str]:
         out.append("  [토론 자료] 보류한 종목과 이슈를 토론 자료에 넘기지 않습니다")
     if not any("보류" in ln["text"] for ln in I.template_debate(res) if ln["who"] == "buffett"):
         out.append("  [기본 대사] 보류한 거장이 보류를 말하지 않습니다")
+    # AI 대사가 보류를 빠뜨려도 보류한 거장이 그 사실을 말한다(그대로 담은 거장에게)
+    ai = [{"who": "host", "to": None, "text": "시작"}, {"who": "buffett", "to": None, "text": "해자가 먼저라네."},
+          {"who": "host", "to": None, "text": "끝"}]
+    fixed = I.ensure_hold_lines(ai, res)
+    said = [ln for ln in fixed if ln["who"] == "buffett" and "Nvidia" in ln["text"] and "보류" in ln["text"]]
+    if not said or said[0]["to"] != "simons" or fixed[-1]["text"] != "끝":
+        out.append(f"  [보류 대사] 보류한 거장의 대사를 넣지 않았거나 순서가 틀립니다: {fixed}")
+    if len(I.ensure_hold_lines(fixed, res)) != len(fixed):
+        out.append("  [보류 대사] 이미 말했는데 또 넣었습니다")
+    # 지수 시세가 늦게 들어온 날 — 종목 가격 날짜는 종목 것을, 지수에는 날짜를 붙인다(2026-12-08: 코스피 12/4)
+    late = dict(res, market={"코스피": {"date": "2026-12-04", "last": 5000.0, "d1": -5.0},
+                             "S&P500": {"date": "2026-12-07", "last": 7000.0, "d1": -1.0}},
+                picks={"KR": {"graham": [dict(keep, t="A", m={"price": 1000.0, "mkt": "KR", "px_date": "2026-12-07"}),
+                                         dict(keep, t="B", m={"price": 900.0, "mkt": "KR", "px_date": "2026-12-03"})]},
+                       "US": {}})
+    lp = I.render_page(late)
+    # B 는 거래가 멈춰 12/3 시세가 마지막 — 종목 것 그대로 '12/3 종가'여야 한다
+    if ("12/4 기준" not in lp or "12/7 종가" not in lp or "12/3 종가" not in lp or "12/4 종가" in lp
+            or "한국 2026-12-07" not in lp):
+        out.append("  [날짜] 늦게 들어온 지수에 날짜를 붙이지 않았거나, 종목 가격에 지수 날짜를 붙였습니다")
+    if "(12/4)" not in I.debate_payload(dict(late, etf={"dalio": empty, "bogle": empty}, consensus={}))["market"]["코스피"]:
+        out.append("  [날짜] 토론 자료의 지수 등락에 날짜가 없습니다 — '오늘'로 잘못 말하게 됩니다")
     off = I.render_page(dict(res, issues={}, holds={"KR": {}, "US": {}}, issue_stat={"mode": "off"},
                              picks={"KR": {}, "US": {}}))
     if "숫자 기준만" not in off:

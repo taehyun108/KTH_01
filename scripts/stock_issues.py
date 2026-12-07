@@ -75,6 +75,21 @@ _RESOLVED = re.compile(r"승소|무혐의|무죄|불기소|기각|해소|철회|
                        r"|resolved", re.I)
 
 
+# 미국 로펌의 '주주 소송 참여 모집' 보도자료 — 종목마다 늘 깔려 있는 광고라 이슈로 세지 않는다
+# (2026-12-08 첫 실행: 'Robbins LLP Urges LEN Shareholders Who Lost Money …' 이 소송 이슈로 잡혔다)
+_NOISE = re.compile(r"shareholders? (?:who|alert)|investors? (?:who (?:lost|purchased|bought)|alert)|urges? .{0,60}"
+                    r"(?:shareholders|investors)|lead plaintiff deadline|class action (?:lawsuit )?(?:filed )?"
+                    r"(?:reminder|deadline)|Rosen Law|Pomerantz|Robbins LLP|Levi & Korsinsky|Bragar Eagel|Glancy"
+                    r"|Bronstein,? Gewirtz|Faruqi|Kessler Topaz|Schall Law|Gross Law|Portnoy Law|Holzer & Holzer"
+                    r"|Kirby McInerney|Johnson Fistel|Block & Leviton|Khang & Khang|Howard G\. Smith|Frank R\. Cruz"
+                    r"|DJS Law|Halper Sadeh|Ademi|Bernstein Liebhard|Levi and Korsinsky|\blaw firm\b|secure counsel"
+                    r"|on behalf of (?:investors|shareholders)", re.I)
+
+
+def is_noise(title: str) -> bool:
+    return bool(_NOISE.search(title or ""))
+
+
 def category(title: str) -> str | None:
     for cat, rx in _CAT_RULES:
         if rx.search(title):
@@ -235,7 +250,7 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
             if key in seen:
                 continue
             seen.add(key)
-            if rule_issue(f"{x['title']} {x.get('desc', '')}"):
+            if not is_noise(x["title"]) and rule_issue(f"{x['title']} {x.get('desc', '')}"):
                 risky.append(x)
         out[t] = risky[:PER_TICKER]
     return out, stat
@@ -275,14 +290,18 @@ def prompt_for(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) 
         "경영권 분쟁), 회계(회계 부정·감사 의견·공시 위반·상장 폐지 위험), 지정학(수출통제 위반 의혹·밀수·제재 대상 지정), "
         "안전·환경·노동(사고·파업·환경 오염), 제품·소비자(리콜·결함·정보 유출)\n"
         "- 빼라: 주가 등락·실적·목표가·투자의견, 업계 전체나 관세·금리 같은 시장 전반 이야기, 다른 회사 이야기, "
-        "이미 해소된 일(승소·무혐의·기각·철회), 그 회사가 피해자인 일.\n"
+        "이미 해소된 일(승소·무혐의·기각·철회), 그 회사가 피해자인 일, 로펌의 주주 소송 참여 모집 광고, "
+        "그 회사가 조사·발표한 쪽인 기사(예: 보안 회사가 해킹 조직을 분석해 발표).\n"
+        "- party: 그 회사가 의혹·책임·사고의 당사자면 '당사자', 피해자면 '피해자', 그 회사와 무관하거나 "
+        "그 회사가 발표·분석한 쪽이면 '무관'. 당사자인 것만 남는다.\n"
         "- 심각도(sev): high = 기소·수사기관 소환·압수수색·회계 부정·경영진 비리나 갑작스러운 퇴진·수출통제 위반 의혹처럼 "
         "회사의 신뢰나 사업 근간을 흔들 수 있는 일 / mid = 소송·규제 조사·청문회·과징금·파업·리콜처럼 비용이 들지만 "
-        "근간은 아닌 일 / low = 그 밖에 지켜볼 일.\n"
-        "- text: 한국어 40자 이내 요약. 제목에 없는 숫자는 쓰지 말고, 추측하지 마라. 의혹은 의혹이라고 써라.\n"
+        "근간은 아닌 일 / low = 그 밖에 지켜볼 일(개인 한 명이 낸 고용·해고 소송, 노조 소식 등).\n"
+        "- text: 한국어 40자 이내 요약. 제목에 있는 사실만 쓴다 — 제목에 없는 숫자·낱말(예: 제목에 없는 '회계 부정')을 "
+        "보태지 말고, 누가 무엇을 주장했는지 그대로 쓴다. 의혹·주장은 '의혹'·'주장'이라고 써라.\n"
         "- i: 근거 제목 번호(그 종목 안의 번호). 같은 일을 다룬 제목이 여럿이면 하나로 묶어 대표 번호 하나만.\n"
         f"- 종목당 최대 {MAX_ISSUES}개. 이슈가 없으면 빈 배열.\n"
-        '출력: {"티커": [{"i": 1, "cat": "법률·규제", "sev": "high", "text": "요약"}]} JSON 하나만.\n\n'
+        '출력: {"티커": [{"i": 1, "party": "당사자", "cat": "법률·규제", "sev": "high", "text": "요약"}]} JSON 하나만.\n\n'
         + "\n\n".join(blocks))
 
 
@@ -305,6 +324,10 @@ def validate(raw: Any, cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 continue
             cat, sev, text = x.get("cat"), x.get("sev"), str(x.get("text") or "").strip()
             if not (1 <= i <= len(items)) or i in used or cat not in CATS or sev not in SEVS:
+                continue
+            if x.get("party") not in (None, "당사자"):      # 피해자·무관 — 그 회사의 이슈가 아니다
+                continue
+            if is_noise(items[i - 1]["title"]):
                 continue
             src = items[i - 1]
             if not text or len(text) > 60 or _nums(text) - _source_nums(f"{src['title']} {src.get('desc', '')}"):

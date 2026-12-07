@@ -240,6 +240,7 @@ def metrics_of(r: Row) -> dict[str, Any]:
     p = peg(r)
     m["peg"] = round(p, 4) if p is not None else None
     m["price"] = r.get("price")
+    m["px_date"] = r.get("px_date")
     m["mkt"] = r.get("mkt")
     return m
 

@@ -38,6 +38,7 @@
 .chg { font-size: 0.84rem; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text-dim); }
 .chg.up { color: var(--up); }
 .chg.down { color: var(--down); }
+.mk-date { font-size: 0.72rem; color: var(--text-faint); white-space: nowrap; }
 
 /* ---------- 만화 칸 (이 페이지에서 유일하게 큰 목소리를 내는 곳) ---------- */
 .comic-note { margin: -4px 0 14px; color: var(--text-dim); font-size: 0.86rem; }
