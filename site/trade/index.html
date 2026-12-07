@@ -2129,7 +2129,36 @@
   </main>
 
   <script>
+    /* 카드 목록 ↔ 접이식 본문 연결 (용어집과 같은 방식).
+       (1) 카드를 누르면 해당 장을 열고 그 위치로 옮기기
+       (2) 주소에 #china 같은 앵커를 달고 들어오면 그 장을 열기 — 다른 페이지의 링크용
+       (3) 전체 펼치기/접기
+       ※ 2026-12-07: 안내문은 "카드를 누르면 그 부분만 펼쳐집니다"인데 (1)(2)가 없어서
+         카드를 눌러도 닫힌 장 위로 스크롤만 됐다. */
     (function () {
+      function openAndGo(id, push) {
+        var el = document.getElementById(id);
+        if (!el || el.tagName.toLowerCase() !== 'details') return false;
+        el.open = true;
+        requestAnimationFrame(function () {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        if (push && history.replaceState) history.replaceState(null, '', '#' + id);
+        return true;
+      }
+      document.querySelectorAll('a.gcard').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          var id = (a.getAttribute('href') || '').slice(1);
+          if (openAndGo(id, true)) e.preventDefault();
+        });
+      });
+      if (location.hash.length > 1) {
+        openAndGo(decodeURIComponent(location.hash.slice(1)), false);
+      }
+      window.addEventListener('hashchange', function () {
+        if (location.hash.length > 1) openAndGo(decodeURIComponent(location.hash.slice(1)), false);
+      });
+
       var btn = document.getElementById('expandAll');
       var all = Array.prototype.slice.call(document.querySelectorAll('details.sec-card'));
       if (btn && all.length) {
