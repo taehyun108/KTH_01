@@ -186,9 +186,91 @@ def trade_sources() -> None:
         attempt(f"RSS {url}", rss)
 
 
+def invest() -> None:
+    section("투자자 탭 — 세부 필드·속도")
+    import FinanceDataReader as fdr_
+    import yfinance as yf
+    box = {}
+
+    def listing():
+        df = fdr_.StockListing("KRX")
+        box["kr"] = df
+        top = df.sort_values("Marcap", ascending=False).head(5) if "Marcap" in df.columns else df.head(5)
+        return f"열 {list(df.columns)} · 상위 {list(zip(top['Code'], top['Name'], top['Market']))}"
+    attempt("KRX 목록 전체 열", listing)
+
+    def etfs():
+        df = fdr_.StockListing("ETF/KR")
+        box["etf"] = df
+        pats = ["2차전지", "반도체", "조선", "방산", "원자력", "바이오", "은행", "자동차", "건설", "철강",
+                "증권", "화장품", "게임", "로봇", "전력", "인터넷", "AI", "200", "국고채", "금현물", "S&P500"]
+        hits = {p: [n for n in df["Name"].tolist() if p in n][:3] for p in pats}
+        return f"{len(df)}개 · 열 {list(df.columns)} · 일치 {hits}"
+    attempt("국내 ETF 목록", etfs)
+
+    keys = ("currentPrice", "regularMarketPrice", "trailingEps", "bookValue", "sharesOutstanding",
+            "financialCurrency", "currency", "operatingMargins", "fiftyDayAverage", "twoHundredDayAverage",
+            "fiftyTwoWeekLow", "fiftyTwoWeekHigh", "enterpriseToEbitda", "totalCash", "totalDebt",
+            "freeCashflow", "dividendYield", "payoutRatio", "revenueGrowth", "earningsGrowth", "sector")
+
+    def kr_fields():
+        i = yf.Ticker("005930.KS").info
+        return {k: i.get(k) for k in keys}
+    attempt("삼성전자 info 세부", kr_fields)
+
+    def bs():
+        out = {}
+        for tk in ("005930.KS", "373220.KS", "AAPL"):
+            b = yf.Ticker(tk).balance_sheet
+            rows = [r for r in b.index if any(w in r for w in ("Total Liabilities", "Stockholders Equity",
+                                                                "Total Equity", "Common Stock Equity"))]
+            out[tk] = {r: (float(b.loc[r].iloc[0]) if len(b.columns) else None) for r in rows[:4]}
+        return out
+    attempt("재무상태표(부채총계·자본총계)", bs)
+
+    def kr_speed():
+        df = box.get("kr")
+        if df is None:
+            return "목록 없음"
+        df = df[df["Market"].isin(["KOSPI", "KOSDAQ"])].sort_values("Marcap", ascending=False).head(100)
+        t0, ok, eps, bv = time.time(), 0, 0, 0
+        for code, mkt in zip(df["Code"], df["Market"]):
+            try:
+                i = yf.Ticker(f"{code}.{'KS' if mkt == 'KOSPI' else 'KQ'}").info
+                ok += 1
+                eps += i.get("trailingEps") is not None
+                bv += i.get("bookValue") is not None
+            except Exception:  # noqa: BLE001
+                pass
+        return f"한국 상위 100 info {ok}/100 · EPS {eps} · BPS {bv} · {time.time() - t0:.0f}s"
+    attempt("한국 100종목 info 속도", kr_speed)
+
+    def us_speed():
+        sp = fdr_.StockListing("S&P500")["Symbol"].tolist()[:150]
+        t0, ok, pe = time.time(), 0, 0
+        for tk in sp:
+            try:
+                i = yf.Ticker(tk.replace(".", "-")).info
+                ok += 1
+                pe += i.get("trailingPE") is not None
+            except Exception:  # noqa: BLE001
+                pass
+        return f"미국 150 info {ok}/150 · PER {pe} · {time.time() - t0:.0f}s"
+    attempt("미국 150종목 info 속도", us_speed)
+
+    def etf_prices():
+        tks = ["XLK", "XLF", "XLE", "XLV", "SMH", "LIT", "ICLN", "URA", "ITA", "IGV", "XBI", "GLD", "TLT",
+               "DBC", "TIP", "SPY", "QQQ", "069500.KS", "305720.KS", "091160.KS"]
+        df = yf.download(tks, period="6mo", progress=False, auto_adjust=True, threads=False)["Close"]
+        last = df.ffill().iloc[-1]
+        return f"모양 {df.shape} · 비어 있는 열 {[c for c in df.columns if df[c].dropna().empty]}"
+    attempt("ETF 가격(미국 17·한국 3)", etf_prices)
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
-    for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources)):
+    for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
+                     ("invest", invest)):
         if name in which:
             try:
                 fn()
