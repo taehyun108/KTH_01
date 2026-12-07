@@ -680,4 +680,14 @@ def check_investor_page_wiring() -> list[str]:
             out.append(f"  [워크플로] {need} 가 없습니다")
     if '"Investor debate"' not in (root / ".github/workflows/pages.yml").read_text(encoding="utf-8"):
         out.append("  [배포] pages.yml 이 Investor debate 실행 뒤에 다시 배포하지 않습니다")
+    # 실제 reports.json 모양({"reports": [...]})으로 리포트 언급 수를 셀 수 있어야 한다(첫 실행이 여기서 멈췄다)
+    import datetime as _dt
+    try:
+        buzz = I.report_buzz(_dt.date(2026, 12, 7), {"배터리": ["배터리", "이차전지"]})
+        if not isinstance(buzz.get("배터리"), int):
+            out.append(f"  [리포트 언급 수] 숫자가 아닙니다: {buzz}")
+    except Exception as exc:  # noqa: BLE001
+        out.append(f"  [리포트 언급 수] reports.json 을 읽다 죽습니다 — {type(exc).__name__}: {exc}")
+    if I.US_TICKER_FIX.get("BRKB") != "BRK-B":
+        out.append("  [미국 티커] 버크셔(BRKB)를 야후 표기 BRK-B 로 바꾸지 않습니다")
     return out

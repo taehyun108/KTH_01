@@ -52,11 +52,15 @@ def kr_universe(n: int) -> list[dict]:
              "board": m, "mcap": float(mc)} for c, nm, m, mc in zip(df["Code"], df["Name"], df["Market"], df["Marcap"])]
 
 
+# 목록은 점을 뺀 표기(BRKB)를 주는데 야후는 'BRK-B' 로 받는다(2026-12-07 첫 실행에서 두 종목이 빠졌다)
+US_TICKER_FIX = {"BRKB": "BRK-B", "BFB": "BF-B", "BRK.B": "BRK-B", "BF.B": "BF-B"}
+
+
 def us_universe(n: int) -> list[dict]:
     import FinanceDataReader as fdr
     df = fdr.StockListing("S&P500").head(n)
-    return [{"t": str(s).replace(".", "-"), "code": str(s), "name": nm, "mkt": "US", "sector_hint": sec}
-            for s, nm, sec in zip(df["Symbol"], df["Name"], df["Sector"])]
+    return [{"t": US_TICKER_FIX.get(str(s), str(s).replace(".", "-")), "code": str(s), "name": nm, "mkt": "US",
+             "sector_hint": sec} for s, nm, sec in zip(df["Symbol"], df["Name"], df["Sector"])]
 
 
 def _num(v: Any) -> float | None:
@@ -199,9 +203,12 @@ def report_buzz(today: dt.date, words: dict[str, list[str]]) -> dict[str, int]:
         d = json.loads(REPORTS.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    items = d if isinstance(d, list) else next((v for v in d.values() if isinstance(v, list)), [])
+    # reports.json 은 {"reports": [...], ...} 모양이다. 다른 목록(문자열 목록 등)을 집지 않게 이름으로 찾고,
+    # 그래도 사전이 아닌 항목은 건너뛴다(2026-12-07 첫 실행이 여기서 멈췄다).
+    items = d if isinstance(d, list) else d.get("reports") or d.get("items") or []
     since = (today - dt.timedelta(days=7)).isoformat()
-    recent = [f"{x.get('title', '')} {x.get('summary', '')}" for x in items if str(x.get("date", "")) >= since]
+    recent = [f"{x.get('title', '')} {x.get('summary', '')}" for x in items
+              if isinstance(x, dict) and str(x.get("date", "")) >= since]
     return {theme: sum(1 for t in recent if any(w in t for w in ws)) for theme, ws in words.items()}
 
 
@@ -644,12 +651,22 @@ def main() -> int:
         print(f"가격 실패 — {type(exc).__name__}", file=sys.stderr)
         prices = {}
 
+    def safe(label: str, fn, fallback):
+        """지표를 다 받은 뒤의 곁가지(테마·ETF)가 실패해도 페이지는 나가게 한다."""
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            print(f"{label} 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+            return fallback
+
+    empty = {"KR": [], "US": []}
     res: dict[str, Any] = {
         "date": today.isoformat(),
         "generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
         "market": {k: prices.get(t, {}) for k, t in INDICES.items()},
-        "themes": theme_rows(today, prices, kr_map),
-        "picks": picks, "ctx": ctx, "etf": etf_picks(prices, kr_lookup), "stats": stats,
+        "themes": safe("테마", lambda: theme_rows(today, prices, kr_map), dict(empty)),
+        "picks": picks, "ctx": ctx, "stats": stats,
+        "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["debate"], res["debate_source"] = make_debate(res, names)
     OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
