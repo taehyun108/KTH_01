@@ -836,14 +836,19 @@ def pending(cands: dict[str, dict[str, list[dict]]], known: dict[str, list[dict]
 # ── 거시·통상 반영 ──────────────────────────────────────────────────────
 # (원칙 — 쉬운 말, 오늘 어떻게 적용했나) — 페이지의 '거장별 대응'과 토론 자료에 쓴다
 def macro_rules(rg: dict | None) -> dict[str, dict[str, str]]:
+    """거장마다 '원칙 → 오늘 적용'. 한국 종목은 한국 국고채 10년물(ECOS)로 따로 계산한다(rg['kr_y10'])."""
     rg = rg or {}
-    y = rg.get("y10")
+    y, ky = rg.get("y10"), rg.get("kr_y10")
     ctx = {"y10": y}
 
     def cap(pid):
-        c = per_cap(pid, ctx)
         base = {"graham": 15.0, "buffett": 25.0, "munger": 35.0}[pid]
-        return f"PER {c:.1f}배 이하만 (평소 {base:.0f}배)" if y and c < base else f"PER {base:.0f}배 상한 그대로"
+        c = per_cap(pid, ctx)
+        us = f"PER {c:.1f}배 이하만 (평소 {base:.0f}배)" if y and c < base else f"PER {base:.0f}배 상한 그대로"
+        if not ky:
+            return us
+        kc = per_cap(pid, {"y10": ky})
+        return f"미국 {us} · 한국(국고채 10년 {ky:.2f}%) PER {kc:.1f}배 이하"
     semis_br = rg.get("semis_broken") or {}
     broken = [m for m, b in (("미국", semis_br.get("US")), ("한국", semis_br.get("KR"))) if b]
     out = {
@@ -853,7 +858,8 @@ def macro_rules(rg: dict | None) -> dict[str, dict[str, str]]:
                     "today": cap("buffett")},
         "munger": {"rule": "좋은 회사엔 값을 더 치르지만, 금리가 높으면 그 한도도 낮춘다", "today": cap("munger")},
         "klarman": {"rule": "현금도 국채 금리만큼 번다 — 회사가 버는 현금(FCF 수익률)이 그보다 많아야 산다",
-                    "today": f"FCF 수익률 {y:.1f}% 초과만" if y else "FCF 수익률 0% 초과"},
+                    "today": ((f"미국 FCF 수익률 {y:.1f}% 초과만" if y else "FCF 수익률 0% 초과")
+                              + (f" · 한국 {ky:.2f}% 초과만" if ky else ""))},
         "marks": {"rule": "사이클의 위치를 본다 — 모두가 확신할 때 경계, 모두가 두려워할 때 기회",
                   "today": ("AI·반도체 고평가 논란 → 반도체 픽에 '사이클 경계' 표시" if rg.get("semis_risk")
                             else "공포 국면(VIX 높음) → 기회를 찾는 쪽" if rg.get("risk_off") else "평소대로")},
@@ -1124,6 +1130,144 @@ def tech_verdict(pid: str, r: Row, ctx: dict, issues: list[dict] | None = None) 
                    why=f"숫자 기준은 통과했지만 {top.get('cat') or '사회적'} 이슈로 보류해요 — "
                        f"{top.get('text') or top.get('title') or ''}".rstrip(" —"))
     return out
+
+
+# ── 의견을 숫자로 — 실행 계획·반대 논리(2026-12-08 사용자 요청: 설치한 스킬로 거장 의견을 더 구체적으로) ──
+# trader-exit(손절·목표를 먼저 정한다, 2R) · trader-scanner(일봉 패턴) · TradingAgents(강세·약세 논리 → 결정 → 위험 관리)
+# 의 방법을 거장마다 자기 원칙대로 옮긴다. 가치파는 가격 손절 대신 '숫자가 바뀌면'(무효화 조건), 추세파는 ATR 손절·2R 목표.
+PLAN_NOTE = ("거장의 알려진 원칙을 오늘 숫자에 대입한 가상의 계획입니다. 투자 권유가 아니며, 실제 매매에는 "
+             "세금·수수료·분할 매매와 본인의 위험 감수 수준이 먼저입니다.")
+
+
+def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | None:
+    """거장 한 명의 원칙으로 본 '언제 사고 언제 파나' — {'entry','target','stop','rr','levels'}. 숫자가 모자라면 그 줄은 뺀다.
+    t: technicals.analyze() 결과(없어도 된다 — 추세파의 ATR 손절만 빠진다)."""
+    px, mkt = r.get("price"), r.get("mkt", "")
+    if not ok(px) or px <= 0 or pid in ("dalio", "bogle"):
+        return None
+    t = t or {}
+
+    def f(v: float) -> str:
+        return price_text(v, mkt)
+
+    def chg(v: float) -> str:
+        return f"{(v / px - 1) * 100:+.0f}%"
+    per, pbr, roe, opm = r.get("per"), r.get("pbr"), r.get("roe"), r.get("opm")
+    plan: dict[str, Any] = {"levels": {}}
+    lv = plan["levels"]
+    if pid == "graham":
+        gn = graham_number(r)
+        if gn:
+            buy = gn * 2 / 3
+            lv.update(buy_below=buy, target=min(gn, px * 1.5))
+            plan["entry"] = (f"{f(buy)} 이하에서 산다 — 그레이엄 수 {f(gn)}의 3분의 2(안전마진 1/3)"
+                             + (" · 지금 값이 이미 그 안" if px <= buy else f" · 지금보다 {chg(buy)}"))
+            plan["target"] = f"그레이엄 수 {f(gn)}({chg(gn)}) 또는 +50%({f(px * 1.5)}) 중 먼저 닿는 값"
+        plan["stop"] = "가격 손절 대신 시간·숫자 — 2년 안에 목표에 못 가거나 PER 15배·PBR 1.5배를 넘으면 정리"
+    elif pid in ("buffett", "munger"):
+        cap = per_cap(pid, ctx)
+        if ok(per) and per > 0:
+            buy = px * cap / per
+            lv["buy_below"] = buy
+            plan["entry"] = (f"PER {cap:.0f}배 이하 = {f(buy)} 이하면 산다"
+                             + (" · 지금 값은 그 안" if px <= buy else f" · 지금보다 {chg(buy)} 더 내려야"))
+        plan["target"] = "목표가 없음 — 좋은 사업은 오래 갖고 간다('영원히')"
+        line = 15 if pid == "buffett" else 20
+        plan["stop"] = ((f"주가 손절 대신 사업 점검 — ROE({_f(roe, '%')})가 {line}% 아래로 두 해 이어지거나 "
+                         f"영업이익률({_f(opm, '%')})이 꺾이면 다시 본다")
+                        + (" · 멍거: 망할 길(빚·소송·경쟁)부터 뒤집어 점검" if pid == "munger" else ""))
+    elif pid == "lynch":
+        eg = r.get("eps_g")
+        if ok(per, eg) and per > 0 and eg > 0:
+            eps, g = px / per, min(eg, 50.0)
+            fair, rich = eps * g, eps * g * 2
+            lv.update(buy_below=fair, target=rich)
+            plan["entry"] = f"PEG 1 이하 = {f(fair)} 이하" + (" · 지금 값은 그 안" if px <= fair else f" · 지금보다 {chg(fair)}")
+            plan["target"] = f"PEG 2 = {f(rich)}({chg(rich)})에 가까워지면 비싸진 것 — 나눠 판다"
+            plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — 지금 이익성장 +{eg:.0f}%"
+    elif pid == "fisher":
+        lv["add_at"] = px * 0.9
+        plan["entry"] = f"성장이 확인됐으니 지금 사고, 시장 조정 때({f(px * 0.9)}, -10%) 더 산다"
+        plan["target"] = "목표가 없음 — 좋은 성장주는 팔 이유가 거의 없다"
+        plan["stop"] = f"매출 성장이 15% 아래로 두 분기 이어지거나 경영진 정직성에 물음표가 붙으면 정리 — 지금 매출 {_f(r.get('rev_g'), '%')}"
+    elif pid == "klarman":
+        if ok(pbr) and pbr > 0:
+            bvps = px / pbr
+            lv.update(buy_below=bvps, target=bvps)
+            plan["entry"] = f"회사 재산(장부가치 {f(bvps)})보다 싸게 — 지금 PBR {pbr:.2f}배"
+            plan["target"] = f"PBR 1배 = {f(bvps)}({chg(bvps)}) 근처에서 정리하고 더 싼 곳으로"
+        y = ctx.get("y10") or 0.0
+        plan["stop"] = f"현금흐름 수익률이 국채 금리({y:.1f}%) 아래로 떨어지거나 빚이 늘면 정리"
+    elif pid == "marks":
+        lv.update(buy1=px, buy2=px * 0.9, buy3=px * 0.8)
+        plan["entry"] = f"한 번에 사지 않고 세 번에 — {f(px)} · {f(px * 0.9)} · {f(px * 0.8)}"
+        off = r.get("off_hi")
+        if ok(off) and off < 0:
+            hi = px / (1 + off / 100)
+            lv["target"] = hi * 0.95
+            plan["target"] = f"1년 고점({f(hi)})의 95% = {f(hi * 0.95)}({chg(hi * 0.95)})까지 회복하면 — 다들 낙관할 때 줄인다"
+        plan["stop"] = "부채비율이 100%를 넘거나 '버틸 수 있는 회사'라는 전제가 깨지면 정리"
+    elif pid == "templeton":
+        med = ctx.get("median_per")
+        plan["entry"] = "남들이 외면하는 지금 — 비관이 가장 클 때가 바겐세일"
+        if ok(per, med) and per > 0:
+            tgt = px * med / per
+            lv["target"] = tgt
+            plan["target"] = f"PER 이 시장 보통({med:.1f}배)에 닿는 {f(tgt)}({chg(tgt)})이면 더 싼 곳으로 갈아탄다"
+        plan["stop"] = "회계를 믿을 수 없게 되거나 체력(부채)이 무너지면 정리"
+    elif pid in ("soros", "druckenmiller"):
+        a, h20 = t.get("atr"), t.get("high20")
+        if ok(a, h20) and a > 0:
+            broke = "breakout_20d" in (t.get("setups") or [])
+            entry = px if broke else max(h20, px)
+            stop = entry - 2 * a
+            target = entry + 2 * (entry - stop)
+            lv.update(entry=entry, stop=stop, target=target)
+            plan["entry"] = ("오늘 20일 종가 고점을 넘었다 — 추세 진입" if broke
+                             else f"20일 종가 고점 {f(h20)}을 종가로 넘을 때 들어간다")
+            plan["stop"] = f"손절 {f(stop)}(진입가 −2×ATR, {(stop / entry - 1) * 100:+.1f}%) — 틀렸으면 빨리 접는다"
+            plan["target"] = f"목표 {f(target)}(위험의 2배, 2R) — 그 뒤엔 50일선을 따라 손절을 올리며 버틴다"
+            plan["rr"] = "손익비 1:2"
+        else:
+            plan["entry"] = "200일선 위에서 추세가 이어질 때만"
+            plan["stop"] = "200일선을 종가로 깨면 정리"
+        if pid == "druckenmiller":
+            plan["stop"] = plan.get("stop", "") + " · 확신이 크면 크게, 틀리면 바로"
+    elif pid == "simons":
+        plan["entry"] = "점수 상위 10% 안에 있는 동안 보유 — 감정 없이 규칙대로"
+        plan["target"] = "목표가 없음 — 매달 점수를 다시 매겨 밖으로 밀리면 기계적으로 교체"
+        plan["stop"] = "정해진 날(월 1회)에만 사고판다 — 하루 뉴스에 반응하지 않는다"
+    return plan if any(k in plan for k in ("entry", "target", "stop")) else None
+
+
+def bear_case(r: Row, t: dict | None, issues: list[dict] | None, ctx: dict) -> list[str]:
+    """반대 논리(약세 근거) — TradingAgents 의 '약세 연구원' 자리. 숫자로 확인되는 것만, 무거운 것부터 많아야 3개."""
+    t, out = t or {}, []
+    for x in (issues or [])[:1]:
+        out.append(f"최근 이슈({SEV_KO.get(x.get('sev'), '')}·{x.get('cat', '')}): {x.get('text') or x.get('title', '')}")
+    debt, eg, rg, fcf = r.get("debt"), r.get("eps_g"), r.get("rev_g"), r.get("fcf_y")
+    per, med = r.get("per"), ctx.get("median_per")
+    if ok(debt) and debt > 150:
+        out.append(f"부채비율 {debt:.0f}% — 빚이 자기자본의 1.5배를 넘는다")
+    if ok(eg) and eg < 0:
+        out.append(f"이익이 1년 새 {eg:.0f}% 줄었다")
+    elif ok(rg) and rg < 0:
+        out.append(f"매출이 1년 새 {rg:.0f}% 줄었다")
+    if ok(fcf) and fcf < 0:
+        out.append("벌어들이는 현금(FCF)이 마이너스")
+    if ok(per, med) and per > 0 and per > med * 2:
+        out.append(f"PER {per:.1f}배 — 시장 보통({med:.1f}배)의 두 배가 넘는다")
+    rsi_v, v200 = t.get("rsi"), t.get("vs_ma200")
+    if ok(rsi_v) and rsi_v > 70:
+        out.append(f"RSI {rsi_v:.0f} — 단기 과열(과매수)")
+    if ok(v200) and v200 > 40:
+        out.append(f"200일선보다 {v200:.0f}% 위 — 추세가 많이 앞서 갔다")
+    elif ok(v200) and v200 < -20:
+        out.append(f"200일선보다 {-v200:.0f}% 아래 — 하락 추세가 이어지는 중")
+    rt = t.get("rating") or {}
+    if rt.get("score") is not None and rt["score"] <= -0.5:
+        out.append(f"기술 등급 '{rt['label']}' — 차트는 아직 내리는 쪽")
+    return out[:3]
 
 
 def market_ctx(rows: list[Row]) -> dict[str, Any]:

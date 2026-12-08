@@ -471,6 +471,55 @@ def fetch_prices(tickers: list[str]) -> dict[str, dict]:
     return mark_live({t: returns(df[t]) for t in df.columns})
 
 
+def fetch_ohlc(tickers: list[str], dl=None) -> dict[str, dict]:
+    """픽 종목의 1년 일봉(고가·저가·종가) → technicals.analyze() — 기술 신호·ATR 손절에 쓴다. 실패한 종목은 빠진다."""
+    import technicals as T
+    tickers = sorted(set(tickers))
+    if not tickers:
+        return {}
+    if dl is None:
+        import yfinance as yf
+
+        def dl(ts):
+            return yf.download(ts, period="1y", interval="1d", progress=False, auto_adjust=True, threads=False,
+                               group_by="ticker")
+    df = dl(tickers)
+    out: dict[str, dict] = {}
+    for t in tickers:
+        try:
+            sub = df[t] if t in getattr(df.columns, "levels", [[]])[0] else df
+            sub = sub.dropna(subset=["Close"])
+            a = T.analyze(list(sub["Close"]), list(sub["High"]), list(sub["Low"]))
+        except Exception:  # noqa: BLE001
+            a = None
+        if a:
+            out[t] = a
+    return out
+
+
+def tech_brief(t: dict | None) -> dict[str, Any] | None:
+    """페이지·JSON 에 남길 기술 신호 요약(전체 계산값은 계획에만 쓴다)."""
+    import technicals as T
+    if not t:
+        return None
+    rt = t.get("rating") or {}
+    return {"line": T.summary_text(t), "rsi": round(t["rsi"], 1) if t.get("rsi") is not None else None,
+            "rating": rt.get("label"), "setups": t.get("setups") or [],
+            "atr_pct": round(t["atr_pct"], 2) if t.get("atr_pct") is not None else None}
+
+
+def attach_plans(picks: dict, holds: dict, by_t: dict, ctx: dict, issues: dict, techs: dict) -> None:
+    """픽마다 실행 계획·반대 논리·기술 신호를 붙인다(설치한 스킬의 방법을 거장 원칙대로 — 2026-12-08)."""
+    for m in ("KR", "US"):
+        for group in (picks.get(m, {}), holds.get(m, {})):
+            for pid, ps in group.items():
+                for x in ps:
+                    r, t = by_t.get(x["t"], {}), techs.get(x["t"])
+                    x["tech"] = tech_brief(t)
+                    x["plan"] = R.trade_plan(pid, r, t, ctx.get(m, {}))
+                    x["bear"] = R.bear_case(r, t, issues.get(x["t"]), ctx.get(m, {}))
+
+
 def mark_live(prices: dict, now: dt.datetime | None = None) -> dict:
     """장 마감 전에 받은 일봉의 마지막 값은 종가가 아니다 → 'live' 로 표시해 화면에 '장중'이라 적는다.
     2026-12-08: 12:26 KST 수동 실행에서 한국 테마 ETF 가 '12/8 종가'로 나왔다(종목 시세는 이미 '장중'으로 표시)."""
@@ -681,6 +730,13 @@ def debate_payload(res: dict) -> dict:
                     row["이슈"] = f"{x['view']['top']['text']} → {R.ACT_KO[x['view']['act']]}"
                 if x.get("macro"):
                     row["거시"] = x["macro"]
+                plan = x.get("plan") or {}
+                if plan:
+                    row["계획"] = " / ".join(plan[k] for k in ("entry", "target", "stop") if plan.get(k))
+                if x.get("bear"):
+                    row["반대논리"] = x["bear"][:2]
+                if (x.get("tech") or {}).get("line"):
+                    row["기술신호"] = x["tech"]["line"]
                 rows.append(row)
             e[m] = rows
             held = res.get("holds", {}).get(m, {}).get(p["id"], [])
@@ -717,8 +773,11 @@ def debate_prompt(payload: dict) -> str:
         "라운드(round) 구성:\n"
         " 1 = 오늘 시장 진단 — 사회자가 market(괄호 속 날짜 포함)과 macro 를 소개하고, 학파가 다른 3~4명이 한 줄씩 진단.\n"
         " 2 = 내 종목은 이래서 고른다 — 투자자 13명 모두. 자기 KR/US 목록의 종목 1~2개를 '주장 → 근거(데이터의 숫자) → "
-        "그래서'로 말한다. 목록이 비면 왜 오늘은 고를 게 없는지 원칙으로 말한다.\n"
-        " 3 = 맞받아치기 — 학파가 다른 사람끼리 6줄 이상. 상대가 든 숫자나 원칙을 정확히 짚어 반론하고 to 에 상대 id.\n"
+        "그래서'로 말한다. 계획(그 거장의 원칙을 숫자로 옮긴 사는 때·파는 때·손절 조건)이 있으면 그중 하나를 숫자 그대로 "
+        "'내 기준으론 ~원 아래여야 산다'처럼 조건으로 말한다('목표가'라는 말은 쓰지 말고 '파는 기준'). "
+        "목록이 비면 왜 오늘은 고를 게 없는지 원칙으로 말한다.\n"
+        " 3 = 맞받아치기 — 학파가 다른 사람끼리 6줄 이상. 상대가 든 숫자나 원칙을 정확히 짚어 반론하고 to 에 상대 id. "
+        "상대 종목의 반대논리·기술신호(RSI·200일선·기술 등급)가 있으면 그 숫자로 짚어라.\n"
         " 4 = 위험 점검 — 보류(KR_보류·US_보류)한 사람은 왜 보류했는지, 이슈가 붙은 종목은 어떻게 보는지(역발상파는 공포 속 "
         "기회일 수 있다, 퀀트는 뉴스를 보지 않는다), 거시대응·macro 가 있으면 금리·경기·통상이 내 방식에 어떤 뜻인지.\n"
         " 5 = 정리 — 사회자가 '어떤 상황이면 누구 말이 맞는지'를 초등학생도 알아듣게 1~2줄로.\n"
@@ -1228,6 +1287,30 @@ def _gnum(m: dict | None) -> str:
             f'{E(R.price_text(px, m.get("mkt") or ""))}은 이 상한보다 {E(word)}</p>')
 
 
+def _tech_bear(x: dict) -> str:
+    """스타트업 카드 — 기술 신호 한 줄과 반대 논리(TradingAgents 의 약세 연구원 자리)."""
+    tech, bear = x.get("tech") or {}, x.get("bear") or []
+    tl = f'<p class="pl-tech"><b>📈 기술 신호</b> {E(tech["line"])}</p>' if tech.get("line") else ""
+    br = "".join(f"<li>{E(b)}</li>" for b in bear)
+    return tl + (f'<div class="pl-bear"><b>⚖️ 반대 논리</b><ul>{br}</ul></div>' if br else "")
+
+
+def _plan_box(x: dict) -> str:
+    """실행 계획(사는 때·파는 때·손절·손익비) · 기술 신호 · 반대 논리 — 접어 둔다(카드가 길어지지 않게)."""
+    plan, bear, tech = x.get("plan") or {}, x.get("bear") or [], x.get("tech") or {}
+    if not (plan or bear or tech.get("line")):
+        return ""
+    steps = "".join(f'<li><b>{label}</b> {E(plan[k])}</li>'
+                    for label, k in (("사는 때", "entry"), ("파는 때", "target"), ("손절·무효화", "stop"), ("손익비", "rr"))
+                    if plan.get(k))
+    tl = f'<p class="pl-tech"><b>📈 기술 신호</b> {E(tech["line"])}</p>' if tech.get("line") else ""
+    br = "".join(f"<li>{E(b)}</li>" for b in bear)
+    bear_html = f'<div class="pl-bear"><b>⚖️ 반대 논리</b><ul>{br}</ul></div>' if br else ""
+    return (f'<details class="plan"><summary>🧭 실행 계획 · 기술 신호 · 반대 논리</summary>'
+            + (f'<ul class="pl-steps">{steps}</ul>' if steps else "")
+            + f'{tl}{bear_html}<p class="pl-note">{E(R.PLAN_NOTE)}</p></details>')
+
+
 def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", issues: dict | None = None,
                profiles: dict | None = None) -> str:
     if not picks:
@@ -1248,7 +1331,7 @@ def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", iss
                      f'{_price(x.get("m"), date)}</div>{_company(profiles.get(x["t"]), compact=True)}'
                      f'{gline}'
                      f'{chips}{_metric_grid(x.get("m"), pid)}'
-                     f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{mnote}{why}{out_}</li>')
+                     f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{mnote}{why}{out_}{_plan_box(x)}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
 
 
@@ -1407,6 +1490,13 @@ def render_macro(res: dict) -> str:
     if f.get("y10") is not None:
         ch = f"1개월 {f['y10_m1_pp']:+.2f}%p" if f.get("y10_m1_pp") is not None else ""
         tiles.append(("미 10년물 금리", f"{f['y10']:.2f}%", ch))
+    kr = f.get("kr") or {}
+    if kr.get("y10") is not None:      # 한국은행 ECOS — 한국 종목의 거장 기준에 쓰는 금리
+        sub = " · ".join(t for t in (f"기준금리 {kr['base']:.2f}%" if kr.get("base") is not None else "",
+                                     f"3년 {kr['y3']:.2f}%" if kr.get("y3") is not None else "",
+                                     f"{kr['date'][4:6]}/{kr['date'][6:8]} 한국은행" if len(str(kr.get('date', ''))) == 8 else "")
+                         if t)
+        tiles.append(("한국 국고채 10년", f"{kr['y10']:.2f}%", sub))
     if f.get("vix") is not None:
         tiles.append(("VIX(겁 지수)", f"{f['vix']:.1f}", "25 넘으면 공포, 15 아래면 방심"))
     if f.get("usdkrw") is not None:
@@ -1509,7 +1599,7 @@ def render_tech(res: dict) -> str:
         return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
                 f'{_price(mm, _px_date(res, m))}</div>'
                 + (f'<p class="st-meta">{E(meta)}</p>' if meta else "")
-                + f'{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>{cheap}'
+                + f'{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>{cheap}{_tech_bear(x)}'
                 f'{_latest_issues(issues.get(x["t"], []))}{mac}<p class="st-warn"><b>조심할 점</b> {E(warn)}</p>'
                 f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과'
                 + (f' · <span class="w-hold">{len(hold)}명은 이슈로 보류</span>' if hold else "") + '</p>'
@@ -1619,7 +1709,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=12" />
+  <link rel="stylesheet" href="../assets/investors.css?v=13" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1765,6 +1855,11 @@ def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, t
             got = {}
         issues.update(got)
         res["issues"].update({t: v for t, v in got.items() if v})
+    try:                           # 기술 신호·반대 논리용 일봉(고른 회사만)
+        techs = fetch_ohlc([r["t"] for m in ("KR", "US") for r in chosen[m]])
+    except Exception as exc:  # noqa: BLE001
+        print(f"  스타트업 기술 신호 실패 — {type(exc).__name__}", file=sys.stderr)
+        techs = {}
     for m in ("KR", "US"):
         for r in chosen[m]:
             vctx = dict(ctx[m])        # 사이먼스 점수는 본 목록과 함께 매겨야 상위 10% 인지 안다
@@ -1782,7 +1877,9 @@ def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, t
             out[m].append({"t": r["t"], "name": r["name"], "code": r.get("code", r["t"]), "m": mm,
                            "verdicts": verdicts, "macro": note, "signals": r.get("signals", []),
                            "listed": r.get("listed"), "founded": r.get("founded"), "dept": r.get("dept"),
-                           "loss": not (R.ok(r.get("per")) and r["per"] > 0)})
+                           "loss": not (R.ok(r.get("per")) and r["per"] > 0),
+                           "tech": tech_brief(techs.get(r["t"])),
+                           "bear": R.bear_case(r, techs.get(r["t"]), issues.get(r["t"]), ctx[m])})
     return out
 
 
@@ -1874,8 +1971,10 @@ def main() -> int:
 
     cands, ctx = {}, {}
     for m in ("KR", "US"):
+        # 한국 종목은 한국 국고채 10년물(ECOS)로 — 없으면 미 10년물(2026-12-08 스킬 반영 전에는 둘 다 미국 금리였다)
+        y_m = (rg.get("kr_y10") or rg.get("y10")) if m == "KR" else rg.get("y10")
         cands[m], ctx[m] = R.run_screens(rows[m], extra=ISSUE_EXTRA,
-                                         macro={"y10": rg.get("y10"),
+                                         macro={"y10": y_m,
                                                 "semis_broken": (rg.get("semis_broken") or {}).get(m)})
     n_map = R.macro_n_map(rg)
     issues, istat = scan_issues(cands, today, n_map)
@@ -1893,6 +1992,11 @@ def main() -> int:
                 note = R.macro_note(pid, M.sector_of(by_t.get(x["t"], {})), rg, trade_text)
                 if note:
                     x["macro"] = note
+
+    pick_ts = [x["t"] for m in ("KR", "US") for g in (picks[m], holds[m]) for ps in g.values() for x in ps]
+    techs = safe("기술 신호", lambda: fetch_ohlc(pick_ts), {})
+    print(f"기술 신호 {len(techs)}/{len(set(pick_ts))}종목")
+    attach_plans(picks, holds, by_t, ctx, issues, techs)
 
     empty = {"KR": [], "US": []}
     res: dict[str, Any] = {

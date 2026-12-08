@@ -451,3 +451,15 @@ details.cp[open] summary { margin-bottom: 4px; }
 .st-cheap ul { margin: 0; padding-left: 18px; font-size: 0.84rem; line-height: 1.55; }
 .st-warn { margin: 8px 0 0; font-size: 0.8rem; line-height: 1.55; color: #7c2d12; }
 .st-warn b { margin-right: 4px; }
+/* 실행 계획 · 기술 신호 · 반대 논리 — 설치한 스킬(trader-exit·trader-scanner·tradingview·TradingAgents 방법)로 구체화 */
+details.plan { margin-top: 8px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; padding: 6px 10px; background: #f8fafc; }
+details.plan summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; color: var(--accent-deep); }
+.pl-steps { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.84rem; line-height: 1.55; }
+.pl-steps b { display: inline-block; min-width: 4.6em; margin-right: 4px; color: #0f766e; }
+.pl-tech { margin: 8px 0 0; font-size: 0.82rem; line-height: 1.55; color: #334155; overflow-wrap: anywhere; }
+.pl-tech b { margin-right: 4px; }
+.pl-bear { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; font-size: 0.82rem; }
+.pl-bear b { color: #b91c1c; }
+.pl-bear ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.55; }
+.pl-note { margin: 8px 0 2px; font-size: 0.74rem; color: var(--text-faint); line-height: 1.5; }
+

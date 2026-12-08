@@ -1,5 +1,12 @@
 {
   "skills": {
+    "bok-ecos-stats": {
+      "commit": "4e3bb066c8bce18d88e414d8606b8b24077e172d",
+      "computedHash": "8b065beb8fe02e777753dcaff7e3ffb403d4e0a9f2838991db475656922964b3",
+      "skillPath": "bok-ecos-stats/SKILL.md",
+      "source": "nomadamas/k-skill",
+      "sourceType": "github"
+    },
     "fact-check-workflow": {
       "commit": "dc20f2fcce314195ff3bf6b5057f36153df293eb",
       "computedHash": "d257ca5469911116e3a9735061dfb83a2c2315fa97cb926689b505de4aad6a10",
@@ -33,6 +40,20 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "k-dart": {
+      "commit": "4e3bb066c8bce18d88e414d8606b8b24077e172d",
+      "computedHash": "01e21f40953245c82540ec503c2abe27743babbd1909e245e5ac6246255f3283",
+      "skillPath": "k-dart/SKILL.md",
+      "source": "nomadamas/k-skill",
+      "sourceType": "github"
+    },
+    "korean-stock-search": {
+      "commit": "4e3bb066c8bce18d88e414d8606b8b24077e172d",
+      "computedHash": "730e4f106982419c1ae15093d7206147c0d997a3b535b4b6f441c8dcce4567c8",
+      "skillPath": "korean-stock-search/SKILL.md",
+      "source": "nomadamas/k-skill",
+      "sourceType": "github"
+    },
     "llm-evaluation": {
       "commit": "e66c24f24d475dff3d34cc3042038b4003ced44e",
       "computedHash": "3986d5cdb5f5e240b16555d5d94c7759f741432b3c0595c0833a3c4ba31613dc",
@@ -52,6 +73,27 @@
       "computedHash": "a3ee6e076af4845052248e13765ec1e18a9230242154f97a8c38e81975f36be9",
       "skillPath": "plugins/vertical-plugins/equity-research/skills/sector-overview/SKILL.md",
       "source": "anthropics/financial-services",
+      "sourceType": "github"
+    },
+    "trader-exit": {
+      "commit": "3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd",
+      "computedHash": "9abe9bb672405dd95887ce4ba3a103e8029f063cb05c4e687eb289a03bda5508",
+      "skillPath": "trader-exit/SKILL.md",
+      "source": "jakeschincariol/day-trader-skill",
+      "sourceType": "github"
+    },
+    "trader-scanner": {
+      "commit": "3d0f4ef6986f4984b7c6bd46f7ff4f87744c3abd",
+      "computedHash": "544126ae87853ae035587156dbf912d8146bd1cfc23ceb107aa232229c26540b",
+      "skillPath": "trader-scanner/SKILL.md",
+      "source": "jakeschincariol/day-trader-skill",
+      "sourceType": "github"
+    },
+    "tradingview-mcp": {
+      "commit": "a0850786e72aa23b92862f9f1635b0de506fe206",
+      "computedHash": "23e5912c3bd04047733145b9b103f1af2259f3c129d3b1ac378bf4aaf17f610d",
+      "skillPath": "plugins/data-providers/skills/tradingview-mcp/SKILL.md",
+      "source": "himself65/finance-skills",
       "sourceType": "github"
     },
     "yfinance-data": {

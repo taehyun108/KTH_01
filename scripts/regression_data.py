@@ -1202,6 +1202,99 @@ def check_investor_photos_keep() -> list[str]:
     return out
 
 
+def check_investor_concrete() -> list[str]:
+    """거장 의견 구체화(2026-12-08, 설치한 스킬 반영) — 기술 신호(trader-scanner·TradingView 등급), 실행 계획
+    (trader-exit: ATR 손절·2R), 반대 논리(TradingAgents 약세 연구원), 한국 금리(bok-ecos-stats)."""
+    import investors as I
+    import investor_rules as R
+    import macro as M
+    import technicals as T
+    out = []
+    up = [100 + i for i in range(60)]
+    if T.rsi(up) != 100.0 or T.rsi([1, 2]) is not None:
+        out.append("  [RSI] 오르기만 하면 100, 데이터가 모자라면 없음이어야 합니다")
+    base = [100.0] * 40
+    if "breakout_20d" not in T.setups(base + [101.0]) or "breakout_20d" in T.setups(base + [99.0]):
+        out.append("  [일봉 패턴] 20일 종가 고점 돌파 판정이 틀립니다")
+    crash = [100 - i * 2 for i in range(40)]
+    if "oversold" not in T.setups(crash) or "oversold_bounce" not in T.setups(crash + [crash[-1] + 1]):
+        out.append("  [일봉 패턴] 과매도·과매도 반등 판정이 틀립니다")
+    if (T.rating(up + [160 + i for i in range(150)]) or {}).get("label") != "강한 매수 신호" \
+            or (T.rating(list(reversed(up + [160 + i for i in range(150)]))) or {}).get("label") != "강한 매도 신호":
+        out.append("  [기술 등급] 꾸준히 오르면 '강한 매수 신호', 내리면 '강한 매도 신호'여야 합니다")
+    if abs((T.atr([11.0] * 30, [9.0] * 30, [10.0] * 30) or 0) - 2.0) > 1e-9:
+        out.append("  [ATR] 매일 고가-저가 2 면 ATR 2 여야 합니다")
+    r = _inv_row("P", per=10.0, pbr=1.0, roe=20.0, opm=20.0, debt=40.0, eps_g=20.0, rev_g=20.0, price=100.0,
+                 off_hi=-30.0, fcf_y=6.0)
+    r["mkt"] = "US"
+    ctx = {"median_per": 20.0, "y10": 5.0}
+    g = R.trade_plan("graham", r, None, ctx)
+    gn = R.graham_number(r)
+    if not g or abs(g["levels"]["buy_below"] - gn * 2 / 3) > 1e-6 or "3분의 2" not in g["entry"]:
+        out.append(f"  [계획·그레이엄] 그레이엄 수의 2/3 이하에서 산다가 아닙니다: {g}")
+    b = R.trade_plan("buffett", r, None, ctx)
+    if not b or abs(b["levels"]["buy_below"] - 100.0 * R.per_cap("buffett", ctx) / 10.0) > 1e-6 or "목표가 없음" not in b["target"]:
+        out.append(f"  [계획·버핏] PER 상한 가격·'영원히 보유'가 틀립니다: {b}")
+    ly = R.trade_plan("lynch", r, None, ctx)
+    if not ly or abs(ly["levels"]["buy_below"] - 200.0) > 1e-6 or abs(ly["levels"]["target"] - 400.0) > 1e-6:
+        out.append(f"  [계획·린치] PEG 1·PEG 2 가격이 틀립니다: {ly}")
+    t = {"atr": 2.0, "high20": 105.0, "setups": []}
+    so = R.trade_plan("soros", r, t, ctx)
+    if not so or so["levels"] != {"entry": 105.0, "stop": 101.0, "target": 113.0} or so.get("rr") != "손익비 1:2":
+        out.append(f"  [계획·소로스] 20일 고점 진입·2×ATR 손절·2R 목표가 틀립니다: {so and so.get('levels')}")
+    br = R.trade_plan("soros", r, dict(t, setups=["breakout_20d"]), ctx)
+    if not br or br["levels"]["entry"] != 100.0 or "넘었다" not in br["entry"]:
+        out.append("  [계획·소로스] 오늘 돌파했으면 지금 값으로 진입해야 합니다")
+    if R.trade_plan("dalio", r, None, ctx) is not None or R.trade_plan("graham", dict(r, price=None), None, ctx):
+        out.append("  [계획] ETF 거장·가격 없는 종목엔 계획을 만들지 않아야 합니다")
+    bear = R.bear_case(dict(r, debt=200.0, eps_g=-30.0, per=50.0), {"rsi": 78.0, "vs_ma200": 50.0},
+                       [{"sev": "high", "cat": "회계", "text": "감사의견 거절"}], ctx)
+    if len(bear) != 3 or "감사의견 거절" not in bear[0] or "부채비율 200%" not in bear[1]:
+        out.append(f"  [반대 논리] 이슈 → 빚 순으로 많아야 3개여야 합니다: {bear}")
+    if R.bear_case(r, {"rsi": 50.0, "vs_ma200": 5.0}, [], ctx):
+        out.append("  [반대 논리] 걸리는 숫자가 없는데 반대 논리를 만들었습니다")
+    # 한국 금리(ECOS) — 데모 키 응답 모양, 실패하면 빈 값
+    fake = {"722Y001": "3.25", "010200000": "3.693", "010210000": "3.86"}
+
+    def ecos(url):
+        item = url.rstrip("/").split("/")[-1]
+        stat = url.split("/")[-5]
+        return {"StatisticSearch": {"row": [{"TIME": "20261201", "DATA_VALUE": "1"},
+                                            {"TIME": "20261207", "DATA_VALUE": fake.get(item) or fake.get(stat)}]}}
+    import datetime as _dt
+    kr = M.kr_rates(_dt.date(2026, 12, 8), ecos)
+    if kr != {"base": 3.25, "y3": 3.693, "y10": 3.86, "date": "20261207"}:
+        out.append(f"  [한국 금리] ECOS 응답을 읽지 못합니다: {kr}")
+
+    def boom(url):
+        raise OSError("blocked")
+    if M.kr_rates(_dt.date(2026, 12, 8), boom) != {}:
+        out.append("  [한국 금리] 실패하면 빈 값이어야 합니다(미 10년물로 대신)")
+    rules = R.macro_rules({"y10": 5.0, "kr_y10": 3.86})
+    kc = R.per_cap("graham", {"y10": 3.86})
+    if f"한국(국고채 10년 3.86%) PER {kc:.1f}배 이하" not in rules["graham"]["today"] or "한국 3.86% 초과" not in rules["klarman"]["today"]:
+        out.append(f"  [한국 금리] 한국 종목 기준이 거장별 대응에 나오지 않습니다: {rules['graham']['today']}")
+    # 화면 — 접힌 상자에 계획·기술 신호·반대 논리·안내
+    x = {"plan": so, "bear": bear, "tech": {"line": T.summary_text(T.analyze(crash, [c_ + 1 for c_ in crash],
+                                                                            [c_ - 1 for c_ in crash]))}}
+    box = I._plan_box(x)
+    for need in ("실행 계획", "사는 때", "손절·무효화", "손익비 1:2", "📈 기술 신호", "RSI", "⚖️ 반대 논리", "투자 권유가 아니며"):
+        if need not in box:
+            out.append(f"  [계획 화면] '{need}' 가 없습니다")
+    if I._plan_box({}) or I._plan_box({"plan": None, "bear": [], "tech": None}):
+        out.append("  [계획 화면] 내용이 없으면 상자를 만들지 않아야 합니다")
+    try:
+        import pandas as pd
+    except ImportError:
+        return out
+    idx = pd.MultiIndex.from_product([["AAA", "BBB"], ["Close", "High", "Low"]])
+    data = [[c_, c_ + 1, c_ - 1, 50.0, 51.0, 49.0] for c_ in crash]
+    got = I.fetch_ohlc(["AAA", "BBB"], dl=lambda ts: pd.DataFrame(data, columns=idx))
+    if set(got) != {"AAA", "BBB"} or "oversold" not in got["AAA"]["setups"] or abs(got["BBB"]["atr"] - 2.0) > 1e-9:
+        out.append(f"  [일봉 받기] 여러 종목 일봉에서 기술 신호를 만들지 못합니다: {sorted(got)}")
+    return out
+
+
 def check_theme_sources() -> list[str]:
     """주목할 테마 — 테마 패턴이 엉뚱한 리포트를 잡지 않고, ETF 시세·리포트·뉴스 출처를 링크한다(2026-12-08 사용자 요청)."""
     import datetime as _dt_mod

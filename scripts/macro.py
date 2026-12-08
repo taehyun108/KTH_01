@@ -73,6 +73,38 @@ def facts(market: dict, prices: dict, kr_semis: str | None = None) -> dict[str, 
     }
 
 
+# 한국 금리 — 한국은행 ECOS(설치한 bok-ecos-stats 스킬의 통계 코드). 공개 데모 키 sample(호출당 10행)로 충분하다
+# 2026-12-08: 한국 종목의 거장 기준(이익수익률 대 국채 금리)에도 미 10년물을 쓰고 있었다 → 한국 국고채 10년물로
+ECOS = "https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/10/{stat}/D/{start}/{end}/{item}"
+KR_RATES = {"base": ("722Y001", "0101000"), "y3": ("817Y002", "010200000"), "y10": ("817Y002", "010210000")}
+
+
+def kr_rates(today: dt.date, fetch=None) -> dict[str, Any]:
+    """{'base': 기준금리, 'y3': 국고채 3년, 'y10': 국고채 10년, 'date': 마지막 날짜} — 실패한 칸은 없다.
+    데모 키는 10행까지라 최근 9일만 묻는다(오래된 쪽부터 10행이 오므로 기간이 길면 최신 값이 잘린다)."""
+    key = os.getenv("ECOS_API_KEY") or "sample"
+    start, end = (today - dt.timedelta(days=9)).strftime("%Y%m%d"), today.strftime("%Y%m%d")
+
+    def get(url):
+        import requests
+        r = requests.get(url, timeout=20)
+        r.raise_for_status()
+        return r.json()
+    fetch = fetch or get
+    out: dict[str, Any] = {}
+    for k, (stat, item) in KR_RATES.items():
+        try:
+            rows = ((fetch(ECOS.format(key=key, stat=stat, start=start, end=end, item=item)) or {})
+                    .get("StatisticSearch") or {}).get("row") or []
+            last = rows[-1] if rows else None
+            if last and last.get("DATA_VALUE") not in (None, ""):
+                out[k] = round(float(last["DATA_VALUE"]), 3)
+                out["date"] = max(out.get("date", ""), str(last.get("TIME", "")))
+        except Exception:  # noqa: BLE001 — 없으면 미국 금리로 대신한다
+            continue
+    return out
+
+
 # ── 2. 뉴스 ──────────────────────────────────────────────────────────────
 def fetch_news(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
     """[{topic, title, url, source, date}] 최신순. fetch(query, lang) 를 주면 그걸 쓴다(검사용)."""
@@ -230,9 +262,14 @@ def sector_of(row: dict) -> str | None:
     return None
 
 
-def build(market: dict, prices: dict, today: dt.date, kr_semis: str | None = None, fetch=None) -> dict[str, Any]:
+def build(market: dict, prices: dict, today: dt.date, kr_semis: str | None = None, fetch=None,
+          kr_fetch=None) -> dict[str, Any]:
     """데이터·뉴스·국면을 한 번에. 뉴스가 실패해도 데이터 국면은 남는다."""
     f = facts(market, prices, kr_semis)
+    try:
+        f["kr"] = kr_rates(today, kr_fetch)
+    except Exception:  # noqa: BLE001
+        f["kr"] = {}
     try:
         items, st = fetch_news(today, fetch)
     except Exception as exc:  # noqa: BLE001
@@ -240,5 +277,7 @@ def build(market: dict, prices: dict, today: dt.date, kr_semis: str | None = Non
         items, st = [], {"fail": len(QUERIES)}
     sig, mode = signals(items)
     st["mode"] = mode
-    return {"facts": f, "signals": sig, "regime": regime(f, sig), "stat": st,
+    rg = regime(f, sig)
+    rg["kr_y10"] = (f.get("kr") or {}).get("y10")       # 한국 종목 기준에 쓰는 금리(없으면 미 10년물)
+    return {"facts": f, "signals": sig, "regime": rg, "stat": st,
             "signals_text": {TOPIC_KO[k]: f"{VIEW_KO[v['view']]} — {v['text']}" for k, v in sig.items()}}
