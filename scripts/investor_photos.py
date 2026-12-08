@@ -45,6 +45,21 @@ NAME_KEYS = {
     "marks": ("Howard Marks",), "templeton": ("John Templeton", "John Marks Templeton"), "dalio": ("Dalio",),
     "soros": ("Soros",), "druckenmiller": ("Druckenmiller",), "simons": ("Simons",), "bogle": ("Bogle",),
 }
+# 사람이 원본을 보고 그 인물이 맞다고 확인한 파일 — 자동 발견보다 먼저 쓴다(2026-12-08 확인)
+# 공용 검색은 이름만 같은 다른 사람(남북전쟁 병적부 'Edward Bogle', 오페라 가수 John Templeton의 집)을 골랐다 →
+# 검색 결과는 자동으로 쓰지 않고 '검토 후보'로만 남긴다(REVIEW 폴더 → Actions 결과물).
+PREFER = {
+    "graham": "Benjamin Graham (1894-1976) in 1950.jpg",
+    "buffett": "Warren Buffett at the 2015 SelectUSA Investment Summit (cropped).jpg",
+    "munger": "Charlie Munger (cropped).jpg",
+    "klarman": "Seth Klarman at 147th Preakness Stakes.jpg",
+    "marks": "Howard Marks 2.17.12 (cropped).jpg",
+    "dalio": "Web Summit 2018 - Forum - Day 2, November 7 HM1 7481 (44858045925).jpg",
+    "soros": "George Soros - Festival Economia 2018 1.jpg",
+    "simons": "James Simons 2007.jpg",
+    "bogle": "Photo of a John C. Bogle By Bill Cramer.jpg",
+}
+REVIEW = ROOT / "_photo_review"     # 커밋하지 않는다 — 워크플로가 결과물로 올린다
 # 얼굴 위치 — (가운데 x, 가운데 y, 정사각형 한 변) 모두 원본 폭·높이에 대한 비율. 사진을 보고 정했다(2026-12-08)
 FOCUS = {
     "Warren Buffett at the 2015 SelectUSA Investment Summit (cropped).jpg": (0.52, 0.36, 0.80),
@@ -59,14 +74,26 @@ FREE = re.compile(r"^(?:public domain|pd[- ]|cc0|cc[- ]by(?:-sa)?(?:[- ]\d\.\d)?
 NOT_FREE = re.compile(r"fair use|non-?free|all rights reserved", re.I)
 
 
+_LAST = [0.0]
+
+
+def _pace(gap: float = 1.5) -> None:
+    """위키미디어 요청 간격 — 2026-12-08 두 번째 실행에서 429(요청 제한)로 대표 사진 조회가 빠졌다."""
+    wait = _LAST[0] + gap - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    _LAST[0] = time.time()
+
+
 def _get(url: str, params: dict) -> dict:
     last = ""
     for attempt in range(4):
         try:
+            _pace()
             r = requests.get(url, params=dict(params, format="json", formatversion=2), headers=UA, timeout=30)
             if r.status_code == 429:
                 last = "429"
-                time.sleep(5 * (attempt + 1))
+                time.sleep(min(float(r.headers.get("Retry-After") or 0) or 15 * (attempt + 1), 60))
                 continue
             r.raise_for_status()
             return r.json()
@@ -92,13 +119,14 @@ def _uniq(xs: list[str]) -> list[str]:
     return out
 
 
-def candidates(pid: str, title: str) -> list[str]:
-    """위키데이터 대표 사진(P18) → 위키백과 대표 사진 → 공용 검색 — 파일 이름들(앞이 우선)."""
+def candidates(pid: str, title: str) -> tuple[list[str], list[str]]:
+    """(쓸 후보, 검토 후보). 쓸 후보 = 확인한 파일 → 위키데이터 대표 사진(P18) → 위키백과 대표 사진.
+    검토 후보 = 공용 검색에서 파일 이름에 그 사람 이름이 든 것(사람이 보고 PREFER 에 넣기 전엔 쓰지 않는다)."""
     j = _get(ENWIKI, {"action": "query", "titles": title, "redirects": 1, "prop": "pageprops|pageimages",
                       "ppprop": "wikibase_item", "piprop": "name"})
     pages = (j.get("query") or {}).get("pages") or []
     page = pages[0] if pages else {}
-    out: list[str] = []
+    out: list[str] = [PREFER[pid]] if pid in PREFER else []
     qid = (page.get("pageprops") or {}).get("wikibase_item")
     if qid:
         w = _get(WIKIDATA, {"action": "wbgetclaims", "entity": qid, "property": "P18"})
@@ -108,14 +136,16 @@ def candidates(pid: str, title: str) -> list[str]:
                 out.append(str(v))
     if page.get("pageimage"):
         out.append(str(page["pageimage"]).replace("_", " "))
-    s = _get(COMMONS, {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 20,
-                       "srsearch": f'"{NAME_KEYS[pid][0]}"'})
-    keys = [k.lower() for k in NAME_KEYS[pid]]
-    for hit in (s.get("query") or {}).get("search") or []:
-        name = str(hit.get("title", "")).removeprefix("File:")
-        if any(k in name.lower() for k in keys) and name.lower().endswith((".jpg", ".jpeg", ".png")):
-            out.append(name)
-    return _uniq(out)
+    review: list[str] = []
+    if pid not in PREFER:
+        s = _get(COMMONS, {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 20,
+                           "srsearch": f'"{NAME_KEYS[pid][0]}"'})
+        keys = [k.lower() for k in NAME_KEYS[pid]]
+        for hit in (s.get("query") or {}).get("search") or []:
+            name = str(hit.get("title", "")).removeprefix("File:")
+            if any(k in name.lower() for k in keys) and name.lower().endswith((".jpg", ".jpeg", ".png")):
+                review.append(name)
+    return _uniq(out), _uniq(review)
 
 
 def commons_info(fname: str) -> tuple[dict | None, str]:
@@ -158,25 +188,55 @@ def crop_face(data: bytes, fname: str) -> bytes:
     return buf.getvalue()
 
 
+def _download(url: str) -> bytes:
+    for attempt in range(4):
+        _pace()
+        r = requests.get(url, headers=UA, timeout=60)
+        if r.status_code == 429:
+            time.sleep(min(float(r.headers.get("Retry-After") or 0) or 15 * (attempt + 1), 60))
+            continue
+        r.raise_for_status()
+        return r.content
+    raise RuntimeError("429 — 요청 제한")
+
+
+def _review(pid: str, files: list[str], note: dict) -> None:
+    """검토 후보의 원본을 REVIEW 폴더에 둔다(사람이 보고 PREFER·FOCUS 를 정한다)."""
+    for i, fname in enumerate(files[:4]):
+        info, reason = commons_info(fname)
+        if not info:
+            continue
+        try:
+            (REVIEW / f"{pid}-cand{i}.jpg").write_bytes(_download(info["thumb"]))
+            note[f"{pid}-cand{i}"] = {k: info[k] for k in ("file", "license", "author", "src")}
+        except Exception:  # noqa: BLE001
+            continue
+
+
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
+    REVIEW.mkdir(parents=True, exist_ok=True)
     credits: dict[str, dict] = {}
+    review_note: dict[str, dict] = {}
     for pid, title in PAGES.items():
         got, why = None, []
-        for fname in candidates(pid, title)[:12]:
+        use, review = candidates(pid, title)
+        for fname in use[:6]:
             got, reason = commons_info(fname)
             if got:
                 break
             why.append(f"{fname[:50]} → {reason}")
         if not got:
-            print(f"  {pid}: 자유 이용 사진 없음 — 이니셜로 그린다")
+            print(f"  {pid}: 자유 이용 사진 없음 — 이니셜로 그린다 (검토 후보 {len(review)}개)")
             for w in why[:6]:
                 print(f"      {w}")
+            _review(pid, review, review_note)
             continue
+        print(f"  {pid}: 고름 — {got['file']}")
         try:
-            r = requests.get(got["thumb"], headers=UA, timeout=60)
-            r.raise_for_status()
-            img = crop_face(r.content, got["file"])
+            raw = _download(got["thumb"])
+            (REVIEW / f"{pid}-orig.jpg").write_bytes(raw)
+            img = crop_face(raw, got["file"])
         except Exception as exc:  # noqa: BLE001
             print(f"  {pid}: 내려받기·자르기 실패 — {type(exc).__name__}")
             continue
@@ -185,12 +245,12 @@ def main() -> int:
                             ext="jpg", focus=got["file"] in FOCUS)
         print(f"  {pid}: {got['file']} · {got['license']} · {got['author'][:40]} · {len(img) // 1024}KB"
               f"{'' if got['file'] in FOCUS else ' · 얼굴 위치 미지정(위쪽 가운데)'}")
-        time.sleep(1)
     keep = {CREDITS.name} | {f"{pid}.jpg" for pid in credits}
     for f in OUT.glob("*.*"):           # 출처 표기 없이 남는 사진이 없게
         if f.name not in keep:
             f.unlink()
     CREDITS.write_text(json.dumps(credits, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
+    (REVIEW / "review.json").write_text(json.dumps(review_note, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"사진 {len(credits)}/{len(PAGES)}명")
     return 0 if credits else 1
 

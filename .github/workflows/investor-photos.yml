@@ -26,6 +26,13 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: python scripts/investor_photos.py
+      # 잘라내기 전 원본·검토 후보 — 사람이 보고 PREFER(그 인물이 맞는지)·FOCUS(얼굴 위치)를 정한다. 커밋하지 않는다
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-review
+          path: _photo_review
+          retention-days: 3
       - name: Commit photos
         run: |
           git config user.name  "github-actions[bot]"
