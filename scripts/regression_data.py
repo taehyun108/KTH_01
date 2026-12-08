@@ -1189,9 +1189,13 @@ def check_company_profiles() -> list[str]:
     if fb.get("src") != "rule" or "반도체" not in fb.get("what", "") or not fb.get("biz_en", "").startswith("SK hynix"):
         out.append(f"  [기업 소개] 모델 없는 날의 대체 소개가 틀립니다: {fb}")
     today = _dt.date(2026, 12, 8)
-    if P.fresh({"src": "ai", "date": "2026-11-01"}, today) or not P.fresh({"src": "ai", "date": "2026-11-20"}, today) \
-            or P.fresh({"src": "rule", "date": "2026-12-08"}, today):
-        out.append("  [기업 소개] 30일 캐시 판단이 틀립니다(규칙 소개는 캐시하지 않는다)")
+    v = P.VERSION
+    if P.fresh({"src": "ai", "v": v, "date": "2026-11-01"}, today) \
+            or not P.fresh({"src": "ai", "v": v, "date": "2026-11-20"}, today) \
+            or P.fresh({"src": "rule", "v": v, "date": "2026-12-08"}, today) \
+            or P.fresh({"src": "ai", "v": v - 1, "date": "2026-12-08"}, today) \
+            or P.fresh({"src": "ai", "v": v, "date": "2026-11-28", "moat": "확인 필요"}, today):
+        out.append("  [기업 소개] 캐시 판단이 틀립니다(30일·'확인 필요'는 7일·예전 지시문 버전은 다시 묻는다)")
     # 실제 캐시(cache/profiles.json)를 건드리지 않게 임시 파일로 바꿔 묻고 받는 흐름을 확인한다
     import os as _os
     import tempfile

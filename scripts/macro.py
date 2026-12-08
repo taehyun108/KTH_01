@@ -111,7 +111,8 @@ def prompt_for(items: list[dict]) -> str:
         "- growth(경기·투자): slowing(둔화·투자 감소) / stable / strong\n"
         "- trade(관세·통상): tightening(부담 커짐) / easing(완화) / neutral, sectors 는 부담이 걸린 업종 — "
         "반도체·이차전지·자동차·철강·화학·조선·기타 중에서만\n"
-        "- text: 한국어 한 문장(60자 이내). 제목에 없는 숫자는 쓰지 말고, 전망은 '~라는 전망'처럼 전망이라고 써라.\n"
+        "- text: 합니다체 한국어 한 문장(60자 이내). 제목에 없는 숫자는 쓰지 마라. 전망·예상은 전망임이 드러나게"
+        "(예: '~할 거라는 예상이 많습니다') 쓰되, 문장마다 '~라는 전망이다'를 기계적으로 붙이지 마라.\n"
         "- src: 근거 기사 번호 1~3개. 근거가 약하면 neutral/flat/stable 로 두고 src 는 빈 배열.\n"
         '출력: {"rates": {"view": "up", "text": "…", "src": [1]}, "ai": {…}, "growth": {…}, '
         '"trade": {"view": "…", "sectors": ["반도체"], "text": "…", "src": [7]}} JSON 하나만.\n\n' + lines)
