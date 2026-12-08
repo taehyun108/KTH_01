@@ -1,0 +1,48 @@
+name: Investor photos
+
+# 투자 거장 13명의 실물 사진(자유 이용 사진만)을 받아 site/assets/investors/photos 에 둔다(수동).
+# 사진·출처(credits.json)는 거의 바뀌지 않으니 매일 받지 않는다. 개발 환경에선 위키미디어가 막혀 있어 여기서 돈다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: investor-photos
+  cancel-in-progress: false
+
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Fetch photos
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: python scripts/investor_photos.py
+      - name: Commit photos
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A site/assets/investors/photos
+          if git diff --cached --quiet; then
+            echo "변경 사항 없음"
+            exit 0
+          fi
+          git commit -m "chore: update investor photos"
+          for i in 1 2 3 4 5; do
+            if git push; then
+              exit 0
+            fi
+            git fetch origin main
+            git rebase origin/main || { git rebase --abort || true; echo "::error::원격 변경과 충돌"; exit 1; }
+            sleep $((i * 5))
+          done
+          echo "::error::push 하지 못했습니다"
+          exit 1
