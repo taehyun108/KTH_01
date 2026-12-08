@@ -271,12 +271,29 @@ def price_text(price: float | None, mkt: str) -> str:
     return f"{price:,.0f}원" if mkt == "KR" else f"${price:,.2f}"
 
 
+def graham_number(r: Row) -> float | None:
+    """그레이엄 수 = √(22.5 × 주당순이익 × 주당순자산) = 주가 × √(22.5 ÷ (PER × PBR)).
+    22.5 = PER 15배 × PBR 1.5배 — 그레이엄이 방어적 투자자에게 '이 이상은 주지 말라'고 한 두 상한의 곱."""
+    per, pbr, price = r.get("per"), r.get("pbr"), r.get("price")
+    if not ok(per, pbr, price) or per <= 0 or pbr <= 0 or price <= 0:
+        return None
+    return price * math.sqrt(22.5 / (per * pbr))
+
+
+GRAHAM_NUMBER_ELI5 = ("그레이엄 수 = √(22.5 × 주당순이익 × 주당순자산). 그레이엄은 '이익의 15배(PER 15)'와 '회사 재산의 "
+                      "1.5배(PBR 1.5)'를 넘는 값은 주지 말라고 했고, 15 × 1.5 = 22.5 가 여기서 나옵니다. 쉽게 말해 '이 가격까지는 "
+                      "줘도 된다'는 상한선 — 지금 주가가 이보다 낮을수록 예상이 빗나가도 덜 잃는 안전마진이 큽니다.")
+
+
 def metrics_of(r: Row) -> dict[str, Any]:
     m = {k: (round(r[k], 4) if ok(r.get(k)) else None) for k, _, _ in METRICS if k != "peg"}
     p = peg(r)
     m["peg"] = round(p, 4) if p is not None else None
     m["price"] = r.get("price")
+    gn = graham_number(r)
+    m["gnum"] = round(gn, 2) if gn is not None else None
     m["px_date"] = r.get("px_date")
+    m["px_hm"], m["px_live"] = r.get("px_hm"), bool(r.get("px_live"))
     m["mkt"] = r.get("mkt")
     return m
 
@@ -457,6 +474,8 @@ METRIC_ELI5: list[tuple[str, str]] = [
     ("ROE", "주인 돈 100원으로 1년에 몇 원을 버는지. 15% 넘으면 장사를 잘하는 편."),
     ("부채비율", "내 돈 대비 빌린 돈. 100%면 빚과 내 돈이 같다. 낮을수록 튼튼하다."),
     ("영업이익률", "1만 원어치 팔면 본업으로 몇 원이 남는지."),
+    ("그레이엄 수", "그레이엄이 정한 '이 가격까지는 줘도 된다'는 상한. √(22.5 × 주당순이익 × 주당순자산) — 주가가 "
+                 "이보다 낮을수록 안전마진이 크다."),
     ("PEG", "PER을 이익 성장률로 나눈 값. 1보다 작으면 '크는 속도에 비해 싸다'. "
             "이 페이지는 성장률을 50%까지만 넣어 계산하고, 적자·역성장이면 비워 둡니다."),
     ("배당수익률", "주가 대비 1년 배당금. 3%면 100만 원어치 주식에서 1년에 3만 원을 받는 셈."),

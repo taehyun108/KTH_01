@@ -169,10 +169,37 @@
 .consensus > li:last-child { border-bottom: 0; padding-bottom: 0; }
 .co-name { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .co-m { flex-basis: 100%; margin: 0; font-size: 0.78rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.co-issue {
-  flex-basis: 100%; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px;
-  font-size: 0.8rem; line-height: 1.5; color: #7f1d1d;
+.co-issue { flex-basis: 100%; margin: 2px 0 0; padding: 7px 10px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; }
+.co-issue-h { margin: 0 0 4px; font-size: 0.78rem; font-weight: 700; color: #b91c1c; }
+.co-issue-h small { margin-left: 4px; font-weight: 400; color: var(--text-faint); }
+
+/* 그레이엄 수 — 설명 상자와 종목별 값 */
+.explain {
+  margin: 8px 0 4px; padding: 9px 12px; border-radius: 8px; background: #f0fdfa; border: 1px solid #99f6e4;
+  font-size: 0.84rem; line-height: 1.65; color: #134e4a; word-break: keep-all; overflow-wrap: anywhere;
 }
+.explain b { display: block; margin-bottom: 2px; color: var(--c); font-size: 0.8rem; }
+.gnum { margin: 6px 0 0; font-size: 0.82rem; color: #134e4a; }
+.gnum b { font-variant-numeric: tabular-nums; }
+
+/* 무슨 회사? — 사업·경쟁 구도·기술력(해자 등급) */
+.cp {
+  flex-basis: 100%; margin: 2px 0; padding: 8px 11px; border-radius: 8px; background: #f8fafc;
+  border: 1px solid var(--border); font-size: 0.83rem; line-height: 1.6; color: #35404f;
+}
+.cp p { margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.cp p + p { margin-top: 3px; }
+.cp b { margin-right: 5px; font-size: 0.76rem; color: var(--accent-deep); }
+.cp .cp-en { font-size: 0.76rem; color: var(--text-faint); }
+details.cp { margin-top: 8px; }
+details.cp summary { cursor: pointer; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+details.cp[open] summary { margin-bottom: 4px; }
+.moat { display: inline-block; margin: 0 6px 0 2px; padding: 0 7px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; }
+.moat.top { background: #7c3aed; color: #fff; }
+.moat.strong { background: #0f766e; color: #fff; }
+.moat.mid { background: #e2e8f0; color: #334155; }
+.moat.weak { background: #fef3c7; color: #92400e; }
+.moat.unk { background: #f1f5f9; color: #64748b; border: 1px dashed #cbd5e1; }
 .co-n { flex: none; font-weight: 700; color: var(--accent-deep); }
 .co-who { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; }
 .co-who .ava { width: 34px; height: 34px; }

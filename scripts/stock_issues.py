@@ -27,8 +27,9 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "site/data/reports.json"
-DAYS = 30
+DAYS = 14                # 최신 이슈만(2026-12-08 사용자 요청 — '최신 기사로만, 해결된 건 없애고'). 전에는 30일
 PER_TICKER = 8           # 종목당 판정에 넘기는 제목 수
+FOLLOW_UPS = 4           # 종목당 함께 넘기는 '후속·해소' 제목 수 — 이미 풀린 이슈를 모델이 빼게
 MAX_ISSUES = 3           # 종목당 남기는 이슈 수
 UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; investor issue check)"}
 
@@ -47,6 +48,7 @@ KO_ALIAS = {
 # 분야 — 위에서부터 먼저 맞는 것(예: '사임설'은 지배구조, '소환장'은 법률·규제)
 _CAT_RULES: list[tuple[str, re.Pattern]] = [
     ("회계", re.compile(r"분식|회계\s?부정|회계\s?위반|감사\s?의견|정정\s?공시|불성실\s?공시|상장\s?폐지|거래\s?정지"
+                       r"|분기\s?보고서|사업\s?보고서|10-Q|10-K"
                        r"|restat|accounting (?:irregular|fraud|probe|scandal)|auditor|delist|short[- ]seller"
                        r"|late filing", re.I)),
     ("지정학", re.compile(r"수출\s?통제|우회\s?수출|밀수|밀반입|엔티티\s?리스트|제재\s?대상|블랙리스트"
@@ -132,6 +134,13 @@ def reporter(t: str, name: str, mkt: str, title: str) -> bool:
 
 def is_noise(title: str) -> bool:
     return bool(_NOISE.search(title or ""))
+
+
+# 앞선 이슈가 풀렸다는 후속 소식 — 판정 자료에 '[후속]'으로 함께 넘겨, 이미 해소된 이슈를 빼게 한다
+_FOLLOW_UP = re.compile(r"해소|해결|철회|종결|일단락|무혐의|무죄|불기소|기각|승소|재개|정상화|제출\s?완료|지연\s?제출|"
+                        r"복귀|사과|합의|settle|resolv|dismiss|drop(?:s|ped)? (?:probe|case|charges|lawsuit)|cleared|acquit"
+                        r"|resum|reinstat|lifted|ends? (?:probe|investigation)|files? (?:its |delayed )?(?:10-Q|10-K|quarterly)"
+                        r"|completes? filing|back on track", re.I)
 
 
 def category(title: str) -> str | None:
@@ -288,7 +297,7 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
                 items.append({"title": str(rp.get("title", "")), "desc": str(rp.get("summary", ""))[:160],
                               "url": f"../news/{rp.get('url', '')}", "source": "이 사이트 리포트",
                               "date": str(rp.get("date", "")), "kind": "report"})
-        risky, seen = [], set()
+        risky, follow, seen = [], [], set()
         for x in sorted(items, key=lambda x: x["date"], reverse=True):
             key = re.sub(r"\W+", "", x["title"].lower())[:40]
             if key in seen:
@@ -296,9 +305,12 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
             seen.add(key)
             if is_noise(x["title"]) or reporter(t, name, mkt, x["title"]):
                 continue
-            if rule_issue(f"{x['title']} {x.get('desc', '')}"):
+            if _FOLLOW_UP.search(x["title"]):
+                follow.append(dict(x, kind="follow"))       # 위험 낱말이 함께 있어도 '풀렸다'는 소식이면 후속으로
+            elif rule_issue(f"{x['title']} {x.get('desc', '')}"):
                 risky.append(x)
-        out[t] = risky[:PER_TICKER]
+        # 판정할 이슈가 있을 때만 후속 소식을 붙인다(최신순, 이슈 뒤에)
+        out[t] = (risky[:PER_TICKER] + follow[:FOLLOW_UPS]) if risky else []
     return out, stat
 
 
@@ -327,7 +339,8 @@ def prompt_for(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) 
         for i, x in enumerate(items, 1):
             kind = "리포트" if x["kind"] == "report" else x["source"]
             extra = f" — {x['desc']}" if x.get("desc") else ""
-            lines.append(f" {i}. ({x['date']} · {kind}) {x['title']}{extra}")
+            tag = "[후속] " if x["kind"] == "follow" else ""
+            lines.append(f" {i}. {tag}({x['date']} · {kind}) {x['title']}{extra}")
         blocks.append("\n".join(lines))
     return (
         "너는 투자 리스크 분석가다. 아래는 종목별 최근 30일 뉴스 제목과 이 사이트 리포트 제목이다.\n"
@@ -349,7 +362,9 @@ def prompt_for(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) 
         "- text: 한국어 40자 이내 요약. 제목에 있는 사실만 쓴다 — 제목에 없는 숫자·낱말(예: 제목에 없는 '회계 부정')을 "
         "보태지 말고, 누가 무엇을 주장했는지 그대로 쓴다. 의혹·주장은 '의혹'·'주장'이라고 써라. "
         "인물 이름은 한국 언론 표기로(예: Jensen Huang → 젠슨 황).\n"
-        "- i: 근거 제목 번호(그 종목 안의 번호). 같은 일을 다룬 제목이 여럿이면 하나로 묶어 대표 번호 하나만.\n"
+        "- i: 근거 제목 번호(그 종목 안의 번호). 같은 일을 다룬 제목이 여럿이면 하나로 묶고 '가장 최근' 제목의 번호 하나만.\n"
+        "- [후속] 표시 제목은 앞선 일의 후속 소식이다. 해소(합의·무혐의·기각·철회·보고서 제출·재개·정상화)가 확인되면 "
+        "그 이슈는 빼라. [후속] 제목 자체를 이슈로 고르지 마라.\n"
         f"- 종목당 최대 {MAX_ISSUES}개. 이슈가 없으면 빈 배열.\n"
         '출력: {"티커": [{"i": 1, "party": "당사자", "cat": "법률·규제", "sev": "high", "text": "요약"}]} JSON 하나만.\n\n'
         + "\n\n".join(blocks))
@@ -377,7 +392,7 @@ def validate(raw: Any, cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
                 continue
             if x.get("party") not in (None, "당사자"):      # 피해자·무관 — 그 회사의 이슈가 아니다
                 continue
-            if is_noise(items[i - 1]["title"]):
+            if is_noise(items[i - 1]["title"]) or items[i - 1].get("kind") == "follow":
                 continue
             src = items[i - 1]
             if not text or len(text) > 60 or _nums(text) - _source_nums(f"{src['title']} {src.get('desc', '')}"):
@@ -387,23 +402,32 @@ def validate(raw: Any, cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
             for wrong, right in NAME_FIX.items():
                 text = text.replace(wrong, right)
             keep.append(dict(src, cat=cat, sev=cap_sev(sev, src["title"]), text=text))
-        keep.sort(key=lambda x: SEVS.index(x["sev"]))
-        out[t] = keep[:MAX_ISSUES]
+        out[t] = _newest_first(keep)[:MAX_ISSUES]
     return out
 
 
+def _newest_first(items: list[dict]) -> list[dict]:
+    """무거운 것 먼저, 같은 무게면 최신 기사 먼저."""
+    return sorted(sorted(items, key=lambda x: str(x.get("date", "")), reverse=True), key=lambda x: SEVS.index(x["sev"]))
+
+
 def by_rules(cands: dict[str, list[dict]]) -> dict[str, list[dict]]:
+    """모델 없이 판정 — 분야마다 가장 최근 제목 하나. 같은 분야의 더 새로운 '후속(해소)' 소식이 있으면 뺀다."""
     out = {}
     for t, items in cands.items():
+        follow = [x for x in items if x.get("kind") == "follow"]
         keep, cats = [], set()
         for x in items:
+            if x.get("kind") == "follow":
+                continue
             j = rule_issue(f"{x['title']} {x.get('desc', '')}")
             if not j or j["cat"] in cats:          # 분야마다 가장 최근 것 하나
                 continue
             cats.add(j["cat"])
+            if any(category(f["title"]) == j["cat"] and str(f.get("date", "")) >= str(x.get("date", "")) for f in follow):
+                continue                            # 같은 분야의 더 새로운 해소 소식 — 이미 풀린 일
             keep.append(dict(x, **j, text=x["title"]))
-        keep.sort(key=lambda x: SEVS.index(x["sev"]))
-        out[t] = keep[:MAX_ISSUES]
+        out[t] = _newest_first(keep)[:MAX_ISSUES]
     return out
 
 

@@ -87,6 +87,15 @@ def _bs_values(bs) -> dict[str, float | None]:
             "liab": first("Total Liabilities Net Minority Interest", "Total Liabilities")}
 
 
+def _exchange_tz(mkt: str):
+    """거래소 시간대 — 미국은 서머타임까지(zoneinfo). 없으면 고정 시차로."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo("Asia/Seoul" if mkt == "KR" else "America/New_York")
+    except Exception:  # noqa: BLE001
+        return dt.timezone(dt.timedelta(hours=9 if mkt == "KR" else -5))
+
+
 def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     """야후 info·재무상태표 → investor_rules 가 기대하는 한 줄. 이상한 값은 None 으로 둔다."""
     g = lambda k: _num(info.get(k))  # noqa: E731
@@ -110,11 +119,13 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     ev = g("enterpriseToEbitda")
     rel = lambda a, b: ((a / b - 1) * 100) if a and b else None  # noqa: E731
     # 가격의 실제 날짜 — 지수 시세가 하루 늦게 들어오는 날이 있어(2026-12-08: 코스피 12/4, 종목 12/7) 종목 것을 쓴다
-    px_date = None
+    # 장 마감 전에 받은 값이면 '장중'으로 적는다(수동 실행은 장중에 돌 수 있다 — 2026-12-08 12:46 실행이 '종가'로 표시됐다)
+    px_date, px_hm, px_live = None, None, False
     if g("regularMarketTime"):
-        tz = dt.timezone(dt.timedelta(hours=9 if base["mkt"] == "KR" else -5))
         try:
-            px_date = dt.datetime.fromtimestamp(g("regularMarketTime"), tz).date().isoformat()
+            local = dt.datetime.fromtimestamp(g("regularMarketTime"), _exchange_tz(base["mkt"]))
+            px_date, px_hm = local.date().isoformat(), local.strftime("%H:%M")
+            px_live = (local.hour, local.minute) < ((15, 30) if base["mkt"] == "KR" else (16, 0))
         except (OverflowError, OSError, ValueError):
             px_date = None
     cash, tdebt = g("totalCash"), g("totalDebt")
@@ -131,7 +142,9 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
         debt, fcf_y, net_cash = None, None, False
     return {
         "t": base["t"], "code": base["code"], "name": base["name"], "mkt": base["mkt"],
-        "sector": sector, "price": price, "px_date": px_date, "mcap": mcap,
+        "sector": sector, "industry": info.get("industry"), "price": price, "px_date": px_date, "px_hm": px_hm,
+        "px_live": px_live, "mcap": mcap,
+        "biz": str(info.get("longBusinessSummary") or "")[:1200],
         "per": per, "pbr": pbr, "roe": roe, "debt": debt, "opm": pct("operatingMargins"),
         "rev_g": rev_g, "eps_g": eps_g, "div": div, "fcf_y": fcf_y,
         "ev_ebitda": ev if ev is not None and 0 < ev < 200 else None, "beta": g("beta"),
@@ -814,8 +827,11 @@ def _close_label(date: str) -> str:
 
 def _price(m: dict | None, date: str) -> str:
     m = m or {}
+    when = _close_label(m.get("px_date") or date)
+    if m.get("px_live") and m.get("px_hm"):
+        when = when.replace("종가", f"{m['px_hm']} 장중")
     return (f'<span class="px"><span class="px-l">현재가</span><b>{E(R.price_text(m.get("price"), m.get("mkt") or ""))}</b>'
-            f'<small>{E(_close_label(m.get("px_date") or date))}</small></span>')
+            f'<small>{E(when)}</small></span>')
 
 
 def _metric_grid(m: dict | None, pid: str = "") -> str:
@@ -859,10 +875,23 @@ _IN_GRID = re.compile(r"^(?:PER|PBR|PEG|ROE|부채비율|영업이익률|매출�
                       r"|200일선 대비|고점 대비) [-+]?[\d,.]+(?:배|%)?$")
 
 
-def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", issues: dict | None = None) -> str:
+def _gnum(m: dict | None) -> str:
+    """그레이엄 카드 — 그 종목의 그레이엄 수(가격)와 지금 값이 얼마나 싼지."""
+    m = m or {}
+    gn, px = m.get("gnum"), m.get("price")
+    if not (gn and px):
+        return ""
+    disc = (1 - px / gn) * 100
+    word = f"{disc:.0f}% 쌉니다" if disc >= 0 else f"{-disc:.0f}% 비쌉니다"
+    return (f'<p class="gnum">그레이엄 수 <b>{E(R.price_text(gn, m.get("mkt") or ""))}</b> — 지금 '
+            f'{E(R.price_text(px, m.get("mkt") or ""))}은 이 상한보다 {E(word)}</p>')
+
+
+def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", issues: dict | None = None,
+               profiles: dict | None = None) -> str:
     if not picks:
         return f'<p class="empty">{E(empty)}</p>'
-    issues = issues or {}
+    issues, profiles = issues or {}, profiles or {}
     items = []
     for x in picks:
         tag = f'<span class="tag">{E(x["tag"])}</span>' if x.get("tag") else ""
@@ -871,19 +900,22 @@ def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", iss
         why = f'<p class="reason buy"><b>왜 사나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
         out_ = f'<p class="reason sell"><b>이럴 때 판다</b> {E(x["sell"])}</p>' if x.get("sell") else ""
         items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}'
-                     f'{_price(x.get("m"), date)}</div>'
+                     f'{_price(x.get("m"), date)}</div>{_company(profiles.get(x["t"]), compact=True)}'
+                     f'{_gnum(x.get("m")) if pid == "graham" else ""}'
                      f'{chips}{_metric_grid(x.get("m"), pid)}'
                      f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{why}{out_}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
 
 
-def _held_list(held: list[dict], pid: str, date: str, issues: dict) -> str:
+def _held_list(held: list[dict], pid: str, date: str, issues: dict, profiles: dict | None = None) -> str:
     """숫자 기준은 통과했지만 사회적 이슈로 이번에 뺀 종목 — 왜 뺐는지와 출처를 함께."""
     if not held:
         return ""
+    profiles = profiles or {}
     lis = "".join(
         f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
-        f'{_price(x.get("m"), date)}</div>{_sources(issues.get(x["t"], []), 2)}'
+        f'{_price(x.get("m"), date)}</div>{_company(profiles.get(x["t"]), compact=True)}'
+        f'{_sources(issues.get(x["t"], []), 2)}'
         f'<p class="issue-view"><b>{E(R.BY_ID[pid]["short"])}의 판단 — 보류</b> {E(x["view"]["text"])}</p></li>'
         for x in held)
     return (f'<div class="held"><p class="held-h">⛔ 이슈로 보류한 종목 <small>숫자 기준은 통과했지만 이번 픽에서 뺐습니다</small></p>'
@@ -904,10 +936,38 @@ def _etf_list(rows: list[dict], show_weight: bool) -> str:
     return '<ul class="etf-list">' + "".join(lis) + "</ul>"
 
 
+MOAT_CLS = {"독보적": "top", "강함": "strong", "보통": "mid", "약함": "weak", "확인 필요": "unk"}
+
+
+def _company(prof: dict | None, compact: bool = False) -> str:
+    """무슨 회사인가 — 사업·경쟁 구도·기술력(해자 등급). compact 는 접어 두는 카드용."""
+    if not prof or not prof.get("what"):
+        return ""
+    if prof.get("src") != "ai":     # 모델을 못 쓴 날 — 업종과 야후 개요 첫 문장
+        en = f'<p class="cp-en">{E(prof["biz_en"])}</p>' if prof.get("biz_en") else ""
+        return f'<div class="cp rule"><p><b>무슨 회사?</b> {E(prof["what"])}</p>{en}</div>'
+    lv = prof.get("moat_level") or ""
+    badge = f'<span class="moat {MOAT_CLS.get(lv, "unk")}">{E(lv)}</span>' if lv else ""
+    rows = (f'<p><b>경쟁 구도</b> {E(prof["position"])}</p>'
+            f'<p><b>기술력·진입장벽</b> {badge}{E(prof["moat"])}</p>')
+    if compact:
+        return (f'<details class="cp"><summary><b>무슨 회사?</b> {E(prof["what"])}{badge}</summary>{rows}</details>')
+    return f'<div class="cp"><p><b>무슨 회사?</b> {E(prof["what"])}</p>{rows}</div>'
+
+
+def _latest_issues(issues: list[dict], limit: int = 2) -> str:
+    """최근 이슈 — 최신 기사 먼저, 링크·날짜와 함께(해소된 일은 판정 단계에서 이미 빠진다)."""
+    if not issues:
+        return ""
+    newest = sorted(issues, key=lambda x: str(x.get("date", "")), reverse=True)
+    return f'<div class="co-issue"><p class="co-issue-h">⚠ 최근 이슈 <small>최근 14일 기사</small></p>{_sources(newest, limit)}</div>'
+
+
 def render_consensus(co: dict, picks: dict | None = None, res: dict | None = None) -> str:
     """여러 거장이 함께 고른 종목 — 현재가·핵심 지표·이슈 표시, 얼굴 줄 아래에 거장마다 '왜 골랐나'를 접어 둔다."""
     picks, res = picks or {}, res or {}
     issues = res.get("issues", {})
+    profs = res.get("profiles", {})
 
     def reasons(m: str, x: dict) -> str:
         rows = []
@@ -925,14 +985,6 @@ def render_consensus(co: dict, picks: dict | None = None, res: dict | None = Non
                  if k in ("per", "pbr", "peg", "roe", "debt")]
         return f'<p class="co-m">{E(" · ".join(parts))}</p>' if m else ""
 
-    def flag(x: dict) -> str:
-        its = issues.get(x["t"], [])
-        if not its:
-            return ""
-        top = max(its, key=lambda i: R.SEV_RANK.get(i.get("sev"), 0))
-        return (f'<p class="co-issue"><span class="sev {E(top.get("sev", ""))}">⚠ 이슈 {E(R.SEV_KO.get(top.get("sev"), ""))}</span>'
-                f'{E(top.get("text") or top.get("title", ""))}</p>')
-
     def col(m: str, title: str) -> str:
         rows = co.get(m, [])
         if not rows:
@@ -941,13 +993,16 @@ def render_consensus(co: dict, picks: dict | None = None, res: dict | None = Non
         date = _px_date(res, m)
         lis = "".join(
             f'<li><div class="co-name"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
-            f'{_price(x.get("m"), date) if x.get("m") else ""}</div>{mini(x)}{flag(x)}'
+            f'{_price(x.get("m"), date) if x.get("m") else ""}</div>{_company(profs.get(x["t"]))}{mini(x)}'
+            f'{_latest_issues(issues.get(x["t"], []))}'
             f'<div class="co-who" aria-label="고른 거장">'
             + "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w], "sm")}</a>' for w in x["who"])
             + f'</div><span class="co-n">{len(x["who"])}명</span>{reasons(m, x)}</li>' for x in rows)
         return f'<div class="co-col"><h3>{title}</h3><ul class="consensus">{lis}</ul></div>'
     return (f'<section aria-labelledby="co-h"><h2 id="co-h">여러 거장이 함께 고른 종목</h2>'
-            f'<p class="comic-note">학파가 다른 거장의 기준을 동시에 통과할수록 위에 둡니다. 얼굴을 누르면 그 거장의 카드로 갑니다.</p>'
+            f'<p class="comic-note">학파가 다른 거장의 기준을 동시에 통과할수록 위에 둡니다. 얼굴을 누르면 그 거장의 카드로 갑니다. '
+            f'회사 소개는 야후 파이낸스 기업 개요를 바탕으로 AI가 정리한 것이라 점유율·순위 숫자는 넣지 않았습니다 — '
+            f'자세한 수치는 공시·리서치로 확인하세요. 이슈는 최근 14일 기사만, 이미 풀린 일은 뺍니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -984,7 +1039,8 @@ def render_issues(res: dict) -> str:
         lis.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
                    f'{_price(x.get("m"), _px_date(res, r["m"]))}</div>{_sources(its)}<p class="iss-who">{who}</p></li>')
     how = {"ai": "AI가 제목을 읽고 판정", "rule": "낱말 규칙으로 판정(AI를 쓰지 못한 날)", "none": "위험 낱말이 든 기사 없음"}
-    note = (f'후보 {st.get("scanned", 0)}종목의 최근 30일 뉴스 제목과 이 사이트 리포트를 봤습니다 · {how.get(mode, "")}. '
+    note = (f'후보 {st.get("scanned", 0)}종목의 최근 14일 뉴스 제목과 이 사이트 리포트를 봤습니다 · {how.get(mode, "")}. '
+            '이미 풀렸다는 후속 기사(합의·무혐의·보고서 제출 등)가 있으면 그 이슈는 뺍니다. '
             '같은 이슈도 거장마다 다르게 다룹니다 — 가치파는 경영진 신뢰가 흔들리면 보류하고, 역발상파는 공포 속 기회일 수 있다고 보며, '
             '퀀트는 뉴스를 보지 않습니다. 제목만 본 점검이라 사실관계는 원문에서 확인하세요.'
             + (f' 뉴스 요청 {st["fail"]}건은 받지 못했습니다.' if st.get("fail") else ""))
@@ -1038,12 +1094,13 @@ def render_cards(res: dict) -> str:
                     f'<p class="reason sell"><b>이럴 때 판다</b> {E(R.BOGLE_SELL)}</p>')
         else:
             empty = "오늘은 기준을 통과한 종목이 없습니다 — 기다리는 것도 이 방식의 일부입니다."
-            iss = res.get("issues", {})
-            body = ""
+            iss, profs = res.get("issues", {}), res.get("profiles", {})
+            body = (f'<div class="explain"><b>그레이엄 수란?</b> {E(R.GRAHAM_NUMBER_ELI5)}</div>'
+                    if p["id"] == "graham" else "")
             for m, title in (("KR", "한국"), ("US", "미국")):
                 date = _px_date(res, m)
-                body += (f'<h4>{title}</h4>{_pick_list(res["picks"][m].get(p["id"], []), empty, p["id"], date, iss)}'
-                         f'{_held_list(res.get("holds", {}).get(m, {}).get(p["id"], []), p["id"], date, iss)}')
+                body += (f'<h4>{title}</h4>{_pick_list(res["picks"][m].get(p["id"], []), empty, p["id"], date, iss, profs)}'
+                         f'{_held_list(res.get("holds", {}).get(m, {}).get(p["id"], []), p["id"], date, iss, profs)}')
         cards.append(
             f'<article class="inv" id="{p["id"]}" style="--c:{color}">'
             f'<header>{_avatar(p)}<div><h3>{E(p["name"])}</h3>'
@@ -1073,7 +1130,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=7" />
+  <link rel="stylesheet" href="../assets/investors.css?v=8" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1111,7 +1168,7 @@ def render_page(res: dict) -> str:
         <li>테마는 대표 ETF 수익률이고, '리포트 N건'은 이 사이트의 최근 7일 리포트에서 그 테마가 언급된 횟수입니다.</li>
         <li>현재가는 장 마감 가격이고, 모든 종목에 PER·PBR·PEG·ROE·부채비율·영업이익률·성장률·배당·현금흐름·주가 위치를
           같은 칸으로 보여 줍니다(굵은 칸이 그 거장이 실제로 보는 숫자). PEG 는 성장률을 50%까지만 넣어 계산합니다.</li>
-        <li>사회적 이슈: 후보 종목마다 최근 30일 뉴스 제목(구글 뉴스)과 이 사이트 리포트에서 소송·수사·경영진·회계·수출통제·사고
+        <li>사회적 이슈: 후보 종목마다 최근 14일 뉴스 제목(구글 뉴스)과 이 사이트 리포트에서 소송·수사·경영진·회계·수출통제·사고
           이슈를 찾고, AI가 그 회사 자체의 일인지와 심각도를 판정합니다(AI를 못 쓰면 낱말 규칙). 거장마다 원칙에 따라
           보류·주의·참고로 다루고, 보류한 자리는 다음 후보가 채웁니다.</li>
         <li>전년 대비 500%를 넘는 성장률, 150%를 넘는 ROE, 50%를 넘는 현금흐름 수익률은 기저효과·자본 잠식으로 보고 쓰지 않습니다.
@@ -1132,6 +1189,23 @@ def render_page(res: dict) -> str:
 # ── 5. 실행 ──────────────────────────────────────────────────────────────
 ISSUE_EXTRA = 4              # 이슈로 빠질 자리를 채울 여분 후보 수(거장마다)
 ISSUE_ROUNDS = 4             # 보류로 빈 자리를 채운 다음 후보도 다시 점검한다 — 최대 이만큼 되풀이
+
+
+def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tuple[dict, dict]:
+    """페이지에 나오는 종목(픽·보류·함께 고른 종목, 6번 작업의 기술 기업)의 '무슨 회사인가' 소개."""
+    import company_profiles
+    want: dict[str, str] = {}
+    for m in ("KR", "US"):
+        for ps in list(res["picks"][m].values()) + list(res.get("holds", {}).get(m, {}).values()):
+            for x in ps:
+                want[x["t"]] = m
+        for x in res.get("consensus", {}).get(m, []):
+            want[x["t"]] = m
+        for x in res.get("tech", {}).get(m, []):
+            want[x["t"]] = m
+    by_t = {r["t"]: r for m in ("KR", "US") for r in rows.get(m, [])}
+    need = [by_t[t] for t in want if t in by_t]
+    return company_profiles.profiles(need, today)
 
 
 def scan_issues(cands: dict, today: dt.date) -> tuple[dict[str, list[dict]], dict[str, Any]]:
@@ -1232,6 +1306,8 @@ def main() -> int:
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["consensus"] = consensus(picks)
+    res["profiles"], res["profile_stat"] = safe("기업 소개", lambda: company_info(res, rows, today), ({}, {}))
+    print(f"기업 소개 {res['profile_stat']}")
     res["debate"], res["debate_source"] = make_debate(res, names)
     OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)

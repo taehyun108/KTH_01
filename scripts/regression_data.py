@@ -649,6 +649,15 @@ def check_investor_rows() -> list[str]:
                        dict(info, trailingPE=33.0, marketCap=1000.0, regularMarketTime=1796680800), bs)
     if kr_t.get("px_date") != "2026-12-07" or us_t.get("px_date") != "2026-12-07":
         out.append(f"  [가격 날짜] 거래소 시간대로 날짜를 읽지 않습니다: {kr_t.get('px_date')} / {us_t.get('px_date')}")
+    if kr_t.get("px_live") or us_t.get("px_live"):
+        out.append("  [장중] 장 마감 뒤 시세를 '장중'으로 봤습니다")
+    # 2026-12-08 03:46 UTC = 12:46 KST — 장중에 받은 값은 '장중'으로(종가가 아니다)
+    live = I.build_row({"t": "X.KS", "code": "X", "name": "x", "mkt": "KR", "mcap": 1000.0},
+                       dict(info, regularMarketTime=1796701560), bs)
+    import investor_rules as _R
+    lab = I._price(_R.metrics_of(live), "2026-12-08")
+    if not live.get("px_live") or "12:46 장중" not in lab or "종가" in lab:
+        out.append(f"  [장중] 장중 시세를 종가로 표시합니다: {lab}")
     loss = I.build_row({"t": "Z.KS", "code": "Z", "name": "z", "mkt": "KR", "mcap": 1000.0},
                        dict(info, returnOnEquity=-0.1), bs)
     if loss["per"] is not None:
@@ -1141,4 +1150,103 @@ def check_theme_sources() -> list[str]:
                  "12/7 종가", 'rel="noopener"'):
         if need not in html:
             out.append(f"  [테마 출처] '{need}' 가 없습니다")
+    return out
+
+
+def check_company_profiles() -> list[str]:
+    """기업 소개 — 모델 답 거르기(길이·권유·지어낸 순위 숫자), 대체 소개, 화면(2026-12-08 사용자 요청 3·4번)."""
+    import datetime as _dt
+    import company_profiles as P
+    import investors as I
+    out = []
+    rows = {"000660.KS": {"t": "000660.KS", "name": "SK하이닉스", "mkt": "KR", "industry": "Semiconductors",
+                          "biz": "SK hynix Inc. manufactures DRAM and NAND flash memory, including HBM, for 1983 customers."}}
+    good = {"what": "D램·낸드 등 메모리 반도체 제조, HBM 공급", "position": "삼성전자·마이크론과 D램 3강 과점, HBM 선두권",
+            "moat": "HBM 적층·패키징 기술 격차와 막대한 설비 규모가 진입장벽", "moat_level": "독보적"}
+    got = P.validate({"000660.KS": good}, rows)
+    if got.get("000660.KS", {}).get("moat_level") != "독보적":
+        out.append(f"  [기업 소개] 올바른 답을 버렸습니다: {got}")
+    for bad, why in ((dict(good, position="HBM 점유율 53%로 세계 1위"), "개요에 없는 점유율·순위 숫자"),
+                     (dict(good, moat="지금 매수하세요"), "권유 표현"), (dict(good, moat_level="최고"), "모르는 등급"),
+                     (dict(good, what="가" * 80), "너무 긴 글")):
+        if P.validate({"000660.KS": bad}, rows):
+            out.append(f"  [기업 소개] {why} 이 든 답을 남겼습니다")
+    if not P.validate({"000660.KS": dict(good, what="HBM3E·DDR5 메모리 제조")}, rows):
+        out.append("  [기업 소개] 제품명 속 숫자(HBM3E·DDR5)까지 지어낸 숫자로 봤습니다")
+    fb = P.fallback(dict(rows["000660.KS"]))
+    if fb.get("src") != "rule" or "반도체" not in fb.get("what", "") or not fb.get("biz_en", "").startswith("SK hynix"):
+        out.append(f"  [기업 소개] 모델 없는 날의 대체 소개가 틀립니다: {fb}")
+    today = _dt.date(2026, 12, 8)
+    if P.fresh({"src": "ai", "date": "2026-11-01"}, today) or not P.fresh({"src": "ai", "date": "2026-11-20"}, today) \
+            or P.fresh({"src": "rule", "date": "2026-12-08"}, today):
+        out.append("  [기업 소개] 30일 캐시 판단이 틀립니다(규칙 소개는 캐시하지 않는다)")
+    # 실제 캐시(cache/profiles.json)를 건드리지 않게 임시 파일로 바꿔 묻고 받는 흐름을 확인한다
+    import os as _os
+    import tempfile
+    from pathlib import Path as _Path
+    saved = (P.CACHE, _os.environ.get("INV_NO_LLM"))
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            P.CACHE = _Path(tmp) / "profiles.json"
+            _os.environ.pop("INV_NO_LLM", None)
+            asked = []
+            prof, _st = P.profiles(list(rows.values()), today,
+                                   ask=lambda chunk: asked.append(len(chunk)) or {"000660.KS": good})
+            again, st2 = P.profiles(list(rows.values()), today, ask=lambda chunk: asked.append(len(chunk)) or {})
+            if prof["000660.KS"].get("moat_level") != "독보적" or again["000660.KS"].get("moat_level") != "독보적":
+                out.append("  [기업 소개] 묻고 받은 답을 쓰지 않거나 캐시에서 다시 읽지 못합니다")
+            if asked != [1] or st2.get("cached") != 1:
+                out.append(f"  [기업 소개] 캐시가 있는데 또 물었습니다: {asked}")
+        finally:
+            P.CACHE = saved[0]
+            if saved[1] is not None:
+                _os.environ["INV_NO_LLM"] = saved[1]
+    page = I._company(dict(good, src="ai"))
+    for need in ("무슨 회사?", "경쟁 구도", "기술력·진입장벽", 'class="moat top"', "독보적"):
+        if need not in page:
+            out.append(f"  [기업 소개 화면] '{need}' 가 없습니다")
+    if "<details" not in I._company(dict(good, src="ai"), compact=True):
+        out.append("  [기업 소개 화면] 카드용(접는) 소개가 아닙니다")
+    return out
+
+
+def check_latest_issues_and_graham() -> list[str]:
+    """이슈는 최신순·해소된 것 제외, 그레이엄 수 공식과 설명(2026-12-08 사용자 요청 3·4번)."""
+    import investors as I
+    import investor_rules as R
+    import stock_issues as S
+    out = []
+    if S.DAYS > 14:
+        out.append(f"  [최신 이슈] 이슈 기사 범위가 {S.DAYS}일입니다 — 최신 기사만(14일)")
+    c = {"NVDA": [{"title": "엔비디아, 분기보고서 제출 연기…재무보고에 중대한 결함", "kind": "news", "source": "H",
+                   "date": "2026-12-06", "url": "https://a"},
+                  {"title": "대만 엔비디아 직원, AI서버 中밀수출", "kind": "news", "source": "Y", "date": "2026-12-07",
+                   "url": "https://b"},
+                  {"title": "엔비디아, 지연된 분기보고서 제출 완료", "kind": "follow", "source": "R", "date": "2026-12-08",
+                   "url": "https://c"}]}
+    left = [x["cat"] for x in S.by_rules(c)["NVDA"]]
+    if left != ["지정학"]:
+        out.append(f"  [해소된 이슈] 후속 '제출 완료'가 있는데 보고서 지연 이슈를 남겼습니다: {left}")
+    if S.validate({"NVDA": [{"i": 3, "party": "당사자", "cat": "회계", "sev": "high", "text": "보고서 제출"}]}, c).get("NVDA"):
+        out.append("  [해소된 이슈] 후속 소식 자체를 이슈로 골랐습니다")
+    html = I._latest_issues([dict(c["NVDA"][0], sev="high", cat="회계", text="보고서 지연"),
+                             dict(c["NVDA"][1], sev="high", cat="지정학", text="밀수출")])
+    if html.find("밀수출") > html.find("보고서 지연") or 'href="https://b"' not in html or "12/07" not in html:
+        out.append("  [최신 이슈] 최신 기사가 먼저·링크·날짜와 함께 나오지 않습니다")
+    gn = R.graham_number({"per": 10.0, "pbr": 1.0, "price": 10000.0})
+    if gn is None or abs(gn - 10000 * (2.25 ** 0.5)) > 1e-6:
+        out.append(f"  [그레이엄 수] 공식(√(22.5×EPS×BPS))이 틀립니다: {gn}")
+    if R.graham_number({"per": -3.0, "pbr": 1.0, "price": 100.0}) is not None:
+        out.append("  [그레이엄 수] 적자면 계산하지 않아야 합니다")
+    line = I._gnum({"gnum": 15000.0, "price": 10000.0, "mkt": "KR"})
+    if "15,000원" not in line or "33% 쌉니다" not in line:
+        out.append(f"  [그레이엄 수] 종목별 값·할인율 표시가 틀립니다: {line}")
+    if "그레이엄 수" not in [n for n, _ in R.METRIC_ELI5] or "22.5" not in R.GRAHAM_NUMBER_ELI5:
+        out.append("  [그레이엄 수] 숫자 읽는 법·설명에 그레이엄 수가 없습니다")
+    empty = {"KR": [], "US": []}
+    res = {"date": "2026-12-08", "generated_at": "t", "market": {}, "themes": empty, "picks": {"KR": {}, "US": {}},
+           "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
+           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule"}
+    if "그레이엄 수란?" not in I.render_page(res):
+        out.append("  [그레이엄 수] 그레이엄 카드에 설명 상자가 없습니다")
     return out

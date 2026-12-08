@@ -1,0 +1,166 @@
+"""기업 소개 — '무슨 회사인가'를 투자자가 처음 봐도 알게(2026-12-08 사용자 요청: 'SK하이닉스는 HBM·메모리 등
+반도체 사업을 하고, 글로벌 경쟁 구도와 독과점성, 초격차 기술력이 있는지 등').
+
+흐름
+  1. 근거: 야후 파이낸스 기업 개요(longBusinessSummary, 영문)·업종(industry). investors.build_row 가 모은다.
+  2. Gemini(한도 소진 시 NVIDIA)가 한국어 세 줄로 정리 — 무슨 사업(what), 경쟁 구도(position), 기술력·진입장벽(moat)
+     + 해자 등급(moat_level: 독보적·강함·보통·약함). 점유율·순위 같은 숫자는 개요에 있을 때만 허용(지어내지 않게).
+  3. 30일 캐시(cache/profiles.json) — 회사 소개는 자주 바뀌지 않는다. 새 종목만 모델에 묻는다(한 번에 25곳씩).
+  4. 모델을 못 쓰면 업종 이름(한국어)과 개요 첫 문장(영문)으로 대신한다(src='rule'). 해자 등급은 비운다.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+CACHE = ROOT / "cache/profiles.json"
+TTL_DAYS = 30
+BATCH = 25
+MAX_NEW = 75                # 한 번 실행에 새로 묻는 회사 수 상한(모델 한도 보호)
+LEVELS = ("독보적", "강함", "보통", "약함", "확인 필요")
+LIMITS = {"what": 70, "position": 95, "moat": 95}
+
+# 야후 업종 → 한국어(모델을 못 쓴 날의 대체 소개)
+INDUSTRY_KO = {
+    "Semiconductors": "반도체", "Semiconductor Equipment & Materials": "반도체 장비·소재",
+    "Consumer Electronics": "가전·전자기기", "Electronic Components": "전자 부품",
+    "Auto Manufacturers": "완성차", "Auto Parts": "자동차 부품", "Electrical Equipment & Parts": "전기 장비·부품",
+    "Specialty Chemicals": "특수 화학", "Chemicals": "화학", "Steel": "철강", "Oil & Gas Integrated": "정유·석유",
+    "Oil & Gas E&P": "석유·가스 개발", "Oil & Gas Refining & Marketing": "정유", "Banks - Regional": "은행",
+    "Banks - Diversified": "은행", "Insurance - Life": "생명보험", "Insurance - Property & Casualty": "손해보험",
+    "Capital Markets": "증권·자본시장", "Software - Application": "응용 소프트웨어",
+    "Software - Infrastructure": "인프라 소프트웨어", "Internet Content & Information": "인터넷 서비스",
+    "Biotechnology": "바이오", "Drug Manufacturers - General": "제약", "Medical Devices": "의료기기",
+    "Aerospace & Defense": "항공·방산", "Marine Shipping": "해운", "Shipbuilding": "조선",
+    "Engineering & Construction": "건설·엔지니어링", "Utilities - Regulated Electric": "전력",
+    "Telecom Services": "통신", "Entertainment": "엔터테인먼트", "Electronic Gaming & Multimedia": "게임",
+    "Household & Personal Products": "생활용품·화장품", "Specialty Industrial Machinery": "산업 기계",
+    "REIT - Specialty": "리츠(특수)", "Computer Hardware": "컴퓨터 하드웨어", "Conglomerates": "지주·복합기업",
+    "Information Technology Services": "IT 서비스", "Credit Services": "신용·결제 서비스",
+    "Packaged Foods": "식품", "Beverages - Non-Alcoholic": "음료", "Restaurants": "외식",
+}
+_BANNED = re.compile(r"매수|매도|사야|팔아|추천합니다|목표\s?주가|목표가|확실히|무조건")
+# 순위·점유율·금액처럼 '주장'이 되는 숫자 — 개요(영문)에 같은 숫자가 있을 때만 쓴다. 제품명 속 숫자(HBM3E)는 괜찮다
+_CLAIM = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|위|조|억|만|개국|명|배|년)")
+
+
+def load_cache() -> dict[str, dict]:
+    try:
+        d = json.loads(CACHE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(cache: dict[str, dict]) -> None:
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False, sort_keys=True, indent=0), encoding="utf-8")
+
+
+def fresh(entry: dict | None, today: dt.date) -> bool:
+    try:
+        return bool(entry) and entry.get("src") == "ai" and \
+            (today - dt.date.fromisoformat(str(entry.get("date")))).days < TTL_DAYS
+    except ValueError:
+        return False
+
+
+def fallback(row: dict) -> dict[str, Any]:
+    ind = str(row.get("industry") or "")
+    first = re.split(r"(?<=[.])\s+", str(row.get("biz") or "").strip())[0][:180]
+    what = INDUSTRY_KO.get(ind, ind) or str(row.get("sector") or "")
+    return {"what": f"{what} 기업" if what else "", "position": "", "moat": "", "moat_level": "",
+            "biz_en": first, "src": "rule"}
+
+
+def prompt_for(rows: list[dict]) -> str:
+    blocks = []
+    for r in rows:
+        blocks.append(f"[{r['t']}] {r['name']} ({'한국' if r.get('mkt') == 'KR' else '미국'}) · 업종 {r.get('industry') or '-'}\n"
+                      f"개요: {str(r.get('biz') or '(없음)')[:900]}")
+    return (
+        "너는 산업 애널리스트다. 아래 기업마다 야후 파이낸스 기업 개요(영문)와 업종을 근거로, 주식을 처음 보는 사람도 "
+        "알아듣게 한국어로 정리하라.\n"
+        "- what: 무슨 사업을 하는 회사인지 — 주력 제품·서비스와 주요 고객. 50자 이내.\n"
+        "- position: 글로벌·국내 경쟁 구도 — 선두권인지, 몇 개 회사가 나눠 갖는 과점 시장인지, 주요 경쟁사는 누구인지. 80자 이내.\n"
+        "- moat: 기술력·진입장벽 — 남이 쉽게 따라오지 못하는 이유(기술 격차·특허·규모·전환 비용·네트워크·브랜드·인허가 등)가 "
+        "있는지, 없으면 없다고. 80자 이내.\n"
+        "- moat_level: 독보적(세계적으로 대체가 어려운 기술·지위) / 강함 / 보통 / 약함 / 확인 필요 중 하나.\n"
+        "규칙: 점유율·순위·매출 같은 숫자는 개요에 있는 것만 쓰고, 없으면 '선두권', '3강 과점'처럼 말로. 널리 알려진 사실만 쓰고 "
+        "확실하지 않으면 '확인 필요'. 매수·매도 권유 표현 금지.\n"
+        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함"}} JSON 하나만.\n\n'
+        + "\n\n".join(blocks))
+
+
+def validate(raw: Any, rows: dict[str, dict]) -> dict[str, dict]:
+    """모델 답을 거른다 — 모르는 티커, 빈 칸, 너무 긴 글, 권유 표현, 개요에 없는 순위·점유율 숫자는 버린다."""
+    out: dict[str, dict] = {}
+    if not isinstance(raw, dict):
+        return out
+    for t, v in raw.items():
+        r = rows.get(t)
+        if not r or not isinstance(v, dict):
+            continue
+        src_nums = {n.replace(",", "") for n in re.findall(r"\d[\d,]*\.?\d*", str(r.get("biz") or ""))}
+        e: dict[str, Any] = {}
+        ok = True
+        for k, lim in LIMITS.items():
+            text = re.sub(r"\s+", " ", str(v.get(k) or "")).strip()
+            if not text or len(text) > lim or _BANNED.search(text):
+                ok = False
+                break
+            if {n for n in _CLAIM.findall(text)} - src_nums:
+                ok = False          # 개요에 없는 순위·점유율·금액 — 지어낸 숫자일 수 있다
+                break
+            e[k] = text
+        level = str(v.get("moat_level") or "").strip()
+        if not ok or level not in LEVELS:
+            continue
+        e["moat_level"] = level
+        out[t] = e
+    return out
+
+
+def _ask(rows: list[dict]) -> dict:
+    import generate_report as g
+    from google.genai import types
+    client = g._get_client()
+    model = g._resolve_model(client)
+    resp = g._generate(client, model, types, prompt_for(rows))
+    return json.loads(g._strip_fences(resp.text))
+
+
+def profiles(rows: list[dict], today: dt.date, ask=None) -> tuple[dict[str, dict], dict[str, Any]]:
+    """rows: [{t, name, mkt, sector, industry, biz}] → ({티커: 소개}, 통계). 캐시는 이 함수가 읽고 쓴다."""
+    cache = load_cache()
+    by_t = {r["t"]: r for r in rows}
+    todo = [r for r in rows if not fresh(cache.get(r["t"]), today)][:MAX_NEW]
+    stat = {"asked": 0, "ok": 0, "cached": len(rows) - len(todo), "mode": "cache" if not todo else "ai"}
+    if todo and os.getenv("INV_NO_LLM") != "1":
+        ask = ask or _ask
+        for i in range(0, len(todo), BATCH):
+            chunk = todo[i:i + BATCH]
+            stat["asked"] += len(chunk)
+            try:
+                got = validate(ask(chunk), {r["t"]: r for r in chunk})
+            except (Exception, SystemExit) as exc:  # noqa: BLE001 — 소개가 없어도 페이지는 나간다
+                print(f"  기업 소개(모델) 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+                stat["mode"] = "rule"
+                break
+            for t, e in got.items():
+                cache[t] = dict(e, date=today.isoformat(), src="ai")
+                stat["ok"] += 1
+    elif todo:
+        stat["mode"] = "rule"
+    out = {}
+    for t, r in by_t.items():
+        e = cache.get(t)
+        out[t] = {k: v for k, v in e.items() if k != "date"} if e and e.get("src") == "ai" else fallback(r)
+    save_cache(cache)
+    return out, stat
