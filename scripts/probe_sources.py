@@ -336,10 +336,34 @@ def ipo() -> None:
     attempt("KRX 상장일(FinanceDataReader KRX-DESC)", krx_desc)
 
 
+def ecos() -> None:
+    """한국은행 ECOS(공개 데모 키 sample, 호출당 10행) — 한국 기준금리·국고채 금리를 거장 기준에 쓰려는 확인(2026-12-08)."""
+    section("한국은행 ECOS — 기준금리·국고채")
+    import requests
+    base = "https://ecos.bok.or.kr/api"
+    today = dt.date.today()
+    start = (today - dt.timedelta(days=20)).strftime("%Y%m%d")
+    end = today.strftime("%Y%m%d")
+
+    def items():
+        r = requests.get(f"{base}/StatisticItemList/sample/json/kr/1/10/817Y002", timeout=30)
+        rows = ((r.json() or {}).get("StatisticItemList") or {}).get("row") or []
+        return f"HTTP {r.status_code} · " + " / ".join(f"{x.get('ITEM_CODE')}={x.get('ITEM_NAME')}" for x in rows)
+    attempt("시장금리(일별) 항목 목록 817Y002", items)
+    for name, (stat, item) in {"기준금리": ("722Y001", "0101000"), "국고채3년": ("817Y002", "010200000"),
+                               "국고채10년(추정)": ("817Y002", "010210000")}.items():
+        def series(stat=stat, item=item):
+            r = requests.get(f"{base}/StatisticSearch/sample/json/kr/1/10/{stat}/D/{start}/{end}/{item}", timeout=30)
+            rows = ((r.json() or {}).get("StatisticSearch") or {}).get("row") or []
+            last = rows[-1] if rows else {}
+            return f"HTTP {r.status_code} · {len(rows)}행 · 마지막 {last.get('TIME')} {last.get('ITEM_NAME1')} {last.get('DATA_VALUE')}"
+        attempt(f"{name} 일별", series)
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo)):
+                     ("invest", invest), ("ipo", ipo), ("ecos", ecos)):
         if name in which:
             try:
                 fn()
