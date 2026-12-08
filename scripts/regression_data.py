@@ -1339,3 +1339,45 @@ def check_macro_regime() -> list[str]:
     if len(fetched) != len(M.QUERIES) or any(x["date"] < "2026-12-01" for x in fetched):
         out.append("  [거시 뉴스] 질의마다 기사를 모으지 못합니다")
     return out
+
+
+def check_tech_section() -> list[str]:
+    """독보적 기술·성장 기업 — 후보 기준, 해자 등급으로 고르기, 거장별 판정과 이유, 화면(2026-12-08 사용자 요청 6번)."""
+    import investors as I
+    import investor_rules as R
+    out = []
+    rows = [_inv_row("T1", rev_g=40.0, opm=35.0, roe=30.0, sector="Technology"),
+            _inv_row("T2", rev_g=25.0, opm=20.0, roe=15.0, sector="Industrials"),
+            _inv_row("T3", rev_g=5.0, opm=40.0, roe=30.0, sector="Technology"),            # 성장 부족
+            _inv_row("T4", rev_g=40.0, opm=35.0, roe=30.0, sector="Financial Services")]  # 금융 제외
+    got = [r["t"] for r in R.tech_candidates(rows)]
+    if got != ["T1", "T2"]:
+        out.append(f"  [기술 후보] 성장·수익성 기준·금융 제외가 틀립니다: {got}")
+    profs = {"T1": {"moat_level": "강함", "src": "ai"}, "T2": {"moat_level": "독보적", "src": "ai"},
+             "T5": {"moat_level": "독보적", "src": "rule"}}
+    cands = rows[:2] + [_inv_row("T5")]
+    if [r["t"] for r in R.select_tech(cands, profs)] != ["T2", "T1"]:
+        out.append("  [기술 선택] 독보적 먼저, 그다음 강함 — AI 평가가 없는 회사는 빼야 합니다")
+    r = _inv_row("X", per=35.0, pbr=12.0, roe=45.0, opm=40.0, debt=30.0, rev_g=60.0, eps_g=80.0, fcf_y=2.0,
+                 ev_ebitda=25.0, chg52=90.0, vs50=5.0, vs200=25.0, off_hi=-5.0, off_lo=120.0, net_cash=True, price=100.0)
+    ctx = {"median_per": 20.0, "y10": 5.0, "simons_top": {"X"}}
+    v = {p["id"]: R.verdict(p["id"], r, ctx) for p in R.INVESTORS}
+    if v["graham"] != (False, "PER 35.0배 — 10배 상한보다 비싸요") or v["fisher"][0] is not True \
+            or v["dalio"][0] is not None or v["simons"][0] is not True:
+        out.append(f"  [거장 판정] 통과·탈락·해당 없음 판정이나 이유가 틀립니다: {v['graham']} / {v['fisher']}")
+    if any(not why for _, why in v.values()):
+        out.append("  [거장 판정] 이유가 빈 판정이 있습니다")
+    res = {"tech": {"KR": [], "US": [{"t": "X", "name": "Xcorp", "code": "X", "m": R.metrics_of(dict(r, mkt="US")),
+                                      "verdicts": [{"pid": p, "ok": ok_, "why": why} for p, (ok_, why) in v.items()],
+                                      "macro": "AI·반도체 고평가 논란 중"}]},
+           "profiles": {"X": {"what": "AI 반도체 설계", "position": "선두권", "moat": "생태계", "moat_level": "독보적",
+                              "src": "ai"}},
+           "issues": {}, "market": {"S&P500": {"date": "2026-12-07"}}}
+    html = I.render_tech(res)
+    for need in ("거장들의 눈으로 본 독보적 기술·성장 기업", "거장 13명 중 <b>4명</b> 통과", "✅ 통과", "❌ 탈락", "➖ 해당 없음",
+                 "PER 35.0배 — 10배 상한보다 비싸요", "💡 쉽게 말하면", "독보적", "투자 권유가 아니라", "🌐 AI·반도체"):
+        if need not in html:
+            out.append(f"  [기술 화면] '{need}' 가 없습니다")
+    if I.render_tech({"tech": {"KR": [], "US": []}}):
+        out.append("  [기술 화면] 고른 회사가 없으면 칸을 숨겨야 합니다")
+    return out

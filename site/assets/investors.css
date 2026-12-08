@@ -382,6 +382,29 @@ details.cp[open] summary { margin-bottom: 4px; }
 .mac-card b { margin-right: 4px; color: #c2410c; }
 .macro-note { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: #fff7ed; font-size: 0.8rem; line-height: 1.55; color: #7c2d12; word-break: keep-all; overflow-wrap: anywhere; }
 
+/* ---------- 독보적 기술·성장 기업 ---------- */
+.tech-col h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.tech {
+  margin: 0 0 14px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border);
+  border-top: 4px solid #7c3aed; border-radius: var(--radius); min-width: 0;
+}
+.tech .cp, .tech .co-m, .tech .co-issue { margin-top: 8px; }
+.tech-score { margin: 10px 0 0; font-size: 0.9rem; }
+.tech-score b { color: #7c3aed; font-size: 1.05rem; }
+.easy-line { margin: 6px 0 0; padding: 7px 10px; border-radius: 8px; background: #f0f9ff; font-size: 0.84rem; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.easy-line b { margin-right: 5px; color: #b45309; }
+.tech-v { margin-top: 8px; font-size: 0.84rem; }
+.tech-v summary { cursor: pointer; font-weight: 600; color: var(--accent-deep); }
+.tech-v ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 7px; }
+.tech-v li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.tech-v li > div { min-width: 0; line-height: 1.5; }
+.tech-v li b { color: var(--c); margin-right: 4px; }
+.tech-v li span { font-size: 0.76rem; font-weight: 700; }
+.tech-v li.pass span { color: #047857; }
+.tech-v li.fail span { color: #b91c1c; }
+.tech-v li.skip span { color: var(--text-faint); }
+.tech-v li p { margin: 0; color: #475569; word-break: keep-all; overflow-wrap: anywhere; }
+
 /* ---------- 만든 방법 ---------- */
 .method { color: var(--text-dim); font-size: 0.9rem; line-height: 1.65; }
 .method ul { padding-left: 20px; }

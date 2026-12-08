@@ -876,6 +876,144 @@ def macro_note(pid: str, sector: str | None, rg: dict | None, trade_text: str = 
     return " · ".join(notes)
 
 
+# ── 독보적 기술·성장 기업(사용자 요청 6번) ─────────────────────────────
+TECH_MIN = {"rev_g": 10.0, "opm": 15.0, "roe": 12.0}
+MOAT_RANK = {"독보적": 0, "강함": 1}
+
+
+def tech_candidates(rows: list[Row], n: int = 12) -> list[Row]:
+    """성장(매출 +10%↑)·수익성(영업이익률 15%↑·ROE 12%↑)을 함께 갖춘 비금융 기업 → 점수 상위 n.
+    '독보적 기술력'은 숫자로 못 재니, 이 후보의 기술 해자는 기업 소개(company_profiles)의 등급으로 가린다."""
+    c = []
+    for r in rows:
+        rev, opm, roe = r.get("rev_g"), r.get("opm"), r.get("roe")
+        if not ok(rev, opm, roe) or r.get("sector") == "Financial Services":
+            continue
+        if rev < TECH_MIN["rev_g"] or opm < TECH_MIN["opm"] or roe < TECH_MIN["roe"]:
+            continue
+        bonus = 8.0 if r.get("sector") in ("Technology", "Healthcare") else 0.0
+        c.append((min(rev, 80) * 0.4 + min(opm, 60) * 0.4 + min(roe, 60) * 0.2 + bonus, r))
+    c.sort(key=lambda x: x[0], reverse=True)
+    return [r for _, r in c[:n]]
+
+
+def select_tech(cands: list[Row], profiles: dict[str, dict], k: int = 3) -> list[Row]:
+    """기업 소개의 해자 등급이 '독보적'인 곳 먼저, 모자라면 '강함'. AI 평가가 없는(규칙 소개) 회사는 고르지 않는다."""
+    graded = [(MOAT_RANK[(profiles.get(r["t"]) or {}).get("moat_level")], i, r) for i, r in enumerate(cands)
+              if (profiles.get(r["t"]) or {}).get("src") == "ai" and (profiles.get(r["t"]) or {}).get("moat_level") in MOAT_RANK]
+    graded.sort(key=lambda x: (x[0], x[1]))
+    return [r for _, _, r in graded[:k]]
+
+
+def _f(v: float | None, unit: str = "", nd: int = 1) -> str:
+    return "—" if v is None else f"{v:,.{nd}f}{unit}"
+
+
+def fail_reason(pid: str, r: Row, ctx: dict) -> str:
+    """그 거장의 기준 가운데 이 종목이 처음 걸리는 곳 — 쉬운 말로."""
+    g = r.get
+    per, pbr, roe, opm, debt = g("per"), g("pbr"), g("roe"), g("opm"), g("debt")
+    if pid == "graham":
+        cap = per_cap("graham", ctx)
+        if not ok(per) or per <= 0:
+            return "적자라 PER 을 계산할 수 없어요"
+        if per > cap:
+            return f"PER {per:.1f}배 — {cap:.0f}배 상한보다 비싸요"
+        if not ok(pbr) or pbr > 1.5:
+            return f"PBR {_f(pbr, '배', 2)} — 회사 재산의 1.5배보다 비싸요"
+        if per * pbr > 22.5:
+            return f"PER×PBR {per * pbr:.1f} — 22.5 를 넘어요"
+        return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
+    if pid == "buffett":
+        cap = per_cap("buffett", ctx)
+        if not ok(roe) or roe < 15:
+            return f"ROE {_f(roe, '%')} — 15% 에 못 미쳐요"
+        if not ok(opm) or opm < 15:
+            return f"영업이익률 {_f(opm, '%')} — 15% 에 못 미쳐요"
+        if not ok(debt) or debt > 80:
+            return f"부채비율 {_f(debt, '%', 0)} — 80% 를 넘어요"
+        if not ok(per) or not 0 < per <= cap:
+            return f"PER {_f(per, '배')} — 금리를 반영한 {cap:.0f}배 상한을 넘어요"
+        return "벌어들이는 현금(FCF)이 마이너스예요"
+    if pid == "munger":
+        cap = per_cap("munger", ctx)
+        for k, lim, name in (("roe", 20, "ROE"), ("opm", 20, "영업이익률")):
+            if not ok(g(k)) or g(k) < lim:
+                return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
+        if not ok(debt) or debt > 60:
+            return f"부채비율 {_f(debt, '%', 0)} — 60% 를 넘어요"
+        return f"PER {_f(per, '배')} — {cap:.0f}배 상한을 넘어요"
+    if pid == "lynch":
+        eg = g("eps_g")
+        if not ok(eg) or eg < 10:
+            return f"이익성장 {_f(eg, '%', 0)} — 10% 이상 꾸준히 크는 회사만 봐요"
+        if eg > 100:
+            return f"이익성장 {eg:.0f}% — 너무 급한 반등이라 성장주로 보지 않아요"
+        if not ok(per) or per > 30:
+            return f"PER {_f(per, '배')} — 30배를 넘어요"
+        p = peg(r)
+        if p is not None and p > 1:
+            return f"PEG {p:.2f} — 1 보다 커서 성장 대비 비싸요"
+        return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
+    if pid == "fisher":
+        for k, lim, name in (("rev_g", 15, "매출성장"), ("opm", 15, "영업이익률"), ("roe", 12, "ROE")):
+            if not ok(g(k)) or g(k) < lim:
+                return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
+        return "기준은 넘지만 점수 순위에서 밀렸어요"
+    if pid == "klarman":
+        if not ok(pbr) or pbr > 1.0:
+            return f"PBR {_f(pbr, '배', 2)} — 회사 재산보다 비싸게(1배 초과) 사야 해요"
+        if not (g("net_cash") or (ok(debt) and debt <= 50)):
+            return "빚이 많아요(순현금도 아니고 부채비율 50% 초과)"
+        y = ctx.get("y10") or 0.0
+        if not ok(g("fcf_y")) or g("fcf_y") <= y:
+            return f"현금흐름 수익률 {_f(g('fcf_y'), '%')} — 국채 금리 {y:.1f}% 보다 낮아요"
+        return f"EV/EBITDA {_f(g('ev_ebitda'), '배')} — 8배를 넘어요"
+    if pid == "marks":
+        off = g("off_hi")
+        if not ok(off) or off > -25:
+            return f"고점 대비 {_f(off, '%', 0)} — 25% 넘게 빠진 '외면받은' 종목만 봐요"
+        if not ok(debt) or debt > 100:
+            return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
+        return f"ROE {_f(roe, '%')} 또는 현금흐름이 약해요"
+    if pid == "templeton":
+        med = ctx.get("median_per")
+        if not med or not ok(per) or per <= 0 or per > med * 0.6:
+            return f"PER {_f(per, '배')} — 시장 보통({_f(med, '배')})의 60% 이하만 봐요"
+        return f"1년 저점 대비 {_f(g('off_lo'), '%', 0)} — 바닥 근처(20% 이내)가 아니에요"
+    if pid == "soros":
+        ch, v200 = g("chg52"), g("vs200")
+        if ctx.get("semis_broken") and "Semiconductor" in str(g("industry") or ""):
+            return "반도체 업종 추세가 꺾였어요(ETF 가 200일선 아래)"
+        if not ok(ch) or ch < 30:
+            return f"1년 수익률 {_f(ch, '%', 0)} — 30% 넘게 달리는 추세만 타요"
+        if not ok(v200) or v200 <= 0 or not ok(g("vs50")) or g("vs50") <= 0:
+            return "주가가 평균선(50일·200일) 아래예요"
+        return f"고점 대비 {_f(g('off_hi'), '%', 0)} — 고점에서 10% 넘게 밀렸어요"
+    if pid == "druckenmiller":
+        if not ok(g("vs200")) or g("vs200") <= 0 or not ok(g("chg52")) or g("chg52") <= 0:
+            return "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+        return "이익·매출 성장이 20% 에 못 미치거나 더 센 후보에 밀렸어요"
+    if pid == "simons":
+        return "다섯 가지 숫자 점수의 합이 상위 10% 밖이에요"
+    return ""
+
+
+def verdict(pid: str, r: Row, ctx: dict) -> tuple[bool | None, str]:
+    """거장 한 명이 이 종목을 자기 기준(금리 반영)으로 보면 — (통과?, 쉬운 이유). 달리오·보글은 종목을 고르지 않는다."""
+    if pid == "dalio":
+        return None, "종목을 고르지 않아요 — 주식은 전체의 30% 몫으로만 담아요"
+    if pid == "bogle":
+        return None, "개별 종목 대신 시장 전체를 사요"
+    if pid == "simons":
+        top = ctx.get("simons_top") or set()
+        return (r["t"] in top), ("다섯 가지 숫자 점수의 합이 상위 10% 안이에요" if r["t"] in top else fail_reason(pid, r, ctx))
+    got = SCREENS[pid]([r], ctx, n=1)
+    if got:
+        return True, " · ".join(w for w in got[0]["why"][:3] if not w.startswith("합산"))
+    return False, fail_reason(pid, r, ctx)
+
+
 def market_ctx(rows: list[Row]) -> dict[str, Any]:
     pers = [r["per"] for r in rows if ok(r.get("per")) and 0 < r["per"] < 200]
     pbrs = [r["pbr"] for r in rows if ok(r.get("pbr")) and 0 < r["pbr"] < 50]

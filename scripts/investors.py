@@ -1140,6 +1140,53 @@ def render_macro(res: dict) -> str:
             f'<h3 class="metric-h">거장들은 이렇게 반영했습니다</h3><ul class="mac-rules">{rows}</ul></section>')
 
 
+def render_tech(res: dict) -> str:
+    """마지막 칸 — 독보적 기술력·성장 기대 기업을 거장 13명의 기준으로(통과·탈락 이유와 함께)."""
+    tech = res.get("tech") or {}
+    if not any(tech.get(m) for m in ("KR", "US")):
+        return ""
+    profs, issues = res.get("profiles", {}), res.get("issues", {})
+
+    def card(m: str, x: dict) -> str:
+        mm = x.get("m") or {}
+        ok_ = [v for v in x["verdicts"] if v["ok"] is True]
+        no_ = [v for v in x["verdicts"] if v["ok"] is False]
+        chips = "".join(f'<li class="{"pass" if v["ok"] else "fail" if v["ok"] is False else "skip"}" '
+                        f'style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">{_avatar(R.BY_ID[v["pid"]], "sm")}'
+                        f'<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> '
+                        f'<span>{"✅ 통과" if v["ok"] else "❌ 탈락" if v["ok"] is False else "➖ 해당 없음"}</span>'
+                        f'<p>{E(v["why"])}</p></div></li>' for v in x["verdicts"])
+        grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · 이익성장 {R.metric_text(mm.get("eps_g"), "ps0")} · '
+                f'영업이익률 {R.metric_text(mm.get("opm"), "p")} · ROE {R.metric_text(mm.get("roe"), "p")} · '
+                f'PER {R.metric_text(mm.get("per"), "x")} · PEG {R.metric_text(mm.get("peg"), "r")}')
+        camps = {}
+        for v in ok_:
+            camps.setdefault(R.CAMPS[R.BY_ID[v["pid"]]["camp"]][0], []).append(R.BY_ID[v["pid"]]["short"])
+        lv = (profs.get(x["t"]) or {}).get("moat_level", "")
+        easy = (f"기술 해자는 '{lv}', 성장은 매출 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
+                + (("·".join(f"{c}({', '.join(n)})" for c, n in camps.items()) + " 기준은 통과했고, ") if camps else "")
+                + (f"{len(no_)}명은 아직 아니라고 봅니다 — 가장 흔한 이유는 '{no_[0]['why']}'." if no_ else "모두 통과했습니다."))
+        mac = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
+        return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
+                f'{_price(mm, _px_date(res, m))}</div>{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>'
+                f'{_latest_issues(issues.get(x["t"], []))}{mac}'
+                f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과</p>'
+                f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(easy)}</p>'
+                f'<details class="tech-v"><summary>거장별로 보면 (통과 {len(ok_)} · 탈락 {len(no_)})</summary>'
+                f'<ul>{chips}</ul></details></article>')
+
+    def col(m: str, title: str) -> str:
+        xs = tech.get(m) or []
+        body = "".join(card(m, x) for x in xs) or '<p class="empty">오늘은 해자 등급을 평가한 후보가 없습니다.</p>'
+        return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
+    return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 독보적 기술·성장 기업</h2>'
+            f'<p class="comic-note">매출이 1년 새 10% 넘게 늘고(성장) 영업이익률 15%·ROE 12% 이상(수익성)인 회사 가운데 점수 상위를 '
+            f'추린 뒤, AI 기업 소개에서 기술 해자가 <b>독보적</b>(없으면 강함)으로 평가된 곳만 골랐습니다. 그리고 거장 13명이 '
+            f'각자의 기준(오늘 금리 반영)으로 보면 통과인지, 아니라면 왜인지를 붙였습니다. 투자 권유가 아니라 관찰입니다 — '
+            f'기술력이 뛰어나도 값이 비싸면 가치파는 기다리고, 추세가 꺾이면 추세파는 내립니다.</p>'
+            f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
+
+
 def render_eli5() -> str:
     """투자 성향을 비유로 — 처음 보는 사람도 카드와 토론을 읽을 수 있게(2026-12-08 사용자 요청)."""
     cards = []
@@ -1225,7 +1272,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=9" />
+  <link rel="stylesheet" href="../assets/investors.css?v=10" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1255,6 +1302,7 @@ def render_page(res: dict) -> str:
     {render_issues(res)}
     {render_eli5()}
     {render_cards(res)}
+    {render_tech(res)}
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>
       <ul>
@@ -1300,11 +1348,49 @@ def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tupl
                 want[x["t"]] = m
         for x in res.get("consensus", {}).get(m, []):
             want[x["t"]] = m
-        for x in res.get("tech", {}).get(m, []):
+        for x in res.get("tech_cands", {}).get(m, []):
             want[x["t"]] = m
     by_t = {r["t"]: r for m in ("KR", "US") for r in rows.get(m, [])}
     need = [by_t[t] for t in want if t in by_t]
     return company_profiles.profiles(need, today)
+
+
+def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, today: dt.date) -> dict[str, list[dict]]:
+    """독보적 기술·성장 기업(사용자 요청 6번) — 해자 등급으로 고르고, 거장 13명이 각자 기준으로 본 판정을 붙인다."""
+    import macro as M
+    import stock_issues
+    profs = res.get("profiles", {})
+    rg = (res.get("macro") or {}).get("regime") or {}
+    out: dict[str, list[dict]] = {"KR": [], "US": []}
+    need: dict[str, tuple[str, str]] = {}
+    chosen = {m: R.select_tech(tech_c[m], profs) for m in ("KR", "US")}
+    for m in ("KR", "US"):
+        for r in chosen[m]:
+            if r["t"] not in issues:
+                need[r["t"]] = (r["name"], m)
+    if need:      # 픽에 없던 회사는 이슈를 따로 본다(뉴스 몇 건 · 판정 한 번). 실패해도 칸은 나간다
+        try:
+            got, _ = stock_issues.scan(need, today)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  기술 기업 이슈 점검 실패 — {type(exc).__name__}", file=sys.stderr)
+            got = {}
+        issues.update(got)
+        res["issues"].update({t: v for t, v in got.items() if v})
+    for m in ("KR", "US"):
+        vctx = dict(ctx[m])
+        vctx["simons_top"] = {p["t"] for p in R.s_simons(rows[m], ctx[m], n=max(1, len(rows[m]) // 10))}
+        for r in chosen[m]:
+            verdicts = [{"pid": p["id"], "ok": v[0], "why": v[1]}
+                        for p in R.INVESTORS for v in [R.verdict(p["id"], r, vctx)]]
+            sector = M.sector_of(r)
+            note = ""
+            if sector == "반도체" and rg.get("semis_risk"):
+                note = "AI·반도체 고평가 논란 중 — 기술력이 좋아도 값이 비쌀 수 있습니다"
+            if sector and sector in (rg.get("trade_sectors") or []):
+                note = (note + " · " if note else "") + f"통상 부담 업종({sector})"
+            out[m].append({"t": r["t"], "name": r["name"], "code": r.get("code", r["t"]), "m": R.metrics_of(r),
+                           "verdicts": verdicts, "macro": note})
+    return out
 
 
 def scan_issues(cands: dict, today: dt.date, n_map: dict | None = None) -> tuple[dict[str, list[dict]], dict[str, Any]]:
@@ -1426,8 +1512,11 @@ def main() -> int:
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["consensus"] = consensus(picks)
+    tech_c = {m: R.tech_candidates(rows[m]) for m in ("KR", "US")}
+    res["tech_cands"] = {m: [{"t": r["t"], "name": r["name"]} for r in tech_c[m]] for m in ("KR", "US")}
     res["profiles"], res["profile_stat"] = safe("기업 소개", lambda: company_info(res, rows, today), ({}, {}))
     print(f"기업 소개 {res['profile_stat']}")
+    res["tech"] = safe("기술 기업", lambda: tech_section(tech_c, rows, ctx, res, issues, today), {"KR": [], "US": []})
     res["debate"], res["debate_source"] = make_debate(res, names)
     OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
