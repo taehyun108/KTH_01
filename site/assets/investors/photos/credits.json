@@ -1,0 +1,58 @@
+{
+ "bogle": {
+  "author": "BillCramer",
+  "ext": "jpg",
+  "file": "Photo of a John C. Bogle By Bill Cramer.jpg",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Photo_of_a_John_C._Bogle_By_Bill_Cramer.jpg"
+ },
+ "buffett": {
+  "author": "USA International Trade Administration",
+  "ext": "jpg",
+  "file": "Warren Buffett at the 2015 SelectUSA Investment Summit (cropped).jpg",
+  "license": "Public domain",
+  "license_url": "",
+  "src": "https://commons.wikimedia.org/wiki/File:Warren_Buffett_at_the_2015_SelectUSA_Investment_Summit_(cropped).jpg"
+ },
+ "graham": {
+  "author": "Anonymous Unknown author",
+  "ext": "jpg",
+  "file": "Benjamin Graham (1894-1976) in 1950.jpg",
+  "license": "Public domain",
+  "license_url": "",
+  "src": "https://commons.wikimedia.org/wiki/File:Benjamin_Graham_(1894-1976)_in_1950.jpg"
+ },
+ "klarman": {
+  "author": "Maryland GovPics",
+  "ext": "jpg",
+  "file": "Seth Klarman at 147th Preakness Stakes.jpg",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Seth_Klarman_at_147th_Preakness_Stakes.jpg"
+ },
+ "marks": {
+  "author": "kellywritershouse",
+  "ext": "jpg",
+  "file": "Howard Marks 2.17.12 (cropped).jpg",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Howard_Marks_2.17.12_(cropped).jpg"
+ },
+ "munger": {
+  "author": "Nick",
+  "ext": "jpg",
+  "file": "Charlie Munger (cropped).jpg",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Charlie_Munger_(cropped).jpg"
+ },
+ "simons": {
+  "author": "Gert-Martin Greuel",
+  "ext": "jpg",
+  "file": "James Simons 2007.jpg",
+  "license": "CC BY-SA 2.0 de",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.0/de/deed.en",
+  "src": "https://commons.wikimedia.org/wiki/File:James_Simons_2007.jpg"
+ }
+}
