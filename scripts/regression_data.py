@@ -1207,10 +1207,14 @@ def check_company_profiles() -> list[str]:
     rows = {"000660.KS": {"t": "000660.KS", "name": "SK하이닉스", "mkt": "KR", "industry": "Semiconductors",
                           "biz": "SK hynix Inc. manufactures DRAM and NAND flash memory, including HBM, for 1983 customers."}}
     good = {"what": "D램·낸드 등 메모리 반도체 제조, HBM 공급", "position": "삼성전자·마이크론과 D램 3강 과점, HBM 선두권",
-            "moat": "HBM 적층·패키징 기술 격차와 막대한 설비 규모가 진입장벽", "moat_level": "독보적"}
+            "moat": "HBM 적층·패키징 기술 격차와 막대한 설비 규모가 진입장벽", "moat_level": "독보적", "origin": "기존 기업"}
     got = P.validate({"000660.KS": good}, rows)
-    if got.get("000660.KS", {}).get("moat_level") != "독보적":
+    if got.get("000660.KS", {}).get("moat_level") != "독보적" or got.get("000660.KS", {}).get("origin") != "기존 기업":
         out.append(f"  [기업 소개] 올바른 답을 버렸습니다: {got}")
+    for og, want in (("분사", "분사·합작"), ("startup", "확인 필요"), ("창업", "창업"), (None, "확인 필요")):
+        e_ = P.validate({"000660.KS": dict(good, origin=og)}, rows).get("000660.KS", {})
+        if e_.get("origin") != want:
+            out.append(f"  [기업 소개 출신] '{og}' → {e_.get('origin')} (기대 {want})")
     # 칸 단위로 거른다 — 지어낸 순위·권유 표현이 든 칸만 버리고, 등급은 모르면 '확인 필요', 긴 글은 구절에서 자른다
     checks = ((dict(good, position="HBM 점유율 53%로 세계 1위"), lambda e: "position" in e and e["position"] == ""),
               (dict(good, moat="지금 매수하세요"), lambda e: e.get("moat") == ""),
@@ -1501,6 +1505,20 @@ def check_tech_section() -> list[str]:
              "E": {"moat_level": "독보적", "src": "rule"}}
     if [r["t"] for r in R.select_startups([a, b, c, d, e], profs)] != ["B", "A", "C"]:
         out.append("  [스타트업 선택] 근거 많은 순 → 해자(독보적>강함) → 성장 순, AI 평가·근거 없는 곳은 빼야 합니다")
+    # 대기업 분사·합작·오래된 회사는 스타트업이 아니다(INNIO = GE 가스엔진 사업) — AI 소개의 '출신'으로 거른다
+    profs2 = dict(profs, B=dict(profs["B"], origin="분사·합작"), A=dict(profs["A"], origin="창업"))
+    if [r["t"] for r in R.select_startups([a, b, c], profs2)] != ["A", "C"]:
+        out.append("  [스타트업 선택] 출신이 분사·합작인 회사를 골랐습니다")
+    # 재무 통화(엔)와 거래 통화(달러)가 다르면 PSR 을 믿을 수 없다(PayPay PSR 0.02배)
+    if R.startup_candidates([dict(st, t="JP", cur_ok=False)], 2026):
+        out.append("  [스타트업 후보] 재무·거래 통화가 다른 회사를 후보로 넣었습니다")
+    base_us = {"t": "PAYP", "code": "PAYP", "name": "PayPay", "mkt": "US"}
+    jp = I.build_row(base_us, {"currentPrice": 20.0, "marketCap": 2e10, "totalRevenue": 4e11, "financialCurrency": "JPY",
+                               "currency": "USD"}, {})
+    usd = I.build_row(base_us, {"currentPrice": 20.0, "marketCap": 2e10, "totalRevenue": 4e9, "financialCurrency": "USD",
+                                "currency": "USD"}, {})
+    if jp.get("ps") is not None or jp.get("cur_ok") or usd.get("ps") != 5.0:
+        out.append(f"  [PSR 통화] 통화가 다르면 PSR 을 비우고, 같으면 시총÷매출이어야 합니다: {jp.get('ps')} / {usd.get('ps')}")
     for summ, want in (("The company was founded in 2015 and is headquartered in Seoul.", 2015),
                        ("It was incorporated in 2017. Formerly founded in 2009 as X.", 2009), ("", None)):
         if I.founded_year(summ) != want:

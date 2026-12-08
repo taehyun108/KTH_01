@@ -918,9 +918,12 @@ def is_startup(r: Row, year: int) -> bool:
 
 
 def startup_candidates(rows: list[Row], year: int) -> list[Row]:
-    """최근 상장 목록 → 스타트업 출신이고 매출이 15% 넘게 크는 비금융 회사(매출이 있어 PSR 을 잴 수 있는 곳)."""
+    """최근 상장 목록 → 스타트업 출신이고 매출이 15% 넘게 크는 비금융 회사(매출이 있어 PSR 을 잴 수 있는 곳).
+    재무 통화와 거래 통화가 다른 회사(미국 상장 일본·중국 기업)는 PSR·PER 을 믿을 수 없어 뺀다
+    (2026-12-08: 엔화 매출 ÷ 달러 시총으로 PayPay PSR 이 0.02배로 나왔다)."""
     return [r for r in rows if is_startup(r, year) and r.get("sector") != "Financial Services"
-            and ok(r.get("rev_g")) and r["rev_g"] >= STARTUP_MIN_GROWTH and ok(r.get("ps")) and r["ps"] > 0]
+            and r.get("cur_ok", True) and ok(r.get("rev_g")) and r["rev_g"] >= STARTUP_MIN_GROWTH
+            and ok(r.get("ps")) and r["ps"] > 0]
 
 
 PS_GROWTH_CAP = 50.0    # PSR 기준에 넣는 성장률 상한 — 한 해 +260% 같은 급증이 'PSR 26배도 싸다'가 되지 않게
@@ -967,6 +970,8 @@ def select_startups(cands: list[Row], profiles: dict[str, dict], k: int = 3) -> 
         prof = profiles.get(r["t"]) or {}
         sig = r.get("signals") or []
         if prof.get("src") != "ai" or prof.get("moat_level") not in MOAT_RANK or not sig:
+            continue
+        if prof.get("origin") in ("분사·합작", "기존 기업"):     # 스타트업 출신이 아니다(대기업 분사·합작·오래된 회사)
             continue
         graded.append((-len(sig), MOAT_RANK[prof["moat_level"]], -(r.get("rev_g") or 0), i, r))
     graded.sort(key=lambda x: x[:4])

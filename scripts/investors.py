@@ -341,6 +341,9 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     fcf_y = (fcf / mcap * 100) if fcf is not None and mcap else None
     rev_g, eps_g = pct("revenueGrowth"), pct("earningsGrowth")
     rev = g("totalRevenue")
+    # 매출은 재무 통화(엔·위안), 시가총액은 거래 통화(달러)로 온다 — 다르면 PSR 을 계산하지 않는다
+    fin_cur, trade_cur = info.get("financialCurrency"), info.get("currency")
+    cur_ok = not (fin_cur and trade_cur and str(fin_cur).upper() != str(trade_cur).upper())
     # 2026-12-07 첫 실행: 전년 이익이 거의 0 이던 회사의 '+6,910%', 자본이 바닥난 회사의 'ROE 2,679%',
     # 보험사의 'FCF 수익률 279%' 가 선별 1위로 올라왔다. 기저효과·업종 특성이라 비교에 쓰지 않는다.
     keep = lambda v, lo, hi: v if v is not None and lo <= v <= hi else None  # noqa: E731
@@ -362,7 +365,8 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
         "vs200": rel(price, g("twoHundredDayAverage")), "off_hi": rel(price, g("fiftyTwoWeekHigh")),
         "off_lo": rel(price, g("fiftyTwoWeekLow")), "net_cash": net_cash,
         # 최근 상장 스타트업 칸(2026-12-08)에 쓰는 값 — 매출·PSR·첫 거래일·설립 연도·직원 수
-        "rev": rev, "ps": (mcap / rev) if mcap and rev and rev > 0 else None, "ftd": _first_trade(info),
+        "rev": rev, "ps": (mcap / rev) if mcap and rev and rev > 0 and cur_ok else None, "ftd": _first_trade(info),
+        "cur_ok": cur_ok,
         "founded": founded_year(info.get("longBusinessSummary")), "emp": g("fullTimeEmployees"),
         **{k: base[k] for k in ("listed", "dept", "deal") if base.get(k) is not None},
     }
@@ -1476,8 +1480,10 @@ def render_tech(res: dict) -> str:
         grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · PSR {R.metric_text(mm.get("ps"), "x")} · '
                 f'PER {per_txt} · PEG {R.metric_text(mm.get("peg"), "r")} · 영업이익률 {R.metric_text(mm.get("opm"), "p")} · '
                 f'상장 첫날 대비 {R.metric_text(mm.get("vs_first"), "ps0")} · 52주 고점 대비 {R.metric_text(mm.get("off_hi"), "ps0")}')
+        origin = (profs.get(x["t"]) or {}).get("origin")
         meta = " · ".join(t for t in (f"{x['listed'][:4]}.{x['listed'][5:7]}.{x['listed'][8:10]} 상장" if x.get("listed") else "",
                                       f"{x['founded']}년 설립" if x.get("founded") else "",
+                                      "스타트업 출신" if origin == "창업" else "",
                                       x.get("dept") or "") if t)
         sig = "".join(f"<li>{E(w)}</li>" for w in x.get("signals") or [])
         cheap = f'<div class="st-cheap"><p class="st-h">왜 저평가 후보인가</p><ul>{sig}</ul></div>' if sig else ""
@@ -1512,7 +1518,7 @@ def render_tech(res: dict) -> str:
                 or '<p class="empty">오늘은 조건(최근 상장 · 기술 해자 · 저평가 근거)을 모두 채운 회사가 없습니다.</p>')
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
     return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 최근 상장 기술 스타트업 — 저평가 후보</h2>'
-            f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 회사(한국은 코스닥 기술성장·벤처기업부 '
+            f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 창업 기업(대기업 분사·합작은 제외, 한국은 코스닥 기술성장·벤처기업부 '
             f'소속도 포함) 가운데 매출이 1년 새 {R.STARTUP_MIN_GROWTH:.0f}% 넘게 늘고, AI 기업 소개에서 기술 해자가 '
             f'<b>독보적·강함</b>으로 평가됐고, 실적 대비 싸다는 근거(① PEG 1 미만 또는 ② PSR 이 매출성장률÷10 이하 — 성장률은 '
             f'50%까지만 세어 많아야 5배)가 있는 곳을 골랐습니다. ③ 상장 첫날 종가보다 20% 넘게 내린 것은 덧붙는 근거로만 셉니다'
@@ -1682,13 +1688,15 @@ def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tupl
     rows 에는 최근 상장 목록도 넣어 준다(본 목록 밖의 회사가 많다)."""
     import company_profiles
     want: dict[str, str] = {}
+    # 스타트업 후보를 먼저 — 한 번에 묻는 수(MAX_NEW)에 걸려도 '출신'(창업/분사) 판정이 필요한 곳부터 받게
+    for m in ("KR", "US"):
+        for x in res.get("tech_cands", {}).get(m, []):
+            want[x["t"]] = m
     for m in ("KR", "US"):
         for ps in list(res["picks"][m].values()) + list(res.get("holds", {}).get(m, {}).values()):
             for x in ps:
                 want[x["t"]] = m
         for x in res.get("consensus", {}).get(m, []):
-            want[x["t"]] = m
-        for x in res.get("tech_cands", {}).get(m, []):
             want[x["t"]] = m
     by_t = {r["t"]: r for m in ("KR", "US") for r in rows.get(m, [])}
     need = [by_t[t] for t in want if t in by_t]

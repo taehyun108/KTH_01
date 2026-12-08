@@ -22,10 +22,13 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "cache/profiles.json"
 TTL_DAYS = 30
 UNSURE_TTL_DAYS = 7         # '확인 필요'가 든 소개는 일주일 뒤 다시 묻는다
-VERSION = 3                 # 지시문을 바꾸면 올린다 — 예전 지시문으로 만든 소개는 다시 묻는다
+VERSION = 4                 # 지시문을 바꾸면 올린다 — 예전 지시문으로 만든 소개는 다시 묻는다
 BATCH = 25
 MAX_NEW = 75                # 한 번 실행에 새로 묻는 회사 수 상한(모델 한도 보호)
 LEVELS = ("독보적", "강함", "보통", "약함", "확인 필요")
+# 회사의 출신 — 최근 상장 스타트업 칸에서 분사·합작·오래된 회사를 거른다(2026-12-08: GE 가스엔진 사업을 떼어 낸 INNIO 가
+# 설립 연도만 보고 스타트업으로 들어왔다)
+ORIGINS = ("창업", "분사·합작", "기존 기업", "확인 필요")
 LIMITS = {"what": 80, "position": 110, "moat": 110}
 
 # 야후 업종 → 한국어(모델을 못 쓴 날의 대체 소개)
@@ -99,10 +102,12 @@ def prompt_for(rows: list[dict]) -> str:
         "- moat: 기술력·진입장벽 — 남이 쉽게 따라오지 못하는 이유(기술 격차·특허·규모·전환 비용·네트워크·브랜드·인허가 등)가 "
         "있는지, 없으면 없다고. '초격차' 기술이 있다면 그 기술의 이름을 구체적으로(예: HBM 적층, 첨단 패키징). 80자 이내.\n"
         "- moat_level: 독보적(세계적으로 대체가 어려운 기술·지위) / 강함 / 보통 / 약함 / 확인 필요 중 하나.\n"
+        "- origin: 회사의 출신 — 창업(창업자가 새로 세운 스타트업 출신) / 분사·합작(대기업·기존 회사에서 떼어 냈거나 "
+        "여러 회사가 합작해 세움, 사모펀드가 사업부를 사서 세운 회사 포함) / 기존 기업(설립 20년이 넘은 회사) / 확인 필요 중 하나.\n"
         "규칙: 점유율·순위·매출 같은 숫자는 개요에 있는 것만 쓰고, 없으면 '선두권', '3강 과점'처럼 말로. 회사 고유의 사실이 "
         "불확실하면 '확인 필요'라고 쓰되, 업종 전체의 널리 알려진 구조(예: 낸드 플래시는 소수 업체 과점, 하드디스크는 2~3개사 "
         "과점)는 써도 된다. 매수·매도 권유 표현 금지. 문장은 '~합니다/~입니다'로 끝낸다.\n"
-        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함"}} JSON 하나만. '
+        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함", "origin": "창업"}} JSON 하나만. '
         "'티커' 자리에는 대괄호 안의 티커를 그대로(예: 000660.KS, MU) 쓴다.\n\n"
         + "\n\n".join(blocks))
 
@@ -178,6 +183,8 @@ def validate(raw: Any, rows: dict[str, dict], why: dict | None = None) -> dict[s
         e.setdefault("position", "")
         e.setdefault("moat", "")
         e["moat_level"] = _level(v.get("moat_level")) or "확인 필요"
+        og = str(v.get("origin") or "").strip()
+        e["origin"] = og if og in ORIGINS else next((o for o in ORIGINS if o.split("·")[0] in og), "확인 필요")
         out[t] = e
     return out
 
