@@ -1235,9 +1235,12 @@ def check_investor_concrete() -> list[str]:
     b = R.trade_plan("buffett", r, None, ctx)
     if not b or abs(b["levels"]["buy_below"] - 100.0 * R.per_cap("buffett", ctx) / 10.0) > 1e-6 or "목표가 없음" not in b["target"]:
         out.append(f"  [계획·버핏] PER 상한 가격·'영원히 보유'가 틀립니다: {b}")
-    ly = R.trade_plan("lynch", r, None, ctx)
-    if not ly or abs(ly["levels"]["buy_below"] - 200.0) > 1e-6 or abs(ly["levels"]["target"] - 400.0) > 1e-6:
-        out.append(f"  [계획·린치] PEG 1·PEG 2 가격이 틀립니다: {ly}")
+    ly = R.trade_plan("lynch", dict(r, eps_g=97.0), None, ctx)
+    if not ly or "PEG 0.20" not in ly["entry"] or ly["levels"] or "PEG 이 2를 넘으면" not in ly["target"]:
+        out.append(f"  [계획·린치] PEG 조건(가격으로 바꾸지 않기)이 틀립니다: {ly}")
+    tp = R.trade_plan("templeton", r, None, ctx)
+    if not tp or "시장 보통(20.0배)에 다가가면(지금 10.0배)" not in tp.get("target", "") or "target" in tp["levels"]:
+        out.append(f"  [계획·템플턴] 추정 가치를 수익률·가격으로 바꾸면 안 됩니다: {tp}")
     t = {"atr": 2.0, "high20": 105.0, "setups": []}
     so = R.trade_plan("soros", r, t, ctx)
     if not so or so["levels"] != {"entry": 105.0, "stop": 101.0, "target": 113.0} or so.get("rr") != "손익비 1:2":

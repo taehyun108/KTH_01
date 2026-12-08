@@ -925,6 +925,14 @@ def template_debate(res: dict) -> list[dict]:
     if rg.get("trade_sectors"):
         say(4, "dalio", f"관세 부담이 {'·'.join(rg['trade_sectors'])} 쪽에 걸려 있습니다. 그래서 한쪽에 몰지 않습니다.",
             "비바람이 한쪽에서 불면 그쪽 창문만 믿지 않는 거예요.")
+    # 실행 계획 — 사기 전에 '언제 사고 언제 멈출지'를 숫자로(trader-exit 스킬의 방법을 거장 원칙대로)
+    for pid, keys, easy in (("graham", ("entry",), "물건값의 3분의 2 아래일 때만 사서, 틀려도 덜 잃게 하는 거예요."),
+                            ("soros", ("entry", "stop"), "올라탈 자리와 내릴 자리를 먼저 정해 두는 거예요.")):
+        x = next((y for m in ("KR", "US") for y in res["picks"][m].get(pid, [])[:1] if y.get("plan")), None)
+        if x:
+            parts = [x["plan"][k].split(" — ")[0] for k in keys if x["plan"].get(k)]
+            if parts:
+                say(4, pid, f"{x['name']} 실행 계획 — " + " / ".join(parts) + ".", easy)
     say(4, "klarman", "남들이 이슈 때문에 피한 종목은 값이 싸졌을 수 있습니다만, 최악을 견딜 회사인지가 먼저입니다.",
         "흠집 난 물건이 싸다고 다 좋은 건 아니고, 튼튼한지부터 본다는 뜻이에요.")
     say(4, "simons", "저는 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐이죠.",

@@ -1177,14 +1177,14 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | 
                          f"영업이익률({_f(opm, '%')})이 꺾이면 다시 본다")
                         + (" · 멍거: 망할 길(빚·소송·경쟁)부터 뒤집어 점검" if pid == "munger" else ""))
     elif pid == "lynch":
-        eg = r.get("eps_g")
-        if ok(per, eg) and per > 0 and eg > 0:
-            eps, g = px / per, min(eg, 50.0)
-            fair, rich = eps * g, eps * g * 2
-            lv.update(buy_below=fair, target=rich)
-            plan["entry"] = f"PEG 1 이하 = {f(fair)} 이하" + (" · 지금 값은 그 안" if px <= fair else f" · 지금보다 {chg(fair)}")
-            plan["target"] = f"PEG 2 = {f(rich)}({chg(rich)})에 가까워지면 비싸진 것 — 나눠 판다"
-            plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — 지금 이익성장 +{eg:.0f}%"
+        # 가격으로 바꾸지 않는다 — 한 해 이익 급증(+97%)을 성장률로 넣으면 'PEG 2 = +935%' 같은 숫자가 나왔다(2026-12-08)
+        eg, pg = r.get("eps_g"), peg(r)
+        if pg is not None:
+            plan["entry"] = (f"PEG 1 이하일 때 — 지금 PEG {pg:.2f}"
+                             + (" (이익 크는 속도보다 값이 낮다)" if pg <= 1 else " (아직 비싸다)"))
+            plan["target"] = "PEG 이 2를 넘으면(성장보다 값이 너무 앞서면) 나눠 판다"
+        if ok(eg):
+            plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — 지금 이익성장 {eg:+.0f}%"
     elif pid == "fisher":
         lv["add_at"] = px * 0.9
         plan["entry"] = f"성장이 확인됐으니 지금 사고, 시장 조정 때({f(px * 0.9)}, -10%) 더 산다"
@@ -1210,10 +1210,8 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | 
     elif pid == "templeton":
         med = ctx.get("median_per")
         plan["entry"] = "남들이 외면하는 지금 — 비관이 가장 클 때가 바겐세일"
-        if ok(per, med) and per > 0:
-            tgt = px * med / per
-            lv["target"] = tgt
-            plan["target"] = f"PER 이 시장 보통({med:.1f}배)에 닿는 {f(tgt)}({chg(tgt)})이면 더 싼 곳으로 갈아탄다"
+        if ok(per, med) and per > 0:      # 시장 PER 로 되돌아간다는 '추정 가치'라 가격으로 바꾸지 않는다
+            plan["target"] = f"PER 이 시장 보통({med:.1f}배)에 다가가면(지금 {per:.1f}배) 더 싼 곳으로 갈아탄다"
         plan["stop"] = "회계를 믿을 수 없게 되거나 체력(부채)이 무너지면 정리"
     elif pid in ("soros", "druckenmiller"):
         a, h20 = t.get("atr"), t.get("high20")
