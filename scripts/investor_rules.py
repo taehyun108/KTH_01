@@ -499,11 +499,22 @@ BOGLE_REASON = "시장 전체를 담아 한 종목이 무너져도 흔들리지 
 
 
 # ── 투자자별 선별 ────────────────────────────────────────────────────────
+def per_cap(pid: str, ctx: dict) -> float:
+    """금리를 반영한 PER 상한(2026-12-08 사용자 요청 5번). 금리를 모르면 원래 기준.
+    그레이엄: 이익수익률(1/PER) ≥ 국채 금리 × 2 · 버핏: 이익수익률 > 국채 · 멍거: 국채의 2/3 이상."""
+    base = {"graham": 15.0, "buffett": 25.0, "munger": 35.0}[pid]
+    y = ctx.get("y10")
+    if not y or y <= 0:
+        return base
+    return min(base, {"graham": 50.0, "buffett": 100.0, "munger": 150.0}[pid] / y)
+
+
 def s_graham(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
     c = []
+    cap = per_cap("graham", ctx)
     for r in rows:
         per, pbr, debt = r.get("per"), r.get("pbr"), r.get("debt")
-        if not ok(per, pbr, debt) or not (0 < per <= 15 and 0 < pbr <= 1.5 and per * pbr <= 22.5 and debt <= 100):
+        if not ok(per, pbr, debt) or not (0 < per <= cap and 0 < pbr <= 1.5 and per * pbr <= 22.5 and debt <= 100):
             continue
         disc = (1 - math.sqrt(per * pbr / 22.5)) * 100          # 그레이엄 수 대비 할인율
         c.append((disc, r, [f"PER {fx(per)}", f"PBR {fx(pbr, nd=2)}",
@@ -515,7 +526,7 @@ def s_buffett(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
     c = []
     for r in rows:
         roe, opm, debt, per = r.get("roe"), r.get("opm"), r.get("debt"), r.get("per")
-        if not ok(roe, opm, debt, per) or not (roe >= 15 and opm >= 15 and debt <= 80 and 0 < per <= 25):
+        if not ok(roe, opm, debt, per) or not (roe >= 15 and opm >= 15 and debt <= 80 and 0 < per <= per_cap("buffett", ctx)):
             continue
         if ok(r.get("fcf_y")) and r["fcf_y"] <= 0:
             continue
@@ -530,7 +541,7 @@ def s_munger(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
     for r in rows:
         roe, opm, debt, rev, per = r.get("roe"), r.get("opm"), r.get("debt"), r.get("rev_g"), r.get("per")
         if not ok(roe, opm, debt, rev, per) or not (roe >= 20 and opm >= 20 and debt <= 60 and rev > 0
-                                                    and 0 < per <= 35):
+                                                    and 0 < per <= per_cap("munger", ctx)):
             continue
         c.append((min(roe, 80) + min(opm, 80), r, [f"ROE {fp(roe)}", f"영업이익률 {fp(opm)}",
                                                     f"매출성장 {fp(rev, sign=True)}", f"PER {fx(per)}"], ""))
@@ -572,7 +583,7 @@ def s_klarman(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
             continue
         if not (r.get("net_cash") or debt <= 50):
             continue
-        if not ok(fcf) or fcf <= 0:
+        if not ok(fcf) or fcf <= (ctx.get("y10") or 0.0):     # 현금도 국채 금리만큼 번다 — 그보다 많이 벌어야
             continue
         ev = r.get("ev_ebitda")
         if ok(ev) and ev > 8:
@@ -618,6 +629,8 @@ def s_soros(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         ch, v50, v200, off = r.get("chg52"), r.get("vs50"), r.get("vs200"), r.get("off_hi")
         if not ok(ch, v50, v200, off) or not (ch >= 30 and v50 > 0 and v200 > 0 and off >= -10):
             continue
+        if ctx.get("semis_broken") and "Semiconductor" in str(r.get("industry") or ""):
+            continue                # 업종 추세가 꺾였다(반도체 ETF 가 200일선 아래) — 눈덩이가 멈춘 곳은 타지 않는다
         tag = "거품 경계" if ok(r.get("per")) and r["per"] > 60 else ""
         c.append((min(ch, 300) + v200, r, [f"52주 {fp(ch, 0, True)}", f"200일선 대비 {fp(v200, 0, True)}",
                                            f"고점 대비 {fp(off, 0, True)}"], tag))
@@ -761,12 +774,13 @@ def issue_view(pid: str, issues: list[dict] | None) -> dict[str, Any] | None:
     return {"act": "watch" if SEV_RANK.get(top.get("sev"), 0) >= 2 else "note", "text": rule["watch_text"], "top": top}
 
 
-def apply_issues(cands: dict[str, list[dict]], issues: dict[str, list[dict]]) -> tuple[dict, dict]:
+def apply_issues(cands: dict[str, list[dict]], issues: dict[str, list[dict]],
+                 n_map: dict[str, int] | None = None) -> tuple[dict, dict]:
     """넉넉히 뽑은 후보 → (최종 픽, 이슈로 보류한 종목). 보류한 자리는 점수 순 다음 후보가 채운다.
     보류 목록에는 '이슈가 없었다면 뽑혔을' 종목만 남긴다."""
     picks, holds = {}, {}
     for pid, cs in cands.items():
-        n = SCREEN_N.get(pid, 3)
+        n = (n_map or {}).get(pid, SCREEN_N.get(pid, 3))
         keep, held = [], []
         for c in cs:
             if len(keep) >= n:
@@ -780,12 +794,13 @@ def apply_issues(cands: dict[str, list[dict]], issues: dict[str, list[dict]]) ->
     return picks, holds
 
 
-def pending(cands: dict[str, dict[str, list[dict]]], known: dict[str, list[dict]]) -> dict[str, tuple[str, str]]:
+def pending(cands: dict[str, dict[str, list[dict]]], known: dict[str, list[dict]],
+            n_map: dict[str, int] | None = None) -> dict[str, tuple[str, str]]:
     """아직 이슈를 안 본 후보 중, 지금 기준으로 픽 자리에 들어올 수 있는 것 → {티커: (이름, 시장)}."""
     need: dict[str, tuple[str, str]] = {}
     for m, by in cands.items():
         for pid, cs in by.items():
-            n, kept = SCREEN_N.get(pid, 3), 0
+            n, kept = (n_map or {}).get(pid, SCREEN_N.get(pid, 3)), 0
             for c in cs:
                 if kept >= n:
                     break
@@ -798,6 +813,69 @@ def pending(cands: dict[str, dict[str, list[dict]]], known: dict[str, list[dict]
     return need
 
 
+# ── 거시·통상 반영 ──────────────────────────────────────────────────────
+# (원칙 — 쉬운 말, 오늘 어떻게 적용했나) — 페이지의 '거장별 대응'과 토론 자료에 쓴다
+def macro_rules(rg: dict | None) -> dict[str, dict[str, str]]:
+    rg = rg or {}
+    y = rg.get("y10")
+    ctx = {"y10": y}
+
+    def cap(pid):
+        c = per_cap(pid, ctx)
+        base = {"graham": 15.0, "buffett": 25.0, "munger": 35.0}[pid]
+        return f"PER {c:.1f}배 이하만 (평소 {base:.0f}배)" if y and c < base else f"PER {base:.0f}배 상한 그대로"
+    semis_br = rg.get("semis_broken") or {}
+    broken = [m for m, b in (("미국", semis_br.get("US")), ("한국", semis_br.get("KR"))) if b]
+    out = {
+        "graham": {"rule": "채권 금리가 높으면 주식은 더 싸야 한다 — 이익수익률(1÷PER)이 국채 금리의 2배는 돼야",
+                   "today": (f"미 10년물 {y:.1f}% → 이익수익률 {2 * y:.1f}% 이상 · " if y else "") + cap("graham")},
+        "buffett": {"rule": "금리는 자산 가격의 중력 — 회사가 버는 이익수익률이 국채 금리보다는 높아야",
+                    "today": cap("buffett")},
+        "munger": {"rule": "좋은 회사엔 값을 더 치르지만, 금리가 높으면 그 한도도 낮춘다", "today": cap("munger")},
+        "klarman": {"rule": "현금도 국채 금리만큼 번다 — 회사가 버는 현금(FCF 수익률)이 그보다 많아야 산다",
+                    "today": f"FCF 수익률 {y:.1f}% 초과만" if y else "FCF 수익률 0% 초과"},
+        "marks": {"rule": "사이클의 위치를 본다 — 모두가 확신할 때 경계, 모두가 두려워할 때 기회",
+                  "today": ("AI·반도체 고평가 논란 → 반도체 픽에 '사이클 경계' 표시" if rg.get("semis_risk")
+                            else "공포 국면(VIX 높음) → 기회를 찾는 쪽" if rg.get("risk_off") else "평소대로")},
+        "templeton": {"rule": "비관이 극에 달한 곳을 찾는다 — 거시 악재로 지나치게 빠진 종목",
+                      "today": "평소대로(시장 PER 의 60% 이하 · 1년 저점 근처)"},
+        "lynch": {"rule": "경제 예측에 시간을 쓰지 않는다 — 회사의 이익 성장만 본다", "today": "금리와 관계없이 PEG 1 이하"},
+        "fisher": {"rule": "10년 성장을 본다 — 금리 전망으로 사고팔지 않는다", "today": "변화 없음"},
+        "soros": {"rule": "추세가 꺾이면 바로 내린다(재귀성) — 업종 추세도 본다",
+                  "today": (f"{'·'.join(broken)} 반도체 추세 붕괴(200일선 아래) → 반도체 종목 제외" if broken
+                            else "반도체 추세 유지 → 평소대로")},
+        "druckenmiller": {"rule": "돈(유동성)이 줄면 크게 걸지 않는다 — 금리 상승은 유동성 축소 신호",
+                          "today": "금리 상승 압력 → 가장 확신하는 1종목만" if rg.get("rate_up") else "평소대로 2종목"},
+        "simons": {"rule": "금리도 결국 가격·추세 숫자에 반영된다 — 모델을 따로 바꾸지 않는다", "today": "변화 없음"},
+        "dalio": {"rule": "어느 경제 날씨에도 버티게 나눠 담는다 — 날씨 예측은 하지 않는다",
+                  "today": ("금리 상승기엔 채권이 약하고 금·원자재가 버팀목 — 비율은 그대로" if rg.get("rate_up")
+                            else "비율 그대로")},
+        "bogle": {"rule": "시장 타이밍을 하지 않는다 — 비용을 낮추고 오래 보유", "today": "시장 전체 그대로"},
+    }
+    return out
+
+
+def macro_n_map(rg: dict | None) -> dict[str, int]:
+    """금리 상승 압력이면 드러켄밀러는 1종목만."""
+    return {"druckenmiller": 1} if (rg or {}).get("rate_up") else {}
+
+
+def macro_note(pid: str, sector: str | None, rg: dict | None, trade_text: str = "") -> str:
+    """픽 하나에 붙는 거시·통상 한 줄 — 반도체 고평가 논란·통상 부담 업종일 때만."""
+    rg = rg or {}
+    notes = []
+    if sector == "반도체" and rg.get("semis_risk"):
+        notes.append({"marks": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다",
+                      "templeton": "AI·반도체 고평가 논란 — 비관이 아니라 낙관이 큰 곳이라 신중합니다",
+                      "soros": "AI·반도체 고평가 논란 — 추세가 꺾이는 신호(200일선 이탈)가 나오면 바로 내립니다",
+                      "druckenmiller": "AI·반도체 고평가 논란 — 실적이 꺾이면 빨리 접습니다",
+                      "simons": "AI·반도체 고평가 논란 — 점수가 떨어지면 기계적으로 정리합니다"}.get(
+            pid, "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다"))
+    if sector and sector in (rg.get("trade_sectors") or []):
+        notes.append(f"통상 부담 업종({sector}) — {trade_text}" if trade_text else f"통상 부담 업종({sector})")
+    return " · ".join(notes)
+
+
 def market_ctx(rows: list[Row]) -> dict[str, Any]:
     pers = [r["per"] for r in rows if ok(r.get("per")) and 0 < r["per"] < 200]
     pbrs = [r["pbr"] for r in rows if ok(r.get("pbr")) and 0 < r["pbr"] < 50]
@@ -808,8 +886,10 @@ def market_ctx(rows: list[Row]) -> dict[str, Any]:
             "count": len(rows)}
 
 
-def run_screens(rows: list[Row], extra: int = 0) -> tuple[dict[str, list[dict]], dict[str, Any]]:
+def run_screens(rows: list[Row], extra: int = 0, macro: dict | None = None) -> tuple[dict[str, list[dict]], dict[str, Any]]:
     """한 시장의 종목들 → {투자자 id: 픽 목록}, 시장 요약. 달리오·보글은 ETF 라 여기서 빠진다.
-    extra 만큼 후보를 더 뽑아 두면 apply_issues 가 이슈로 빠진 자리를 채운다."""
+    extra 만큼 후보를 더 뽑아 두면 apply_issues 가 이슈로 빠진 자리를 채운다.
+    macro: {'y10': 미 10년물 %, 'semis_broken': 이 시장 반도체 추세 붕괴} — 거장 기준에 금리·추세를 반영."""
     ctx = market_ctx(rows)
+    ctx.update({k: v for k, v in (macro or {}).items() if v is not None})
     return {pid: fn(rows, ctx, n=SCREEN_N.get(pid, 3) + extra) for pid, fn in SCREENS.items()}, ctx

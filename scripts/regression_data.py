@@ -1166,11 +1166,23 @@ def check_company_profiles() -> list[str]:
     got = P.validate({"000660.KS": good}, rows)
     if got.get("000660.KS", {}).get("moat_level") != "독보적":
         out.append(f"  [기업 소개] 올바른 답을 버렸습니다: {got}")
-    for bad, why in ((dict(good, position="HBM 점유율 53%로 세계 1위"), "개요에 없는 점유율·순위 숫자"),
-                     (dict(good, moat="지금 매수하세요"), "권유 표현"), (dict(good, moat_level="최고"), "모르는 등급"),
-                     (dict(good, what="가" * 80), "너무 긴 글")):
-        if P.validate({"000660.KS": bad}, rows):
-            out.append(f"  [기업 소개] {why} 이 든 답을 남겼습니다")
+    # 칸 단위로 거른다 — 지어낸 순위·권유 표현이 든 칸만 버리고, 등급은 모르면 '확인 필요', 긴 글은 구절에서 자른다
+    checks = ((dict(good, position="HBM 점유율 53%로 세계 1위"), lambda e: "position" in e and e["position"] == ""),
+              (dict(good, moat="지금 매수하세요"), lambda e: e.get("moat") == ""),
+              (dict(good, moat_level="최고"), lambda e: e.get("moat_level") == "확인 필요"),
+              (dict(good, moat_level="강함 (Strong)"), lambda e: e.get("moat_level") == "강함"),
+              (dict(good, moat="가, " * 60), lambda e: len(e.get("moat", "")) <= P.LIMITS["moat"] and e["moat"].endswith("…")))
+    for bad, okf in checks:
+        e = P.validate({"000660.KS": bad}, rows).get("000660.KS", {})
+        if not e or not okf(e):
+            out.append(f"  [기업 소개] 칸 단위 거르기가 틀립니다: {bad} → {e}")
+    if P.validate({"000660.KS": dict(good, what="")}, rows):
+        out.append("  [기업 소개] '무슨 회사' 칸이 없는데 소개를 남겼습니다")
+    alt = P.validate({"[000660.KS]": good, "SK하이닉스": good}, rows)
+    if set(alt) != {"000660.KS"}:
+        out.append(f"  [기업 소개] 대괄호·회사 이름으로 온 답을 티커로 맞추지 못합니다: {set(alt)}")
+    if not P.validate({"000660.KS": dict(good, moat="50년 넘게 쌓은 공정 기술")}, rows):
+        out.append("  [기업 소개] 햇수(50년)까지 지어낸 숫자로 봤습니다")
     if not P.validate({"000660.KS": dict(good, what="HBM3E·DDR5 메모리 제조")}, rows):
         out.append("  [기업 소개] 제품명 속 숫자(HBM3E·DDR5)까지 지어낸 숫자로 봤습니다")
     fb = P.fallback(dict(rows["000660.KS"]))
@@ -1249,4 +1261,81 @@ def check_latest_issues_and_graham() -> list[str]:
            "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule"}
     if "그레이엄 수란?" not in I.render_page(res):
         out.append("  [그레이엄 수] 그레이엄 카드에 설명 상자가 없습니다")
+    return out
+
+
+def check_macro_regime() -> list[str]:
+    """거시·통상 — 금리 %p, 뉴스 요약 거르기, 국면, 거장 기준 반영, 화면(2026-12-08 사용자 요청 5번)."""
+    import datetime as _dt
+    import investors as I
+    import investor_rules as R
+    import macro as M
+    out = []
+    if abs(M.pp_change(5.0, 0.4) - (5.0 - 5.0 / 1.004)) > 1e-9:
+        out.append("  [금리] 상대 변화율을 %p 로 바꾸는 식이 틀립니다")
+    items = [{"topic": "rates", "title": "연준 금리 인상 전망 확산", "url": "https://a", "source": "연합", "date": "2026-12-07"},
+             {"topic": "ai", "title": "AI 기업 실적 예상 하회…반도체 고평가 우려", "url": "https://b", "source": "한경",
+              "date": "2026-12-06"},
+             {"topic": "trade", "title": "美 301조 관세, 韓 반도체·배터리 부담", "url": "https://c", "source": "매경",
+              "date": "2026-12-05"}]
+    raw = {"rates": {"view": "up", "text": "금리가 더 오를 것이라는 전망", "src": [1]},
+           "ai": {"view": "overheated", "text": "AI 실적이 기대에 못 미쳐 반도체 고평가 우려 30%", "src": [2]},  # 지어낸 숫자
+           "growth": {"view": "slowing", "text": "투자 감소 전망", "src": []},                                    # 근거 없음
+           "trade": {"view": "tightening", "sectors": ["반도체", "이차전지", "우주"], "text": "관세 부담이 커진다는 전망",
+                     "src": [3]}}
+    sig = M.validate(raw, items)
+    if set(sig) != {"rates", "trade"} or sig["trade"]["sectors"] != ["반도체", "이차전지"]:
+        out.append(f"  [거시 요약] 근거 없는 방향·지어낸 숫자·모르는 업종을 거르지 못합니다: {sorted(sig)}")
+    if sig.get("rates", {}).get("src", [{}])[0].get("url") != "https://a":
+        out.append("  [거시 요약] 근거 기사 링크를 붙이지 않습니다")
+    f = M.facts({"미 10년물": {"last": 5.0, "m1": 3.5, "d1": 0.4, "date": "2026-12-07"}, "VIX": {"last": 26.0}},
+                {"SMH": {"m1": -8.0, "vs200": -2.0}, "091160.KS": {"m1": -5.0, "vs200": 3.0}}, "091160")
+    rg = M.regime(f, sig)
+    if not (rg["rate_up"] and rg["semis_broken"] == {"US": True, "KR": False} and rg["risk_off"]
+            and rg["trade_sectors"] == ["반도체", "이차전지"]):
+        out.append(f"  [국면] 금리 상승·반도체 추세·공포·통상 업종 판단이 틀립니다: {rg}")
+    if M.regime({"y10_m1_pp": 0.05}, {})["rate_up"]:
+        out.append("  [국면] 금리가 거의 안 움직였는데 상승으로 봤습니다")
+    for row, want in (({"industry": "Semiconductors", "name": "Micron"}, "반도체"), ({"industry": "", "name": "LG에너지솔루션"}, "이차전지"),
+                      ({"industry": "Auto Manufacturers", "name": "x"}, "자동차"), ({"industry": "Banks", "name": "y"}, None)):
+        if M.sector_of(row) != want:
+            out.append(f"  [업종] {row} → {M.sector_of(row)} (기대 {want})")
+    ctx5 = {"median_per": 20.0, "y10": 5.0}
+    g = [_inv_row("A", per=8, pbr=0.8, debt=50), _inv_row("B", per=12, pbr=0.8, debt=50)]
+    if [p["t"] for p in R.s_graham(g, ctx5)] != ["A"] or [p["t"] for p in R.s_graham(g, {})] != ["A", "B"]:
+        out.append("  [그레이엄·금리] 이익수익률 ≥ 국채 × 2 (금리 5% → PER 10배 이하)가 적용되지 않습니다")
+    b = [_inv_row("C", roe=20, opm=20, debt=40, per=22, fcf_y=3)]
+    if R.s_buffett(b, ctx5) or not R.s_buffett(b, {}):
+        out.append("  [버핏·금리] 이익수익률 > 국채 (금리 5% → PER 20배 이하)가 적용되지 않습니다")
+    k = [_inv_row("K", pbr=0.6, debt=30, fcf_y=4.0, net_cash=True)]
+    if R.s_klarman(k, ctx5) or not R.s_klarman(k, {}):
+        out.append("  [클라만·금리] FCF 수익률 > 국채 금리가 적용되지 않습니다")
+    so = [_inv_row("S", chg52=80, vs50=5, vs200=20, off_hi=-3, industry="Semiconductors")]
+    if R.s_soros(so, {"semis_broken": True}) or not R.s_soros(so, {}):
+        out.append("  [소로스·추세] 반도체 추세가 꺾이면 반도체를 빼야 합니다")
+    if R.macro_n_map({"rate_up": True}) != {"druckenmiller": 1} or R.macro_n_map({}) != {}:
+        out.append("  [드러켄밀러·금리] 금리 상승기 1종목 규칙이 틀립니다")
+    rules = R.macro_rules({"y10": 5.0, "rate_up": True})
+    if set(rules) != {p["id"] for p in R.INVESTORS} or "PER 10.0배 이하만" not in rules["graham"]["today"]:
+        out.append("  [거장별 대응] 13명 모두의 원칙·오늘 적용 문구가 없거나 틀립니다")
+    if "고평가" not in R.macro_note("marks", "반도체", {"semis_risk": True}) or R.macro_note("marks", "은행", {"semis_risk": True}):
+        out.append("  [픽 거시 메모] 반도체 고평가 논란일 때만 반도체 픽에 붙어야 합니다")
+    empty = {"KR": [], "US": []}
+    res = {"date": "2026-12-08", "generated_at": "t", "themes": empty, "picks": {"KR": {}, "US": {}},
+           "market": {"미 10년물": {"last": 5.0, "d1": 0.4, "date": "2026-12-07"}},
+           "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
+           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule",
+           "macro": {"facts": f, "signals": sig, "regime": rg, "stat": {"mode": "ai"}, "stances": rules,
+                     "signals_text": {"금리": "오를 것 — 금리가 더 오를 것이라는 전망"}}}
+    page = I.render_page(res)
+    for need in ("오늘의 경제·통상 환경", "미 10년물 금리", "5.00%", "▲ 0.02%p", 'href="https://a"', "거장들은 이렇게 반영했습니다",
+                 "이익수익률 10.0% 이상", "💡 쉽게 말하면", "오늘의 거시 반영", "영향 업종: 반도체·이차전지"):
+        if need not in page:
+            out.append(f"  [거시 화면] '{need}' 가 없습니다")
+    pl = I.debate_payload(res)
+    if "+0.02%p" not in pl["market"].get("미 10년물 금리", "") or "macro" not in pl:
+        out.append(f"  [토론 자료] 금리를 %p 로, 거시 요약을 넘기지 않습니다: {pl['market']}")
+    fetched = M.fetch_news(_dt.date(2026, 12, 8), fetch=lambda q, lang: [dict(items[0], title=items[0]["title"] + q)])[0]
+    if len(fetched) != len(M.QUERIES) or any(x["date"] < "2026-12-01" for x in fetched):
+        out.append("  [거시 뉴스] 질의마다 기사를 모으지 못합니다")
     return out

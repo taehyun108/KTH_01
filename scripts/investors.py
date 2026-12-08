@@ -221,8 +221,10 @@ def returns(series) -> dict[str, float | None]:
 
     def back(k):
         return round((last / float(s.iloc[-1 - k]) - 1) * 100, 1) if len(s) > k else None
+    tail = [float(v) for v in list(s.iloc[-200:])] if len(s) >= 200 else []
+    vs200 = round((last / (sum(tail) / len(tail)) - 1) * 100, 1) if tail else None
     return {"last": last, "d1": back(1), "w1": back(5), "m1": back(21), "m3": back(63),
-            "y1": round((last / float(s.iloc[0]) - 1) * 100, 1), "date": str(s.index[-1].date())}
+            "y1": round((last / float(s.iloc[0]) - 1) * 100, 1), "vs200": vs200, "date": str(s.index[-1].date())}
 
 
 def fetch_prices(tickers: list[str]) -> dict[str, dict]:
@@ -436,7 +438,13 @@ def debate_payload(res: dict) -> dict:
             e["거시대응"] = stances[p["id"]]
         inv.append(e)
     mk = {k: f'{R.fp(v.get("d1"), 1, True)} ({_close_label(v.get("date", "")).replace(" 종가", "")})'
-          for k, v in res["market"].items() if v.get("d1") is not None}
+          for k, v in res["market"].items() if v.get("d1") is not None and k != "미 10년물"}
+    y = res["market"].get("미 10년물", {})
+    if y.get("last") is not None:
+        import macro as M
+        pp = M.pp_change(y["last"], y.get("d1"))
+        mk["미 10년물 금리"] = (f'{y["last"]:.2f}% ({pp:+.2f}%p, {_close_label(y.get("date", "")).replace(" 종가", "")})'
+                            if pp is not None else f'{y["last"]:.2f}%')
     th = {m: {"뜨거운": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][:3]],
               "식은": [f"{x['name']} {R.fp(x['m1'], 1, True)}" for x in res["themes"][m][-2:]]}
           for m in ("KR", "US")}
@@ -592,6 +600,20 @@ def template_debate(res: dict) -> list[dict]:
                 "마음에 드는 물건이 없으면 사지 않고 기다리는 것도 방법이에요.")
     for a, b, t, easy in REBUTTALS:
         say(3, a, t, easy, b)
+    rg = (res.get("macro") or {}).get("regime") or {}
+    if rg.get("y10"):
+        say(4, "graham", f"미 10년물이 {rg['y10']:.1f}%면 이익수익률은 그 두 배, {2 * rg['y10']:.1f}%는 돼야 하네. "
+                         f"그래서 오늘은 PER {R.per_cap('graham', {'y10': rg['y10']}):.1f}배까지만 보네.",
+            "은행 이자가 높으면 주식은 훨씬 더 벌어야 살 만하다는 뜻이에요.")
+    if rg.get("rate_up"):
+        say(4, "druckenmiller", "금리가 오르는 쪽이면 돈이 마릅니다. 오늘은 가장 확신하는 종목 하나만 갑니다.",
+            "물이 빠질 때는 배를 여러 척 띄우지 않고 제일 튼튼한 한 척만 띄우는 셈이에요.")
+    if rg.get("semis_risk"):
+        say(4, "marks", "AI·반도체를 두고 고평가 걱정이 많습니다. 모두가 확신할 때가 가장 위험할 수 있지요.",
+            "다들 '무조건 오른다'고 할 때가 오히려 조심할 때라는 뜻이에요.", "fisher")
+    if rg.get("trade_sectors"):
+        say(4, "dalio", f"관세 부담이 {'·'.join(rg['trade_sectors'])} 쪽에 걸려 있습니다. 그래서 한쪽에 몰지 않습니다.",
+            "비바람이 한쪽에서 불면 그쪽 창문만 믿지 않는 거예요.")
     say(4, "klarman", "남들이 이슈 때문에 피한 종목은 값이 싸졌을 수 있습니다만, 최악을 견딜 회사인지가 먼저입니다.",
         "흠집 난 물건이 싸다고 다 좋은 건 아니고, 튼튼한지부터 본다는 뜻이에요.")
     say(4, "simons", "저는 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐이죠.",
@@ -725,6 +747,13 @@ def render_market(market: dict, asof: dict | None = None) -> str:
             continue
         nd = 2 if name in ("미 10년물", "VIX") else 1 if name == "원/달러" else 2
         mk = "KR" if name in KR_IDX else "US" if name in US_IDX else ""
+        if name == "미 10년물":       # 금리는 '몇 % 변했나'가 아니라 '몇 %p 변했나'로(5.00%→5.02% 는 +0.02%p)
+            import macro as M
+            pp = M.pp_change(v["last"], v.get("d1"))
+            chg = (f'<span class="chg {_cls(pp)}">{"▲" if pp > 0 else "▼" if pp < 0 else "–"} {abs(pp):.2f}%p</span>'
+                   if pp is not None else '<span class="chg">—</span>')
+            cells.append(f'<li><span class="mk-name">{E(name)}</span><span class="mk-val">{v["last"]:.2f}%</span>{chg}</li>')
+            continue
         stale = bool(mk and v.get("date") and asof.get(mk) and str(v["date"]) < str(asof[mk]))
         tag = f'<small class="mk-date">{E(_close_label(v["date"]).replace(" 종가", ""))} 기준</small>' if stale else ""
         cells.append(f'<li><span class="mk-name">{E(name)}</span><span class="mk-val">{v["last"]:,.{nd}f}</span>'
@@ -899,11 +928,12 @@ def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", iss
         chips = f'<ul class="why">{chips}</ul>' if chips else ""
         why = f'<p class="reason buy"><b>왜 사나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
         out_ = f'<p class="reason sell"><b>이럴 때 판다</b> {E(x["sell"])}</p>' if x.get("sell") else ""
+        mnote = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}'
                      f'{_price(x.get("m"), date)}</div>{_company(profiles.get(x["t"]), compact=True)}'
                      f'{_gnum(x.get("m")) if pid == "graham" else ""}'
                      f'{chips}{_metric_grid(x.get("m"), pid)}'
-                     f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{why}{out_}</li>')
+                     f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{mnote}{why}{out_}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
 
 
@@ -948,8 +978,9 @@ def _company(prof: dict | None, compact: bool = False) -> str:
         return f'<div class="cp rule"><p><b>무슨 회사?</b> {E(prof["what"])}</p>{en}</div>'
     lv = prof.get("moat_level") or ""
     badge = f'<span class="moat {MOAT_CLS.get(lv, "unk")}">{E(lv)}</span>' if lv else ""
-    rows = (f'<p><b>경쟁 구도</b> {E(prof["position"])}</p>'
-            f'<p><b>기술력·진입장벽</b> {badge}{E(prof["moat"])}</p>')
+    rows = (f'<p><b>경쟁 구도</b> {E(prof["position"])}</p>' if prof.get("position") else "")
+    rows += (f'<p><b>기술력·진입장벽</b> {badge}{E(prof["moat"])}</p>' if prof.get("moat")
+             else f'<p><b>기술력·진입장벽</b> {badge}</p>' if badge else "")
     if compact:
         return (f'<details class="cp"><summary><b>무슨 회사?</b> {E(prof["what"])}{badge}</summary>{rows}</details>')
     return f'<div class="cp"><p><b>무슨 회사?</b> {E(prof["what"])}</p>{rows}</div>'
@@ -1050,6 +1081,65 @@ def render_issues(res: dict) -> str:
             f'<p class="comic-note">{E(note)}</p>{body}</section>')
 
 
+def render_macro(res: dict) -> str:
+    """오늘의 경제·통상 환경 — 데이터·뉴스 요약(링크)·거장별 반영·쉬운 풀이(2026-12-08 사용자 요청 5번)."""
+    mac = res.get("macro") or {}
+    if not mac:
+        return ""
+    import macro as M
+    f, sig, rg = mac.get("facts", {}), mac.get("signals", {}), mac.get("regime", {})
+    tiles = []
+    if f.get("y10") is not None:
+        ch = f"1개월 {f['y10_m1_pp']:+.2f}%p" if f.get("y10_m1_pp") is not None else ""
+        tiles.append(("미 10년물 금리", f"{f['y10']:.2f}%", ch))
+    if f.get("vix") is not None:
+        tiles.append(("VIX(겁 지수)", f"{f['vix']:.1f}", "25 넘으면 공포, 15 아래면 방심"))
+    if f.get("usdkrw") is not None:
+        tiles.append(("원/달러", f"{f['usdkrw']:,.1f}원", f"1개월 {R.fp(f.get('usdkrw_m1'), 1, True)}"))
+    for key, label in (("smh", "미국 반도체(SMH)"), ("kr_semis", "한국 반도체 ETF")):
+        if f.get(f"{key}_m1") is not None:
+            tiles.append((label, f"1개월 {R.fp(f[f'{key}_m1'], 1, True)}",
+                          f"200일선 대비 {R.fp(f.get(f'{key}_vs200'), 0, True)}"))
+    tile_html = "".join(f'<li><b>{E(a)}</b><span class="v">{E(b)}</span><small>{E(c)}</small></li>' for a, b, c in tiles)
+    sigs = []
+    for k in M.TOPICS:
+        v = sig.get(k)
+        if not v:
+            continue
+        links = "".join(f'<a href="{E(x["url"])}" target="_blank" rel="noopener">{E(x["source"] or "기사")} '
+                        f'{E(str(x.get("date", ""))[5:].replace("-", "/"))}</a>'
+                        for x in v.get("src", []) if str(x.get("url", "")).startswith("https://"))
+        sect = f' <span class="mac-sect">영향 업종: {E("·".join(v["sectors"]))}</span>' if v.get("sectors") else ""
+        sigs.append(f'<li><span class="mac-topic">{E(M.TOPIC_KO[k])}</span><b class="mac-view {E(v["view"])}">'
+                    f'{E(M.VIEW_KO[v["view"]])}</b> {E(v["text"])}{sect}<span class="mac-src">{links}</span></li>')
+    sig_html = (f'<ul class="mac-sig">{"".join(sigs)}</ul>' if sigs
+                else '<p class="empty">오늘은 거시·통상 뉴스를 요약하지 못했습니다 — 시세 데이터만 반영했습니다.</p>')
+    rules = mac.get("stances") or R.macro_rules(rg)
+    rows = "".join(f'<li style="--c:{R.CAMPS[p["camp"]][1]}">{_avatar(p, "sm")}<div><b>{E(p["short"])}</b> '
+                   f'<span class="mac-rule">{E(rules[p["id"]]["rule"])}</span>'
+                   f'<span class="mac-today">→ 오늘: {E(rules[p["id"]]["today"])}</span></div></li>'
+                   for p in R.INVESTORS if p["id"] in rules)
+    easy = []
+    easy.append("금리가 오를 거라는 신호가 있어요. 예금 이자가 높아지면 주식은 그보다 더 벌어야 살 만해져서, "
+                "비싼 주식(PER 높은 주식)부터 부담이 커집니다." if rg.get("rate_up")
+                else "금리가 크게 오르는 흐름은 아니에요. 그래도 예금 이자보다 더 버는 회사인지는 늘 따져 봅니다.")
+    if rg.get("semis_risk"):
+        easy.append("AI·반도체는 기대가 워낙 커서 실적이 조금만 못해도 크게 흔들릴 수 있다는 걱정이 많아요.")
+    if rg.get("trade_sectors"):
+        easy.append(f"관세 같은 통상 부담은 {'·'.join(rg['trade_sectors'])} 같은 수출 업종에 걸려 있어요.")
+    if rg.get("risk_off"):
+        easy.append("시장이 겁을 먹은 상태라, 좋은 회사가 싸게 나올 수도 있어요.")
+    st = mac.get("stat") or {}
+    how = {"ai": "AI가 최근 7일 뉴스 제목을 요약", "rule": "낱말 규칙으로 방향만(AI를 못 쓴 날)",
+           "none": "뉴스를 받지 못함"}.get(st.get("mode"), "")
+    return (f'<section aria-labelledby="mac-h"><h2 id="mac-h">오늘의 경제·통상 환경</h2>'
+            f'<p class="comic-note">금리·반도체 추세는 시세 데이터({E(_close_label(f.get("date") or "").replace(" 종가", ""))} 기준), '
+            f'전망은 {E(how)}한 것입니다(아래 기사 링크). 거장들은 이 환경을 자기 원칙대로 오늘의 종목 선택에 반영했습니다.</p>'
+            f'<ul class="mac-tiles">{tile_html}</ul>{sig_html}'
+            f'<p class="mac-eli5"><b>💡 쉽게 말하면</b> {E(" ".join(easy))}</p>'
+            f'<h3 class="metric-h">거장들은 이렇게 반영했습니다</h3><ul class="mac-rules">{rows}</ul></section>')
+
+
 def render_eli5() -> str:
     """투자 성향을 비유로 — 처음 보는 사람도 카드와 토론을 읽을 수 있게(2026-12-08 사용자 요청)."""
     cards = []
@@ -1081,6 +1171,11 @@ def _px_date(res: dict, m: str) -> str:
 
 def render_cards(res: dict) -> str:
     cards = []
+    stances = (res.get("macro") or {}).get("stances") or {}
+
+    def mac_line(pid: str) -> str:
+        st = stances.get(pid)
+        return (f'<p class="mac-card"><b>🌐 오늘의 거시 반영</b> {E(st["rule"])} → {E(st["today"])}</p>' if st else "")
     for p in R.INVESTORS:
         camp, color = R.CAMPS[p["camp"]]
         looks = "".join(f"<li>{E(x)}</li>" for x in p["looks"])
@@ -1108,7 +1203,7 @@ def render_cards(res: dict) -> str:
             f'<p class="style-pill"><span class="camp">{E(camp)}</span>{E(R.STYLES[p["id"]].split(" · ", 1)[-1])}</p>'
             f'<p class="creed">{E(p["creed"])}</p>'
             f'<div class="origin"><b>이렇게 생각하게 된 계기</b><p>{E(p["origin"])}</p></div>'
-            f'<ul class="looks" aria-label="보는 기준">{looks}</ul>{body}</article>')
+            f'<ul class="looks" aria-label="보는 기준">{looks}</ul>{mac_line(p["id"])}{body}</article>')
     return (f'<section aria-labelledby="inv-h"><h2 id="inv-h">거장별로 보면</h2>'
             f'<div class="inv-grid">{"".join(cards)}</div></section>')
 
@@ -1130,7 +1225,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=8" />
+  <link rel="stylesheet" href="../assets/investors.css?v=9" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1154,6 +1249,7 @@ def render_page(res: dict) -> str:
       토론은 가상 대화입니다. 실제 인물이 이 종목을 고른 것이 아닙니다.</p>
     {render_market(res["market"], {"KR": kr_d, "US": us_d})}
     {render_debate(res["debate"], res["debate_source"])}
+    {render_macro(res)}
     {render_themes(res["themes"])}
     {render_consensus(res.get("consensus", {}), res["picks"], res)}
     {render_issues(res)}
@@ -1171,6 +1267,9 @@ def render_page(res: dict) -> str:
         <li>사회적 이슈: 후보 종목마다 최근 14일 뉴스 제목(구글 뉴스)과 이 사이트 리포트에서 소송·수사·경영진·회계·수출통제·사고
           이슈를 찾고, AI가 그 회사 자체의 일인지와 심각도를 판정합니다(AI를 못 쓰면 낱말 규칙). 거장마다 원칙에 따라
           보류·주의·참고로 다루고, 보류한 자리는 다음 후보가 채웁니다.</li>
+        <li>거시·통상: 미 10년물 금리·VIX·반도체 ETF 추세(시세)와 최근 7일 금리·AI 실적·경기·관세 뉴스(AI 요약)를 봅니다.
+          그레이엄은 이익수익률이 국채 금리의 2배, 버핏은 국채 이상, 클라만은 현금흐름 수익률이 국채 이상이어야 하고,
+          소로스는 반도체 추세가 꺾이면 반도체를, 드러켄밀러는 금리 상승기에 종목 수를 줄입니다.</li>
         <li>전년 대비 500%를 넘는 성장률, 150%를 넘는 ROE, 50%를 넘는 현금흐름 수익률은 기저효과·자본 잠식으로 보고 쓰지 않습니다.
           은행·보험은 부채가 영업 재료라 부채비율 기준이 있는 거장의 선별에서 빠집니다.</li>
         <li>기준은 각 투자자의 책·서한·인터뷰로 알려진 원칙을 단순화한 것입니다. 실제 판단에는 사업의 질·경영진·가격 같은
@@ -1208,14 +1307,14 @@ def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tupl
     return company_profiles.profiles(need, today)
 
 
-def scan_issues(cands: dict, today: dt.date) -> tuple[dict[str, list[dict]], dict[str, Any]]:
+def scan_issues(cands: dict, today: dt.date, n_map: dict | None = None) -> tuple[dict[str, list[dict]], dict[str, Any]]:
     """픽 자리에 들어올 수 있는 후보의 사회적 이슈를 본다. 보류로 자리가 비면 다음 후보를 다시 본다.
     뉴스를 못 받거나 실패해도 페이지는 나간다 — 그때는 숫자 기준만 쓴다(페이지에 그렇게 적는다)."""
     import stock_issues
     known: dict[str, list[dict]] = {}
     stat: dict[str, Any] = {"mode": "off", "scanned": 0, "queries": 0, "fail": 0, "flagged": 0}
     for _ in range(ISSUE_ROUNDS):
-        need = R.pending(cands, known)
+        need = R.pending(cands, known, n_map)
         if not need:
             break
         try:
@@ -1256,22 +1355,21 @@ def main() -> int:
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(cache, ensure_ascii=False, sort_keys=True, indent=0), encoding="utf-8")
 
-    cands, ctx = {}, {}
-    for m in ("KR", "US"):
-        cands[m], ctx[m] = R.run_screens(rows[m], extra=ISSUE_EXTRA)
-    issues, istat = scan_issues(cands, today)
-    picks, holds = {}, {}
-    for m in ("KR", "US"):
-        picks[m], holds[m] = R.apply_issues(cands[m], issues)
-    n_hold = sum(len(v) for m in holds for v in holds[m].values())
-    print(f"이슈 점검 {istat} · 보류 {n_hold}건")
+    def safe(label: str, fn, fallback):
+        """지표를 다 받은 뒤의 곁가지(테마·ETF·거시)가 실패해도 페이지는 나가게 한다."""
+        try:
+            return fn()
+        except Exception as exc:  # noqa: BLE001
+            print(f"{label} 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+            return fallback
 
+    # 가격(지수·테마·ETF)을 먼저 — 거시 국면(금리·반도체 추세)이 거장 기준에 들어가야 해서 선별보다 앞선다
     kr_lookup = {}
     try:
         kr_lookup = kr_etf_lookup()
     except Exception as exc:  # noqa: BLE001
         print(f"국내 ETF 목록 실패 — {type(exc).__name__}", file=sys.stderr)
-    kr_map = {name: hit for name, cands in R.KR_THEMES if (hit := resolve_kr(cands, kr_lookup))}
+    kr_map = {name: hit for name, cs in R.KR_THEMES if (hit := resolve_kr(cs, kr_lookup))}
     tickers = list(INDICES.values()) + [f"{c}.KS" for _, c in kr_map.values()] + [t for _, t in R.US_THEMES]
     tickers += [us for _, _, us, _ in R.ALL_WEATHER] + R.BOGLE["US"]
     for _, _, _, krn in R.ALL_WEATHER:
@@ -1284,25 +1382,47 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         print(f"가격 실패 — {type(exc).__name__}", file=sys.stderr)
         prices = {}
+    market = safe("국내 지수 보완", lambda: kr_index_fallback({k: prices.get(t, {}) for k, t in INDICES.items()},
+                                                              prices, today),
+                  {k: prices.get(t, {}) for k, t in INDICES.items()})
+    import macro as M
+    kr_semis = (kr_map.get("반도체") or (None, None))[1]
+    mac = safe("거시·통상", lambda: M.build(market, prices, today, kr_semis), {})
+    rg = mac.get("regime", {})
+    if mac:
+        mac["stances"] = R.macro_rules(rg)
+        print(f"거시 {mac.get('stat')} · 국면 {rg}")
 
-    def safe(label: str, fn, fallback):
-        """지표를 다 받은 뒤의 곁가지(테마·ETF)가 실패해도 페이지는 나가게 한다."""
-        try:
-            return fn()
-        except Exception as exc:  # noqa: BLE001
-            print(f"{label} 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
-            return fallback
+    cands, ctx = {}, {}
+    for m in ("KR", "US"):
+        cands[m], ctx[m] = R.run_screens(rows[m], extra=ISSUE_EXTRA,
+                                         macro={"y10": rg.get("y10"),
+                                                "semis_broken": (rg.get("semis_broken") or {}).get(m)})
+    n_map = R.macro_n_map(rg)
+    issues, istat = scan_issues(cands, today, n_map)
+    picks, holds = {}, {}
+    for m in ("KR", "US"):
+        picks[m], holds[m] = R.apply_issues(cands[m], issues, n_map)
+    n_hold = sum(len(v) for m in holds for v in holds[m].values())
+    print(f"이슈 점검 {istat} · 보류 {n_hold}건")
+    # 픽마다 거시·통상 한 줄(반도체 고평가 논란·통상 부담 업종일 때)
+    by_t = {r["t"]: r for m in ("KR", "US") for r in rows[m]}
+    trade_text = ((mac.get("signals") or {}).get("trade") or {}).get("text", "")
+    for m in ("KR", "US"):
+        for pid, ps in picks[m].items():
+            for x in ps:
+                note = R.macro_note(pid, M.sector_of(by_t.get(x["t"], {})), rg, trade_text)
+                if note:
+                    x["macro"] = note
 
     empty = {"KR": [], "US": []}
     res: dict[str, Any] = {
         "date": today.isoformat(),
         "generated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
-        "market": safe("국내 지수 보완", lambda: kr_index_fallback({k: prices.get(t, {}) for k, t in INDICES.items()},
-                                                                 prices, today),
-                       {k: prices.get(t, {}) for k, t in INDICES.items()}),
+        "market": market,
         "themes": safe("테마", lambda: theme_rows(today, prices, kr_map), dict(empty)),
         "picks": picks, "holds": holds, "issues": {t: v for t, v in issues.items() if v}, "issue_stat": istat,
-        "ctx": ctx, "stats": stats,
+        "ctx": ctx, "stats": stats, "macro": mac,
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["consensus"] = consensus(picks)

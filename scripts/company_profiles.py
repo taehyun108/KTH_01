@@ -24,7 +24,7 @@ TTL_DAYS = 30
 BATCH = 25
 MAX_NEW = 75                # 한 번 실행에 새로 묻는 회사 수 상한(모델 한도 보호)
 LEVELS = ("독보적", "강함", "보통", "약함", "확인 필요")
-LIMITS = {"what": 70, "position": 95, "moat": 95}
+LIMITS = {"what": 80, "position": 110, "moat": 110}
 
 # 야후 업종 → 한국어(모델을 못 쓴 날의 대체 소개)
 INDUSTRY_KO = {
@@ -46,8 +46,9 @@ INDUSTRY_KO = {
     "Packaged Foods": "식품", "Beverages - Non-Alcoholic": "음료", "Restaurants": "외식",
 }
 _BANNED = re.compile(r"매수|매도|사야|팔아|추천합니다|목표\s?주가|목표가|확실히|무조건")
-# 순위·점유율·금액처럼 '주장'이 되는 숫자 — 개요(영문)에 같은 숫자가 있을 때만 쓴다. 제품명 속 숫자(HBM3E)는 괜찮다
-_CLAIM = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|위|조|억|만|개국|명|배|년)")
+# 순위·점유율·금액처럼 '주장'이 되는 숫자 — 개요(영문)에 같은 숫자가 있을 때만 쓴다. 제품명 속 숫자(HBM3E)나
+# '50년 역사' 같은 햇수는 괜찮다(2026-12-08 첫 실행: 27곳이 모두 걸러졌다 — 햇수까지 막고 있었다)
+_CLAIM = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|퍼센트|위|조|억|만|개국|배)")
 
 
 def load_cache() -> dict[str, dict]:
@@ -94,35 +95,62 @@ def prompt_for(rows: list[dict]) -> str:
         "- moat_level: 독보적(세계적으로 대체가 어려운 기술·지위) / 강함 / 보통 / 약함 / 확인 필요 중 하나.\n"
         "규칙: 점유율·순위·매출 같은 숫자는 개요에 있는 것만 쓰고, 없으면 '선두권', '3강 과점'처럼 말로. 널리 알려진 사실만 쓰고 "
         "확실하지 않으면 '확인 필요'. 매수·매도 권유 표현 금지.\n"
-        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함"}} JSON 하나만.\n\n'
+        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함"}} JSON 하나만. '
+        "'티커' 자리에는 대괄호 안의 티커를 그대로(예: 000660.KS, MU) 쓴다.\n\n"
         + "\n\n".join(blocks))
 
 
-def validate(raw: Any, rows: dict[str, dict]) -> dict[str, dict]:
-    """모델 답을 거른다 — 모르는 티커, 빈 칸, 너무 긴 글, 권유 표현, 개요에 없는 순위·점유율 숫자는 버린다."""
+def _trim(text: str, lim: int) -> str:
+    """너무 길면 한도 안의 마지막 구절 경계(, · 쉼표·마침표·공백)에서 자르고 '…'."""
+    if len(text) <= lim:
+        return text
+    cut = max(text.rfind(ch, 0, lim - 1) for ch in (",", "·", ".", " ", "，"))
+    return (text[:cut] if cut >= lim * 0.6 else text[:lim - 1]).rstrip(" ,·.") + "…"
+
+
+def _level(v: Any) -> str:
+    t = str(v or "").strip()
+    if t in LEVELS:
+        return t
+    return next((lv for lv in LEVELS if lv in t), "")
+
+
+def validate(raw: Any, rows: dict[str, dict], why: dict | None = None) -> dict[str, dict]:
+    """모델 답을 거른다 — 모르는 티커, 권유 표현, 개요에 없는 순위·점유율 숫자는 그 칸을 버린다(나머지 칸은 쓴다).
+    '무슨 회사' 칸이 없으면 그 회사는 버린다. why 에 거른 이유를 센다(로그로 원인을 보게)."""
+    why = why if why is not None else {}
     out: dict[str, dict] = {}
+    if isinstance(raw, list):            # [{"ticker": …, …}] 모양으로 와도 받는다
+        raw = {str(x.get("ticker") or x.get("t") or ""): x for x in raw if isinstance(x, dict)}
     if not isinstance(raw, dict):
+        why["shape"] = why.get("shape", 0) + 1
         return out
-    for t, v in raw.items():
-        r = rows.get(t)
-        if not r or not isinstance(v, dict):
+    by_name = {str(r.get("name") or ""): t for t, r in rows.items()}
+    for key, v in raw.items():
+        k = str(key).strip().strip("[]").strip()
+        t = k if k in rows else by_name.get(k) or next((x for x in rows if x.split(".")[0] == k), None)
+        if not t or not isinstance(v, dict):
+            why["key"] = why.get("key", 0) + 1
             continue
-        src_nums = {n.replace(",", "") for n in re.findall(r"\d[\d,]*\.?\d*", str(r.get("biz") or ""))}
+        src_nums = {n.replace(",", "") for n in re.findall(r"\d[\d,]*\.?\d*", str(rows[t].get("biz") or ""))}
         e: dict[str, Any] = {}
-        ok = True
-        for k, lim in LIMITS.items():
-            text = re.sub(r"\s+", " ", str(v.get(k) or "")).strip()
-            if not text or len(text) > lim or _BANNED.search(text):
-                ok = False
-                break
+        for f, lim in LIMITS.items():
+            text = re.sub(r"\s+", " ", str(v.get(f) or "")).strip()
+            if not text:
+                why[f"empty_{f}"] = why.get(f"empty_{f}", 0) + 1
+                continue
+            if _BANNED.search(text):
+                why["banned"] = why.get("banned", 0) + 1
+                continue
             if {n for n in _CLAIM.findall(text)} - src_nums:
-                ok = False          # 개요에 없는 순위·점유율·금액 — 지어낸 숫자일 수 있다
-                break
-            e[k] = text
-        level = str(v.get("moat_level") or "").strip()
-        if not ok or level not in LEVELS:
+                why["claim"] = why.get("claim", 0) + 1       # 개요에 없는 순위·점유율·금액 — 그 칸만 버린다
+                continue
+            e[f] = _trim(text, lim)
+        if "what" not in e:
             continue
-        e["moat_level"] = level
+        e.setdefault("position", "")
+        e.setdefault("moat", "")
+        e["moat_level"] = _level(v.get("moat_level")) or "확인 필요"
         out[t] = e
     return out
 
@@ -148,7 +176,12 @@ def profiles(rows: list[dict], today: dt.date, ask=None) -> tuple[dict[str, dict
             chunk = todo[i:i + BATCH]
             stat["asked"] += len(chunk)
             try:
-                got = validate(ask(chunk), {r["t"]: r for r in chunk})
+                why: dict = {}
+                got = validate(ask(chunk), {r["t"]: r for r in chunk}, why)
+                if why:
+                    stat.setdefault("why", {})
+                    for k2, n2 in why.items():
+                        stat["why"][k2] = stat["why"].get(k2, 0) + n2
             except (Exception, SystemExit) as exc:  # noqa: BLE001 — 소개가 없어도 페이지는 나간다
                 print(f"  기업 소개(모델) 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
                 stat["mode"] = "rule"
