@@ -1482,6 +1482,15 @@ def check_tech_section() -> list[str]:
         out.append(f"  [저평가 근거] PEG·PSR÷성장률·첫날 대비 근거가 틀립니다: {sig}")
     if R.undervalue_signals(dict(st, per=80.0, ps=12.0, vs_first=-5.0)):
         out.append("  [저평가 근거] 비싼데(PEG 2·PSR 12배·첫날 대비 -5%) 저평가 근거를 붙였습니다")
+    # 성장률은 50%까지만 — '+260% 성장이니 PSR 9.9배도 싸다'가 되면 안 된다(2026-12-08 파이어플라이)
+    hot = dict(st, per=None, ps=9.9, rev_g=260.0, vs_first=-65.0)
+    if R.value_signal(hot) or any("매출 대비" in w for w in R.undervalue_signals(hot)):
+        out.append("  [저평가 근거] 급성장(+260%)이라고 PSR 9.9배를 싸다고 봤습니다(성장률 50% 상한)")
+    # 첫날보다 많이 내렸다만으로는 후보가 아니다 — 실적 대비 근거(PEG·PSR)가 꼭 있어야
+    if R.value_signal(dict(st, per=None, ps=12.0, vs_first=-70.0)):
+        out.append("  [저평가 근거] '상장 첫날보다 하락'만으로 저평가 후보로 봤습니다")
+    if not R.value_signal(dict(st, per=None, ps=1.1, rev_g=88.0)):
+        out.append("  [저평가 근거] 적자여도 매출 대비 싸면(PSR 1.1배·성장 +88%) 후보여야 합니다")
     a = dict(st, t="A", signals=["x"], rev_g=30.0)
     b = dict(st, t="B", signals=["x", "y"], rev_g=20.0)
     c = dict(st, t="C", signals=["x"], rev_g=90.0)
@@ -1522,8 +1531,10 @@ def check_tech_section() -> list[str]:
     # 나스닥 IPO 달력 → 스팩·펀드·소형 공모·오래된 상장 제외, 같은 티커는 처음 상장일
     cal = {"2026-11": [{"proposedTickerSymbol": "ANT", "companyName": "Anthropic, PBC", "pricedDate": "11/19/2026",
                         "dollarValueOfSharesOffered": "$81,340,000,000"}],
-           "2026-06": [{"proposedTickerSymbol": "SIND", "companyName": "Sindri Inc.", "pricedDate": "6/26/2026",
+           "2026-06": [{"proposedTickerSymbol": "SIND", "companyName": "Sindri, Inc./TX", "pricedDate": "6/26/2026",
                         "dollarValueOfSharesOffered": "$213,000,000"},
+                       {"proposedTickerSymbol": "KPETU", "companyName": "K Pet Corp", "pricedDate": "6/24/2026",
+                        "dollarValueOfSharesOffered": "$150,000,000"},
                        {"proposedTickerSymbol": "ALPXU", "companyName": "Alpha X Acquisition Corp", "pricedDate": "6/25/2026",
                         "dollarValueOfSharesOffered": "$100,000,000"},
                        {"proposedTickerSymbol": "TINY", "companyName": "Tiny Co", "pricedDate": "6/20/2026",

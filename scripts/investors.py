@@ -136,6 +136,7 @@ IPO_MIN_DAYS = 30           # 상장 한 달은 지나야 값이 자리 잡는�
 KR_IPO_MIN_CAP = 1e11       # 1,000억 원 이상 — 거래가 너무 적은 곳은 뺀다
 US_IPO_MIN_DEAL = 1e8       # 공모 1억 달러 이상
 US_IPO_MIN_CAP = 1e9        # 시총 10억 달러 이상
+STARTUP_TOP = 15            # 시장마다 기업 소개를 물어볼 후보 수(근거 많은 순) — AI 한도 보호
 NASDAQ_IPO = "https://api.nasdaq.com/api/ipo/calendar"
 BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                          "Chrome/120.0 Safari/537.36", "Accept": "application/json, text/plain, */*",
@@ -200,8 +201,9 @@ def _ipo_month(ym: str) -> list[dict]:
 
 
 def _clean_co(name: str) -> str:
-    return re.sub(r",?\s+(?:inc|corp|corporation|co|ltd|limited|plc|n\.?v|s\.?a|ag|holdings?|group)\.?$", "",
-                  str(name or "").strip(), flags=re.I).strip() or str(name or "")
+    # 'Voyager Technologies, Inc./TX' → 'Voyager Technologies'(주 표시 /TX·/DE 도 뗀다)
+    return re.sub(r",?\s+(?:inc|corp|corporation|co|ltd|limited|plc|n\.?v|s\.?a|ag|holdings?|group)\.?(?:/[A-Z]{2})?$",
+                  "", str(name or "").strip(), flags=re.I).strip() or str(name or "")
 
 
 def us_ipo_universe(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
@@ -233,6 +235,8 @@ def us_ipo_universe(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
             tk = str(x.get("proposedTickerSymbol") or "").strip().upper()
             name = str(x.get("companyName") or "")
             if not re.fullmatch(r"[A-Z]{1,5}", tk) or _NOT_STARTUP.search(name):
+                continue
+            if len(tk) == 5 and tk[-1] in "UWR":     # 나스닥 다섯 글자의 끝 U·W·R = 유닛·워런트·권리(스팩)
                 continue
             deal = _num(re.sub(r"[^\d.]", "", str(x.get("dollarValueOfSharesOffered") or ""))) or 0.0
             try:
@@ -1510,8 +1514,9 @@ def render_tech(res: dict) -> str:
     return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 최근 상장 기술 스타트업 — 저평가 후보</h2>'
             f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 회사(한국은 코스닥 기술성장·벤처기업부 '
             f'소속도 포함) 가운데 매출이 1년 새 {R.STARTUP_MIN_GROWTH:.0f}% 넘게 늘고, AI 기업 소개에서 기술 해자가 '
-            f'<b>독보적·강함</b>으로 평가됐으며, 저평가 근거(① PEG 1 미만 ② PSR 이 매출성장률÷10 이하 ③ 상장 첫날 종가보다 '
-            f'20% 넘게 하락)가 하나 이상인 곳을 골랐습니다. 근거가 많은 곳이 먼저입니다. 그리고 거장 13명이 각자의 기준(오늘 금리·'
+            f'<b>독보적·강함</b>으로 평가됐고, 실적 대비 싸다는 근거(① PEG 1 미만 또는 ② PSR 이 매출성장률÷10 이하 — 성장률은 '
+            f'50%까지만 세어 많아야 5배)가 있는 곳을 골랐습니다. ③ 상장 첫날 종가보다 20% 넘게 내린 것은 덧붙는 근거로만 셉니다'
+            f'(신규 상장주는 대개 첫날 뒤 내려갑니다). 근거가 많은 곳이 먼저입니다. 그리고 거장 13명이 각자의 기준(오늘 금리·'
             f'이슈 반영)으로 보면 어떤지 붙였습니다 — 대부분의 가치파는 이익 이력이 짧은 신생 기업을 사지 않습니다. '
             f'투자 권유가 아니라 관찰입니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
@@ -1714,8 +1719,11 @@ def startup_rows(today: dt.date, cache: dict) -> tuple[dict[str, list[dict]], di
         first_closes(cands)
         for r in cands:
             r["signals"] = R.undervalue_signals(r)
-        out[m] = [r for r in cands if r["signals"]]
-        stat[m] = {"listed": len(bases[m]), "rows": len(rows), "startups": len(cands), "cheap": len(out[m]),
+        # 실적 대비 싸다는 근거가 있는 곳만, 근거 많은 순·성장 순으로 — 기업 소개(AI)는 앞쪽 STARTUP_TOP 곳만 묻는다
+        cheap = sorted((r for r in cands if R.value_signal(r)),
+                       key=lambda r: (-len(r["signals"]), -(r.get("rev_g") or 0)))
+        out[m] = cheap[:STARTUP_TOP]
+        stat[m] = {"listed": len(bases[m]), "rows": len(rows), "startups": len(cands), "cheap": len(cheap),
                    "fail": st.get("fail", 0)}
     print(f"최근 상장 스타트업 {stat}")
     return out, stat

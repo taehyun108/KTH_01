@@ -923,17 +923,37 @@ def startup_candidates(rows: list[Row], year: int) -> list[Row]:
             and ok(r.get("rev_g")) and r["rev_g"] >= STARTUP_MIN_GROWTH and ok(r.get("ps")) and r["ps"] > 0]
 
 
+PS_GROWTH_CAP = 50.0    # PSR 기준에 넣는 성장률 상한 — 한 해 +260% 같은 급증이 'PSR 26배도 싸다'가 되지 않게
+
+
+def _peg_cheap(r: Row) -> float | None:
+    p = peg(r)
+    return p if ok(r.get("per")) and r["per"] > 0 and p is not None and p <= 1 else None
+
+
+def _ps_cheap(r: Row) -> bool:
+    ps, g = r.get("ps"), r.get("rev_g")
+    return bool(ok(ps, g) and ps > 0 and g > 0 and ps <= min(g, PS_GROWTH_CAP) / 10)
+
+
+def value_signal(r: Row) -> bool:
+    """실적(이익·매출) 대비 싸다는 근거가 있는가 — 후보가 되려면 꼭 있어야 한다.
+    '상장 첫날보다 많이 내렸다'만으로는 저평가가 아니다(신규 상장주는 대개 첫날 뒤 내려간다, 2026-12-08)."""
+    return _peg_cheap(r) is not None or _ps_cheap(r)
+
+
 def undervalue_signals(r: Row) -> list[str]:
-    """저평가로 볼 근거 — 쉬운 말. 셋 중 하나라도 있어야 후보가 된다.
-    ① 이익 대비: PEG 1 미만 ② 매출 대비: PSR 이 매출성장률÷10 이하(빨리 크는 회사치고 매출 배수가 낮음)
+    """저평가로 볼 근거 — 쉬운 말. ①·② 가운데 하나는 꼭 있어야 하고(value_signal), ③은 덧붙는 근거다.
+    ① 이익 대비: PEG 1 미만 ② 매출 대비: PSR 이 매출성장률÷10 이하(성장률은 50%까지만 셈 → 많아야 PSR 5배)
     ③ 공모 열기가 식은 값: 상장 첫날 종가보다 20% 넘게 낮음."""
     out = []
-    p = peg(r)
-    if ok(r.get("per")) and r["per"] > 0 and p is not None and p <= 1:
+    p = _peg_cheap(r)
+    if p is not None:
         out.append(f"이익 대비 싸요 — PEG {p:.2f}(1 미만: 이익이 크는 속도에 비해 값이 낮음)")
-    ps, g = r.get("ps"), r.get("rev_g")
-    if ok(ps, g) and ps > 0 and g > 0 and ps <= g / 10:
-        out.append(f"매출 대비 싸요 — PSR {ps:.1f}배인데 매출은 1년 새 {g:+.0f}%(성장률÷10 = {g / 10:.1f}배 이하)")
+    if _ps_cheap(r):
+        ps, g = r["ps"], r["rev_g"]
+        out.append(f"매출 대비 싸요 — PSR {ps:.1f}배인데 매출은 1년 새 {g:+.0f}%"
+                   f"(성장률÷10 = {min(g, PS_GROWTH_CAP) / 10:.1f}배 이하, 성장률은 50%까지만 셈)")
     vf = r.get("vs_first")
     if ok(vf) and vf <= -20:
         out.append(f"공모 열기가 식은 값 — 상장 첫날 종가보다 {-vf:.0f}% 낮아요")
