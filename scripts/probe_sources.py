@@ -267,10 +267,79 @@ def invest() -> None:
     attempt("ETF 가격(미국 17·한국 3)", etf_prices)
 
 
+def ipo() -> None:
+    """최근 상장 기업(스타트업) 목록 — 2026-12-08 사용자 요청('지금 상장한 스타트업 중 저평가')용 출처 후보."""
+    section("최근 상장 — 나스닥 IPO 달력 · SEC 전문 검색 · 야후 첫 거래일 · KRX 상장일")
+    import requests
+    today = dt.date.today()
+    browser = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                             "Chrome/120.0 Safari/537.36", "Accept": "application/json, text/plain, */*",
+               "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
+    for k in (1, 6, 18):
+        d = (today.replace(day=1) - dt.timedelta(days=28 * k)).strftime("%Y-%m")
+
+        def nasdaq(d=d):
+            r = requests.get("https://api.nasdaq.com/api/ipo/calendar", params={"date": d}, headers=browser, timeout=30)
+            rows = (((r.json() or {}).get("data") or {}).get("priced") or {}).get("rows") or [] if r.status_code == 200 else []
+            ex = [(x.get("proposedTickerSymbol"), x.get("proposedExchange"), x.get("pricedDate"),
+                   x.get("dollarValueOfSharesOffered")) for x in rows[:4]]
+            return f"HTTP {r.status_code} · 상장 {len(rows)}건 · 예 {ex} · 칸 {sorted(rows[0].keys()) if rows else '-'}"
+        attempt(f"나스닥 IPO 달력 {d}", nasdaq)
+        time.sleep(1)
+    sec_hdr = {"User-Agent": "KTH_01 report archive (github.com/taehyun108/KTH_01)"}
+
+    def efts():
+        r = requests.get("https://efts.sec.gov/LATEST/search-index", headers=sec_hdr, timeout=30,
+                         params={"forms": "424B4", "dateRange": "custom",
+                                 "startdt": (today - dt.timedelta(days=90)).isoformat(), "enddt": today.isoformat()})
+        j = r.json() if r.status_code == 200 else {}
+        hits = (j.get("hits") or {}).get("hits") or []
+        tot = ((j.get("hits") or {}).get("total") or {}).get("value")
+        ex = [(h.get("_source") or {}).get("display_names", [""])[:1] for h in hits[:3]]
+        return f"HTTP {r.status_code} · 424B4 90일 {tot}건 · 예 {ex}"
+    attempt("SEC 전문 검색(424B4 최종 투자설명서)", efts)
+
+    def tickers():
+        r = requests.get("https://www.sec.gov/files/company_tickers_exchange.json", headers=sec_hdr, timeout=30)
+        j = r.json() if r.status_code == 200 else {}
+        return f"HTTP {r.status_code} · 칸 {j.get('fields')} · {len(j.get('data') or [])}종목"
+    attempt("SEC 티커·거래소 목록", tickers)
+    import yfinance as yf
+    for tk in ("RDDT", "ALAB", "CRWV", "CRCL", "FIG", "ARM"):
+        def first(tk=tk):
+            i = yf.Ticker(tk).info
+            ftd = i.get("firstTradeDateMilliseconds") or (i.get("firstTradeDateEpochUtc") or 0) * 1000
+            when = dt.datetime.utcfromtimestamp(ftd / 1000).date().isoformat() if ftd else None
+            biz = str(i.get("longBusinessSummary") or "")
+            import re
+            fy = re.search(r"(?:founded|incorporated) in (\d{4})", biz)
+            return (f"첫 거래 {when} · 시총 {i.get('marketCap')} · 매출 {i.get('totalRevenue')} · 매출성장 {i.get('revenueGrowth')} "
+                    f"· 설립 {fy.group(1) if fy else '-'} · 거래소 {i.get('exchange')}")
+        attempt(f"야후 {tk}", first)
+        time.sleep(0.5)
+    for tk in ("277810.KQ", "440110.KQ", "462870.KS"):
+        def first_kr(tk=tk):
+            i = yf.Ticker(tk).info
+            ftd = i.get("firstTradeDateMilliseconds") or (i.get("firstTradeDateEpochUtc") or 0) * 1000
+            biz = str(i.get("longBusinessSummary") or "")
+            import re
+            fy = re.search(r"(?:founded|incorporated|established) in (\d{4})", biz)
+            return (f"첫 거래 {dt.datetime.utcfromtimestamp(ftd / 1000).date() if ftd else None} · 매출 {i.get('totalRevenue')} "
+                    f"· 매출성장 {i.get('revenueGrowth')} · 설립 {fy.group(1) if fy else '-'}")
+        attempt(f"야후 {tk}", first_kr)
+
+    def krx_desc():
+        import FinanceDataReader as fdr
+        df = fdr.StockListing("KRX-DESC")
+        rec = df[df["ListingDate"] >= str(today - dt.timedelta(days=3 * 365))]
+        return f"{df.shape} · 3년 내 상장 {len(rec)} · 칸 {list(df.columns)}"
+    attempt("KRX 상장일(FinanceDataReader KRX-DESC)", krx_desc)
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest)):
+                     ("invest", invest), ("ipo", ipo)):
         if name in which:
             try:
                 fn()

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "krx·fdr·yahoo·sec·trade 중 일부(공백 구분). 비우면 전부"
+        description: "krx·fdr·yahoo·sec·trade·invest·ipo 중 일부(공백 구분). 비우면 기본 5개"
         required: false
         default: ""
 
