@@ -1074,20 +1074,43 @@ def check_investor_issue_page() -> list[str]:
 
 
 def check_investor_debate_comic() -> list[str]:
-    """토론 — 캐리커처 얼굴, 다섯 라운드, 대사마다 '쉽게 말하면'(2026-12-08 사용자 요청)."""
+    """토론 — 실물 사진(없으면 이름 첫 글자)·투자 방식 배지·가상 대화 표시, 다섯 라운드, '쉽게 말하면'.
+    2026-12-08 사용자 요청: 캐리커처 대신 실물 사진(자유 이용 사진, 출처 표기)."""
     import re
-    import caricature as C
     import investors as I
     import investor_rules as R
     out = []
-    for p in R.INVESTORS:
-        face = C.svg(p["id"], p["short"], "#000")
-        if not face.startswith("<svg") or 'role="img"' not in face or " id=" in face:
-            out.append(f"  [캐리커처] {p['name']} 얼굴 SVG 가 없거나 id 가 들어 있습니다(한 페이지에 여러 번 나온다)")
-        if not C.SPECS.get(p["id"], {}).get("prop"):
-            out.append(f"  [캐리커처] {p['name']} 의 소품 배지가 없습니다")
-    if len({C.svg(p["id"]) for p in R.INVESTORS}) != len(R.INVESTORS):
-        out.append("  [캐리커처] 서로 똑같이 생긴 얼굴이 있습니다")
+    if set(R.PROPS) != {p["id"] for p in R.INVESTORS}:
+        out.append("  [배지] 투자 방식 배지가 빠진 거장이 있습니다")
+    # 확인하지 않은 사진(동명이인 위험)은 쓰지 않는다 — 실제 credits.json 을 읽어 PREFER 와 맞는 것만 남는지
+    import investor_photos as IPH
+    saved = dict(I._PHOTO_CACHE)
+    I._PHOTO_CACHE.clear()
+    loaded = I.photos()
+    if any(v.get("file") != IPH.PREFER.get(k) for k, v in loaded.items()):
+        out.append(f"  [사진] 확인 목록(PREFER)에 없는 사진을 썼습니다: {sorted(loaded)}")
+    try:
+        I._PHOTO_CACHE["v"] = {"buffett": {"ext": "jpg", "author": "USA International Trade Administration",
+                                           "license": "Public domain", "license_url": "",
+                                           "src": "https://commons.wikimedia.org/wiki/File:Buffett.jpg"},
+                               "munger": {"ext": "jpg", "author": "<b>Nick</b>", "license": "CC BY 2.0",
+                                          "license_url": "https://creativecommons.org/licenses/by/2.0",
+                                          "src": "javascript:alert(1)"}}
+        bf, ly = I._avatar(R.BY_ID["buffett"], "lg"), I._avatar(R.BY_ID["lynch"], "lg")
+        if '<img src="../assets/investors/photos/buffett.jpg"' not in bf or 'alt="워런 버핏"' not in bf or "📰" not in bf:
+            out.append(f"  [사진] 사진이 있는 거장을 사진·배지로 그리지 않습니다: {bf[:160]}")
+        if "<img" in ly or 'class="ava letter lg"' not in ly or "린" not in ly:
+            out.append(f"  [사진] 사진이 없는 거장은 이름 첫 글자여야 합니다: {ly[:160]}")
+        cr = I.render_photo_credits()
+        for need in ("사진 출처", "USA International Trade Administration", "Public domain",
+                     'href="https://creativecommons.org/licenses/by/2.0"', "&lt;b&gt;Nick&lt;/b&gt;", "피터 린치"):
+            if need not in cr:
+                out.append(f"  [사진 출처] '{need}' 가 없습니다")
+        if "javascript:" in cr:
+            out.append("  [사진 출처] https 가 아닌 링크를 걸었습니다")
+    finally:
+        I._PHOTO_CACHE.clear()
+        I._PHOTO_CACHE.update(saved)
     res = {"date": "2026-12-08", "market": {"코스피": {"d1": -0.3, "date": "2026-12-07"},
                                             "S&P500": {"d1": -1.0, "date": "2026-12-07"}, "VIX": {"last": 23.3}},
            "themes": {"KR": [{"name": "AI 전력기기", "m1": 34.7}], "US": []},
@@ -1110,12 +1133,15 @@ def check_investor_debate_comic() -> list[str]:
     if [ln["round"] for ln in got] != [3, 2] or got[0]["easy"] or got[1]["easy"]:
         out.append(f"  [쉽게 말하면 거르기] 지어낸 숫자·매매 지시가 든 풀이를 비우지 않았거나 라운드가 틀립니다: {got}")
     page = I.render_debate(tmpl, "rule")
-    for need in ('class="round"', "① 오늘 시장", "⑤ 쉽게 정리하면", "💡 쉽게 말하면", 'class="ava lg"', "<svg"):
+    for need in ('class="round"', "① 오늘 시장", "⑤ 쉽게 정리하면", "💡 쉽게 말하면", 'class="ava ',
+                 "가상 대화 — 실제 인물의 발언이 아닙니다"):
         if need not in page:
             out.append(f"  [토론 화면] '{need}' 가 없습니다")
+    if "<svg" in page or "캐리커처" in page:
+        out.append("  [토론 화면] 캐리커처가 남아 있습니다")
     if page.count('class="round"') != len(I.ROUNDS):
         out.append("  [토론 화면] 라운드 머리말 수가 맞지 않습니다")
-    if not re.search(r'href="#graham"[^>]*>.*?caricature|href="#graham"', page):
+    if not re.search(r'href="#graham"', page):
         out.append("  [토론 화면] 얼굴을 누르면 거장 카드로 가야 합니다")
     return out
 
@@ -1437,22 +1463,94 @@ def check_kr_marcap() -> list[str]:
 
 
 def check_tech_section() -> list[str]:
-    """독보적 기술·성장 기업 — 후보 기준, 해자 등급으로 고르기, 거장별 판정과 이유, 화면(2026-12-08 사용자 요청 6번)."""
+    """마지막 칸 — 최근 상장 기술 스타트업 중 저평가 후보: 스타트업 판정·저평가 근거·해자 등급으로 고르기,
+    거장별 판정과 이유, 화면(2026-12-08 사용자 요청: '지금 상장한 스타트업 중 저평가된 곳')."""
     import investors as I
     import investor_rules as R
     out = []
-    rows = [_inv_row("T1", rev_g=40.0, opm=35.0, roe=30.0, sector="Technology"),
-            _inv_row("T2", rev_g=25.0, opm=20.0, roe=15.0, sector="Industrials"),
-            _inv_row("T3", rev_g=5.0, opm=40.0, roe=30.0, sector="Technology"),            # 성장 부족
-            _inv_row("T4", rev_g=40.0, opm=35.0, roe=30.0, sector="Financial Services")]  # 금융 제외
-    got = [r["t"] for r in R.tech_candidates(rows)]
-    if got != ["T1", "T2"]:
-        out.append(f"  [기술 후보] 성장·수익성 기준·금융 제외가 틀립니다: {got}")
-    profs = {"T1": {"moat_level": "강함", "src": "ai"}, "T2": {"moat_level": "독보적", "src": "ai"},
-             "T5": {"moat_level": "독보적", "src": "rule"}}
-    cands = rows[:2] + [_inv_row("T5")]
-    if [r["t"] for r in R.select_tech(cands, profs)] != ["T2", "T1"]:
-        out.append("  [기술 선택] 독보적 먼저, 그다음 강함 — AI 평가가 없는 회사는 빼야 합니다")
+    st = dict(_inv_row("S1", rev_g=60.0, per=20.0, eps_g=40.0, sector="Technology"), founded=2015, ps=4.0, emp=800)
+    old = dict(st, t="S2", founded=1972)                                   # 오래된 회사의 이전 상장
+    dept = dict(st, t="S3", founded=None, dept="기술성장기업부")              # 설립 연도 모름 — 소속부로 인정
+    big = dict(st, t="S4", emp=22000)                                      # 대기업에서 떼어 낸 회사
+    slow = dict(st, t="S5", rev_g=8.0)                                     # 성장 부족
+    fin = dict(st, t="S6", sector="Financial Services")
+    got = [r["t"] for r in R.startup_candidates([st, old, dept, big, slow, fin], 2026)]
+    if got != ["S1", "S3"]:
+        out.append(f"  [스타트업 후보] 설립 연도·소속부·직원 수·성장·금융 제외가 틀립니다: {got}")
+    sig = R.undervalue_signals(dict(st, vs_first=-35.0))
+    if len(sig) != 3 or "PEG 0.50" not in sig[0] or "PSR 4.0배" not in sig[1] or "35% 낮아요" not in sig[2]:
+        out.append(f"  [저평가 근거] PEG·PSR÷성장률·첫날 대비 근거가 틀립니다: {sig}")
+    if R.undervalue_signals(dict(st, per=80.0, ps=12.0, vs_first=-5.0)):
+        out.append("  [저평가 근거] 비싼데(PEG 2·PSR 12배·첫날 대비 -5%) 저평가 근거를 붙였습니다")
+    a = dict(st, t="A", signals=["x"], rev_g=30.0)
+    b = dict(st, t="B", signals=["x", "y"], rev_g=20.0)
+    c = dict(st, t="C", signals=["x"], rev_g=90.0)
+    d = dict(st, t="D", signals=[])                                        # 근거 없음
+    e = dict(st, t="E", signals=["x", "y", "z"])                           # AI 평가 없음
+    profs = {"A": {"moat_level": "독보적", "src": "ai"}, "B": {"moat_level": "강함", "src": "ai"},
+             "C": {"moat_level": "강함", "src": "ai"}, "D": {"moat_level": "독보적", "src": "ai"},
+             "E": {"moat_level": "독보적", "src": "rule"}}
+    if [r["t"] for r in R.select_startups([a, b, c, d, e], profs)] != ["B", "A", "C"]:
+        out.append("  [스타트업 선택] 근거 많은 순 → 해자(독보적>강함) → 성장 순, AI 평가·근거 없는 곳은 빼야 합니다")
+    for summ, want in (("The company was founded in 2015 and is headquartered in Seoul.", 2015),
+                       ("It was incorporated in 2017. Formerly founded in 2009 as X.", 2009), ("", None)):
+        if I.founded_year(summ) != want:
+            out.append(f"  [설립 연도] '{summ[:30]}' → {I.founded_year(summ)} (기대 {want})")
+    today = __import__("datetime").date(2026, 12, 8)
+    # 한국 최근 상장 — 3년 안·한 달 지난 보통주, 스팩·지주·금융업·소형주 제외, 코스닥 글로벌 포함, 최근 상장 순
+    try:
+        import pandas as pd
+    except ImportError:
+        pd = None
+    if pd is not None:
+        lst = pd.DataFrame({
+            "Code": ["000010", "000020", "000030", "000040", "000050", "000060", "000070", "000071"],
+            "Name": ["로봇스타트업", "옛날상장", "가나스팩1호", "다라홀딩스", "마바보험", "작은회사", "글로벌바이오", "우선주"],
+            "Market": ["KOSDAQ", "KOSPI", "KOSDAQ", "KOSPI", "KOSPI", "KOSDAQ", "KOSDAQ GLOBAL", "KOSPI"],
+            "Dept": ["기술성장기업부", None, "SPAC(소속부없음)", None, None, "벤처기업부", "우량기업부", None],
+            "Marcap": [5e11, 9e11, 2e11, 3e12, 2e12, 5e10, 8e11, 9e11], "Shares": [1e7] * 8})
+        desc = pd.DataFrame({
+            "Code": list(lst["Code"]),
+            "ListingDate": pd.to_datetime(["2025-05-02", "2019-01-01", "2025-01-01", "2025-11-24", "2025-03-14",
+                                           "2025-06-01", "2024-02-01", "2025-01-01"]),
+            "Industry": ["특수 목적용 기계 제조업", "전자부품", "기타 금융업", "기타 금융업", "보험업", "소프트웨어",
+                         "의약품 제조업", "전자부품"]})
+        kr = I.kr_ipo_universe(today, listing=lst, desc=desc)
+        if [b_["t"] for b_ in kr] != ["000010.KQ", "000070.KQ"] or kr[0]["dept"] != "기술성장기업부" \
+                or kr[0]["listed"] != "2025-05-02":
+            out.append(f"  [한국 최근 상장] 거르기·순서·소속부가 틀립니다: {[(b_['t'], b_.get('dept')) for b_ in kr]}")
+    # 나스닥 IPO 달력 → 스팩·펀드·소형 공모·오래된 상장 제외, 같은 티커는 처음 상장일
+    cal = {"2026-11": [{"proposedTickerSymbol": "ANT", "companyName": "Anthropic, PBC", "pricedDate": "11/19/2026",
+                        "dollarValueOfSharesOffered": "$81,340,000,000"}],
+           "2026-06": [{"proposedTickerSymbol": "SIND", "companyName": "Sindri Inc.", "pricedDate": "6/26/2026",
+                        "dollarValueOfSharesOffered": "$213,000,000"},
+                       {"proposedTickerSymbol": "ALPXU", "companyName": "Alpha X Acquisition Corp", "pricedDate": "6/25/2026",
+                        "dollarValueOfSharesOffered": "$100,000,000"},
+                       {"proposedTickerSymbol": "TINY", "companyName": "Tiny Co", "pricedDate": "6/20/2026",
+                        "dollarValueOfSharesOffered": "$40,000,000"}],
+           "2023-06": [{"proposedTickerSymbol": "OLD", "companyName": "Old Corp", "pricedDate": "6/1/2023",
+                        "dollarValueOfSharesOffered": "$900,000,000"}]}
+    us, ust = I.us_ipo_universe(today, fetch=lambda ym: cal.get(ym, []))
+    if [b_["t"] for b_ in us] != ["SIND"] or us[0]["name"] != "Sindri" or us[0]["listed"] != "2026-06-26":
+        out.append(f"  [미국 최근 상장] 한 달 안 상장·스팩·소형 공모·3년 넘은 상장을 걸러야 합니다: {us}")
+    if ust.get("months") != I.IPO_YEARS * 12 + 1:
+        out.append(f"  [미국 최근 상장] 최근 {I.IPO_YEARS}년치 달력을 다 보지 않습니다: {ust}")
+    # 상장 첫날 종가(분할 조정) 대비
+    rows_fc = [dict(st, t="F", price=60.0, listed="2025-03-28")]
+
+    class _H:
+        def __init__(self, v):
+            self.v = v
+
+        def __len__(self):
+            return len(self.v)
+
+        def __getitem__(self, k):
+            import types
+            return types.SimpleNamespace(dropna=lambda: types.SimpleNamespace(iloc=self.v))
+    I.first_closes(rows_fc, hist=lambda t, a, b: _H([100.0, 98.0]))
+    if abs(rows_fc[0].get("vs_first", 0) + 40.0) > 1e-9:
+        out.append(f"  [첫날 대비] 상장 첫날 종가 대비 계산이 틀립니다: {rows_fc[0].get('vs_first')}")
     r = _inv_row("X", per=35.0, pbr=12.0, roe=45.0, opm=40.0, debt=30.0, rev_g=60.0, eps_g=80.0, fcf_y=2.0,
                  ev_ebitda=25.0, chg52=90.0, vs50=5.0, vs200=25.0, off_hi=-5.0, off_lo=120.0, net_cash=True, price=100.0)
     ctx = {"median_per": 20.0, "y10": 5.0, "simons_top": {"X"}}
@@ -1475,15 +1573,20 @@ def check_tech_section() -> list[str]:
         out.append(f"  [거장 판정] 적자 회사는 '적자라 PER 을 계산할 수 없어요'여야 합니다: {R.fail_reason('graham', loss, ctx)}")
     if "데이터 없음" not in R.fail_reason("klarman", dict(r, pbr=None), ctx):
         out.append("  [거장 판정] 클라만: PBR 이 없을 때 '비싸요'라고 하면 안 됩니다")
-    res = {"tech": {"KR": [], "US": [{"t": "X", "name": "Xcorp", "code": "X", "m": R.metrics_of(dict(r, mkt="US")),
+    res = {"tech": {"KR": [], "US": [{"t": "X", "name": "Xcorp", "code": "X",
+                                      "m": dict(R.metrics_of(dict(r, mkt="US")), ps=3.2, vs_first=-35.0),
                                       "verdicts": [{"pid": p, "ok": ok_, "why": why} for p, (ok_, why) in v.items()],
-                                      "macro": "AI·반도체 고평가 논란 중"}]},
+                                      "macro": "AI·반도체 고평가 논란 중", "listed": "2025-03-28", "founded": 2017,
+                                      "dept": None, "loss": False,
+                                      "signals": ["매출 대비 싸요 — PSR 3.2배인데 매출은 1년 새 +60%"]}]},
            "profiles": {"X": {"what": "AI 반도체 설계", "position": "선두권", "moat": "생태계", "moat_level": "독보적",
                               "src": "ai"}},
            "issues": {}, "market": {"S&P500": {"date": "2026-12-07"}}}
     html = I.render_tech(res)
-    for need in ("거장들의 눈으로 본 독보적 기술·성장 기업", "거장 13명 중 <b>4명</b> 통과", "✅ 통과", "❌ 탈락", "➖ 해당 없음",
-                 "PER 35.0배 — 10배 상한보다 비싸요", "💡 쉽게 말하면", "독보적", "투자 권유가 아니라", "🌐 AI·반도체"):
+    for need in ("최근 상장 기술 스타트업", "거장 13명 중 <b>4명</b> 통과", "✅ 통과", "❌ 탈락", "➖ 해당 없음",
+                 "PER 35.0배 — 10배 상한보다 비싸요", "💡 쉽게 말하면", "독보적", "투자 권유가 아니라", "🌐 AI·반도체",
+                 "2025.03.28 상장", "2017년 설립", "왜 저평가 후보인가", "PSR 3.2배", "상장 첫날 대비 -35%", "조심할 점",
+                 "보호예수"):
         if need not in html:
             out.append(f"  [기술 화면] '{need}' 가 없습니다")
     if I.render_tech({"tech": {"KR": [], "US": []}}):

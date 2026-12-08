@@ -46,7 +46,8 @@ INDICES = {"코스피": "^KS11", "코스닥": "^KQ11", "S&P500": "^GSPC", "나�
 
 # ── 1. 종목 지표 ─────────────────────────────────────────────────────────
 # FinanceDataReader 가 KRX 목록을 읽어 오는 캐시(같은 출처) — 장중에는 오늘 파일에 시가총액·종가가 비어 있다
-KRX_LISTING_CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing/krx/{d}.csv"
+KRX_CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing/{kind}/{d}.csv"
+_KRX: dict[str, Any] = {}       # 이번 실행에서 받은 KRX 목록(시총 채운 것) — 최근 상장 목록에도 다시 쓴다
 
 
 def _prev_listing(today: dt.date, days: int = 10):
@@ -57,7 +58,7 @@ def _prev_listing(today: dt.date, days: int = 10):
         if d.weekday() >= 5:
             continue
         try:
-            prev = pd.read_csv(KRX_LISTING_CACHE.format(d=d.isoformat()), index_col=0, dtype={"Code": str})
+            prev = pd.read_csv(KRX_CACHE.format(kind="krx", d=d.isoformat()), index_col=0, dtype={"Code": str})
         except Exception:  # noqa: BLE001 — 휴장일·없는 날은 건너뛴다
             continue
         if "Close" not in prev or "Code" not in prev:
@@ -98,13 +99,18 @@ def fill_marcap(df, today: dt.date, prev_reader=None):
     return df, src
 
 
+# 코스닥 글로벌 세그먼트(알테오젠·에코프로·HPSP 등)도 코스닥이다 — 2026-12-08 까지 빠져 있었다(시총 상위 150 중 9곳)
+KR_BOARDS = ("KOSPI", "KOSDAQ", "KOSDAQ GLOBAL")
+
+
 def kr_universe(n: int, today: dt.date | None = None) -> list[dict]:
     import FinanceDataReader as fdr
     df = fdr.StockListing("KRX")
     df, src = fill_marcap(df, today or dt.date.today())
+    _KRX["df"] = df
     if src != "KRX 목록":
         print(f"{'::warning::' if '못해' in src else ''}[KR] 시가총액 — {src}")
-    df = df[df["Market"].isin(["KOSPI", "KOSDAQ"])]
+    df = df[df["Market"].isin(KR_BOARDS)]
     df = df[df["Code"].astype(str).str.endswith("0") & ~df["Name"].str.contains("스팩|리츠", regex=True)]
     df = df.sort_values("Marcap", ascending=False, na_position="last").head(n)
     return [{"t": f"{c}.{'KS' if m == 'KOSPI' else 'KQ'}", "code": c, "name": nm, "mkt": "KR",
@@ -121,6 +127,146 @@ def us_universe(n: int) -> list[dict]:
     df = fdr.StockListing("S&P500").head(n)
     return [{"t": US_TICKER_FIX.get(str(s), str(s).replace(".", "-")), "code": str(s), "name": nm, "mkt": "US",
              "sector_hint": sec} for s, nm, sec in zip(df["Symbol"], df["Name"], df["Sector"])]
+
+
+# ── 1-2. 최근 상장 기업(스타트업 칸) ─────────────────────────────────────
+# 2026-12-08 사용자 요청: '독보적 기업은 지금 상장한 스타트업 중 저평가된 곳으로'
+IPO_YEARS = 3               # 최근 3년 안에 상장
+IPO_MIN_DAYS = 30           # 상장 한 달은 지나야 값이 자리 잡는다
+KR_IPO_MIN_CAP = 1e11       # 1,000억 원 이상 — 거래가 너무 적은 곳은 뺀다
+US_IPO_MIN_DEAL = 1e8       # 공모 1억 달러 이상
+US_IPO_MIN_CAP = 1e9        # 시총 10억 달러 이상
+NASDAQ_IPO = "https://api.nasdaq.com/api/ipo/calendar"
+BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                         "Chrome/120.0 Safari/537.36", "Accept": "application/json, text/plain, */*",
+           "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
+# 기업이 아닌 상장(스팩·신탁·펀드)과 금융사
+_NOT_STARTUP = re.compile(r"acquisition|blank check|\bspac\b|merger corp|\btrust\b|\bfund\b|bancorp|\bbank\b|"
+                          r"financial|insurance|\breit\b|realty|royalt", re.I)
+
+
+def _krx_desc(today: dt.date, days: int = 10):
+    """KRX 상장일·업종 목록(FinanceDataReader 가 읽는 캐시) — 상장일이 채워진 가장 최근 파일. 없으면 None.
+    장중에는 오늘 파일이 비어 있을 수 있다(시가총액과 같은 문제)."""
+    import pandas as pd
+    for k in range(0, days + 1):
+        d = today - dt.timedelta(days=k)
+        if d.weekday() >= 5:
+            continue
+        try:
+            df = pd.read_csv(KRX_CACHE.format(kind="desc", d=d.isoformat()), dtype={"Code": str})
+        except Exception:  # noqa: BLE001
+            continue
+        if "Code" not in df or "ListingDate" not in df:
+            continue
+        df["ListingDate"] = pd.to_datetime(df["ListingDate"], errors="coerce")
+        if df["ListingDate"].notna().mean() > 0.5:
+            return df
+    return None
+
+
+def kr_ipo_universe(today: dt.date, listing=None, desc=None) -> list[dict]:
+    """최근 3년 안에 상장한 한국 기업(보통주, 시총 1,000억 원 이상). 스팩·리츠·지주사·금융업은 뺀다.
+    이전 상장(코스닥 → 코스피)·분할 상장도 상장일이 새로 찍히니, 스타트업인지는 설립 연도·소속부로 다시 거른다."""
+    import pandas as pd
+    df = listing if listing is not None else _KRX.get("df")
+    if df is None:
+        import FinanceDataReader as fdr
+        df, _ = fill_marcap(fdr.StockListing("KRX"), today)
+    desc = desc if desc is not None else _krx_desc(today)
+    if desc is None or df is None or not len(df):
+        return []
+    m = df.merge(desc[["Code", "ListingDate", "Industry"]], on="Code", how="inner")
+    lo = pd.Timestamp(today - dt.timedelta(days=365 * IPO_YEARS))
+    hi = pd.Timestamp(today - dt.timedelta(days=IPO_MIN_DAYS))
+    m = m[m["Market"].isin(KR_BOARDS) & m["Code"].astype(str).str.endswith("0")
+          & ~m["Name"].astype(str).str.contains("스팩|리츠|홀딩스|지주", regex=True)
+          & ~m["Industry"].astype(str).str.contains("금융|보험|은행|신탁|집합투자", regex=True)
+          & (m["ListingDate"] >= lo) & (m["ListingDate"] <= hi) & (m["Marcap"] >= KR_IPO_MIN_CAP)]
+    m = m.sort_values("ListingDate", ascending=False)
+    dept = m["Dept"] if "Dept" in m else [None] * len(m)
+    return [{"t": f"{c}.{'KS' if mk == 'KOSPI' else 'KQ'}", "code": c, "name": nm, "mkt": "KR", "board": mk,
+             "mcap": _num(mc), "shares": _num(sh), "listed": ld.date().isoformat(),
+             "dept": None if pd.isna(dp) else str(dp)}
+            for c, nm, mk, mc, sh, ld, dp in zip(m["Code"], m["Name"], m["Market"], m["Marcap"], m["Shares"],
+                                                 m["ListingDate"], dept)]
+
+
+def _ipo_month(ym: str) -> list[dict]:
+    import requests
+    r = requests.get(NASDAQ_IPO, params={"date": ym}, headers=BROWSER, timeout=30)
+    r.raise_for_status()
+    return ((((r.json() or {}).get("data") or {}).get("priced") or {}).get("rows")) or []
+
+
+def _clean_co(name: str) -> str:
+    return re.sub(r",?\s+(?:inc|corp|corporation|co|ltd|limited|plc|n\.?v|s\.?a|ag|holdings?|group)\.?$", "",
+                  str(name or "").strip(), flags=re.I).strip() or str(name or "")
+
+
+def us_ipo_universe(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
+    """나스닥 IPO 달력(나스닥·뉴욕 거래소 모두)에서 최근 3년 상장 — 공모 1억 달러 이상, 스팩·펀드·금융사 제외."""
+    from concurrent.futures import ThreadPoolExecutor
+    fetch = fetch or _ipo_month
+    first = today.replace(day=1)
+    months = []
+    for k in range(IPO_YEARS * 12 + 1):
+        y, mo = divmod(first.year * 12 + first.month - 1 - k, 12)
+        months.append(f"{y}-{mo + 1:02d}")
+    stat = {"months": len(months), "fail": 0, "rows": 0}
+
+    def one(ym):
+        try:
+            return fetch(ym)
+        except Exception:  # noqa: BLE001
+            return None
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        got = list(ex.map(one, months))
+    lo, hi = today - dt.timedelta(days=365 * IPO_YEARS), today - dt.timedelta(days=IPO_MIN_DAYS)
+    out: dict[str, dict] = {}
+    for rows in got:
+        if rows is None:
+            stat["fail"] += 1
+            continue
+        for x in rows:
+            stat["rows"] += 1
+            tk = str(x.get("proposedTickerSymbol") or "").strip().upper()
+            name = str(x.get("companyName") or "")
+            if not re.fullmatch(r"[A-Z]{1,5}", tk) or _NOT_STARTUP.search(name):
+                continue
+            deal = _num(re.sub(r"[^\d.]", "", str(x.get("dollarValueOfSharesOffered") or ""))) or 0.0
+            try:
+                when = dt.datetime.strptime(str(x.get("pricedDate") or ""), "%m/%d/%Y").date()
+            except ValueError:
+                continue
+            if deal < US_IPO_MIN_DEAL or not (lo <= when <= hi):
+                continue
+            if tk not in out or when.isoformat() < out[tk]["listed"]:
+                out[tk] = {"t": tk, "code": tk, "name": _clean_co(name), "mkt": "US", "listed": when.isoformat(),
+                           "deal": deal}
+    return sorted(out.values(), key=lambda b: b["listed"], reverse=True), stat
+
+
+def first_closes(rows: list[dict], hist=None) -> None:
+    """상장 첫날 종가(분할 조정)와 지금 값의 차이(%) → r['first_close'], r['vs_first']. 실패한 종목은 비워 둔다."""
+    if hist is None:
+        import yfinance as yf
+
+        def hist(t, start, end):
+            return yf.Ticker(t).history(start=start, end=end, auto_adjust=True)
+    for r in rows:
+        d0 = r.get("listed") or r.get("ftd")
+        if not d0 or not r.get("price"):
+            continue
+        try:
+            start = dt.date.fromisoformat(str(d0)[:10])
+            h = hist(r["t"], start.isoformat(), (start + dt.timedelta(days=12)).isoformat())
+            close = float(h["Close"].dropna().iloc[0]) if len(h) else None
+        except Exception:  # noqa: BLE001
+            close = None
+        if close and close > 0:
+            r["first_close"] = close
+            r["vs_first"] = (r["price"] / close - 1) * 100
 
 
 def _num(v: Any) -> float | None:
@@ -190,6 +336,7 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     cash, tdebt = g("totalCash"), g("totalDebt")
     fcf_y = (fcf / mcap * 100) if fcf is not None and mcap else None
     rev_g, eps_g = pct("revenueGrowth"), pct("earningsGrowth")
+    rev = g("totalRevenue")
     # 2026-12-07 첫 실행: 전년 이익이 거의 0 이던 회사의 '+6,910%', 자본이 바닥난 회사의 'ROE 2,679%',
     # 보험사의 'FCF 수익률 279%' 가 선별 1위로 올라왔다. 기저효과·업종 특성이라 비교에 쓰지 않는다.
     keep = lambda v, lo, hi: v if v is not None and lo <= v <= hi else None  # noqa: E731
@@ -210,7 +357,30 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
         "chg52": pct("52WeekChange"), "vs50": rel(price, g("fiftyDayAverage")),
         "vs200": rel(price, g("twoHundredDayAverage")), "off_hi": rel(price, g("fiftyTwoWeekHigh")),
         "off_lo": rel(price, g("fiftyTwoWeekLow")), "net_cash": net_cash,
+        # 최근 상장 스타트업 칸(2026-12-08)에 쓰는 값 — 매출·PSR·첫 거래일·설립 연도·직원 수
+        "rev": rev, "ps": (mcap / rev) if mcap and rev and rev > 0 else None, "ftd": _first_trade(info),
+        "founded": founded_year(info.get("longBusinessSummary")), "emp": g("fullTimeEmployees"),
+        **{k: base[k] for k in ("listed", "dept", "deal") if base.get(k) is not None},
     }
+
+
+_FOUNDED = re.compile(r"(?:founded|incorporated|established) in (\d{4})", re.I)
+
+
+def founded_year(summary: Any) -> int | None:
+    """야후 기업 개요의 'was founded in 2015' → 2015. 여러 번 나오면 가장 이른 해(전신 회사가 있으면 그쪽)."""
+    years = [int(y) for y in _FOUNDED.findall(str(summary or "")) if 1800 <= int(y) <= 2100]
+    return min(years) if years else None
+
+
+def _first_trade(info: dict) -> str | None:
+    ms = _num(info.get("firstTradeDateMilliseconds")) or ((_num(info.get("firstTradeDateEpochUtc")) or 0) * 1000)
+    if not ms:
+        return None
+    try:
+        return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).date().isoformat()
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def load_cache() -> dict:
@@ -220,11 +390,12 @@ def load_cache() -> dict:
         return {}
 
 
-def fetch_rows(universe: list[dict], cache: dict, today: dt.date) -> tuple[list[dict], dict]:
+def fetch_rows(universe: list[dict], cache: dict, today: dt.date,
+               stop_after: int = STOP_AFTER_FAILS) -> tuple[list[dict], dict]:
     import yfinance as yf
     rows, fails, stats = [], 0, {"ok": 0, "fail": 0, "bs_new": 0, "stopped": False}
     for base in universe:
-        if fails >= STOP_AFTER_FAILS:
+        if fails >= stop_after:
             stats["stopped"] = True
             break
         try:
@@ -798,17 +969,66 @@ def _chg(v: float | None, nd: int = 1) -> str:
     return f'<span class="chg {_cls(v)}">{arrow} {abs(v):,.{nd}f}%</span>'
 
 
+PHOTO_DIR = ROOT / "site" / "assets" / "investors" / "photos"
+_PHOTO_CACHE: dict[str, dict] = {}
+
+
+def photos() -> dict[str, dict]:
+    """거장 사진 출처(credits.json) — investor_photos.py 가 자유 이용 사진만 받아 적어 둔다. 없으면 빈 사전."""
+    if "v" not in _PHOTO_CACHE:
+        try:
+            got = json.loads((PHOTO_DIR / "credits.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            got = {}
+        # 사람이 그 인물이 맞다고 확인한 파일(investor_photos.PREFER)만 쓴다 — 자동으로 받은 사진이 동명이인일 수 있다
+        # (2026-12-08: 요청 제한 때 공용 검색이 남북전쟁 병적부 'Edward Bogle' 문서를 골랐다)
+        try:
+            from investor_photos import PREFER
+        except Exception:  # noqa: BLE001
+            PREFER = {}
+        _PHOTO_CACHE["v"] = {k: v for k, v in got.items() if v.get("file") and v.get("file") == PREFER.get(k)
+                             and (PHOTO_DIR / f"{k}.{v.get('ext', 'jpg')}").exists()}
+    return _PHOTO_CACHE["v"]
+
+
 def _avatar(p: dict, size: str = "md") -> str:
-    """캐리커처 얼굴(SVG) + 투자 방식을 뜻하는 소품 배지. size: lg(토론) · md(카드) · sm(얼굴 줄)."""
-    import caricature
+    """실물 사진(위키미디어 공용 자유 이용 사진, 출처는 맨 아래) + 투자 방식 배지. 사진이 없으면 이름 첫 글자.
+    2026-12-08 사용자 요청 — '캐리커처 상태가 심각하다, 실물 사진으로'. size: lg(토론) · md(카드) · sm(얼굴 줄)."""
     color = R.CAMPS.get(p.get("camp"), ("", "#0284c7"))[1]
-    face = caricature.svg(p["id"], p.get("short", ""), color)
-    if not face:
-        return f'<span class="ava letter {size}" style="--c:{color}" aria-hidden="true">{E(p["mark"])}</span>'
-    spec = caricature.SPECS[p["id"]]
-    prop = (f'<i class="prop" title="{E(spec["prop_label"])}" aria-hidden="true">{E(spec["prop"])}</i>'
-            if size != "sm" else "")
-    return f'<span class="ava {size}" style="--c:{color}">{face}{prop}</span>'
+    mark, label = R.PROPS.get(p["id"], ("", ""))
+    prop = (f'<i class="prop" title="{E(label)}" aria-hidden="true">{E(mark)}</i>' if mark and size != "sm" else "")
+    ph = photos().get(p["id"])
+    if not ph:
+        return (f'<span class="ava letter {size}" style="--c:{color}" role="img" aria-label="{E(p["name"])}">'
+                f'{E(p["mark"])}{prop}</span>')
+    px = {"lg": 62, "md": 46, "sm": 34}.get(size, 46)
+    return (f'<span class="ava photo {size}" style="--c:{color}"><img src="../assets/investors/photos/{E(p["id"])}.'
+            f'{E(ph.get("ext", "jpg"))}" alt="{E(p["name"])}" width="{px}" height="{px}" loading="lazy" '
+            f'decoding="async">{prop}</span>')
+
+
+def render_photo_credits() -> str:
+    """사진 출처 — 자유 이용 라이선스의 조건(저작자·라이선스·원본 표기)을 지킨다."""
+    ph = photos()
+    if not ph:
+        return ""
+    lis = []
+    for p in R.INVESTORS:
+        c = ph.get(p["id"])
+        if not c:
+            continue
+        lic = E(c.get("license", ""))
+        lu = str(c.get("license_url") or "")
+        lic_html = f'<a href="{E(lu)}" target="_blank" rel="noopener">{lic}</a>' if lu.startswith("https://") else lic
+        src = str(c.get("src") or "")
+        src_html = f' · <a href="{E(src)}" target="_blank" rel="noopener">원본</a>' if src.startswith("https://") else ""
+        lis.append(f'<li><b>{E(p["name"])}</b> {E(c.get("author", ""))} · {lic_html}{src_html}</li>')
+    missing = [p["name"] for p in R.INVESTORS if p["id"] not in ph]
+    miss = (f'<p class="credit-miss">{E(", ".join(missing))}: 자유롭게 쓸 수 있는 사진을 찾지 못해 이름 첫 글자로 표시합니다.</p>'
+            if missing else "")
+    return (f'<details class="credits"><summary>사진 출처 (위키미디어 공용 · 자유 이용 라이선스)</summary>'
+            f'<p>얼굴 부분만 정사각형으로 잘라 줄였습니다. 사진 속 인물은 이 페이지의 가상 대화와 무관합니다.</p>'
+            f'<ul>{"".join(lis)}</ul>{miss}</details>')
 
 
 def render_market(market: dict, asof: dict | None = None) -> str:
@@ -835,7 +1055,7 @@ def render_market(market: dict, asof: dict | None = None) -> str:
 
 
 def render_debate(lines: list[dict], source: str) -> str:
-    """캐리커처 캐릭터가 라운드별로 주고받는 만화 칸. 말풍선마다 '쉽게 말하면' 한 줄."""
+    """거장들이 라운드별로 주고받는 말풍선(얼굴은 실물 사진·없으면 이름 첫 글자). 말풍선마다 '쉽게 말하면' 한 줄."""
     out, side, cur = [], 0, None
     for i, ln in enumerate(lines):
         rnd = ln.get("round", 2)
@@ -859,8 +1079,11 @@ def render_debate(lines: list[dict], source: str) -> str:
     note = ("AI가 아래 숫자만으로 쓴 가상 대화입니다." if source == "ai"
             else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 숫자로 만든 기본 대본입니다.")
     return (f'<section class="comic" aria-labelledby="comic-h"><h2 id="comic-h">오늘의 토론</h2>'
-            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다. 얼굴은 각자의 특징을 살린 캐리커처이고, '
-            f'옆의 작은 그림은 투자 방식을 뜻합니다(📘 책 · 🛒 장바구니 · ☂️ 우산 …). 말풍선 아래 💡 줄만 읽어도 흐름이 잡힙니다.</p>'
+            f'<p class="fiction" role="note">⚠️ 가상 대화 — 실제 인물의 발언이 아닙니다. 각 거장의 알려진 투자 원칙을 '
+            f'오늘 숫자에 대입해 AI가 쓴 글입니다.</p>'
+            f'<p class="comic-note">{note} 얼굴은 위키미디어 공용의 자유 이용 사진(출처는 맨 아래)이고, 사진이 없는 분은 '
+            f'이름 첫 글자로 표시합니다. 옆의 작은 그림은 투자 방식을 뜻합니다(📘 책 · 🛒 장바구니 · ☂️ 우산 …). '
+            f'말풍선 아래 💡 줄만 읽어도 흐름이 잡힙니다.</p>'
             f'{render_legend()}<div class="panel">{"".join(out)}</div></section>')
 
 
@@ -1245,23 +1468,33 @@ def render_tech(res: dict) -> str:
                         f'style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">{_avatar(R.BY_ID[v["pid"]], "sm")}'
                         f'<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> <span>{state(v)[1]}</span>'
                         f'<p>{E(v["why"])}</p></div></li>' for v in x["verdicts"])
-        grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · 이익성장 {R.metric_text(mm.get("eps_g"), "ps0")} · '
-                f'영업이익률 {R.metric_text(mm.get("opm"), "p")} · ROE {R.metric_text(mm.get("roe"), "p")} · '
-                f'PER {R.metric_text(mm.get("per"), "x")} · PEG {R.metric_text(mm.get("peg"), "r")}')
+        per_txt = "적자" if x.get("loss") else R.metric_text(mm.get("per"), "x")
+        grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · PSR {R.metric_text(mm.get("ps"), "x")} · '
+                f'PER {per_txt} · PEG {R.metric_text(mm.get("peg"), "r")} · 영업이익률 {R.metric_text(mm.get("opm"), "p")} · '
+                f'상장 첫날 대비 {R.metric_text(mm.get("vs_first"), "ps0")} · 52주 고점 대비 {R.metric_text(mm.get("off_hi"), "ps0")}')
+        meta = " · ".join(t for t in (f"{x['listed'][:4]}.{x['listed'][5:7]}.{x['listed'][8:10]} 상장" if x.get("listed") else "",
+                                      f"{x['founded']}년 설립" if x.get("founded") else "",
+                                      x.get("dept") or "") if t)
+        sig = "".join(f"<li>{E(w)}</li>" for w in x.get("signals") or [])
+        cheap = f'<div class="st-cheap"><p class="st-h">왜 저평가 후보인가</p><ul>{sig}</ul></div>' if sig else ""
+        warn = R.STARTUP_CAUTION + (" 아직 적자라 이익으로는 값을 매길 수 없습니다 — 매출이 계속 크는지가 관건입니다."
+                                    if x.get("loss") else "")
         camps = {}
         for v in ok_:
             camps.setdefault(R.CAMPS[R.BY_ID[v["pid"]]["camp"]][0], []).append(R.BY_ID[v["pid"]]["short"])
         lv = (profs.get(x["t"]) or {}).get("moat_level", "")
         held_names = ", ".join(R.BY_ID[v["pid"]]["short"] for v in hold)
-        easy = (f"기술 해자는 '{lv}', 성장은 매출 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
+        easy = (f"기술 해자는 '{lv}', 매출은 1년 새 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
                 + (("·".join(f"{c}({', '.join(n)})" for c, n in camps.items()) + " 기준은 통과했고, ") if camps else "")
                 + (f"{held_names}{_topic(held_names)} 숫자로는 통과지만 최근 이슈 때문에 이번엔 보류합니다. " if hold else "")
                 + (f"{len(no_)}명은 아직 아니라고 봅니다 — 예를 들어 {R.BY_ID[no_[0]['pid']]['short']}: '{no_[0]['why']}'."
                    if no_ else "나머지는 모두 통과했습니다." if hold else "모두 통과했습니다."))
         mac = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
-                f'{_price(mm, _px_date(res, m))}</div>{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>'
-                f'{_latest_issues(issues.get(x["t"], []))}{mac}'
+                f'{_price(mm, _px_date(res, m))}</div>'
+                + (f'<p class="st-meta">{E(meta)}</p>' if meta else "")
+                + f'{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>{cheap}'
+                f'{_latest_issues(issues.get(x["t"], []))}{mac}<p class="st-warn"><b>조심할 점</b> {E(warn)}</p>'
                 f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과'
                 + (f' · <span class="w-hold">{len(hold)}명은 이슈로 보류</span>' if hold else "") + '</p>'
                 f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(easy)}</p>'
@@ -1271,13 +1504,16 @@ def render_tech(res: dict) -> str:
 
     def col(m: str, title: str) -> str:
         xs = tech.get(m) or []
-        body = "".join(card(m, x) for x in xs) or '<p class="empty">오늘은 해자 등급을 평가한 후보가 없습니다.</p>'
+        body = ("".join(card(m, x) for x in xs)
+                or '<p class="empty">오늘은 조건(최근 상장 · 기술 해자 · 저평가 근거)을 모두 채운 회사가 없습니다.</p>')
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
-    return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 독보적 기술·성장 기업</h2>'
-            f'<p class="comic-note">매출이 1년 새 10% 넘게 늘고(성장) 영업이익률 15%·ROE 12% 이상(수익성)인 회사 가운데 점수 상위를 '
-            f'추린 뒤, AI 기업 소개에서 기술 해자가 <b>독보적</b>(없으면 강함)으로 평가된 곳만 골랐습니다. 그리고 거장 13명이 '
-            f'각자의 기준(오늘 금리 반영)으로 보면 통과인지, 아니라면 왜인지를 붙였습니다. 투자 권유가 아니라 관찰입니다 — '
-            f'기술력이 뛰어나도 값이 비싸면 가치파는 기다리고, 추세가 꺾이면 추세파는 내립니다.</p>'
+    return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 최근 상장 기술 스타트업 — 저평가 후보</h2>'
+            f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 회사(한국은 코스닥 기술성장·벤처기업부 '
+            f'소속도 포함) 가운데 매출이 1년 새 {R.STARTUP_MIN_GROWTH:.0f}% 넘게 늘고, AI 기업 소개에서 기술 해자가 '
+            f'<b>독보적·강함</b>으로 평가됐으며, 저평가 근거(① PEG 1 미만 ② PSR 이 매출성장률÷10 이하 ③ 상장 첫날 종가보다 '
+            f'20% 넘게 하락)가 하나 이상인 곳을 골랐습니다. 근거가 많은 곳이 먼저입니다. 그리고 거장 13명이 각자의 기준(오늘 금리·'
+            f'이슈 반영)으로 보면 어떤지 붙였습니다 — 대부분의 가치파는 이익 이력이 짧은 신생 기업을 사지 않습니다. '
+            f'투자 권유가 아니라 관찰입니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -1366,7 +1602,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=11" />
+  <link rel="stylesheet" href="../assets/investors.css?v=12" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1400,7 +1636,7 @@ def render_page(res: dict) -> str:
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>
       <ul>
-        <li>한국: 거래소 상장 보통주 시가총액 상위 {KR_TOP}종목({E(med(ctxk))}). 미국: S&amp;P500({E(med(ctxu))}).</li>
+        <li>한국: 거래소 상장 보통주(코스닥 글로벌 포함) 시가총액 상위 {KR_TOP}종목({E(med(ctxk))}). 미국: S&amp;P500({E(med(ctxu))}).</li>
         <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 PBR ÷ ROE 로 계산했고(적자면 비움),
           부채비율은 총부채 ÷ 총자본입니다. 성장률은 최근 분기의 전년 대비라 들쭉날쭉할 수 있습니다.</li>
         <li>테마는 대표 ETF 수익률이고, '리포트 N건'은 이 사이트의 최근 7일 리포트에서 그 테마가 언급된 횟수입니다.</li>
@@ -1412,12 +1648,16 @@ def render_page(res: dict) -> str:
         <li>거시·통상: 미 10년물 금리·VIX·반도체 ETF 추세(시세)와 최근 7일 금리·AI 실적·경기·관세 뉴스(AI 요약)를 봅니다.
           그레이엄은 이익수익률이 국채 금리의 2배, 버핏은 국채 이상, 클라만은 현금흐름 수익률이 국채 이상이어야 하고,
           소로스는 반도체 추세가 꺾이면 반도체를, 드러켄밀러는 금리 상승기에 종목 수를 줄입니다.</li>
+        <li>최근 상장 스타트업: 한국은 거래소 상장일·소속부(FinanceDataReader), 미국은 나스닥 IPO 달력(공모 1억 달러 이상,
+          스팩·펀드·금융사 제외)에서 최근 {IPO_YEARS}년 상장 회사를 받고, 설립 연도는 야후 기업 개요에서 읽습니다. PSR 은
+          시가총액 ÷ 최근 1년 매출, '상장 첫날 대비'는 상장 첫 거래일 종가(분할 조정)와 지금 값의 차이입니다.</li>
         <li>전년 대비 500%를 넘는 성장률, 150%를 넘는 ROE, 50%를 넘는 현금흐름 수익률은 기저효과·자본 잠식으로 보고 쓰지 않습니다.
           은행·보험은 부채가 영업 재료라 부채비율 기준이 있는 거장의 선별에서 빠집니다.</li>
         <li>기준은 각 투자자의 책·서한·인터뷰로 알려진 원칙을 단순화한 것입니다. 실제 판단에는 사업의 질·경영진·가격 같은
           숫자 밖의 요소가 훨씬 큽니다.</li>
         <li>데이터는 늦거나 틀릴 수 있습니다. 중요한 숫자는 공시·증권사 자료로 다시 확인하세요.</li>
       </ul>
+      {render_photo_credits()}
       <p class="stamp">생성 {E(res["generated_at"])} · 토론 {"AI 작성" if res["debate_source"] == "ai" else "기본 대사"}</p>
     </section>
   </main>
@@ -1433,7 +1673,8 @@ ISSUE_ROUNDS = 4             # 보류로 빈 자리를 채운 다음 후보도 �
 
 
 def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tuple[dict, dict]:
-    """페이지에 나오는 종목(픽·보류·함께 고른 종목, 6번 작업의 기술 기업)의 '무슨 회사인가' 소개."""
+    """페이지에 나오는 종목(픽·보류·함께 고른 종목, 최근 상장 스타트업 후보)의 '무슨 회사인가' 소개.
+    rows 에는 최근 상장 목록도 넣어 준다(본 목록 밖의 회사가 많다)."""
     import company_profiles
     want: dict[str, str] = {}
     for m in ("KR", "US"):
@@ -1449,15 +1690,47 @@ def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tupl
     return company_profiles.profiles(need, today)
 
 
+def startup_rows(today: dt.date, cache: dict) -> tuple[dict[str, list[dict]], dict[str, Any]]:
+    """최근 상장 목록(한국 KRX·미국 나스닥 IPO 달력) → 지표 줄 → 스타트업 후보 → 첫날 종가·저평가 근거.
+    반환: ({시장: 저평가 근거가 있는 후보}, 통계). 무엇이 실패해도 빈 칸으로 넘어간다."""
+    stat: dict[str, Any] = {}
+    bases = {"KR": [], "US": []}
+    try:
+        bases["KR"] = kr_ipo_universe(today)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[KR IPO] 목록 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+    try:
+        bases["US"], stat["US_cal"] = us_ipo_universe(today)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[US IPO] 목록 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+    out: dict[str, list[dict]] = {"KR": [], "US": []}
+    for m in ("KR", "US"):
+        if not bases[m]:
+            continue
+        rows, st = fetch_rows(bases[m], cache, today, stop_after=40)
+        if m == "US":
+            rows = [r for r in rows if (r.get("mcap") or 0) >= US_IPO_MIN_CAP]
+        cands = R.startup_candidates(rows, today.year)
+        first_closes(cands)
+        for r in cands:
+            r["signals"] = R.undervalue_signals(r)
+        out[m] = [r for r in cands if r["signals"]]
+        stat[m] = {"listed": len(bases[m]), "rows": len(rows), "startups": len(cands), "cheap": len(out[m]),
+                   "fail": st.get("fail", 0)}
+    print(f"최근 상장 스타트업 {stat}")
+    return out, stat
+
+
 def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, today: dt.date) -> dict[str, list[dict]]:
-    """독보적 기술·성장 기업(사용자 요청 6번) — 해자 등급으로 고르고, 거장 13명이 각자 기준으로 본 판정을 붙인다."""
+    """독보적 기술의 최근 상장 스타트업 — 저평가 근거가 있는 후보 중 해자 등급으로 고르고,
+    거장 13명이 각자 기준(금리·이슈 반영)으로 본 판정을 붙인다(2026-12-08 사용자 요청)."""
     import macro as M
     import stock_issues
     profs = res.get("profiles", {})
     rg = (res.get("macro") or {}).get("regime") or {}
     out: dict[str, list[dict]] = {"KR": [], "US": []}
     need: dict[str, tuple[str, str]] = {}
-    chosen = {m: R.select_tech(tech_c[m], profs) for m in ("KR", "US")}
+    chosen = {m: R.select_startups(tech_c.get(m, []), profs) for m in ("KR", "US")}
     for m in ("KR", "US"):
         for r in chosen[m]:
             if r["t"] not in issues:
@@ -1466,14 +1739,15 @@ def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, t
         try:
             got, _ = stock_issues.scan(need, today)
         except Exception as exc:  # noqa: BLE001
-            print(f"  기술 기업 이슈 점검 실패 — {type(exc).__name__}", file=sys.stderr)
+            print(f"  스타트업 이슈 점검 실패 — {type(exc).__name__}", file=sys.stderr)
             got = {}
         issues.update(got)
         res["issues"].update({t: v for t, v in got.items() if v})
     for m in ("KR", "US"):
-        vctx = dict(ctx[m])
-        vctx["simons_top"] = {p["t"] for p in R.s_simons(rows[m], ctx[m], n=max(1, len(rows[m]) // 10))}
         for r in chosen[m]:
+            vctx = dict(ctx[m])        # 사이먼스 점수는 본 목록과 함께 매겨야 상위 10% 인지 안다
+            pool = rows[m] + [r]
+            vctx["simons_top"] = {p["t"] for p in R.s_simons(pool, ctx[m], n=max(1, len(pool) // 10))}
             verdicts = [R.tech_verdict(p["id"], r, vctx, issues.get(r["t"])) for p in R.INVESTORS]
             sector = M.sector_of(r)
             note = ""
@@ -1481,8 +1755,12 @@ def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, t
                 note = "AI·반도체 고평가 논란 중 — 기술력이 좋아도 값이 비쌀 수 있습니다"
             if sector and sector in (rg.get("trade_sectors") or []):
                 note = (note + " · " if note else "") + f"통상 부담 업종({sector})"
-            out[m].append({"t": r["t"], "name": r["name"], "code": r.get("code", r["t"]), "m": R.metrics_of(r),
-                           "verdicts": verdicts, "macro": note})
+            mm = R.metrics_of(r)
+            mm.update({k: r.get(k) for k in ("ps", "vs_first", "first_close")})
+            out[m].append({"t": r["t"], "name": r["name"], "code": r.get("code", r["t"]), "m": mm,
+                           "verdicts": verdicts, "macro": note, "signals": r.get("signals", []),
+                           "listed": r.get("listed"), "founded": r.get("founded"), "dept": r.get("dept"),
+                           "loss": not (R.ok(r.get("per")) and r["per"] > 0)})
     return out
 
 
@@ -1605,9 +1883,12 @@ def main() -> int:
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["consensus"] = consensus(picks)
-    tech_c = {m: R.tech_candidates(rows[m]) for m in ("KR", "US")}
+    tech_c, res["startup_stat"] = safe("최근 상장 스타트업", lambda: startup_rows(today, cache), (dict(empty), {}))
     res["tech_cands"] = {m: [{"t": r["t"], "name": r["name"]} for r in tech_c[m]] for m in ("KR", "US")}
-    res["profiles"], res["profile_stat"] = safe("기업 소개", lambda: company_info(res, rows, today), ({}, {}))
+    all_rows = {m: rows[m] + tech_c[m] for m in ("KR", "US")}
+    # 최근 상장 기업의 재무상태표도 캐시에 남긴다(위에서 한 번 썼지만 그 뒤에 늘었다)
+    CACHE.write_text(json.dumps(cache, ensure_ascii=False, sort_keys=True, indent=0), encoding="utf-8")
+    res["profiles"], res["profile_stat"] = safe("기업 소개", lambda: company_info(res, all_rows, today), ({}, {}))
     print(f"기업 소개 {res['profile_stat']}")
     res["tech"] = safe("기술 기업", lambda: tech_section(tech_c, rows, ctx, res, issues, today), {"KR": [], "US": []})
     res["debate"], res["debate_source"] = make_debate(res, names)

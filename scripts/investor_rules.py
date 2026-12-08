@@ -285,6 +285,16 @@ GRAHAM_NUMBER_ELI5 = ("그레이엄 수 = √(22.5 × 주당순이익 × 주당�
                       "줘도 된다'는 상한선 — 지금 주가가 이보다 낮을수록 예상이 빗나가도 덜 잃는 안전마진이 큽니다.")
 
 
+# 투자 방식을 뜻하는 작은 배지(얼굴 옆) — (그림, 뜻). 2026-12-08 캐리커처를 실물 사진으로 바꾸며 여기로 옮겼다
+PROPS: dict[str, tuple[str, str]] = {
+    "graham": ("📘", "『증권분석』"), "buffett": ("📰", "신문 읽기"), "munger": ("🔄", "뒤집어 생각하기"),
+    "lynch": ("🛒", "아는 것에 투자"), "fisher": ("🔍", "소문 수집"), "klarman": ("🛡", "안전마진"),
+    "marks": ("📝", "투자 메모"), "templeton": ("🌍", "세계 바겐 헌팅"), "dalio": ("☂️", "올웨더"),
+    "soros": ("🌊", "추세의 파도"), "druckenmiller": ("🚀", "크게 건다"), "simons": ("∑", "수학 모델"),
+    "bogle": ("🌾", "건초더미째"),
+}
+
+
 # 야후 업종이 반도체가 아닌 반도체 회사 — 삼성전자는 야후에서 'Consumer Electronics' 지만 이익의 큰 몫이 메모리다
 # (2026-12-08: 기술 칸의 삼성전자에 '반도체 고평가·통상 부담' 메모가 빠졌다)
 SEMIS_BY_NAME = ("삼성전자",)
@@ -887,32 +897,60 @@ def macro_note(pid: str, sector: str | None, rg: dict | None, trade_text: str = 
 
 
 # ── 독보적 기술·성장 기업(사용자 요청 6번) ─────────────────────────────
-TECH_MIN = {"rev_g": 10.0, "opm": 15.0, "roe": 12.0}
 MOAT_RANK = {"독보적": 0, "강함": 1}
 
+# ── 최근 상장한 기술 스타트업 — 저평가 후보(2026-12-08 사용자 요청: '지금 상장한 스타트업 중 저평가된 곳') ──
+STARTUP_AGE = 20                        # 설립 20년 이내
+STARTUP_DEPTS = ("기술성장기업부", "벤처기업부")    # 코스닥 기술특례·벤처 소속부 — 설립 연도를 모를 때의 근거
+STARTUP_MIN_GROWTH = 15.0               # 매출 +15% 이상(성장 기대)
+STARTUP_MAX_EMP = 10000                 # 직원 1만 명 넘으면 대기업에서 떼어 낸 회사로 본다
+STARTUP_CAUTION = ("상장 3년 이내라 실적 이력이 짧고, 상장 전 투자자 물량(보호예수)이 풀리는 때에 주가가 크게 흔들릴 수 "
+                   "있습니다. 신규 상장주는 하루 변동 폭도 큰 편입니다.")
 
-def tech_candidates(rows: list[Row], n: int = 12) -> list[Row]:
-    """성장(매출 +10%↑)·수익성(영업이익률 15%↑·ROE 12%↑)을 함께 갖춘 비금융 기업 → 점수 상위 n.
-    '독보적 기술력'은 숫자로 못 재니, 이 후보의 기술 해자는 기업 소개(company_profiles)의 등급으로 가린다."""
-    c = []
-    for r in rows:
-        rev, opm, roe = r.get("rev_g"), r.get("opm"), r.get("roe")
-        if not ok(rev, opm, roe) or r.get("sector") == "Financial Services":
+
+def is_startup(r: Row, year: int) -> bool:
+    """스타트업 출신인가 — 설립 20년 이내(야후 기업 개요), 모르면 코스닥 기술성장·벤처기업부 소속인지."""
+    if ok(r.get("emp")) and r["emp"] > STARTUP_MAX_EMP:
+        return False
+    if r.get("founded"):
+        return r["founded"] >= year - STARTUP_AGE
+    return r.get("dept") in STARTUP_DEPTS
+
+
+def startup_candidates(rows: list[Row], year: int) -> list[Row]:
+    """최근 상장 목록 → 스타트업 출신이고 매출이 15% 넘게 크는 비금융 회사(매출이 있어 PSR 을 잴 수 있는 곳)."""
+    return [r for r in rows if is_startup(r, year) and r.get("sector") != "Financial Services"
+            and ok(r.get("rev_g")) and r["rev_g"] >= STARTUP_MIN_GROWTH and ok(r.get("ps")) and r["ps"] > 0]
+
+
+def undervalue_signals(r: Row) -> list[str]:
+    """저평가로 볼 근거 — 쉬운 말. 셋 중 하나라도 있어야 후보가 된다.
+    ① 이익 대비: PEG 1 미만 ② 매출 대비: PSR 이 매출성장률÷10 이하(빨리 크는 회사치고 매출 배수가 낮음)
+    ③ 공모 열기가 식은 값: 상장 첫날 종가보다 20% 넘게 낮음."""
+    out = []
+    p = peg(r)
+    if ok(r.get("per")) and r["per"] > 0 and p is not None and p <= 1:
+        out.append(f"이익 대비 싸요 — PEG {p:.2f}(1 미만: 이익이 크는 속도에 비해 값이 낮음)")
+    ps, g = r.get("ps"), r.get("rev_g")
+    if ok(ps, g) and ps > 0 and g > 0 and ps <= g / 10:
+        out.append(f"매출 대비 싸요 — PSR {ps:.1f}배인데 매출은 1년 새 {g:+.0f}%(성장률÷10 = {g / 10:.1f}배 이하)")
+    vf = r.get("vs_first")
+    if ok(vf) and vf <= -20:
+        out.append(f"공모 열기가 식은 값 — 상장 첫날 종가보다 {-vf:.0f}% 낮아요")
+    return out
+
+
+def select_startups(cands: list[Row], profiles: dict[str, dict], k: int = 3) -> list[Row]:
+    """저평가 근거가 많은 순 → 기술 해자(독보적 > 강함) → 매출 성장 순. AI 평가가 없는 회사는 고르지 않는다."""
+    graded = []
+    for i, r in enumerate(cands):
+        prof = profiles.get(r["t"]) or {}
+        sig = r.get("signals") or []
+        if prof.get("src") != "ai" or prof.get("moat_level") not in MOAT_RANK or not sig:
             continue
-        if rev < TECH_MIN["rev_g"] or opm < TECH_MIN["opm"] or roe < TECH_MIN["roe"]:
-            continue
-        bonus = 8.0 if r.get("sector") in ("Technology", "Healthcare") else 0.0
-        c.append((min(rev, 80) * 0.4 + min(opm, 60) * 0.4 + min(roe, 60) * 0.2 + bonus, r))
-    c.sort(key=lambda x: x[0], reverse=True)
-    return [r for _, r in c[:n]]
-
-
-def select_tech(cands: list[Row], profiles: dict[str, dict], k: int = 3) -> list[Row]:
-    """기업 소개의 해자 등급이 '독보적'인 곳 먼저, 모자라면 '강함'. AI 평가가 없는(규칙 소개) 회사는 고르지 않는다."""
-    graded = [(MOAT_RANK[(profiles.get(r["t"]) or {}).get("moat_level")], i, r) for i, r in enumerate(cands)
-              if (profiles.get(r["t"]) or {}).get("src") == "ai" and (profiles.get(r["t"]) or {}).get("moat_level") in MOAT_RANK]
-    graded.sort(key=lambda x: (x[0], x[1]))
-    return [r for _, _, r in graded[:k]]
+        graded.append((-len(sig), MOAT_RANK[prof["moat_level"]], -(r.get("rev_g") or 0), i, r))
+    graded.sort(key=lambda x: x[:4])
+    return [x[-1] for x in graded[:k]]
 
 
 def _f(v: float | None, unit: str = "", nd: int = 1) -> str:
