@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T03:38:02",
+  "generated_at": "2026-12-08T08:41:53",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -49,6 +49,22 @@
       "av": 1,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-08-유가는-내렸는데-디젤값은-왜-고공행진일까요-석유제품-공급난과-전기차-전환",
+      "date": "2026-12-08",
+      "channel": "언더스탠딩",
+      "title": "유가는 내렸는데 디젤값은 왜 고공행진일까요? 석유제품 공급난과 전기차 전환",
+      "summary": "국제유가는 내렸지만 디젤 가격은 높은 수준을 유지하고 있는데요, 이로 인해 전기차 전환이 빨라질 수 있다는 분석입니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-08-유가는-내렸는데-디젤값은-왜-고공행진일까요-석유제품-공급난과-전기차-전환.html",
+      "video": "https://www.youtube.com/watch?v=O5lA3Yl8MBI",
+      "video_id": "O5lA3Yl8MBI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
     },
     {
       "id": "2026-12-07-코스피-5-급락-이번-주-목요일이-중요한-이유",
