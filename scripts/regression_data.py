@@ -1226,7 +1226,9 @@ def check_company_profiles() -> list[str]:
             _os.environ.pop("INV_NO_LLM", None)
             asked = []
             prof, _st = P.profiles(list(rows.values()), today,
-                                   ask=lambda chunk: asked.append(len(chunk)) or {"000660.KS": good})
+                                   ask=lambda chunk: asked.append(len(chunk)) or {"000660.KS": dict(good, what="D램·HBM을 생산함")})
+            if prof["000660.KS"].get("what") != "D램·HBM을 생산합니다.":
+                out.append(f"  [기업 소개 말투] 화면에 내보내는 소개에 말투 통일이 적용되지 않습니다: {prof['000660.KS'].get('what')}")
             again, st2 = P.profiles(list(rows.values()), today, ask=lambda chunk: asked.append(len(chunk)) or {})
             if prof["000660.KS"].get("moat_level") != "독보적" or again["000660.KS"].get("moat_level") != "독보적":
                 out.append("  [기업 소개] 묻고 받은 답을 쓰지 않거나 캐시에서 다시 읽지 못합니다")
@@ -1242,6 +1244,14 @@ def check_company_profiles() -> list[str]:
             out.append(f"  [기업 소개 화면] '{need}' 가 없습니다")
     if "<details" not in I._company(dict(good, src="ai"), compact=True):
         out.append("  [기업 소개 화면] 카드용(접는) 소개가 아닙니다")
+    # 말투 통일 — '~함/~임/~이다' → '~합니다/~입니다'. 명사로 끝나면(게임·잠수함·결함) 그대로
+    for src, want in (("서버·PC 제조사를 주요 고객으로 함", "서버·PC 제조사를 주요 고객으로 합니다."),
+                      ("국내 1위 사업자임.", "국내 1위 사업자입니다."), ("선두 기업이다.", "선두 기업입니다."),
+                      ("강력한 브랜드가 있음", "강력한 브랜드가 있습니다."), ("특허를 지님", "특허를 지닙니다."),
+                      ("모바일·PC 게임", "모바일·PC 게임"), ("상선과 잠수함", "상선과 잠수함"), ("품질 결함", "품질 결함"),
+                      ("소재를 포함", "소재를 포함"), ("반도체를 생산합니다.", "반도체를 생산합니다."), ("가, 가…", "가, 가…")):
+        if P.polite(src) != want:
+            out.append(f"  [기업 소개 말투] '{src}' → '{P.polite(src)}' (기대 '{want}')")
     return out
 
 

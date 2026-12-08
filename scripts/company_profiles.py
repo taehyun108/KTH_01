@@ -101,10 +101,30 @@ def prompt_for(rows: list[dict]) -> str:
         "- moat_level: 독보적(세계적으로 대체가 어려운 기술·지위) / 강함 / 보통 / 약함 / 확인 필요 중 하나.\n"
         "규칙: 점유율·순위·매출 같은 숫자는 개요에 있는 것만 쓰고, 없으면 '선두권', '3강 과점'처럼 말로. 회사 고유의 사실이 "
         "불확실하면 '확인 필요'라고 쓰되, 업종 전체의 널리 알려진 구조(예: 낸드 플래시는 소수 업체 과점, 하드디스크는 2~3개사 "
-        "과점)는 써도 된다. 매수·매도 권유 표현 금지.\n"
+        "과점)는 써도 된다. 매수·매도 권유 표현 금지. 문장은 '~합니다/~입니다'로 끝낸다.\n"
         '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함"}} JSON 하나만. '
         "'티커' 자리에는 대괄호 안의 티커를 그대로(예: 000660.KS, MU) 쓴다.\n\n"
         + "\n\n".join(blocks))
+
+
+# 문장 끝을 '~합니다/~입니다'로 — 모델이 '~함'·'~임'·'~이다'를 섞어 써서 카드마다 말투가 달랐다(2026-12-08)
+_ENDINGS = ((re.compile(r"있(?:음|다)$"), "있습니다"), (re.compile(r"없(?:음|다)$"), "없습니다"),
+            (re.compile(r"지(?:님|닌다)$"), "지닙니다"), (re.compile(r"갖춤$"), "갖췄습니다"),
+            # '함'·'임'으로 끝나는 명사(군함·전함·잠수함·포함·결함 / 게임·타임·프라임·프레임)는 바꾸지 않는다
+            (re.compile(r"(?:(?<![군전수포결])함|한다)$"), "합니다"), (re.compile(r"(?:됨|된다)$"), "됩니다"),
+            (re.compile(r"(?:(?<![게타라레])임|이다)$"), "입니다"))
+
+
+def polite(text: str) -> str:
+    """'…생산함' → '…생산합니다.', '…선두권임' → '…선두권입니다.' 명사로 끝나거나 잘린(…) 글은 그대로."""
+    t = str(text or "").strip()
+    body = t.rstrip(". ")
+    if not body or body.endswith("…"):
+        return t
+    for rx, rep in _ENDINGS:
+        if rx.search(body):
+            return rx.sub(rep, body) + "."
+    return t
 
 
 def _trim(text: str, lim: int) -> str:
@@ -201,6 +221,7 @@ def profiles(rows: list[dict], today: dt.date, ask=None) -> tuple[dict[str, dict
     out = {}
     for t, r in by_t.items():
         e = cache.get(t)
-        out[t] = {k: v for k, v in e.items() if k not in ("date", "v")} if e and e.get("src") == "ai" else fallback(r)
+        out[t] = ({k: (polite(v) if k in LIMITS else v) for k, v in e.items() if k not in ("date", "v")}
+                  if e and e.get("src") == "ai" else fallback(r))
     save_cache(cache)
     return out, stat
