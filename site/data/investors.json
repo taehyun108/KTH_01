@@ -1,6 +1,6 @@
 {
  "date": "2026-12-08",
- "generated_at": "2026-12-08 18:19 KST",
+ "generated_at": "2026-12-08 18:31 KST",
  "market": {
   "코스피": {
    "last": 5328.41015625,
@@ -47,24 +47,24 @@
    "live": false
   },
   "원/달러": {
-   "last": 1319.97998046875,
-   "d1": 0.3,
+   "last": 1320.5899658203125,
+   "d1": 0.4,
    "w1": -0.3,
    "m1": -3.1,
    "m3": -1.4,
    "y1": -10.3,
-   "vs200": -7.9,
+   "vs200": -7.8,
    "date": "2026-12-08",
    "live": true
   },
   "VIX": {
-   "last": 22.100000381469727,
-   "d1": -5.0,
-   "w1": 14.7,
-   "m1": 10.9,
-   "m3": 23.9,
-   "y1": 32.7,
-   "vs200": 17.1,
+   "last": 21.889999389648438,
+   "d1": -5.9,
+   "w1": 13.7,
+   "m1": 9.9,
+   "m3": 22.7,
+   "y1": 31.4,
+   "vs200": 16.0,
    "date": "2026-12-08",
    "live": true
   },
@@ -1049,7 +1049,7 @@
        "kind": "news",
        "cat": "제품·소비자",
        "sev": "mid",
-       "text": "연료호스 설계 불량으로 주행 중 시동꺼짐 및 화재위험 중대리콜"
+       "text": "기아 스포티지 연료호스 설계 불량으로 화재위험 중대리콜"
       }
      },
      "macro": "통상 부담 업종(자동차) — 미국의 통상 압박과 과잉생산 지적 속에 대외 불확실성이 커지고 있습니다."
@@ -1141,7 +1141,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "low",
-       "text": "전삼노 노조, 반도체 성과급 거부하며 법적 대응 예고"
+       "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
       }
      },
      "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 통상 압박과 과잉생산 지적 속에 대외 불확실성이 커지고 있습니다."
@@ -1233,7 +1233,7 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "low",
-       "text": "전삼노 노조, 반도체 성과급 거부하며 법적 대응 예고"
+       "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
       }
      },
      "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 통상 압박과 과잉생산 지적 속에 대외 불확실성이 커지고 있습니다."
@@ -2931,7 +2931,7 @@
        "kind": "news",
        "cat": "회계",
        "sev": "mid",
-       "text": "전직 매니저로부터 회계 부정 의혹 피소"
+       "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 피소"
       }
      }
     }
@@ -3146,14 +3146,14 @@
       "act": "hold",
       "text": "경영진과 회사를 믿을 수 있는지가 먼저입니다. 신뢰와 평판이 흔들리는 동안은 숫자가 좋아도 사지 않습니다.",
       "top": {
-       "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
-       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
-       "source": "한겨레",
-       "date": "2026-12-06",
+       "title": "엔비디아 또 뚫렸다…대만 직원, AI서버 74대 中 밀수출 적발",
+       "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFBLVnBTR2pVeHRDOWJ4dnEwZDdhdjdIT3pONFk3SVRiNjNuVzc2X0Jwbko2cWpzWFlvdU1WekpuY3dvZm5GOXN1TUQwVWRsMllyYndYZGRB?oc=5",
+       "source": "중앙일보",
+       "date": "2026-12-07",
        "kind": "news",
-       "cat": "회계",
+       "cat": "지정학",
        "sev": "high",
-       "text": "분기보고서 제출 연기 및 재무보고 중대한 결함 발생"
+       "text": "대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발"
       }
      }
     }
@@ -3206,7 +3206,7 @@
        "kind": "news",
        "cat": "지정학",
        "sev": "high",
-       "text": "대만 직원, AI서버 74대 중국 밀수출 적발"
+       "text": "대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발"
       }
      }
     }
@@ -3252,14 +3252,14 @@
       "act": "hold",
       "text": "경영진의 정직성은 피셔가 꼽은 점검 항목 15가지의 마지막이자 가장 중요한 항목입니다. 여기에 물음표가 붙으면 다른 장점이 커도 사지 않습니다.",
       "top": {
-       "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
-       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
-       "source": "한겨레",
-       "date": "2026-12-06",
+       "title": "엔비디아 또 뚫렸다…대만 직원, AI서버 74대 中 밀수출 적발",
+       "url": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFBLVnBTR2pVeHRDOWJ4dnEwZDdhdjdIT3pONFk3SVRiNjNuVzc2X0Jwbko2cWpzWFlvdU1WekpuY3dvZm5GOXN1TUQwVWRsMllyYndYZGRB?oc=5",
+       "source": "중앙일보",
+       "date": "2026-12-07",
        "kind": "news",
-       "cat": "회계",
+       "cat": "지정학",
        "sev": "high",
-       "text": "분기보고서 제출 연기 및 재무보고 중대한 결함 발생"
+       "text": "대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발"
       }
      }
     }
@@ -3282,7 +3282,7 @@
     "kind": "news",
     "cat": "제품·소비자",
     "sev": "mid",
-    "text": "연료호스 설계 불량으로 주행 중 시동꺼짐 및 화재위험 중대리콜"
+    "text": "기아 스포티지 연료호스 설계 불량으로 화재위험 중대리콜"
    }
   ],
   "005930.KS": [
@@ -3294,7 +3294,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "low",
-    "text": "전삼노 노조, 반도체 성과급 거부하며 법적 대응 예고"
+    "text": "삼성전자 전삼노, 반도체 성과급 거부하며 법적 대응 예고"
    }
   ],
   "NVDA": [
@@ -3306,17 +3306,17 @@
     "kind": "news",
     "cat": "지정학",
     "sev": "high",
-    "text": "대만 직원, AI서버 74대 중국 밀수출 적발"
+    "text": "대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발"
    },
    {
-    "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
-    "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
-    "source": "한겨레",
-    "date": "2026-12-06",
+    "title": "Nvidia investor sues board for damage caused by rehiring Huang",
+    "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxPQVNPaXF5b3pFVlU5dFQzR2JSTDV6dXZ6S0tMZm8xSUU1NEFHb25tQWU1ZklGUkFLTXNpeDFsVmFIcG4yRU9PT0F4ZkJ1M19hM3p3UXlTaER2TzJJSzFsZFFpVjBhTWdVNWluT3ZDcExoblQ4T01vNFFhQ1B6YmtqRzYzYW3SAYoBQVVfeXFMUEk4RlNNQm1ITU1YSlE4cURVbHFHVXdOQkt2cThrMXMzOFVmRlc1MVp2OXYxRWlqbll4LWpkeTRJRHNWUVdpRC1tR1lyenNDODlRRW1xR1NGRnR4MUI4UGdBa3Uwbm00dTRQd3B2MzVXWERLZlo3bjlWTHVKd1JUdWplVUlEZ3d0MlZB?oc=5",
+    "source": "CNBC",
+    "date": "2026-12-08",
     "kind": "news",
-    "cat": "회계",
-    "sev": "high",
-    "text": "분기보고서 제출 연기 및 재무보고 중대한 결함 발생"
+    "cat": "법률·규제",
+    "sev": "mid",
+    "text": "엔비디아 투자자, 젠슨 황 재고용 손해배상 소송 제기"
    }
   ],
   "PANW": [
@@ -3328,7 +3328,7 @@
     "kind": "news",
     "cat": "회계",
     "sev": "mid",
-    "text": "전직 매니저로부터 회계 부정 의혹 피소"
+    "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 피소"
    }
   ]
  },
@@ -3336,7 +3336,7 @@
   "mode": "ai",
   "scanned": 38,
   "queries": 45,
-  "fail": 1,
+  "fail": 0,
   "flagged": 4
  },
  "ctx": {
@@ -3376,8 +3376,8 @@
    "y10": 5.0,
    "y10_m1_pp": 0.17,
    "y10_d1_pp": -0.02,
-   "vix": 22.1,
-   "usdkrw": 1320.0,
+   "vix": 21.9,
+   "usdkrw": 1320.6,
    "usdkrw_m1": -3.1,
    "smh_m1": -5.5,
    "smh_vs200": -19.7,
@@ -3388,7 +3388,7 @@
   "signals": {
    "rates": {
     "view": "up",
-    "text": "미국 금리 인상 전망이 이어지는 가운데 시장의 관심이 점도표에 집중되고 있습니다.",
+    "text": "연준의 금리 인상 전망이 우세하며 향후 경로에 관심이 쏠립니다.",
     "src": [
      {
       "topic": "rates",
@@ -3415,7 +3415,7 @@
    },
    "ai": {
     "view": "cautious",
-    "text": "월가에서 마이크론 투자의견을 낮추고 메모리 가격 정점 우려가 제기되는 모습입니다.",
+    "text": "일부 기업의 투자의견이 낮아지고 메모리 가격 정점 우려가 나옵니다.",
     "src": [
      {
       "topic": "ai",
@@ -3426,23 +3426,23 @@
      },
      {
       "topic": "ai",
-      "title": "Wall Street’s AI Trade Is Shifting: Micron and Tesla Downgraded as Chip Equipment Stocks Upgraded",
-      "url": "https://news.google.com/rss/articles/CBMijAJBVV95cUxOLTBGb1ZTNVc3YWltdldWWmdMYXY4eWJuemE1bmRlQk5SUzUwWEtsYl8tUUxFSExRcDdXM1hnUGltVktOS2tLbWE3YmdiV2VNZi12WlRRNFVoX3lCaUttUmM0RU5NWDdZUG9GOHRwcjRPLXNzWmFIOURIVWxLeHBmX3FTNVZObTFjcWQ0ckgxR3V6dDZGTE1LN1lnalNUTjQybGhVMEREZXp6NTliNG15YWo2dVVPS3NVZGc1eUZQUjNybXBHcWQzSXZiWnBzdk03VHpBellCbDRFMmNqQUxremVPRGx5dERqelJhZERiT3RCSmxIOEczdUdYTlpENlQyeU9qNEwxLXgwMExS?oc=5",
-      "source": "The Globe and Mail",
+      "title": "What to Watch for in Broadcom Earnings as AI Jitters Pressure Shares",
+      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxPYl9SVTJaclBySUo2bnhIRlNoX1hlYkFPV2ZMTDZpY014RmVqVXVnNDlyR2xlNklULXBzdmp1QXNWWmFXZTJxR0lmNUFwc05ic2d1OGdnZVUweUoyaGo1VEEwTlFoRWp6Z2JxRzB4NnhvanVLTEFyNXc2XzdESTBqSzNJZ2V0MkptaXdLX2s4VlZTeUZMeFN1alprdFFtbkZ0?oc=5",
+      "source": "Morningstar",
       "date": "2026-12-07"
      },
      {
       "topic": "ai",
-      "title": "AI 거품은 정말 터졌나…마이크론 실적이 던진 반전 신호",
-      "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9JX0lhbVdOVVpvY1lOdVpkN2pqN0QxakxvYkxRbktJVldhZDRHMV83cW0xdE4zTE9DQXoxcU9vdWlpVTNSYXhSZGZCRndCQ1Y4cVlJMw?oc=5",
-      "source": ":: 위즈경제 ::",
-      "date": "2026-12-04"
+      "title": "Wall Street’s AI Trade Is Shifting: Micron and Tesla Downgraded as Chip Equipment Stocks Upgraded",
+      "url": "https://news.google.com/rss/articles/CBMijAJBVV95cUxOLTBGb1ZTNVc3YWltdldWWmdMYXY4eWJuemE1bmRlQk5SUzUwWEtsYl8tUUxFSExRcDdXM1hnUGltVktOS2tLbWE3YmdiV2VNZi12WlRRNFVoX3lCaUttUmM0RU5NWDdZUG9GOHRwcjRPLXNzWmFIOURIVWxLeHBmX3FTNVZObTFjcWQ0ckgxR3V6dDZGTE1LN1lnalNUTjQybGhVMEREZXp6NTliNG15YWo2dVVPS3NVZGc1eUZQUjNybXBHcWQzSXZiWnBzdk03VHpBellCbDRFMmNqQUxremVPRGx5dERqelJhZERiT3RCSmxIOEczdUdYTlpENlQyeU9qNEwxLXgwMExS?oc=5",
+      "source": "The Globe and Mail",
+      "date": "2026-12-07"
      }
     ]
    },
    "growth": {
     "view": "slowing",
-    "text": "미국 고용 감소와 일본 경제 역성장 등으로 경기 냉각 신호가 나타나고 있습니다.",
+    "text": "미국 고용 감소와 일본의 역성장 등 노동시장 냉각 신호가 나타납니다.",
     "src": [
      {
       "topic": "growth",
@@ -3517,9 +3517,9 @@
    "mode": "ai"
   },
   "signals_text": {
-   "금리": "오를 것 — 미국 금리 인상 전망이 이어지는 가운데 시장의 관심이 점도표에 집중되고 있습니다.",
-   "AI·반도체": "실적 경계 — 월가에서 마이크론 투자의견을 낮추고 메모리 가격 정점 우려가 제기되는 모습입니다.",
-   "경기": "둔화 — 미국 고용 감소와 일본 경제 역성장 등으로 경기 냉각 신호가 나타나고 있습니다.",
+   "금리": "오를 것 — 연준의 금리 인상 전망이 우세하며 향후 경로에 관심이 쏠립니다.",
+   "AI·반도체": "실적 경계 — 일부 기업의 투자의견이 낮아지고 메모리 가격 정점 우려가 나옵니다.",
+   "경기": "둔화 — 미국 고용 감소와 일본의 역성장 등 노동시장 냉각 신호가 나타납니다.",
    "통상·관세": "부담 커짐 — 미국의 통상 압박과 과잉생산 지적 속에 대외 불확실성이 커지고 있습니다."
   },
   "stances": {
@@ -4591,13 +4591,13 @@
    "what": "원유, 천연가스 액상 및 천연가스를 탐사·생산하는 에너지 기업입니다."
   },
   "FOX": {
-   "what": "폭스 뉴스·폭스 스포츠·지상파 방송 및 광고 기반 스트리밍 서비스 'Tubi'를 운영하며 미국 대중을 고객으로 둡니다.",
-   "position": "미국 미디어 및 엔터테인먼트 시장에서 전통 TV 방송국 및 케이블 네트워크 기업들과 치열하게 경쟁하는 선두권 사업자입니다.",
    "moat": "대규모 방송 송출 인프라와 강력한 스포츠·뉴스 판권, 그리고 빠르게 성장하는 무료 스트리밍 플랫폼 'Tubi'를 통한 브랜드 영향력입니다.",
    "moat_level": "보통",
    "origin": "분사·합작",
    "origin_why": "2019년 루퍼트 머독이 이끌던 21세기 폭스의 엔터테인먼트 자산을 월트 디즈니에 매각한 후, 남은 뉴스 및 스포츠 방송 자산을 중심으로 분사해 출범했습니다.",
-   "src": "ai"
+   "position": "미국 미디어 및 엔터테인먼트 시장에서 전통 TV 방송국 및 케이블 네트워크 기업들과 치열하게 경쟁하는 선두권 사업자입니다.",
+   "src": "ai",
+   "what": "폭스 뉴스·폭스 스포츠·지상파 방송 및 광고 기반 스트리밍 서비스 'Tubi'를 운영하며 미국 대중을 고객으로 둡니다."
   },
   "AVGO": {
    "moat": "핵심 네트워킹용 커스텀 반도체 설계 능력과 광범위한 소프트웨어 포트폴리오를 보유합니다.",
@@ -4682,10 +4682,10 @@
   }
  },
  "profile_stat": {
-  "asked": 1,
-  "ok": 1,
-  "cached": 65,
-  "mode": "ai"
+  "asked": 0,
+  "ok": 0,
+  "cached": 66,
+  "mode": "cache"
  },
  "tech": {
   "KR": [
@@ -5036,8 +5036,8 @@
      "px_live": false,
      "mkt": "US",
      "ps": 1.601442916152243,
-     "vs_first": -50.689036470435276,
-     "first_close": 23.706695556640625
+     "vs_first": -50.68903250306638,
+     "first_close": 23.706693649291992
     },
     "verdicts": [
      {
@@ -5230,218 +5230,218 @@
    "round": 1,
    "who": "host",
    "to": null,
-   "text": "2026년 12월 8일, 코스피 +2.0%와 코스닥 +3.1%, S&P500 -1.0%와 나스닥 -1.5%인 오늘 시장을 거장 13명의 눈으로 진단합니다.",
-   "easy": "국내 증시는 오르고 미국 증시는 내린 오늘, 13명의 고수가 각자의 방법으로 시장을 봅니다."
+   "text": "코스피는 +2.0%, 코스닥은 +3.1% 올랐고 S&P500은 -1.0%, 나스닥은 -1.5% 내렸습니다. 10년물 금리는 5.00%입니다.",
+   "easy": "한국 증시는 올랐고 미국 증시는 내렸으며, 금리는 높은 날입니다."
   },
   {
    "round": 1,
-   "who": "dalio",
+   "who": "graham",
    "to": null,
-   "text": "미 10년물 금리가 5.00%이고 VIX가 -5.0% 내린 오늘, 성장과 물가 변화에 대비해 자산을 골고루 나눠 담아야 합니다.",
-   "easy": "파도가 어떻게 칠지 맞히려 하지 말고, 어떤 파도에도 견디는 튼튼한 배를 타야 합니다."
-  },
-  {
-   "round": 1,
-   "who": "marks",
-   "to": null,
-   "text": "AI·반도체 고평가 논란과 통상 부담이 겹친 오늘, 모두가 확신할 때 사이클을 경계하며 2차적으로 생각해야 합니다.",
-   "easy": "모두가 안전하다고 믿을 때가 사실은 가장 조심해야 할 때입니다."
+   "text": "미 10년물 금리가 5.0%나 되니 이익수익률이 국채 금리의 2배는 되는 진짜 싼 주식만 찾아야 합니다.",
+   "easy": "금리가 비싸니 주식도 엄청 싸야 눈이 갑니다."
   },
   {
    "round": 1,
    "who": "soros",
    "to": null,
-   "text": "미국과 한국 반도체 추세가 200일선 아래로 붕괴된 오늘, 시장의 틀린 생각이 현실을 바꾸는 추세를 봐야 합니다.",
-   "easy": "물이 위에서 아래로 흐르듯, 이미 꺾인 흐름에 거꾸로 서면 위험합니다."
+   "text": "미국과 한국 반도체는 200일선 아래로 추세가 붕괴되었으니 지금은 반도체를 피해야 합니다.",
+   "easy": "달리던 열차에서 김이 새면 바로 내려야 합니다."
   },
   {
    "round": 1,
+   "who": "simons",
+   "to": null,
+   "text": "뉴스나 이야기는 볼 필요 없고, 데이터 모델이 가리키는 통계적 우위만 기계적으로 따르면 됩니다.",
+   "easy": "이야기는 빼고 숫자 점수만 보고 계산합니다."
+  },
+  {
+   "round": 2,
    "who": "graham",
    "to": null,
-   "text": "GS는 PER 4.0배, PBR 0.58배로 그레이엄 수보다 68% 쌉니다.",
+   "text": "GS는 PER 4.0배, PBR 0.58배로 그레이엄 수보다 68% 싸서 삽니다.",
    "easy": "좋은 물건을 떨이 값에 사는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "graham",
-   "to": null,
-   "text": "팬오션은 PER 6.3배, PBR 0.52배로 그레이엄 수보다 62% 쌈과 동시에 Expand Energy는 PER 7.2배, PBR 1.04배로 43% 쌉니다.",
-   "easy": "좋은 물건을 떨이 값에 사는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "buffett",
    "to": null,
-   "text": "SK하이닉스는 ROE 92.5%, 영업이익률 74.5%, 부채비율 46%이고, 삼성전자는 ROE 41.6%입니다.",
+   "text": "SK하이닉스는 ROE 92.5%, 영업이익률 74.5%로 대단하지만 비싸게 사지 않으려 값을 다시 봅니다.",
    "easy": "늘 손님이 줄 서는 맛집을 통째로 사는 느낌입니다."
   },
   {
-   "round": 1,
-   "who": "buffett",
-   "to": null,
-   "text": "Micron Technology는 ROE 88.3%, Sandisk는 ROE 141.2%이며, Nvidia는 재무 결함으로 보류합니다.",
-   "easy": "늘 손님이 줄 서는 맛집을 통째로 사는 느낌입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "munger",
    "to": null,
-   "text": "SK하이닉스는 매출성장 +327.9%, 삼성전자는 매출성장 +126.9%이며, Nvidia는 밀수출 적발로 보류합니다.",
+   "text": "Micron Technology는 ROE 88.3%, 매출성장 +379.3%인 위대한 기업입니다.",
    "easy": "'아주 좋은 회사'를 '적당한 값'에 사는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "munger",
-   "to": null,
-   "text": "Micron Technology는 매출성장 +379.3%, Sandisk는 매출성장 +377.9%입니다.",
-   "easy": "'아주 좋은 회사'를 '적당한 값'에 사는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "lynch",
    "to": null,
-   "text": "GS는 PEG 0.08, 현대글로비스는 PEG 0.20이며, EOG Resources는 PEG 0.19입니다.",
+   "text": "EOG Resources는 PER 9.7배에 이익성장이 +97%라 PEG 0.19로 아주 좋습니다.",
    "easy": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "lynch",
-   "to": null,
-   "text": "Western Digital은 PEG 0.21, PER 10.5배, 이익성장 +51%입니다.",
-   "easy": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "fisher",
    "to": null,
-   "text": "SK하이닉스는 매출성장 +328%, HPSP는 매출성장 +61%, 영업이익률 54.7%입니다.",
+   "text": "HPSP는 매출성장 +61%, 영업이익률 54.7%로 오래 품을 탁월한 성장 기업입니다.",
    "easy": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "fisher",
-   "to": null,
-   "text": "Micron Technology는 매출성장 +379%, Sandisk는 매출성장 +378%이며, Nvidia는 보류합니다.",
-   "easy": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "klarman",
    "to": null,
-   "text": "LG생활건강은 PBR 0.68배, FCF 수익률 10.8%이고, 강원랜드는 PBR 0.75배, FCF 수익률 5.6%입니다.",
+   "text": "LG생활건강은 PBR 0.68배이고 FCF 수익률이 10.8%라 안전마진이 충분합니다.",
    "easy": "1만 원이 든 지갑을 6,788원에 사는 셈입니다."
   },
   {
-   "round": 1,
+   "round": 2,
    "who": "marks",
    "to": null,
-   "text": "SK하이닉스는 고점 대비 -57%, 산일전기는 고점 대비 -60%, 부채비율 16%입니다.",
+   "text": "Sandisk는 52주 고점 대비 -69%로 모두가 겁먹고 던졌을 때 줍는 사이클 기회입니다.",
    "easy": "모두가 겁먹고 던진 물건을 줍는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "marks",
-   "to": null,
-   "text": "Sandisk는 고점 대비 -69%, Western Digital은 고점 대비 -63%입니다.",
-   "easy": "모두가 겁먹고 던진 물건을 줍는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "templeton",
    "to": null,
-   "text": "한국전력은 PER 3.6배, 기업은행은 PER 5.8배이며, FIdelity National은 PER 3.9배입니다.",
+   "text": "한국전력은 PER 3.6배로 비관이 극에 달해 바겐세일 중입니다.",
    "easy": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다."
   },
   {
-   "round": 1,
-   "who": "templeton",
-   "to": null,
-   "text": "EchoStar는 PER 3.4배, ROE 82.3%, 저점 대비 +16%입니다.",
-   "easy": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다."
-  },
-  {
-   "round": 1,
+   "round": 2,
    "who": "dalio",
    "to": null,
-   "text": "KR은 KODEX 200 30.0% 외 4종목, US는 SPY 30.0% 외 4종목으로 배분합니다.",
-   "easy": "달걀을 한 바구니에 담지 않고 여러 곳에 나눠 담습니다."
+   "text": "KODEX 200 30%, 국고채30년 40% 등으로 날씨와 상관없이 위험을 나눴습니다.",
+   "easy": "비가 오나 눈이 오나 우산과 겉옷을 골고루 챙기는 방식입니다."
   },
   {
-   "round": 1,
+   "round": 2,
    "who": "soros",
    "to": null,
-   "text": "삼성E&A는 200일선 대비 +41%, 코스맥스는 +43%이며, US는 Moderna와 SharkNinja를 봅니다.",
+   "text": "코스맥스는 200일선 대비 +43%로 상승 추세가 스스로를 강화하고 있습니다.",
    "easy": "달리는 열차에 올라타는 방식입니다."
   },
   {
-   "round": 1,
+   "round": 2,
    "who": "druckenmiller",
    "to": null,
-   "text": "코스맥스는 이익성장 +376%, Marathon Petroleum은 이익성장 +490%로 집중합니다.",
+   "text": "코스맥스는 이익성장 +376%, 200일선 대비 +43%로 돈이 몰려 크게 겁니다.",
    "easy": "돈이 몰리는 쪽에 크게 거는 방식입니다."
   },
   {
-   "round": 1,
+   "round": 2,
    "who": "simons",
    "to": null,
-   "text": "SK스퀘어 합산 점수 1.33, 코스맥스 1.23이며, US는 Moderna 3.32, Sandisk 3.18입니다.",
+   "text": "Moderna는 합산 점수 3.32로 통계적 우위가 가장 높습니다.",
    "easy": "회사 이야기는 보지 않고 숫자 점수만 봅니다."
   },
   {
-   "round": 1,
+   "round": 2,
    "who": "bogle",
    "to": null,
-   "text": "KR은 KODEX 200, US는 VOO로 시장 전체를 삽니다.",
-   "easy": "건초더미에서 바늘을 찾지 말고 건초더미를 통째로 사세요."
-  },
-  {
-   "round": 2,
-   "who": "soros",
-   "to": "fisher",
-   "text": "피셔 선생, 마이크론 매출성장이 +379%라지만 200일선 아래로 추세가 붕괴됐는데 왜 사나요?",
-   "easy": "아무리 좋은 나무라도 썩어가는 중이라면 일단 피해야 합니다."
-  },
-  {
-   "round": 2,
-   "who": "fisher",
-   "to": "soros",
-   "text": "소로스 선생, 단기 추세가 깨져도 10년 뒤 매출과 기술력이 확실하면 문제없지요.",
-   "easy": "잠깐 비가 온다고 해서 튼튼한 집을 허물 수는 없습니다."
-  },
-  {
-   "round": 2,
-   "who": "munger",
-   "to": "marks",
-   "text": "막스 선생, SK하이닉스가 고점 대비 -57%라 해도 비쌀 땐 사지 않는 게 철칙입니다.",
-   "easy": "할인한다고 해서 쓰레기를 사면 안 되는 법입니다."
-  },
-  {
-   "round": 2,
-   "who": "marks",
-   "to": "munger",
-   "text": "멍거 선생, 모두가 두려워할 때 ROE 92.5%인 위대한 기업이 가장 쌉니다.",
-   "easy": "남들이 다 도망갈 때가 진짜 부자가 되는 기회입니다."
-  },
-  {
-   "round": 2,
-   "who": "graham",
-   "to": "simons",
-   "text": "사이먼스 선생, 모더나의 ROE가 -34.5%인데 어떻게 퀀트 점수가 높을 수 있나요?",
-   "easy": "수학 공식만 믿고 적자 기업을 사는 건 위험합니다."
-  },
-  {
-   "round": 2,
-   "who": "simons",
-   "to": "graham",
-   "text": "그레이엄 선생, 인간의 감정이 아닌 3.32라는 통계 점수와 알고리즘을 따를 뿐입니다.",
-   "easy": "사람의 생각은 흔들려도 계산기는 거짓말을 하지 않습니다."
+   "text": "KODEX 200은 1년 +42.3%로 건초더미 시장 전체를 삽니다.",
+   "easy": "시장이라는 거대한 숲을 통째로 사서 묵묵히 묻어둡니다."
   },
   {
    "round": 3,
+   "who": "soros",
+   "to": "munger",
+   "text": "버핏과 멍거 선생, 반도체 ROE가 아무리 높아도 200일선 아래로 추세가 깨졌는데 왜 고집을 부립니까?",
+   "easy": "비가 오는데 장사 잘 된다고 우산 없이 뛰어 나가는 격입니다."
+  },
+  {
+   "round": 3,
+   "who": "buffett",
+   "to": "soros",
+   "text": "소로스 양반, 단기 추세가 깨져도 ROE 92.5%와 영업이익률 74.5%를 내는 해자 기업의 가치는 변하지 않습니다.",
+   "easy": "장사가 잘 되는 알짜게게는 잠시 손님이 줄어도 맛은 그대로입니다."
+  },
+  {
+   "round": 3,
+   "who": "lynch",
+   "to": "graham",
+   "text": "그레이엄 선생, PER만 낮다고 다가 아닙니다. PEG가 0.08인 GS처럼 이익이 빨리 크는 걸 봐야죠.",
+   "easy": "나이만 많은 사람보다 공부를 쑥쑥 잘하는 친구가 더 눈에 띕니다."
+  },
+  {
+   "round": 3,
+   "who": "graham",
+   "to": "lynch",
+   "text": "린치 양반, 금리가 5.0%인데 이익 성장에만 눈이 멀면 안전마진이 없어 큰코다칩니다.",
+   "easy": "싸게 사야 다쳐도 아프지 않은데 속도만 믿다간 넘어져요."
+  },
+  {
+   "round": 3,
+   "who": "simons",
+   "to": "marks",
+   "text": "막스 선생, 52주 고점 대비 -69% 같은 감정적 낙폭보다 모델의 합산 점수 3.18 같은 데이터가 더 정확합니다.",
+   "easy": "남들의 공포라는 감정 대신 냉정한 시험 점수표만 믿습니다."
+  },
+  {
+   "round": 3,
+   "who": "marks",
+   "to": "simons",
+   "text": "사이먼스, 숫자는 과거일 뿐입니다. 모두가 확신하거나 겁먹을 때 사이클의 전환점을 보는 2차적 사고가 핵심입니다.",
+   "easy": "과거 성적표만 보고 앞으로의 날씨를 맞출 수는 없습니다."
+  },
+  {
+   "round": 4,
+   "who": "buffett",
+   "to": null,
+   "text": "엔비디아는 밀수출 이슈와 통상 압박이 겹쳐 비싸게 사면 위험하므로 보류합니다.",
+   "easy": "맛있는 음식이라도 위생에 문제가 생기면 일단 젓가락을 내려놓습니다."
+  },
+  {
+   "round": 4,
+   "who": "marks",
+   "to": null,
+   "text": "반도체 고평가 논란과 통상 압박은 모두가 두려워하는 공포지만 역발상파에겐 철저한 통제 속 기회입니다.",
+   "easy": "남들이 세일 품목을 무서워할 때 거꾸로 살펴봅니다."
+  },
+  {
+   "round": 4,
+   "who": "simons",
+   "to": null,
+   "text": "금리가 5.0%든 뉴스가 터지든 상관없이, 모델의 통계 점수와 가격 추세 숫자에 이미 다 반영되어 있습니다.",
+   "easy": "시계는 바깥 날씨를 걱정하지 않고 그냥 톱니바퀴를 돌립니다."
+  },
+  {
+   "round": 4,
+   "who": "dalio",
+   "to": null,
+   "text": "미 10년물 금리가 5.0%인 환경에서는 채권이 약하지만 금과 원자재가 버팀목이 되므로 자산 배분 비율을 지킵니다.",
+   "easy": "날씨가 궂을 때를 대비해 우산과 외투를 골고루 나눠 입습니다."
+  },
+  {
+   "round": 4,
+   "who": "buffett",
+   "to": null,
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
+   "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
+  },
+  {
+   "round": 4,
+   "who": "munger",
+   "to": null,
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
+   "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
+  },
+  {
+   "round": 4,
+   "who": "fisher",
+   "to": null,
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원, AI서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
+   "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
+  },
+  {
+   "round": 5,
    "who": "host",
    "to": null,
-   "text": "오늘 정리합니다. 튼튼한 숫자를 믿으면 그레이엄과 클라만, 흐름을 타면 소로스와 드러켄밀러, 시장 전체를 담으면 보글의 말이 맞습니다.",
-   "easy": "내 성향에 맞는 고수의 방식을 골라 그대로 따라가면 됩니다."
+   "text": "싸고 안전한 것만 찾는다면 그레이엄과 클라만이 맞고, 숫자가 다 말해준다면 사이먼스의 말이 맞습니다.",
+   "easy": "내 성향에 맞는 선생님의 방식을 골라야 실패하지 않습니다."
   }
  ],
  "debate_source": "ai"
