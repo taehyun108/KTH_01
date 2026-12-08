@@ -1,13 +1,4 @@
 {
- "bogle": {
-  "author": "BillCramer",
-  "ext": "jpg",
-  "file": "Photo of a John C. Bogle By Bill Cramer.jpg",
-  "focus": true,
-  "license": "CC BY-SA 4.0",
-  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
-  "src": "https://commons.wikimedia.org/wiki/File:Photo_of_a_John_C._Bogle_By_Bill_Cramer.jpg"
- },
  "buffett": {
   "author": "USA International Trade Administration",
   "ext": "jpg",
@@ -21,7 +12,7 @@
   "author": "Web Summit",
   "ext": "jpg",
   "file": "Web Summit 2018 - Forum - Day 2, November 7 HM1 7481 (44858045925).jpg",
-  "focus": false,
+  "focus": true,
   "license": "CC BY 2.0",
   "license_url": "https://creativecommons.org/licenses/by/2.0",
   "src": "https://commons.wikimedia.org/wiki/File:Web_Summit_2018_-_Forum_-_Day_2,_November_7_HM1_7481_(44858045925).jpg"
@@ -43,15 +34,6 @@
   "license": "CC BY 2.0",
   "license_url": "https://creativecommons.org/licenses/by/2.0",
   "src": "https://commons.wikimedia.org/wiki/File:Seth_Klarman_at_147th_Preakness_Stakes.jpg"
- },
- "marks": {
-  "author": "kellywritershouse",
-  "ext": "jpg",
-  "file": "Howard Marks 2.17.12 (cropped).jpg",
-  "focus": true,
-  "license": "CC BY 2.0",
-  "license_url": "https://creativecommons.org/licenses/by/2.0",
-  "src": "https://commons.wikimedia.org/wiki/File:Howard_Marks_2.17.12_(cropped).jpg"
  },
  "munger": {
   "author": "Nick",
@@ -75,7 +57,7 @@
   "author": "Niccolò Caranti",
   "ext": "jpg",
   "file": "George Soros - Festival Economia 2018 1.jpg",
-  "focus": false,
+  "focus": true,
   "license": "CC BY-SA 4.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
   "src": "https://commons.wikimedia.org/wiki/File:George_Soros_-_Festival_Economia_2018_1.jpg"
