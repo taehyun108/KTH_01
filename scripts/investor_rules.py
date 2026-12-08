@@ -909,17 +909,30 @@ def _f(v: float | None, unit: str = "", nd: int = 1) -> str:
     return "—" if v is None else f"{v:,.{nd}f}{unit}"
 
 
+def _no_per(r: Row) -> str | None:
+    """PER 이 없을 때의 이유 — 적자인지, 값을 못 받았는지.
+    2026-12-08: 시총을 못 받아 PER 이 빈 흑자 회사(HD현대일렉트릭, ROE 41%)에 '적자라'고 적었다."""
+    per, roe = r.get("per"), r.get("roe")
+    if ok(per) and per > 0:
+        return None
+    if (ok(per) and per <= 0) or (ok(roe) and roe <= 0):
+        return "적자라 PER 을 계산할 수 없어요"
+    return "PER 값을 받지 못해 판단을 미뤄요(데이터 없음)"
+
+
 def fail_reason(pid: str, r: Row, ctx: dict) -> str:
     """그 거장의 기준 가운데 이 종목이 처음 걸리는 곳 — 쉬운 말로."""
     g = r.get
     per, pbr, roe, opm, debt = g("per"), g("pbr"), g("roe"), g("opm"), g("debt")
     if pid == "graham":
         cap = per_cap("graham", ctx)
-        if not ok(per) or per <= 0:
-            return "적자라 PER 을 계산할 수 없어요"
+        if (np_ := _no_per(r)):
+            return np_
         if per > cap:
             return f"PER {per:.1f}배 — {cap:.0f}배 상한보다 비싸요"
-        if not ok(pbr) or pbr > 1.5:
+        if not ok(pbr):
+            return "PBR 값을 받지 못해 판단을 미뤄요(데이터 없음)"
+        if pbr > 1.5:
             return f"PBR {_f(pbr, '배', 2)} — 회사 재산의 1.5배보다 비싸요"
         if per * pbr > 22.5:
             return f"PER×PBR {per * pbr:.1f} — 22.5 를 넘어요"
@@ -932,7 +945,9 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
             return f"영업이익률 {_f(opm, '%')} — 15% 에 못 미쳐요"
         if not ok(debt) or debt > 80:
             return f"부채비율 {_f(debt, '%', 0)} — 80% 를 넘어요"
-        if not ok(per) or not 0 < per <= cap:
+        if (np_ := _no_per(r)):
+            return np_
+        if per > cap:
             return f"PER {_f(per, '배')} — 금리를 반영한 {cap:.0f}배 상한을 넘어요"
         return "벌어들이는 현금(FCF)이 마이너스예요"
     if pid == "munger":
@@ -942,14 +957,17 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
                 return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
         if not ok(debt) or debt > 60:
             return f"부채비율 {_f(debt, '%', 0)} — 60% 를 넘어요"
-        return f"PER {_f(per, '배')} — {cap:.0f}배 상한을 넘어요"
+        return _no_per(r) or f"PER {_f(per, '배')} — {cap:.0f}배 상한을 넘어요"
     if pid == "lynch":
         eg = g("eps_g")
         if not ok(eg) or eg < 10:
             return f"이익성장 {_f(eg, '%', 0)} — 10% 이상 꾸준히 크는 회사만 봐요"
         if eg > 100:
-            return f"이익성장 {eg:.0f}% — 너무 급한 반등이라 성장주로 보지 않아요"
-        if not ok(per) or per > 30:
+            # 2026-12-08: 엔비디아(+108%)에 '급한 반등'이 맞지 않았다 — 린치가 100% 넘는 급증을 빼는 이유(오래 못 간다)로
+            return f"이익성장 {eg:.0f}% — 100%를 넘는 급증은 오래 이어지기 어렵다고 봐요(꾸준한 20~25% 성장을 선호)"
+        if (np_ := _no_per(r)):
+            return np_
+        if per > 30:
             return f"PER {_f(per, '배')} — 30배를 넘어요"
         p = peg(r)
         if p is not None and p > 1:
@@ -961,7 +979,9 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
                 return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
         return "기준은 넘지만 점수 순위에서 밀렸어요"
     if pid == "klarman":
-        if not ok(pbr) or pbr > 1.0:
+        if not ok(pbr):
+            return "PBR 값을 받지 못해 판단을 미뤄요(데이터 없음)"
+        if pbr > 1.0:
             return f"PBR {_f(pbr, '배', 2)} — 회사 재산보다 비싸게(1배 초과) 사야 해요"
         if not (g("net_cash") or (ok(debt) and debt <= 50)):
             return "빚이 많아요(순현금도 아니고 부채비율 50% 초과)"
@@ -978,7 +998,11 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
         return f"ROE {_f(roe, '%')} 또는 현금흐름이 약해요"
     if pid == "templeton":
         med = ctx.get("median_per")
-        if not med or not ok(per) or per <= 0 or per > med * 0.6:
+        if (np_ := _no_per(r)):
+            return np_
+        if not med:
+            return "시장 PER 중앙값을 받지 못해 비교할 수 없어요"
+        if per > med * 0.6:
             return f"PER {_f(per, '배')} — 시장 보통({_f(med, '배')})의 60% 이하만 봐요"
         return f"1년 저점 대비 {_f(g('off_lo'), '%', 0)} — 바닥 근처(20% 이내)가 아니에요"
     if pid == "soros":
@@ -1012,6 +1036,21 @@ def verdict(pid: str, r: Row, ctx: dict) -> tuple[bool | None, str]:
     if got:
         return True, " · ".join(w for w in got[0]["why"][:3] if not w.startswith("합산"))
     return False, fail_reason(pid, r, ctx)
+
+
+def tech_verdict(pid: str, r: Row, ctx: dict, issues: list[dict] | None = None) -> dict[str, Any]:
+    """기술 칸의 판정 — 숫자 기준(verdict)에 그 거장의 사회적 이슈 원칙(issue_view)을 더한다.
+    2026-12-08: 엔비디아가 기술 칸에선 버핏·멍거·피셔 '통과', 거장별 카드에선 같은 세 명이 '이슈로 보류'로 엇갈렸다.
+    숫자는 통과해도 그 거장이 이슈로 보류하는 종목이면 'hold' — 카드의 보류 목록과 같은 판단을 쓴다."""
+    ok_, why = verdict(pid, r, ctx)
+    out: dict[str, Any] = {"pid": pid, "ok": ok_, "why": why}
+    v = issue_view(pid, issues) if ok_ else None
+    if v and v["act"] == "hold":
+        top = v["top"]
+        out.update(ok=False, hold=True,
+                   why=f"숫자 기준은 통과했지만 {top.get('cat') or '사회적'} 이슈로 보류해요 — "
+                       f"{top.get('text') or top.get('title') or ''}".rstrip(" —"))
+    return out
 
 
 def market_ctx(rows: list[Row]) -> dict[str, Any]:

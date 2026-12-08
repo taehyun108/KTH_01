@@ -45,14 +45,71 @@ INDICES = {"코스피": "^KS11", "코스닥": "^KQ11", "S&P500": "^GSPC", "나�
 
 
 # ── 1. 종목 지표 ─────────────────────────────────────────────────────────
-def kr_universe(n: int) -> list[dict]:
+# FinanceDataReader 가 KRX 목록을 읽어 오는 캐시(같은 출처) — 장중에는 오늘 파일에 시가총액·종가가 비어 있다
+KRX_LISTING_CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing/krx/{d}.csv"
+
+
+def _prev_listing(today: dt.date, days: int = 10):
+    """오늘 이전 가장 가까운 거래일의 KRX 목록(종가가 채워진 것). 없으면 None."""
+    import pandas as pd
+    for k in range(1, days + 1):
+        d = today - dt.timedelta(days=k)
+        if d.weekday() >= 5:
+            continue
+        try:
+            prev = pd.read_csv(KRX_LISTING_CACHE.format(d=d.isoformat()), index_col=0, dtype={"Code": str})
+        except Exception:  # noqa: BLE001 — 휴장일·없는 날은 건너뛴다
+            continue
+        if "Close" not in prev or "Code" not in prev:
+            continue
+        close = pd.to_numeric(prev["Close"], errors="coerce")
+        if close.notna().mean() > 0.5:
+            return d, dict(zip(prev["Code"].astype(str), close))
+    return None
+
+
+def fill_marcap(df, today: dt.date, prev_reader=None):
+    """시가총액이 빈 목록을 채운다 → (목록, 출처 설명).
+    2026-12-08: 장중(11:51 KST) 실행에서 KRX 목록 2,879종목의 시가총액·종가가 모두 비었다(오늘 파일이 장 마감 전).
+    시총 순위가 뒤엉켜 엉뚱한 150종목을 골랐고, 시총이 없으니 PBR·PER 이 전부 비어 가치파 6명의 한국 픽이 0개가 됐다.
+    채우는 순서: 오늘 종가×상장주식수 → 직전 거래일 종가×오늘 상장주식수."""
+    import pandas as pd
+    df = df.copy()
+    stocks = pd.to_numeric(df["Stocks"], errors="coerce") if "Stocks" in df else None
+    df["Marcap"] = pd.to_numeric(df["Marcap"], errors="coerce") if "Marcap" in df else float("nan")
+    df["Shares"] = stocks
+    src = "KRX 목록"
+    if df["Marcap"].isna().mean() > 0.5:
+        close = pd.to_numeric(df["Close"], errors="coerce") if "Close" in df else None
+        if stocks is None:
+            src = "시가총액을 채우지 못해 목록 순서로 고름"
+        elif close is not None and close.notna().mean() > 0.5:
+            df["Marcap"] = df["Marcap"].fillna(close * stocks)
+            src = "오늘 종가×상장주식수"
+        else:
+            got = (prev_reader or _prev_listing)(today)
+            if got:
+                d, closes = got
+                df["Marcap"] = df["Marcap"].fillna(df["Code"].astype(str).map(closes) * stocks)
+                src = f"{d.month}/{d.day} 종가×상장주식수(오늘 목록에 시가총액이 비어 있음)"
+            else:   # 순위는 못 매기지만 종목별 시총은 가격×상장주식수로 따로 계산된다(build_row)
+                src = "시가총액을 채우지 못해 목록 순서로 고름"
+    df.loc[df["Marcap"] <= 0, "Marcap"] = float("nan")
+    return df, src
+
+
+def kr_universe(n: int, today: dt.date | None = None) -> list[dict]:
     import FinanceDataReader as fdr
     df = fdr.StockListing("KRX")
+    df, src = fill_marcap(df, today or dt.date.today())
+    if src != "KRX 목록":
+        print(f"{'::warning::' if '못해' in src else ''}[KR] 시가총액 — {src}")
     df = df[df["Market"].isin(["KOSPI", "KOSDAQ"])]
     df = df[df["Code"].astype(str).str.endswith("0") & ~df["Name"].str.contains("스팩|리츠", regex=True)]
-    df = df.sort_values("Marcap", ascending=False).head(n)
+    df = df.sort_values("Marcap", ascending=False, na_position="last").head(n)
     return [{"t": f"{c}.{'KS' if m == 'KOSPI' else 'KQ'}", "code": c, "name": nm, "mkt": "KR",
-             "board": m, "mcap": float(mc)} for c, nm, m, mc in zip(df["Code"], df["Name"], df["Market"], df["Marcap"])]
+             "board": m, "mcap": _num(mc), "shares": _num(sh)}
+            for c, nm, m, mc, sh in zip(df["Code"], df["Name"], df["Market"], df["Marcap"], df["Shares"])]
 
 
 # 목록은 점을 뺀 표기(BRKB)를 주는데 야후는 'BRK-B' 로 받는다(2026-12-07 첫 실행에서 두 종목이 빠졌다)
@@ -101,7 +158,9 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     g = lambda k: _num(info.get(k))  # noqa: E731
     pct = lambda k: (g(k) * 100) if g(k) is not None else None  # noqa: E731
     price = g("currentPrice") or g("regularMarketPrice")
-    mcap = base.get("mcap") or g("marketCap")
+    # 시가총액 = 지금 가격 × 상장주식수(한국). 목록의 시총은 순위용이라 어제 값일 수 있다. NaN 은 '없음'으로 본다
+    shares = _num(base.get("shares"))
+    mcap = (price * shares) if price and shares else (_num(base.get("mcap")) or g("marketCap"))
     eq, teq, liab = bs.get("equity"), bs.get("total_equity") or bs.get("equity"), bs.get("liab")
     pbr = (mcap / eq) if mcap and eq and eq > 0 else None
     roe = pct("returnOnEquity")
@@ -1140,6 +1199,12 @@ def render_macro(res: dict) -> str:
             f'<h3 class="metric-h">거장들은 이렇게 반영했습니다</h3><ul class="mac-rules">{rows}</ul></section>')
 
 
+def _topic(word: str) -> str:
+    """주제 조사 — 마지막 글자에 받침이 있으면 '은', 없으면 '는'(버핏은 · 피셔는)."""
+    ch = (word or " ")[-1]
+    return "은" if "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 else "는"
+
+
 def render_tech(res: dict) -> str:
     """마지막 칸 — 독보적 기술력·성장 기대 기업을 거장 13명의 기준으로(통과·탈락 이유와 함께)."""
     tech = res.get("tech") or {}
@@ -1150,11 +1215,16 @@ def render_tech(res: dict) -> str:
     def card(m: str, x: dict) -> str:
         mm = x.get("m") or {}
         ok_ = [v for v in x["verdicts"] if v["ok"] is True]
-        no_ = [v for v in x["verdicts"] if v["ok"] is False]
-        chips = "".join(f'<li class="{"pass" if v["ok"] else "fail" if v["ok"] is False else "skip"}" '
+        hold = [v for v in x["verdicts"] if v.get("hold")]       # 숫자는 통과, 그 거장의 이슈 원칙으로 보류
+        no_ = [v for v in x["verdicts"] if v["ok"] is False and not v.get("hold")]
+
+        def state(v: dict) -> tuple[str, str]:
+            if v.get("hold"):
+                return "hold", "⛔ 이슈로 보류"
+            return {True: ("pass", "✅ 통과"), False: ("fail", "❌ 탈락")}.get(v["ok"], ("skip", "➖ 해당 없음"))
+        chips = "".join(f'<li class="{state(v)[0]}" '
                         f'style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">{_avatar(R.BY_ID[v["pid"]], "sm")}'
-                        f'<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> '
-                        f'<span>{"✅ 통과" if v["ok"] else "❌ 탈락" if v["ok"] is False else "➖ 해당 없음"}</span>'
+                        f'<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> <span>{state(v)[1]}</span>'
                         f'<p>{E(v["why"])}</p></div></li>' for v in x["verdicts"])
         grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · 이익성장 {R.metric_text(mm.get("eps_g"), "ps0")} · '
                 f'영업이익률 {R.metric_text(mm.get("opm"), "p")} · ROE {R.metric_text(mm.get("roe"), "p")} · '
@@ -1163,17 +1233,21 @@ def render_tech(res: dict) -> str:
         for v in ok_:
             camps.setdefault(R.CAMPS[R.BY_ID[v["pid"]]["camp"]][0], []).append(R.BY_ID[v["pid"]]["short"])
         lv = (profs.get(x["t"]) or {}).get("moat_level", "")
+        held_names = ", ".join(R.BY_ID[v["pid"]]["short"] for v in hold)
         easy = (f"기술 해자는 '{lv}', 성장은 매출 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
                 + (("·".join(f"{c}({', '.join(n)})" for c, n in camps.items()) + " 기준은 통과했고, ") if camps else "")
+                + (f"{held_names}{_topic(held_names)} 숫자로는 통과지만 최근 이슈 때문에 이번엔 보류합니다. " if hold else "")
                 + (f"{len(no_)}명은 아직 아니라고 봅니다 — 예를 들어 {R.BY_ID[no_[0]['pid']]['short']}: '{no_[0]['why']}'."
-                   if no_ else "모두 통과했습니다."))
+                   if no_ else "나머지는 모두 통과했습니다." if hold else "모두 통과했습니다."))
         mac = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
                 f'{_price(mm, _px_date(res, m))}</div>{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>'
                 f'{_latest_issues(issues.get(x["t"], []))}{mac}'
-                f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과</p>'
+                f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과'
+                + (f' · <span class="w-hold">{len(hold)}명은 이슈로 보류</span>' if hold else "") + '</p>'
                 f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(easy)}</p>'
-                f'<details class="tech-v"><summary>거장별로 보면 (통과 {len(ok_)} · 탈락 {len(no_)})</summary>'
+                f'<details class="tech-v"><summary>거장별로 보면 (통과 {len(ok_)}'
+                + (f' · 보류 {len(hold)}' if hold else "") + f' · 탈락 {len(no_)})</summary>'
                 f'<ul>{chips}</ul></details></article>')
 
     def col(m: str, title: str) -> str:
@@ -1273,7 +1347,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=10" />
+  <link rel="stylesheet" href="../assets/investors.css?v=11" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1381,8 +1455,7 @@ def tech_section(tech_c: dict, rows: dict, ctx: dict, res: dict, issues: dict, t
         vctx = dict(ctx[m])
         vctx["simons_top"] = {p["t"] for p in R.s_simons(rows[m], ctx[m], n=max(1, len(rows[m]) // 10))}
         for r in chosen[m]:
-            verdicts = [{"pid": p["id"], "ok": v[0], "why": v[1]}
-                        for p in R.INVESTORS for v in [R.verdict(p["id"], r, vctx)]]
+            verdicts = [R.tech_verdict(p["id"], r, vctx, issues.get(r["t"])) for p in R.INVESTORS]
             sector = M.sector_of(r)
             note = ""
             if sector == "반도체" and rg.get("semis_risk"):
@@ -1426,7 +1499,7 @@ def main() -> int:
     stats: dict[str, Any] = {}
     rows: dict[str, list[dict]] = {}
     names: set[str] = set()
-    for m, uni in (("KR", lambda: kr_universe(KR_TOP)), ("US", lambda: us_universe(US_MAX))):
+    for m, uni in (("KR", lambda: kr_universe(KR_TOP, today)), ("US", lambda: us_universe(US_MAX))):
         try:
             base = uni()
         except Exception as exc:  # noqa: BLE001

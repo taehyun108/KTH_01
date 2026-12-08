@@ -402,6 +402,7 @@ details.cp[open] summary { margin-bottom: 4px; }
 .tech-v li span { font-size: 0.76rem; font-weight: 700; }
 .tech-v li.pass span { color: #047857; }
 .tech-v li.fail span { color: #b91c1c; }
+.tech-v li.hold span { color: #991b1b; }
 .tech-v li.skip span { color: var(--text-faint); }
 .tech-v li p { margin: 0; color: #475569; word-break: keep-all; overflow-wrap: anywhere; }
 

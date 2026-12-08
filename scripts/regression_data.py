@@ -1345,6 +1345,49 @@ def check_macro_regime() -> list[str]:
     return out
 
 
+def check_kr_marcap() -> list[str]:
+    """한국 시가총액 — 장중 KRX 목록에 시총·종가가 비면 직전 거래일 종가×상장주식수로 채우고,
+    종목 시총은 지금 가격×상장주식수로 계산한다(2026-12-08 장중 실행에서 한국 PBR·PER 이 전부 비었다)."""
+    import datetime as _dt
+    import investors as I
+    out = []
+    # build_row — 목록 시총이 NaN 이어도 가격×상장주식수로 PBR·PER 이 나와야 한다(pandas 없이도 검사)
+    base = {"t": "X.KS", "code": "X", "name": "x", "mkt": "KR", "mcap": float("nan"), "shares": 10.0}
+    r = I.build_row(base, {"currentPrice": 100.0, "returnOnEquity": 0.2}, {"equity": 400.0})
+    if r.get("mcap") != 1000.0 or r.get("pbr") != 2.5 or abs((r.get("per") or 0) - 12.5) > 1e-9:
+        out.append(f"  [한국 시총] 가격×상장주식수로 계산하지 않습니다: mcap {r.get('mcap')} · PBR {r.get('pbr')}")
+    r2 = I.build_row(dict(base, shares=None), {"currentPrice": 100.0, "returnOnEquity": 0.2, "marketCap": 800.0},
+                     {"equity": 400.0})
+    if r2.get("pbr") != 2.0:
+        out.append(f"  [한국 시총] 목록 시총이 NaN 이면 야후 시총으로 넘어가야 합니다: PBR {r2.get('pbr')}")
+    try:
+        import pandas as pd
+    except ImportError:          # 검사 환경에 pandas 가 없으면 목록 채우기는 건너뛴다(실행 환경엔 있다)
+        return out
+    today = _dt.date(2026, 12, 8)
+    listing = pd.DataFrame({"Code": ["000010", "000020", "000030"], "Name": ["가", "나", "다"],
+                            "Market": ["KOSPI"] * 3, "Close": ["-", "-", "-"], "Marcap": [None, None, None],
+                            "Stocks": [100, 1000, 10]})
+    prev = lambda d: (_dt.date(2026, 12, 7), {"000010": 50.0, "000020": 1.0, "000030": 900.0})  # noqa: E731
+    df, src = I.fill_marcap(listing, today, prev)
+    caps = dict(zip(df["Code"], df["Marcap"]))
+    if caps != {"000010": 5000.0, "000020": 1000.0, "000030": 9000.0} or "12/7 종가" not in src:
+        out.append(f"  [한국 시총] 장중 빈 목록을 직전 거래일 종가×상장주식수로 채우지 않습니다: {caps} · {src}")
+    if list(df.sort_values("Marcap", ascending=False)["Code"]) != ["000030", "000010", "000020"]:
+        out.append("  [한국 시총] 채운 시총으로 순위를 매기지 않습니다")
+    full = listing.assign(Close=[10, 20, 30], Marcap=[1000, 20000, 300])
+    df2, src2 = I.fill_marcap(full, today, lambda d: None)
+    if src2 != "KRX 목록" or list(df2["Marcap"]) != [1000, 20000, 300] or list(df2["Shares"]) != [100, 1000, 10]:
+        out.append(f"  [한국 시총] 정상 목록은 그대로 써야 합니다: {src2}")
+    df3, src3 = I.fill_marcap(listing.assign(Close=[1, 2, 3]), today, lambda d: None)
+    if src3 != "오늘 종가×상장주식수" or list(df3["Marcap"]) != [100, 2000, 30]:
+        out.append(f"  [한국 시총] 종가만 있으면 종가×상장주식수로 채워야 합니다: {src3}")
+    df4, src4 = I.fill_marcap(listing, today, lambda d: None)
+    if len(df4) != 3 or "못해" not in src4:
+        out.append(f"  [한국 시총] 채울 길이 없으면 종목을 버리지 말고 경고해야 합니다: {len(df4)}개 · {src4}")
+    return out
+
+
 def check_tech_section() -> list[str]:
     """독보적 기술·성장 기업 — 후보 기준, 해자 등급으로 고르기, 거장별 판정과 이유, 화면(2026-12-08 사용자 요청 6번)."""
     import investors as I
@@ -1371,6 +1414,19 @@ def check_tech_section() -> list[str]:
         out.append(f"  [거장 판정] 통과·탈락·해당 없음 판정이나 이유가 틀립니다: {v['graham']} / {v['fisher']}")
     if any(not why for _, why in v.values()):
         out.append("  [거장 판정] 이유가 빈 판정이 있습니다")
+    # PER 이 비었을 때 — 흑자 회사를 '적자'라고 하지 않는다(2026-12-08 HD현대일렉트릭, ROE 41%·시총 결측)
+    gap = dict(r, per=None, pbr=None, roe=41.0)
+    loss = dict(r, per=None, pbr=0.8, roe=-5.0)
+    for pid in ("graham", "buffett", "munger", "templeton"):
+        w_gap, w_loss = R.fail_reason(pid, gap, ctx), R.fail_reason(pid, loss, ctx)
+        if pid in ("graham", "templeton") and ("데이터 없음" not in w_gap or "적자" in w_gap):
+            out.append(f"  [거장 판정] {pid}: PER 값이 없는 흑자 회사 이유가 틀립니다: {w_gap}")
+        if "—  —" in w_gap or "— —" in w_gap or "— —" in w_loss:
+            out.append(f"  [거장 판정] {pid}: 빈 값 '—' 을 숫자처럼 비교했습니다: {w_gap} / {w_loss}")
+    if "적자" not in R.fail_reason("graham", loss, ctx):
+        out.append(f"  [거장 판정] 적자 회사는 '적자라 PER 을 계산할 수 없어요'여야 합니다: {R.fail_reason('graham', loss, ctx)}")
+    if "데이터 없음" not in R.fail_reason("klarman", dict(r, pbr=None), ctx):
+        out.append("  [거장 판정] 클라만: PBR 이 없을 때 '비싸요'라고 하면 안 됩니다")
     res = {"tech": {"KR": [], "US": [{"t": "X", "name": "Xcorp", "code": "X", "m": R.metrics_of(dict(r, mkt="US")),
                                       "verdicts": [{"pid": p, "ok": ok_, "why": why} for p, (ok_, why) in v.items()],
                                       "macro": "AI·반도체 고평가 논란 중"}]},
@@ -1384,4 +1440,28 @@ def check_tech_section() -> list[str]:
             out.append(f"  [기술 화면] '{need}' 가 없습니다")
     if I.render_tech({"tech": {"KR": [], "US": []}}):
         out.append("  [기술 화면] 고른 회사가 없으면 칸을 숨겨야 합니다")
+    # 숫자는 통과해도 그 거장이 이슈로 보류하는 종목이면 '보류' — 거장별 카드의 보류와 같아야 한다(엔비디아 사례)
+    acct = [{"cat": "회계", "sev": "high", "text": "분기보고서 제출을 연기하고 재무보고에 중대한 결함이 있다고 밝힘.",
+             "date": "2026-12-06", "url": "https://example.com/a", "source": "한겨레", "kind": "news"}]
+    tv = {p["id"]: R.tech_verdict(p["id"], r, ctx, acct) for p in R.INVESTORS}
+    if not (tv["fisher"].get("hold") and tv["fisher"]["ok"] is False and "회계 이슈로 보류" in tv["fisher"]["why"]):
+        out.append(f"  [기술 판정] 숫자는 통과해도 회계 이슈면 피셔는 보류여야 합니다: {tv['fisher']}")
+    if tv["simons"]["ok"] is not True or tv["simons"].get("hold"):
+        out.append("  [기술 판정] 시몬스는 뉴스를 읽지 않으니 이슈가 있어도 통과 그대로여야 합니다")
+    if tv["graham"].get("hold") or tv["graham"]["why"] != v["graham"][1]:
+        out.append("  [기술 판정] 숫자에서 이미 탈락한 거장은 이슈 보류로 바꾸면 안 됩니다")
+    if R.tech_verdict("fisher", r, ctx, None) != {"pid": "fisher", "ok": True, "why": v["fisher"][1]}:
+        out.append("  [기술 판정] 이슈가 없으면 숫자 판정 그대로여야 합니다")
+    for pid in ("fisher", "simons"):     # 이슈 원칙이 apply_issues(거장별 카드)와 같은가
+        _, holds = R.apply_issues({pid: [{"t": "X", "name": "X"}]}, {"X": acct}, {pid: 1})
+        if bool(holds[pid]) != bool(tv[pid].get("hold")):
+            out.append(f"  [기술 판정] {pid}: 기술 칸과 거장별 카드의 보류 판단이 다릅니다")
+    res["tech"]["US"][0]["verdicts"] = list(tv.values())
+    html = I.render_tech(res)
+    held = [R.BY_ID[p]["short"] for p, x in tv.items() if x.get("hold")]
+    for need in ("⛔ 이슈로 보류", f"{len(held)}명은 이슈로 보류", f"보류 {len(held)}", "숫자로는 통과지만 최근 이슈 때문에"):
+        if need not in html:
+            out.append(f"  [기술 화면] 보류 표시 '{need}' 가 없습니다")
+    if I._topic("버핏") != "은" or I._topic("피셔") != "는" or I._topic("") != "는":
+        out.append("  [기술 화면] 주제 조사(은/는)가 받침을 따르지 않습니다")
     return out
