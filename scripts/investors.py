@@ -289,7 +289,21 @@ def returns(series) -> dict[str, float | None]:
 def fetch_prices(tickers: list[str]) -> dict[str, dict]:
     import yfinance as yf
     df = yf.download(sorted(set(tickers)), period="1y", progress=False, auto_adjust=True, threads=False)["Close"]
-    return {t: returns(df[t]) for t in df.columns}
+    return mark_live({t: returns(df[t]) for t in df.columns})
+
+
+def mark_live(prices: dict, now: dt.datetime | None = None) -> dict:
+    """장 마감 전에 받은 일봉의 마지막 값은 종가가 아니다 → 'live' 로 표시해 화면에 '장중'이라 적는다.
+    2026-12-08: 12:26 KST 수동 실행에서 한국 테마 ETF 가 '12/8 종가'로 나왔다(종목 시세는 이미 '장중'으로 표시)."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    for t, v in prices.items():
+        if not isinstance(v, dict) or not v.get("date"):
+            continue
+        kr = str(t).endswith((".KS", ".KQ")) or str(t).startswith(("^KS", "^KQ"))
+        local = now.astimezone(_exchange_tz("KR" if kr else "US"))
+        v["live"] = (str(v["date"]) == local.date().isoformat()
+                     and (local.hour, local.minute) < ((15, 30) if kr else (16, 0)))
+    return prices
 
 
 def kr_index_fallback(market: dict, prices: dict, today: dt.date, reader=None) -> dict:
@@ -875,6 +889,8 @@ def render_themes(themes: dict) -> str:
             etf = (f'<a href="{E(src)}" target="_blank" rel="noopener">{E(x["etf"])}</a>'
                    if src.startswith("https://") else E(x["etf"]))
             date = f" · {_close_label(x['date'])}" if x.get("date") else ""
+            if x.get("live"):
+                date = date.replace("종가", "장중")
             reps = x.get("reports") or []
             if reps:
                 more = x.get("buzz", len(reps))
@@ -898,7 +914,7 @@ def render_themes(themes: dict) -> str:
         return (f'<div class="theme-col"><h3>{title}</h3><p class="th-sub">달아오른 테마 (1개월 수익률)</p>'
                 f'<ul class="themes">{"".join(map(li, hot))}</ul>{cold_html}</div>')
     return (f'<section class="theme-wrap" aria-labelledby="theme-h"><h2 id="theme-h">주목할 테마</h2>'
-            f'<p class="comic-note">수익률은 테마를 대표하는 ETF 의 종가(야후 파이낸스)로 계산합니다 — ETF 이름을 누르면 시세 페이지'
+            f'<p class="comic-note">수익률은 테마를 대표하는 ETF 의 종가(야후 파이낸스, 장중에 만든 날은 장중 값)로 계산합니다 — ETF 이름을 누르면 시세 페이지'
             f'(한국은 네이버 금융, 미국은 야후 파이낸스)가 열립니다. 아래 리포트는 이 사이트가 최근 7일 정리한 영상 리포트 중 그 테마를 '
             f'다룬 것이고, 없으면 뉴스 검색으로 이어 둡니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')

@@ -1122,6 +1122,7 @@ def check_investor_debate_comic() -> list[str]:
 
 def check_theme_sources() -> list[str]:
     """주목할 테마 — 테마 패턴이 엉뚱한 리포트를 잡지 않고, ETF 시세·리포트·뉴스 출처를 링크한다(2026-12-08 사용자 요청)."""
+    import datetime as _dt_mod
     import re
     import investors as I
     import investor_rules as R
@@ -1155,6 +1156,19 @@ def check_theme_sources() -> list[str]:
                  "12/7 종가", 'rel="noopener"'):
         if need not in html:
             out.append(f"  [테마 출처] '{need}' 가 없습니다")
+    # 장중에 받은 마지막 일봉은 '종가'가 아니다 — 12:26 KST(03:26 UTC) 실행: 한국 12/8 은 장중, 미국 12/7 은 마감
+    now = _dt_mod.datetime(2026, 12, 8, 3, 26, tzinfo=_dt_mod.timezone.utc)
+    px = I.mark_live({"091160.KS": {"date": "2026-12-08"}, "SMH": {"date": "2026-12-07"}, "^KS11": {"date": "2026-12-08"},
+                      "X.KS": {"date": "2026-12-05"}}, now)
+    if not (px["091160.KS"]["live"] and px["^KS11"]["live"]) or px["SMH"]["live"] or px["X.KS"]["live"]:
+        out.append(f"  [테마 장중] 장중·마감 판정이 틀립니다: {px}")
+    after = I.mark_live({"091160.KS": {"date": "2026-12-08"}}, now.replace(hour=7, minute=40))   # 16:40 KST
+    if after["091160.KS"]["live"]:
+        out.append("  [테마 장중] 장 마감 뒤(16:40 KST) 값을 장중으로 봤습니다")
+    live_rows = {"KR": [dict(rows["KR"][0], live=True, date="2026-12-08")], "US": []}
+    lh = I.render_themes(live_rows)
+    if "12/8 장중" not in lh or "12/8 종가" in lh:
+        out.append("  [테마 장중] 장중 값을 '종가'로 표시합니다")
     return out
 
 
