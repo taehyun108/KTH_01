@@ -1,23 +1,25 @@
 {
  "date": "2026-12-08",
- "generated_at": "2026-12-08 11:58 KST",
+ "generated_at": "2026-12-08 12:05 KST",
  "market": {
   "코스피": {
-   "last": 5287.60009765625,
-   "d1": 1.2,
-   "w1": 0.1,
-   "m1": 5.4,
-   "m3": -20.9,
-   "y1": 27.3,
+   "last": 5265.169921875,
+   "d1": 0.8,
+   "w1": -0.4,
+   "m1": 4.9,
+   "m3": -21.3,
+   "y1": 26.7,
+   "vs200": -19.2,
    "date": "2026-12-08"
   },
   "코스닥": {
-   "last": 712.030029296875,
-   "d1": 0.7,
-   "w1": -2.7,
-   "m1": 11.4,
-   "m3": -12.5,
-   "y1": -23.3,
+   "last": 710.4500122070312,
+   "d1": 0.4,
+   "w1": -2.9,
+   "m1": 11.2,
+   "m3": -12.7,
+   "y1": -23.4,
+   "vs200": -23.3,
    "date": "2026-12-08"
   },
   "S&P500": {
@@ -27,6 +29,7 @@
    "m1": -1.8,
    "m3": -5.9,
    "y1": 5.5,
+   "vs200": -2.0,
    "date": "2026-12-07"
   },
   "나스닥": {
@@ -36,15 +39,17 @@
    "m1": -2.0,
    "m3": -9.8,
    "y1": 1.2,
+   "vs200": -5.6,
    "date": "2026-12-07"
   },
   "원/달러": {
-   "last": 1316.4599609375,
+   "last": 1316.31005859375,
    "d1": 0.0,
    "w1": -0.6,
    "m1": -3.4,
    "m3": -1.7,
    "y1": -10.6,
+   "vs200": -8.1,
    "date": "2026-12-08"
   },
   "VIX": {
@@ -54,6 +59,7 @@
    "m1": -9.3,
    "m3": 41.3,
    "y1": 39.6,
+   "vs200": 23.3,
    "date": "2026-12-07"
   },
   "미 10년물": {
@@ -63,6 +69,7 @@
    "m1": 3.5,
    "m3": 4.1,
    "y1": 19.9,
+   "vs200": 7.7,
    "date": "2026-12-07"
   }
  },
@@ -72,12 +79,13 @@
     "name": "AI 전력기기",
     "etf": "KODEX AI전력핵심설비",
     "code": "487240",
-    "last": 27480.0,
-    "d1": -0.5,
-    "w1": 10.3,
-    "m1": 37.1,
-    "m3": -20.6,
-    "y1": 12.4,
+    "last": 27335.0,
+    "d1": -1.0,
+    "w1": 9.7,
+    "m1": 36.3,
+    "m3": -21.0,
+    "y1": 11.8,
+    "vs200": -23.7,
     "date": "2026-12-08",
     "buzz": 4,
     "reports": [
@@ -109,12 +117,13 @@
     "name": "증권",
     "etf": "KODEX 증권",
     "code": "102970",
-    "last": 15475.0,
-    "d1": 2.3,
-    "w1": -2.2,
-    "m1": 20.2,
-    "m3": -14.4,
-    "y1": 4.5,
+    "last": 15400.0,
+    "d1": 1.8,
+    "w1": -2.7,
+    "m1": 19.7,
+    "m3": -14.8,
+    "y1": 4.0,
+    "vs200": -27.8,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -125,12 +134,13 @@
     "name": "로봇",
     "etf": "KODEX 로봇액티브",
     "code": "445290",
-    "last": 27455.0,
-    "d1": 1.2,
-    "w1": -2.5,
-    "m1": 19.3,
-    "m3": -10.6,
-    "y1": 9.1,
+    "last": 27355.0,
+    "d1": 0.8,
+    "w1": -2.9,
+    "m1": 18.9,
+    "m3": -10.9,
+    "y1": 8.7,
+    "vs200": -14.3,
     "date": "2026-12-08",
     "buzz": 2,
     "reports": [
@@ -152,12 +162,13 @@
     "name": "철강",
     "etf": "KODEX 철강",
     "code": "117680",
-    "last": 11160.0,
-    "d1": 5.1,
-    "w1": 12.4,
-    "m1": 14.8,
-    "m3": -11.9,
-    "y1": -10.2,
+    "last": 11100.0,
+    "d1": 4.5,
+    "w1": 11.8,
+    "m1": 14.1,
+    "m3": -12.4,
+    "y1": -10.7,
+    "vs200": -14.3,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -168,12 +179,13 @@
     "name": "방산",
     "etf": "PLUS K방산",
     "code": "449450",
-    "last": 34745.0,
+    "last": 34740.0,
     "d1": -0.5,
     "w1": 0.5,
     "m1": 13.6,
     "m3": -32.1,
     "y1": -31.8,
+    "vs200": -39.9,
     "date": "2026-12-08",
     "buzz": 1,
     "reports": [
@@ -196,6 +208,7 @@
     "m1": 13.5,
     "m3": -16.4,
     "y1": 11.8,
+    "vs200": -0.8,
     "date": "2026-12-08",
     "buzz": 1,
     "reports": [
@@ -212,12 +225,13 @@
     "name": "건설",
     "etf": "KODEX 건설",
     "code": "117700",
-    "last": 6015.0,
-    "d1": 1.3,
-    "w1": 8.3,
-    "m1": 10.0,
-    "m3": -9.5,
-    "y1": 49.3,
+    "last": 5995.0,
+    "d1": 0.9,
+    "w1": 7.9,
+    "m1": 9.6,
+    "m3": -9.8,
+    "y1": 48.8,
+    "vs200": -12.6,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -228,12 +242,13 @@
     "name": "2차전지",
     "etf": "KODEX 2차전지산업",
     "code": "305720",
-    "last": 12875.0,
-    "d1": 6.4,
-    "w1": 1.9,
-    "m1": 9.9,
-    "m3": -13.4,
-    "y1": -20.9,
+    "last": 12805.0,
+    "d1": 5.8,
+    "w1": 1.3,
+    "m1": 9.3,
+    "m3": -13.8,
+    "y1": -21.3,
+    "vs200": -18.7,
     "date": "2026-12-08",
     "buzz": 11,
     "reports": [
@@ -270,12 +285,13 @@
     "name": "원자력",
     "etf": "TIGER 코리아원자력",
     "code": "0091P0",
-    "last": 11280.0,
-    "d1": 0.5,
-    "w1": 3.3,
-    "m1": 8.6,
-    "m3": -31.3,
-    "y1": 3.5,
+    "last": 11230.0,
+    "d1": 0.0,
+    "w1": 2.9,
+    "m1": 8.1,
+    "m3": -31.6,
+    "y1": 3.0,
+    "vs200": -36.2,
     "date": "2026-12-08",
     "buzz": 1,
     "reports": [
@@ -292,12 +308,13 @@
     "name": "은행",
     "etf": "KODEX 은행",
     "code": "091170",
-    "last": 15045.0,
-    "d1": 3.7,
-    "w1": 4.4,
-    "m1": 7.0,
-    "m3": -7.1,
-    "y1": 23.2,
+    "last": 14985.0,
+    "d1": 3.3,
+    "w1": 4.0,
+    "m1": 6.5,
+    "m3": -7.5,
+    "y1": 22.7,
+    "vs200": -1.0,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -305,15 +322,39 @@
     "news": "https://news.google.com/search?q=%EC%9D%80%ED%96%89%EC%A3%BC&hl=ko&gl=KR&ceid=KR:ko"
    },
    {
+    "name": "조선",
+    "etf": "SOL 조선TOP3플러스",
+    "code": "466920",
+    "last": 18300.0,
+    "d1": 1.2,
+    "w1": 1.1,
+    "m1": 5.5,
+    "m3": -33.6,
+    "y1": -45.9,
+    "vs200": -39.0,
+    "date": "2026-12-08",
+    "buzz": 1,
+    "reports": [
+     {
+      "title": "K반도체 관세 압박과 조선·방산 수주 감소 흐름이 남기는 이야기",
+      "url": "2026-12-06-k반도체-관세-압박과-조선-방산-수주-감소-흐름이-남기는-이야기.html",
+      "date": "2026-12-06"
+     }
+    ],
+    "src": "https://finance.naver.com/item/main.naver?code=466920",
+    "news": "https://news.google.com/search?q=%EC%A1%B0%EC%84%A0%EC%A3%BC&hl=ko&gl=KR&ceid=KR:ko"
+   },
+   {
     "name": "반도체",
     "etf": "TIGER 반도체TOP10",
     "code": "396500",
-    "last": 26440.0,
-    "d1": 1.2,
-    "w1": -2.7,
-    "m1": 6.0,
-    "m3": -24.1,
-    "y1": 41.5,
+    "last": 26255.0,
+    "d1": 0.5,
+    "w1": -3.3,
+    "m1": 5.2,
+    "m3": -24.6,
+    "y1": 40.5,
+    "vs200": -27.8,
     "date": "2026-12-08",
     "buzz": 11,
     "reports": [
@@ -347,37 +388,16 @@
     "news": "https://news.google.com/search?q=%EB%B0%98%EB%8F%84%EC%B2%B4%20%EC%A3%BC%EA%B0%80&hl=ko&gl=KR&ceid=KR:ko"
    },
    {
-    "name": "조선",
-    "etf": "SOL 조선TOP3플러스",
-    "code": "466920",
-    "last": 18350.0,
-    "d1": 1.5,
-    "w1": 1.4,
-    "m1": 5.8,
-    "m3": -33.5,
-    "y1": -45.7,
-    "date": "2026-12-08",
-    "buzz": 1,
-    "reports": [
-     {
-      "title": "K반도체 관세 압박과 조선·방산 수주 감소 흐름이 남기는 이야기",
-      "url": "2026-12-06-k반도체-관세-압박과-조선-방산-수주-감소-흐름이-남기는-이야기.html",
-      "date": "2026-12-06"
-     }
-    ],
-    "src": "https://finance.naver.com/item/main.naver?code=466920",
-    "news": "https://news.google.com/search?q=%EC%A1%B0%EC%84%A0%EC%A3%BC&hl=ko&gl=KR&ceid=KR:ko"
-   },
-   {
     "name": "자동차",
     "etf": "KODEX 자동차",
     "code": "091180",
-    "last": 22615.0,
-    "d1": 1.7,
-    "w1": 1.3,
-    "m1": 5.5,
-    "m3": -16.4,
-    "y1": -8.8,
+    "last": 22540.0,
+    "d1": 1.4,
+    "w1": 1.0,
+    "m1": 5.1,
+    "m3": -16.7,
+    "y1": -9.1,
+    "vs200": -22.9,
     "date": "2026-12-08",
     "buzz": 6,
     "reports": [
@@ -414,12 +434,13 @@
     "name": "바이오",
     "etf": "TIGER 바이오TOP10",
     "code": "364970",
-    "last": 6475.0,
-    "d1": -1.0,
-    "w1": -2.9,
-    "m1": -1.4,
-    "m3": -10.5,
-    "y1": -24.5,
+    "last": 6460.0,
+    "d1": -1.2,
+    "w1": -3.1,
+    "m1": -1.6,
+    "m3": -10.7,
+    "y1": -24.7,
+    "vs200": -12.1,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -430,12 +451,13 @@
     "name": "게임",
     "etf": "KODEX 게임산업",
     "code": "300950",
-    "last": 4950.0,
-    "d1": 0.6,
-    "w1": 0.2,
-    "m1": -6.8,
-    "m3": -9.2,
-    "y1": -20.2,
+    "last": 4955.0,
+    "d1": 0.7,
+    "w1": 0.3,
+    "m1": -6.7,
+    "m3": -9.1,
+    "y1": -20.1,
+    "vs200": -15.2,
     "date": "2026-12-08",
     "buzz": 0,
     "reports": [],
@@ -454,6 +476,7 @@
     "m1": 8.9,
     "m3": -0.2,
     "y1": 31.2,
+    "vs200": 11.4,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -470,6 +493,7 @@
     "m1": 5.6,
     "m3": -3.3,
     "y1": 5.9,
+    "vs200": -4.4,
     "date": "2026-12-07",
     "buzz": 1,
     "reports": [
@@ -492,6 +516,7 @@
     "m1": 4.1,
     "m3": -3.7,
     "y1": 10.0,
+    "vs200": -3.4,
     "date": "2026-12-07",
     "buzz": 1,
     "reports": [
@@ -514,6 +539,7 @@
     "m1": 2.7,
     "m3": -4.0,
     "y1": 9.3,
+    "vs200": -3.2,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -530,6 +556,7 @@
     "m1": 2.0,
     "m3": 2.4,
     "y1": 6.3,
+    "vs200": 0.6,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -546,6 +573,7 @@
     "m1": 1.4,
     "m3": -2.9,
     "y1": 41.5,
+    "vs200": 4.7,
     "date": "2026-12-07",
     "buzz": 2,
     "reports": [
@@ -573,6 +601,7 @@
     "m1": 1.3,
     "m3": 10.8,
     "y1": 22.1,
+    "vs200": 9.4,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -589,6 +618,7 @@
     "m1": 0.2,
     "m3": 11.3,
     "y1": 24.4,
+    "vs200": 14.8,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -605,6 +635,7 @@
     "m1": -0.3,
     "m3": -3.8,
     "y1": -9.7,
+    "vs200": 3.7,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -621,6 +652,7 @@
     "m1": -0.3,
     "m3": 3.2,
     "y1": 0.3,
+    "vs200": 1.9,
     "date": "2026-12-07",
     "buzz": 3,
     "reports": [
@@ -653,6 +685,7 @@
     "m1": -2.2,
     "m3": -1.5,
     "y1": 6.8,
+    "vs200": 4.2,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -669,6 +702,7 @@
     "m1": -2.8,
     "m3": -16.4,
     "y1": -18.9,
+    "vs200": -16.6,
     "date": "2026-12-07",
     "buzz": 4,
     "reports": [
@@ -706,6 +740,7 @@
     "m1": -4.5,
     "m3": -37.7,
     "y1": -35.2,
+    "vs200": -33.0,
     "date": "2026-12-07",
     "buzz": 1,
     "reports": [
@@ -728,6 +763,7 @@
     "m1": -5.5,
     "m3": -26.2,
     "y1": 15.2,
+    "vs200": -19.7,
     "date": "2026-12-07",
     "buzz": 17,
     "reports": [
@@ -770,6 +806,7 @@
     "m1": -7.8,
     "m3": -13.3,
     "y1": -10.1,
+    "vs200": -13.3,
     "date": "2026-12-07",
     "buzz": 0,
     "reports": [],
@@ -786,6 +823,7 @@
     "m1": -8.2,
     "m3": -19.1,
     "y1": -10.4,
+    "vs200": -19.4,
     "date": "2026-12-07",
     "buzz": 1,
     "reports": [
@@ -808,6 +846,7 @@
     "m1": -9.6,
     "m3": -26.3,
     "y1": -14.1,
+    "vs200": -25.1,
     "date": "2026-12-07",
     "buzz": 11,
     "reports": [
@@ -873,14 +912,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": -54.1362,
-      "off_hi": -67.6819,
-      "off_lo": 29.7114,
-      "vs200": -38.583,
+      "off_hi": -67.7242,
+      "off_lo": 29.5416,
+      "vs200": -38.6634,
       "peg": null,
-      "price": 38200.0,
+      "price": 38150.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -909,14 +948,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 40.18,
-      "off_hi": -18.5047,
-      "off_lo": 47.2973,
-      "vs200": 2.5834,
+      "off_hi": -18.4579,
+      "off_lo": 47.3818,
+      "vs200": 2.6422,
       "peg": null,
-      "price": 174400.0,
+      "price": 174500.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -945,14 +984,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 49.1039,
-      "off_hi": -66.6016,
-      "off_lo": 69.9801,
-      "vs200": -34.8929,
+      "off_hi": -66.7188,
+      "off_lo": 69.3837,
+      "vs200": -35.1213,
       "peg": null,
-      "price": 85500.0,
+      "price": 85200.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -964,7 +1003,7 @@
      "t": "071970.KS",
      "code": "071970",
      "name": "HD현대마린엔진",
-     "score": 87.682,
+     "score": 87.724,
      "why": [
       "52주 고점 대비 -68%",
       "ROE 43.4%",
@@ -984,14 +1023,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": -54.1362,
-      "off_hi": -67.6819,
-      "off_lo": 29.7114,
-      "vs200": -38.583,
+      "off_hi": -67.7242,
+      "off_lo": 29.5416,
+      "vs200": -38.6634,
       "peg": null,
-      "price": 38200.0,
+      "price": 38150.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -1000,7 +1039,7 @@
      "t": "078150.KQ",
      "code": "078150",
      "name": "HB테크놀러지",
-     "score": 76.7,
+     "score": 76.733,
      "why": [
       "52주 고점 대비 -70%",
       "ROE 13.7%",
@@ -1020,23 +1059,24 @@
       "div": null,
       "fcf_y": null,
       "chg52": -6.3622,
-      "off_hi": -69.8371,
-      "off_lo": 17.5873,
-      "vs200": -19.3071,
+      "off_hi": -69.8697,
+      "off_lo": 17.4603,
+      "vs200": -19.3942,
       "peg": null,
-      "price": 1852.0,
+      "price": 1850.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
-     }
+     },
+     "macro": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     },
     {
      "t": "322000.KS",
      "code": "322000",
      "name": "HD현대에너지솔루션",
-     "score": 76.105,
+     "score": 76.222,
      "why": [
       "52주 고점 대비 -67%",
       "ROE 19.0%",
@@ -1056,14 +1096,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 49.1039,
-      "off_hi": -66.6016,
-      "off_lo": 69.9801,
-      "vs200": -34.8929,
+      "off_hi": -66.7188,
+      "off_lo": 69.3837,
+      "vs200": -35.1213,
       "peg": null,
-      "price": 85500.0,
+      "price": 85200.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -1075,7 +1115,7 @@
      "t": "012030.KS",
      "code": "012030",
      "name": "DB",
-     "score": 115.012,
+     "score": 114.746,
      "why": [
       "52주 +71%",
       "200일선 대비 +44%",
@@ -1095,14 +1135,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 70.7396,
-      "off_hi": -5.7292,
-      "off_lo": 115.9905,
-      "vs200": 44.2722,
+      "off_hi": -5.9028,
+      "off_lo": 115.5927,
+      "vs200": 44.0065,
       "peg": null,
-      "price": 2715.0,
+      "price": 2710.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:35",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -1113,7 +1153,7 @@
      "t": "011200.KS",
      "code": "011200",
      "name": "HMM",
-     "score": 166.78,
+     "score": 166.305,
      "why": [
       "이익성장 +448%",
       "매출성장 +52%",
@@ -1133,50 +1173,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 19.5122,
-      "off_hi": -3.6072,
-      "off_lo": 34.2825,
-      "vs200": 14.28,
+      "off_hi": -4.008,
+      "off_lo": 33.7242,
+      "vs200": 13.8048,
       "peg": null,
-      "price": 24050.0,
+      "price": 23950.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
-      "px_live": true,
-      "mkt": "KR"
-     }
-    },
-    {
-     "t": "294870.KS",
-     "code": "294870",
-     "name": "IPARK현대산업개발",
-     "score": 118.708,
-     "why": [
-      "이익성장 +187%",
-      "매출성장 +3%",
-      "200일선 대비 +16%"
-     ],
-     "tag": "집중",
-     "reason": "돈이 몰리는 쪽에 크게 거는 방식입니다. 1년 새 이익이 187%·매출이 3% 늘었고, 주가도 최근 10개월 평균(200일선)보다 16% 위에 있습니다. 실적과 가격이 같은 방향을 가리킬 때 확신을 갖고 크게 싣습니다.",
-     "sell": "생각이 틀렸다는 신호 — 주가가 200일선 아래로 꺾이거나, 이익 증가가 눈에 띄게 둔화하거나, 금리·유동성이 조여질 때 — 가 오면 망설이지 않고 접습니다. 크게 거는 만큼 손실은 빨리 끊습니다.",
-     "m": {
-      "per": null,
-      "pbr": null,
-      "roe": 7.771,
-      "debt": 136.5291,
-      "opm": 11.093,
-      "rev_g": 2.8,
-      "eps_g": 187.4,
-      "div": null,
-      "fcf_y": null,
-      "chg52": 27.7666,
-      "off_hi": -1.7341,
-      "off_lo": 50.8876,
-      "vs200": 15.9083,
-      "peg": null,
-      "price": 25500.0,
-      "gnum": null,
-      "px_date": "2026-12-08",
-      "px_hm": "11:35",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -1187,7 +1191,7 @@
      "t": "024850.KQ",
      "code": "024850",
      "name": "HLB이노베이션",
-     "score": 1.899,
+     "score": 1.898,
      "why": [
       "합산 점수 1.90",
       "52주 +121%",
@@ -1208,23 +1212,24 @@
       "div": null,
       "fcf_y": null,
       "chg52": 120.5069,
-      "off_hi": -34.9485,
-      "off_lo": 153.7534,
-      "vs200": 16.2077,
+      "off_hi": -35.0515,
+      "off_lo": 153.3512,
+      "vs200": 16.0235,
       "peg": null,
-      "price": 18930.0,
+      "price": 18900.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
-     }
+     },
+     "macro": "AI·반도체 고평가 논란 — 점수가 떨어지면 기계적으로 정리합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     },
     {
      "t": "012030.KS",
      "code": "012030",
      "name": "DB",
-     "score": 1.338,
+     "score": 1.337,
      "why": [
       "합산 점수 1.34",
       "52주 +71%",
@@ -1245,14 +1250,14 @@
       "div": null,
       "fcf_y": null,
       "chg52": 70.7396,
-      "off_hi": -5.7292,
-      "off_lo": 115.9905,
-      "vs200": 44.2722,
+      "off_hi": -5.9028,
+      "off_lo": 115.5927,
+      "vs200": 44.0065,
       "peg": null,
-      "price": 2715.0,
+      "price": 2710.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:35",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
      }
@@ -1261,7 +1266,7 @@
      "t": "007340.KS",
      "code": "007340",
      "name": "DN오토모티브",
-     "score": 1.091,
+     "score": 1.086,
      "why": [
       "합산 점수 1.09",
       "52주 +54%",
@@ -1282,17 +1287,18 @@
       "div": null,
       "fcf_y": null,
       "chg52": 54.2857,
-      "off_hi": -33.4074,
-      "off_lo": 95.8606,
-      "vs200": 9.5513,
+      "off_hi": -33.7037,
+      "off_lo": 94.9891,
+      "vs200": 9.0639,
       "peg": null,
-      "price": 44950.0,
+      "price": 44750.0,
       "gnum": null,
       "px_date": "2026-12-08",
-      "px_hm": "11:36",
+      "px_hm": "11:42",
       "px_live": true,
       "mkt": "KR"
-     }
+     },
+     "macro": "통상 부담 업종(자동차) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     }
    ]
   },
@@ -1334,94 +1340,6 @@
       "px_live": false,
       "mkt": "US"
      }
-    },
-    {
-     "t": "VICI",
-     "code": "VICI",
-     "name": "Vici Properties",
-     "score": 30.141,
-     "why": [
-      "PER 11.3배",
-      "PBR 0.97배",
-      "그레이엄 수보다 30% 쌈",
-      "부채비율 66%"
-     ],
-     "tag": "",
-     "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 지금 이익이 그대로면 약 11년 벌어 본전인 값(PER 11.3배)이고, 회사가 가진 재산과 비교하면 1만 원어치 재산을 9,693원에 사는 셈입니다(PBR 0.97배). 적정가 추정치(그레이엄 수)보다 30% 싸서, 예상이 조금 빗나가도 크게 잃지 않는다는 계산입니다.",
-     "sell": "주가가 적정가 추정치(그레이엄 수)에 닿거나 PER이 15배를 넘으면(지금 11.3배) 더는 떨이가 아니라서 팝니다. 그레이엄은 '50% 오르거나 2년이 지나면 정리한다'는 단순한 규칙도 권했습니다.",
-     "m": {
-      "per": 11.3287,
-      "pbr": 0.9693,
-      "roe": 8.281,
-      "debt": 65.5559,
-      "opm": 77.351,
-      "rev_g": 5.8,
-      "eps_g": -56.3,
-      "div": 7.3968,
-      "fcf_y": 1.3946,
-      "chg52": -11.6046,
-      "off_hi": -19.731,
-      "off_lo": 9.1193,
-      "vs200": -7.596,
-      "peg": null,
-      "price": 24.47,
-      "gnum": 35.03,
-      "px_date": "2026-12-07",
-      "px_hm": "16:02",
-      "px_live": false,
-      "mkt": "US"
-     }
-    },
-    {
-     "t": "LEN",
-     "code": "LEN",
-     "name": "Lennar",
-     "score": 24.684,
-     "why": [
-      "PER 15.0배",
-      "PBR 0.85배",
-      "그레이엄 수보다 25% 쌈",
-      "부채비율 56%"
-     ],
-     "tag": "",
-     "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 지금 이익이 그대로면 약 15년 벌어 본전인 값(PER 15.0배)이고, 회사가 가진 재산과 비교하면 1만 원어치 재산을 8,512원에 사는 셈입니다(PBR 0.85배). 적정가 추정치(그레이엄 수)보다 25% 싸서, 예상이 조금 빗나가도 크게 잃지 않는다는 계산입니다.",
-     "sell": "주가가 적정가 추정치(그레이엄 수)에 닿거나 PER이 15배를 넘으면(지금 15.0배) 더는 떨이가 아니라서 팝니다. 그레이엄은 '50% 오르거나 2년이 지나면 정리한다'는 단순한 규칙도 권했습니다.",
-     "m": {
-      "per": 14.9943,
-      "pbr": 0.8512,
-      "roe": 5.962,
-      "debt": 55.5081,
-      "opm": 5.763,
-      "rev_g": -8.7,
-      "eps_g": -48.2,
-      "div": 2.5455,
-      "fcf_y": 6.5657,
-      "chg52": -33.9988,
-      "off_hi": -36.7188,
-      "off_lo": 9.4595,
-      "vs200": -10.2221,
-      "peg": null,
-      "price": 78.57,
-      "gnum": 104.32,
-      "px_date": "2026-12-07",
-      "px_hm": "16:00",
-      "px_live": false,
-      "mkt": "US"
-     },
-     "view": {
-      "act": "watch",
-      "text": "숫자 밖의 위험이 있으니, 그만큼 더 싸야 안전마진이 남는다고 봅니다.",
-      "top": {
-       "title": "Lennar (LEN) Looks Fully Valued Following Class Action Claims",
-       "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPWFJGeEFhVTg2WHd3ZTd0em0ycTlEU01HZ2lXX1lubmRqUGRvczk4Z2ZzQURSMHhwcHVvSEUyVzIxWXd1NFpva052LUV2bVlYSkt5VER5V0dLUG1PZGVacm5UR09zMHRtWFNIVUx0NFlGS2s3Z0JkX0xXb1ViU2ZsTEdWdUtZTHBKMFdRLW5XYndLSkdIdHVIRFlrbF9QR1lMdng1RnQ0NDlIWU5uX1dCMjYxb1NOQlNza1U5Vl9UWXNrOFh6dml5VkVR0gHPAUFVX3lxTE9ZUHlVWFA1N1BENTZZWXp2NVJfWVRyanI5anBMMkp4QWtSUEE2X1NCZ3Y1OHZlZHpnQzE1VlU0MEVIQi1jZlpfNF9fWk1PaUZ6NDhfNWlZVnUxS0tGRXlXTHRWSVE1YXo2OTFOUmtldHhQRjJBZFhWaEFyU2ZwOEdQV1hJT0dKZUNJdXFnYkF4NnFXTmhXSGlMd0NiVVhUd1ZXeGoyczhlZnBaVjNnQ3FFQkV4WUNCeGw2OTZ5QTFuMExyNnJHem5makgzb0MzSQ?oc=5",
-       "source": "Simply Wall St",
-       "date": "2026-12-06",
-       "kind": "news",
-       "cat": "법률·규제",
-       "sev": "mid",
-       "text": "레나 집단소송 제기"
-      }
-     }
     }
    ],
    "buffett": [
@@ -1460,7 +1378,8 @@
       "px_hm": "16:00",
       "px_live": false,
       "mkt": "US"
-     }
+     },
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     },
     {
      "t": "SNDK",
@@ -1573,7 +1492,8 @@
       "px_hm": "16:00",
       "px_live": false,
       "mkt": "US"
-     }
+     },
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     },
     {
      "t": "SNDK",
@@ -1798,7 +1718,8 @@
       "px_hm": "16:00",
       "px_live": false,
       "mkt": "US"
-     }
+     },
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     },
     {
      "t": "SNDK",
@@ -1870,7 +1791,8 @@
       "px_hm": "16:00",
       "px_live": false,
       "mkt": "US"
-     }
+     },
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
     }
    ],
    "klarman": [],
@@ -2145,7 +2067,7 @@
      "reason": "달리는 열차에 올라타는 방식입니다. 1년 새 141% 올랐고, 최근 10개월 평균 가격(200일선)보다 70% 위에서 움직입니다. 오르니까 더 사고, 더 사니까 또 오르는 '눈덩이' 국면이라고 봅니다.",
      "sell": "눈덩이가 멈추면 바로 내립니다 — 주가가 200일선 아래로 내려가거나 1년 고점에서 10% 넘게 밀리면(지금 고점 대비 -2%) 팝니다.",
      "m": {
-      "per": 44.3339,
+      "per": 44.1119,
       "pbr": 13.9126,
       "roe": 30.342,
       "debt": 99.8883,
@@ -2158,9 +2080,9 @@
       "off_hi": -1.7999,
       "off_lo": 172.7958,
       "vs200": 70.115,
-      "peg": 0.8867,
+      "peg": 0.8822,
       "price": 264.23,
-      "gnum": 50.47,
+      "gnum": 50.59,
       "px_date": "2026-12-07",
       "px_hm": "16:00",
       "px_live": false,
@@ -2181,7 +2103,7 @@
      "reason": "달리는 열차에 올라타는 방식입니다. 1년 새 139% 올랐고, 최근 10개월 평균 가격(200일선)보다 56% 위에서 움직입니다. 오르니까 더 사고, 더 사니까 또 오르는 '눈덩이' 국면이라고 봅니다.",
      "sell": "눈덩이가 멈추면 바로 내립니다 — 주가가 200일선 아래로 내려가거나 1년 고점에서 10% 넘게 밀리면(지금 고점 대비 -4%) 팝니다. 지금은 이익 대비 값(PER)이 높아 거품을 특히 경계합니다.",
      "m": {
-      "per": 798.4913,
+      "per": 812.75,
       "pbr": 13.592,
       "roe": 2.438,
       "debt": 76.2695,
@@ -2194,9 +2116,9 @@
       "off_hi": -4.3824,
       "off_lo": 226.1016,
       "vs200": 55.9017,
-      "peg": 37.4879,
+      "peg": 38.1573,
       "price": 455.14,
-      "gnum": 20.72,
+      "gnum": 20.54,
       "px_date": "2026-12-07",
       "px_hm": "16:00",
       "px_live": false,
@@ -2211,9 +2133,9 @@
        "source": "Yahoo Finance",
        "date": "2026-11-25",
        "kind": "news",
-       "cat": "회계",
+       "cat": "법률·규제",
        "sev": "mid",
-       "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 피소"
+       "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 의혹 피소"
       }
      }
     }
@@ -2249,42 +2171,6 @@
       "peg": 0.1467,
       "price": 370.3,
       "gnum": 268.72,
-      "px_date": "2026-12-07",
-      "px_hm": "16:00",
-      "px_live": false,
-      "mkt": "US"
-     }
-    },
-    {
-     "t": "OKTA",
-     "code": "OKTA",
-     "name": "Okta, Inc.",
-     "score": 162.4,
-     "why": [
-      "이익성장 +179%",
-      "매출성장 +12%",
-      "200일선 대비 +52%"
-     ],
-     "tag": "집중",
-     "reason": "돈이 몰리는 쪽에 크게 거는 방식입니다. 1년 새 이익이 179%·매출이 12% 늘었고, 주가도 최근 10개월 평균(200일선)보다 52% 위에 있습니다. 실적과 가격이 같은 방향을 가리킬 때 확신을 갖고 크게 싣습니다.",
-     "sell": "생각이 틀렸다는 신호 — 주가가 200일선 아래로 꺾이거나, 이익 증가가 눈에 띄게 둔화하거나, 금리·유동성이 조여질 때 — 가 오면 망설이지 않고 접습니다. 크게 거는 만큼 손실은 빨리 끊습니다.",
-     "m": {
-      "per": 125.747,
-      "pbr": 5.2182,
-      "roe": 5.355,
-      "debt": 38.7341,
-      "opm": 9.984,
-      "rev_g": 12.4,
-      "eps_g": 179.2,
-      "div": null,
-      "fcf_y": 2.8346,
-      "chg52": 161.668,
-      "off_hi": -14.7965,
-      "off_lo": 233.1312,
-      "vs200": 51.9641,
-      "peg": 2.5149,
-      "price": 208.74,
-      "gnum": 38.65,
       "px_date": "2026-12-07",
       "px_hm": "16:00",
       "px_live": false,
@@ -2371,7 +2257,7 @@
      "t": "ECHO",
      "code": "ECHO",
      "name": "EchoStar",
-     "score": 1.723,
+     "score": 1.724,
      "why": [
       "합산 점수 1.72",
       "52주 +3%",
@@ -2464,14 +2350,14 @@
       "act": "hold",
       "text": "경영진과 회사를 믿을 수 있는지가 먼저입니다. 신뢰와 평판이 흔들리는 동안은 숫자가 좋아도 사지 않습니다.",
       "top": {
-       "title": "엔비디아 대만 직원, AI 서버 74대 中 밀수출하다 적발‥부당 이익 279억 원",
-       "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE1ZM0U4ODhyUVBMVzdmMnpWVG11bkZaOGNNaHZ3ZjI5eHRKM2FXbTN4ZkNlQ2UtTFVvMHNSekZKaXJwbVFjSWdIb2VqdTFwTWluYm9qMXh1N2Npb1NfbVY1eVRMQjJBMjZPXzlEUzV6V205SEV20gF0QVVfeXFMUDN2WVN6RHBXM0NOcU9NMWxHazRhUGhna05qVTVxOXFvcGtoZ0IyS190akZfUlhRVWpPTWJ3NzdhQlkxLWdvcGJiUjZUWW1ZZkZpWFFxTGRVM3J2MzBNSUV4R0FCd1I3OVNReDljZkNVTEh5bFM?oc=5",
-       "source": "MBC 뉴스",
-       "date": "2026-12-07",
+       "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
+       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
+       "source": "한겨레",
+       "date": "2026-12-06",
        "kind": "news",
-       "cat": "지정학",
+       "cat": "회계",
        "sev": "high",
-       "text": "엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발"
+       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함 주장"
       }
      }
     }
@@ -2524,7 +2410,7 @@
        "kind": "news",
        "cat": "지정학",
        "sev": "high",
-       "text": "엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발"
+       "text": "대만 엔비디아 직원의 AI 서버 74대 중국 밀수출 적발"
       }
      }
     }
@@ -2570,14 +2456,14 @@
       "act": "hold",
       "text": "경영진의 정직성은 피셔가 꼽은 점검 항목 15가지의 마지막이자 가장 중요한 항목입니다. 여기에 물음표가 붙으면 다른 장점이 커도 사지 않습니다.",
       "top": {
-       "title": "엔비디아 대만 직원, AI 서버 74대 中 밀수출하다 적발‥부당 이익 279억 원",
-       "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE1ZM0U4ODhyUVBMVzdmMnpWVG11bkZaOGNNaHZ3ZjI5eHRKM2FXbTN4ZkNlQ2UtTFVvMHNSekZKaXJwbVFjSWdIb2VqdTFwTWluYm9qMXh1N2Npb1NfbVY1eVRMQjJBMjZPXzlEUzV6V205SEV20gF0QVVfeXFMUDN2WVN6RHBXM0NOcU9NMWxHazRhUGhna05qVTVxOXFvcGtoZ0IyS190akZfUlhRVWpPTWJ3NzdhQlkxLWdvcGJiUjZUWW1ZZkZpWFFxTGRVM3J2MzBNSUV4R0FCd1I3OVNReDljZkNVTEh5bFM?oc=5",
-       "source": "MBC 뉴스",
-       "date": "2026-12-07",
+       "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
+       "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
+       "source": "한겨레",
+       "date": "2026-12-06",
        "kind": "news",
-       "cat": "지정학",
+       "cat": "회계",
        "sev": "high",
-       "text": "엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발"
+       "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함 주장"
       }
      }
     }
@@ -2591,18 +2477,6 @@
   }
  },
  "issues": {
-  "LEN": [
-   {
-    "title": "Lennar (LEN) Looks Fully Valued Following Class Action Claims",
-    "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxPWFJGeEFhVTg2WHd3ZTd0em0ycTlEU01HZ2lXX1lubmRqUGRvczk4Z2ZzQURSMHhwcHVvSEUyVzIxWXd1NFpva052LUV2bVlYSkt5VER5V0dLUG1PZGVacm5UR09zMHRtWFNIVUx0NFlGS2s3Z0JkX0xXb1ViU2ZsTEdWdUtZTHBKMFdRLW5XYndLSkdIdHVIRFlrbF9QR1lMdng1RnQ0NDlIWU5uX1dCMjYxb1NOQlNza1U5Vl9UWXNrOFh6dml5VkVR0gHPAUFVX3lxTE9ZUHlVWFA1N1BENTZZWXp2NVJfWVRyanI5anBMMkp4QWtSUEE2X1NCZ3Y1OHZlZHpnQzE1VlU0MEVIQi1jZlpfNF9fWk1PaUZ6NDhfNWlZVnUxS0tGRXlXTHRWSVE1YXo2OTFOUmtldHhQRjJBZFhWaEFyU2ZwOEdQV1hJT0dKZUNJdXFnYkF4NnFXTmhXSGlMd0NiVVhUd1ZXeGoyczhlZnBaVjNnQ3FFQkV4WUNCeGw2OTZ5QTFuMExyNnJHem5makgzb0MzSQ?oc=5",
-    "source": "Simply Wall St",
-    "date": "2026-12-06",
-    "kind": "news",
-    "cat": "법률·규제",
-    "sev": "mid",
-    "text": "레나 집단소송 제기"
-   }
-  ],
   "NVDA": [
    {
     "title": "엔비디아 대만 직원, AI 서버 74대 中 밀수출하다 적발‥부당 이익 279억 원",
@@ -2612,17 +2486,17 @@
     "kind": "news",
     "cat": "지정학",
     "sev": "high",
-    "text": "엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발"
+    "text": "대만 엔비디아 직원의 AI 서버 74대 중국 밀수출 적발"
    },
    {
-    "title": "Nvidia investor sues board for damage caused by rehiring Huang",
-    "url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxQRlJCd3labkNmMEl0cUU2cXE3OG1Dby1WbE9pVmhBS0VIQ3JIMmQ2eHdMYWNWN2RZdFZfOTFEcGRFaF9JYzd1YUNiNnFFQVVjTVhVd0FIQmZaNFBjSEJxYzJaOVRselVZVERmU1ZVcHUteUVRc3I0dTFBeGw2STBIS1c5d2lfdk9LSko5d29sMzZOVDk0N21GUWlFN1ZmWVF2OGRkR2ItN2gxZw?oc=5",
-    "source": "Reuters",
-    "date": "2026-12-07",
+    "title": "엔비디아, 분기보고서 제출 연기…“재무보고에 중대한 결함”",
+    "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5xUW1oWnBpaDZSdEtzbGNlMzZrSFpkX3A3bm5hcGlRLV96cjU4S3NPUTZRME0zcm1JSWcwTHI4dTc4ZFQwa055TVcxS0E3dUhaWXJEelZDZm9wUWtCcHdrblhrV19rWUltMU5WU3I5SQ?oc=5",
+    "source": "한겨레",
+    "date": "2026-12-06",
     "kind": "news",
-    "cat": "법률·규제",
-    "sev": "mid",
-    "text": "엔비디아 투자자, 젠슨 황 재고용 손해배상 소송 제기"
+    "cat": "회계",
+    "sev": "high",
+    "text": "엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함 주장"
    }
   ],
   "PANW": [
@@ -2632,31 +2506,35 @@
     "source": "Yahoo Finance",
     "date": "2026-11-25",
     "kind": "news",
-    "cat": "회계",
+    "cat": "법률·규제",
     "sev": "mid",
-    "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 피소"
+    "text": "팔로알토 네트웍스, 전직 매니저로부터 회계 부정 의혹 피소"
    }
   ]
  },
  "issue_stat": {
   "mode": "ai",
-  "scanned": 27,
-  "queries": 34,
+  "scanned": 23,
+  "queries": 30,
   "fail": 0,
-  "flagged": 3
+  "flagged": 2
  },
  "ctx": {
   "KR": {
    "median_per": null,
    "median_pbr": null,
    "median_roe": 6.1,
-   "count": 148
+   "count": 148,
+   "y10": 5.0,
+   "semis_broken": true
   },
   "US": {
    "median_per": 22.7,
    "median_pbr": 3.81,
    "median_roe": 16.7,
-   "count": 503
+   "count": 503,
+   "y10": 5.0,
+   "semis_broken": true
   }
  },
  "stats": {
@@ -2673,6 +2551,212 @@
    "stopped": false
   }
  },
+ "macro": {
+  "facts": {
+   "y10": 5.0,
+   "y10_m1_pp": 0.17,
+   "y10_d1_pp": -0.02,
+   "vix": 23.3,
+   "usdkrw": 1316.3,
+   "usdkrw_m1": -3.4,
+   "smh_m1": -5.5,
+   "smh_vs200": -19.7,
+   "kr_semis_m1": 5.2,
+   "kr_semis_vs200": -27.8,
+   "date": "2026-12-07"
+  },
+  "signals": {
+   "rates": {
+    "view": "up",
+    "text": "미국 연준의 12월 금리 인상 예상과 전망이 우세하다는 전망이다.",
+    "src": [
+     {
+      "topic": "rates",
+      "title": "[경제브리핑] 12월 FOMC, 금리인상 예상. 시장 관심은 점도표 등 향후 전망에 집중",
+      "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE5jWGloQkdjV05rTVRzM2J2ZGpSUmZYNDhXSzJFNEpVNy1OSmRrVHp4ZER2ZGNBWVZhWmlNdWw3WnY0aGNORG5uZDd3a0YxSHNOYkpuaDFHeFJWZTMwb1h5VmdHcnFTbGwteVBVeXhwONIBb0FVX3lxTE5jWGloQkdjV05rTVRzM2J2ZGpSUmZYNDhXSzJFNEpVNy1OSmRrVHp4ZER2ZGNBWVZhWmlNdWw3WnY0aGNORG5uZDd3a0YxSHNOYkpuaDFHeFJWZTMwb1h5VmdHcnFTbGwteVBVeXhwOA?oc=5",
+      "source": "THE NEWS",
+      "date": "2026-12-07"
+     },
+     {
+      "topic": "rates",
+      "title": "A December rate hike by the Federal Reserve is all but certain, yet bond markets are pricing in rate cuts as early as 2027: the “anchor of global asset pricing” is beginning to loosen.",
+      "url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxPT2htUVREd0VIY2NqcDc4YUtydGVkMF9lanBQQk9iV01Fa0NtY1Z2MTFCeDgzc2YxdFBnQTlSczBleGxodnFLQnZVajJiUWJGUlA5RVdSaEJPbUpwbFp2czRTSHlMNTkyTFBjQ1ZkMDdpNHdwNlk4YjNZQ2V6SDJINWpRMVBZWjNvSlB0NnNyS2p1Z3RCSnEtM3pn?oc=5",
+      "source": "Moomoo",
+      "date": "2026-12-07"
+     },
+     {
+      "topic": "rates",
+      "title": "Interest Rate Forecast: December Fed Hike Likely Despite Weak Jobs",
+      "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPdWdYTHdSenlmUVhiRmhtTFFCajR2MGN4ZmdoM09kTXBpZUtHN0wyelFNMzZCVHgyWW1rZmJpSXRSM0R1NVp0TWxWN1Zid2RRN2FWVXVsdkRjQlctRWhFdnVia3RWVXdwM3hZcDJRZVlQREdmZUFJTERaUDFkTXV3S3FEU2xMQnNOYUNiMkFyX2ItLXJzbnhQWFpmX0hUX1dHbmJXUkczemdSMTRyeEYtWWlyaDJtMVk?oc=5",
+      "source": "FXEmpire",
+      "date": "2026-12-07"
+     }
+    ]
+   },
+   "ai": {
+    "view": "cautious",
+    "text": "AI 우려 재부각과 메모리 가격 정점 우려 등으로 신중한 태도가 확산된다는 전망이다.",
+    "src": [
+     {
+      "topic": "ai",
+      "title": "월가, 마이크론 투자의견↓…\"메모리 가격 곧 정점\"",
+      "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxNaU5yaTJfQXV3UG1UT2RvNFBsVy1NNHFKZFh2NWJkWWlGWUJmb2VBc2pORU54RUUtbURQd0VPTXhUemExRmpoZGJTQVFtZUlqVVFmVHp3U3d3blZtS2FpcnQ5VE9sMzJhaDlYcm9IdnBNRmFOYTVyVVpOdTIxU3hpYg?oc=5",
+      "source": "이데일리",
+      "date": "2026-12-07"
+     },
+     {
+      "topic": "ai",
+      "title": "[마켓 프리뷰] 코스피 상승세 7거래일 만에 제동…AI 우려 재부각",
+      "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTE1jbmIxV1p1Yl9OaHhnQXAxcE5KRjNScjlBZUFiODNsT2oyOWpicWdRVTB0a24wQzBFZGl3U0VJZWhXZXBIQ01pamZGV3BZVHB6ZWc40gFYQVVfeXFMTTdVWkR6RU1JYkVXWlRqM05nNG41VHVYMGdTV3RWc01QZGZ0ajlCQ0sxeWpTWVliWkdOZ3FSQ1ZHaXAxS0hyTGlDMVZRRjNGRm92RTBjcHdYUA?oc=5",
+      "source": "SBS Biz",
+      "date": "2026-12-06"
+     },
+     {
+      "topic": "ai",
+      "title": "What to Watch for in Broadcom Earnings as AI Jitters Pressure Shares",
+      "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxORW5hUmY5ckFMRkNRbGVqaC16S1BEWURnYndXU2dpNi1rQlhPY3FNY0VsMEVOVHR5UlQwM3NDTkVEMVRBdzY4WkI5blNERnM5NUV2SDROT3FZd0huQzJPcW9Zd2s0R0d2dXo3NUt3SExwalRBVWxjUlNFMTBUQ0RRVURMUnU5QXRuRElVTnc5eTlNN2VrOU5QNndPTTZELUMz?oc=5",
+      "source": "Morningstar",
+      "date": "2026-12-07"
+     }
+    ]
+   },
+   "growth": {
+    "view": "slowing",
+    "text": "미국 고용 감소와 노동시장 냉각으로 경기 둔화 우려가 제기된다는 전망이다.",
+    "src": [
+     {
+      "topic": "growth",
+      "title": "일본 경제 3분기 연율 0.8% 역성장…경기 위축에도 금리 인상 전망",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1ILXdRdm9wZkpSSGtUbE5vbFNKN3pUTWJzWDY0a01Zc2IySExwQ1ZReUVPcVJCX3g0MG40MHNSM1RjSnVUbDMxQ25tYTctXzFrUmVkeElQOUdqQXlxQUhnYTNsZmctV2FiY0QzRjRKS0HSAXRBVV95cUxNa0UtaTg1dlhjRGRRV3IxMTgtbTJUaVNhZVFPREYzVk95Yk03TC0wVUkzSWN4OEFxSHl0UmlRTHlBbVVOeWRnel9yaGlsZUNjWW9UUHBQQUs0VlkwRXV5N1dfSnJ4UjZuZldDZUdZWThfSGpnOA?oc=5",
+      "source": "뉴스워커",
+      "date": "2026-12-08"
+     },
+     {
+      "topic": "growth",
+      "title": "미국 11월 고용 6000명 감소…노동시장 냉각 신호",
+      "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1ZbHVSengtcjR3NGdDMnZ3ekdSM2JIOUUtZ0RLR0lSOU9MdUxGd3Q0TnlMUUNNWk5feWREemE5cW5ZSEhGeDNzWlpQOVN4c0pHd0xLdGtBUWY?oc=5",
+      "source": "경제타임스",
+      "date": "2026-12-07"
+     }
+    ]
+   },
+   "trade": {
+    "view": "tightening",
+    "text": "미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다.",
+    "src": [
+     {
+      "topic": "trade",
+      "title": "호남 반도체는 '과잉생산', 미국 투자 안 하면 300% 관세",
+      "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9NR0luS0NTRVNXX3dwSVFMeGdyNHUyQnNFWWpKVVc0d2p0dmFwb190LVB6U0hNS0dfSUswTVpXb3gzRGdDaDREM2VXMTZYQ2RnNm9kUXRaWDlVdHcyaWFTRWQxQVJmTHZXaU5wRjZ3?oc=5",
+      "source": "현장언론 민플러스",
+      "date": "2026-12-07"
+     },
+     {
+      "topic": "trade",
+      "title": "[기획]美 통상·EU 규제·中 공급과잉…K-산업 대외 불확실성 확대",
+      "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE9IT0hEUS15NVpLNlJPNGNmZ09lbVU2SnNIVk0yZzhTME9sUWpHSWdLLWZrR2J4NEkzaThVaEtyR1VtTnhqbW5sVW1DamFqc3ZCdmE2YzNGc1RDWlctREs4MzdZaHY?oc=5",
+      "source": "매일일보",
+      "date": "2026-12-02"
+     },
+     {
+      "topic": "trade",
+      "title": "South Korea's Exports Projected at $1.4 Trillion Next Year, Driven by Semiconductors and Ships; Automobiles and Steel Face Headwinds",
+      "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE5mb09KRUp5RFRFeFZIMDBfY2xzc3FrcGRnbnN1UUpxTEdrYUtzanFyR0ZmNkUydnk5enYzQUp0UVlMV18tUmkzRFVpbUVrVGtNY1FuNjF1SklHcDI3SUN2UHcyclEzZjJQOVJuZlZXYjR2enlRWVE?oc=5",
+      "source": "BigGo Finance",
+      "date": "2026-12-06"
+     }
+    ],
+    "sectors": [
+     "반도체",
+     "자동차",
+     "철강"
+    ]
+   }
+  },
+  "regime": {
+   "y10": 5.0,
+   "rate_up": true,
+   "rate_why": "데이터·뉴스",
+   "semis_risk": true,
+   "semis_broken": {
+    "US": true,
+    "KR": true
+   },
+   "risk_off": false,
+   "complacent": false,
+   "trade_sectors": [
+    "반도체",
+    "자동차",
+    "철강"
+   ]
+  },
+  "stat": {
+   "queries": 8,
+   "fail": 0,
+   "items": 35,
+   "mode": "ai"
+  },
+  "signals_text": {
+   "금리": "오를 것 — 미국 연준의 12월 금리 인상 예상과 전망이 우세하다는 전망이다.",
+   "AI·반도체": "실적 경계 — AI 우려 재부각과 메모리 가격 정점 우려 등으로 신중한 태도가 확산된다는 전망이다.",
+   "경기": "둔화 — 미국 고용 감소와 노동시장 냉각으로 경기 둔화 우려가 제기된다는 전망이다.",
+   "통상·관세": "부담 커짐 — 미국의 관세 및 통상 압박으로 대외 불확실성이 커지고 있다는 전망이다."
+  },
+  "stances": {
+   "graham": {
+    "rule": "채권 금리가 높으면 주식은 더 싸야 한다 — 이익수익률(1÷PER)이 국채 금리의 2배는 돼야",
+    "today": "미 10년물 5.0% → 이익수익률 10.0% 이상 · PER 10.0배 이하만 (평소 15배)"
+   },
+   "buffett": {
+    "rule": "금리는 자산 가격의 중력 — 회사가 버는 이익수익률이 국채 금리보다는 높아야",
+    "today": "PER 20.0배 이하만 (평소 25배)"
+   },
+   "munger": {
+    "rule": "좋은 회사엔 값을 더 치르지만, 금리가 높으면 그 한도도 낮춘다",
+    "today": "PER 30.0배 이하만 (평소 35배)"
+   },
+   "klarman": {
+    "rule": "현금도 국채 금리만큼 번다 — 회사가 버는 현금(FCF 수익률)이 그보다 많아야 산다",
+    "today": "FCF 수익률 5.0% 초과만"
+   },
+   "marks": {
+    "rule": "사이클의 위치를 본다 — 모두가 확신할 때 경계, 모두가 두려워할 때 기회",
+    "today": "AI·반도체 고평가 논란 → 반도체 픽에 '사이클 경계' 표시"
+   },
+   "templeton": {
+    "rule": "비관이 극에 달한 곳을 찾는다 — 거시 악재로 지나치게 빠진 종목",
+    "today": "평소대로(시장 PER 의 60% 이하 · 1년 저점 근처)"
+   },
+   "lynch": {
+    "rule": "경제 예측에 시간을 쓰지 않는다 — 회사의 이익 성장만 본다",
+    "today": "금리와 관계없이 PEG 1 이하"
+   },
+   "fisher": {
+    "rule": "10년 성장을 본다 — 금리 전망으로 사고팔지 않는다",
+    "today": "변화 없음"
+   },
+   "soros": {
+    "rule": "추세가 꺾이면 바로 내린다(재귀성) — 업종 추세도 본다",
+    "today": "미국·한국 반도체 추세 붕괴(200일선 아래) → 반도체 종목 제외"
+   },
+   "druckenmiller": {
+    "rule": "돈(유동성)이 줄면 크게 걸지 않는다 — 금리 상승은 유동성 축소 신호",
+    "today": "금리 상승 압력 → 가장 확신하는 1종목만"
+   },
+   "simons": {
+    "rule": "금리도 결국 가격·추세 숫자에 반영된다 — 모델을 따로 바꾸지 않는다",
+    "today": "변화 없음"
+   },
+   "dalio": {
+    "rule": "어느 경제 날씨에도 버티게 나눠 담는다 — 날씨 예측은 하지 않는다",
+    "today": "금리 상승기엔 채권이 약하고 금·원자재가 버팀목 — 비율은 그대로"
+   },
+   "bogle": {
+    "rule": "시장 타이밍을 하지 않는다 — 비용을 낮추고 오래 보유",
+    "today": "시장 전체 그대로"
+   }
+  }
+ },
  "etf": {
   "dalio": {
    "KR": [
@@ -2681,12 +2765,13 @@
      "weight": 30.0,
      "name": "KODEX 200",
      "code": "069500",
-     "last": 82770.0,
-     "d1": 1.2,
-     "w1": -0.4,
-     "m1": 5.5,
-     "m3": -21.6,
-     "y1": 41.5,
+     "last": 82270.0,
+     "d1": 0.6,
+     "w1": -1.0,
+     "m1": 4.8,
+     "m3": -22.1,
+     "y1": 40.6,
+     "vs200": -19.2,
      "date": "2026-12-08"
     },
     {
@@ -2700,6 +2785,7 @@
      "m1": 0.9,
      "m3": 16.8,
      "y1": -14.5,
+     "vs200": 4.5,
      "date": "2026-12-08"
     },
     {
@@ -2713,6 +2799,7 @@
      "m1": 0.5,
      "m3": 5.1,
      "y1": 0.8,
+     "vs200": 3.5,
      "date": "2026-12-08"
     },
     {
@@ -2720,12 +2807,13 @@
      "weight": 7.5,
      "name": "ACE KRX금현물",
      "code": "411060",
-     "last": 22390.0,
-     "d1": 0.9,
-     "w1": 3.6,
-     "m1": -10.0,
-     "m3": -17.9,
-     "y1": -20.4,
+     "last": 22345.0,
+     "d1": 0.7,
+     "w1": 3.4,
+     "m1": -10.2,
+     "m3": -18.1,
+     "y1": -20.6,
+     "vs200": -20.3,
      "date": "2026-12-08"
     },
     {
@@ -2739,6 +2827,7 @@
      "m1": -6.5,
      "m3": -9.2,
      "y1": 32.0,
+     "vs200": -1.9,
      "date": "2026-12-07"
     }
    ],
@@ -2754,6 +2843,7 @@
      "m1": -1.6,
      "m3": -5.6,
      "y1": 6.6,
+     "vs200": -1.6,
      "date": "2026-12-07"
     },
     {
@@ -2767,6 +2857,7 @@
      "m1": -1.6,
      "m3": -1.1,
      "y1": -4.3,
+     "vs200": -2.1,
      "date": "2026-12-07"
     },
     {
@@ -2780,6 +2871,7 @@
      "m1": -1.1,
      "m3": -0.6,
      "y1": -2.0,
+     "vs200": -1.0,
      "date": "2026-12-07"
     },
     {
@@ -2793,6 +2885,7 @@
      "m1": -7.8,
      "m3": -13.3,
      "y1": -10.1,
+     "vs200": -13.3,
      "date": "2026-12-07"
     },
     {
@@ -2806,6 +2899,7 @@
      "m1": -6.5,
      "m3": -9.2,
      "y1": 32.0,
+     "vs200": -1.9,
      "date": "2026-12-07"
     }
    ]
@@ -2815,12 +2909,13 @@
     {
      "name": "KODEX 200",
      "code": "069500",
-     "last": 82770.0,
-     "d1": 1.2,
-     "w1": -0.4,
-     "m1": 5.5,
-     "m3": -21.6,
-     "y1": 41.5,
+     "last": 82270.0,
+     "d1": 0.6,
+     "w1": -1.0,
+     "m1": 4.8,
+     "m3": -22.1,
+     "y1": 40.6,
+     "vs200": -19.2,
      "date": "2026-12-08"
     }
    ],
@@ -2834,6 +2929,7 @@
      "m1": -1.6,
      "m3": -5.6,
      "y1": 6.7,
+     "vs200": -1.5,
      "date": "2026-12-07"
     }
    ]
@@ -2948,225 +3044,170 @@
  },
  "profiles": {
   "071970.KS": {
-   "what": "산업 기계 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "HD-Hyundai Marine Engine Co., Ltd.",
-   "src": "rule"
+   "what": "선박 및 발전소용 대형 저속 디젤 엔진과 부품 등을 제조 및 판매하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "005830.KS": {
-   "what": "손해보험 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "DB Insurance Co., Ltd.",
-   "src": "rule"
+   "what": "자동차, 화재, 해상, 건강 등 다양한 보험 상품과 서비스를 제공하는 종합 보험회사이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "322000.KS": {
-   "what": "Solar 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "HD Hyundai Energy Solutions Co.,Ltd.",
-   "src": "rule"
+   "what": "태양광 셀, 모듈, 인버터 및 태양광 발전 솔루션을 제공하는 신재생에너지 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "078150.KQ": {
-   "what": "반도체 장비·소재 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "HB Technology CO.,LTD., together with its subsidiaries, engages in the manufacture and sale of inspection display equipment in South Korea and internationally.",
-   "src": "rule"
+   "what": "디스플레이 검사 장비 및 부품·소재를 제조하여 관련 제조업체에 공급하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "012030.KS": {
-   "what": "IT 서비스 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "DB Inc.",
-   "src": "rule"
+   "what": "IT 서비스, 화학 제품 및 철강 제품 무역, 교육 컨설팅 등을 제공하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "011200.KS": {
-   "what": "해운 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "HMM Co.,Ltd, an integrated logistics company, provides shipping and logistics services in Japan and internationally.",
-   "src": "rule"
-  },
-  "294870.KS": {
-   "what": "건설·엔지니어링 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "IPARK Hyundai Development Company, operates as a financial real estate company, provides real estate services primarily in South Korea.",
-   "src": "rule"
+   "what": "컨테이너선, 벌크선, 탱커 등을 운영하며 글로벌 물류 및 해운 서비스를 제공하는 종합 물류 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "024850.KQ": {
-   "what": "반도체 장비·소재 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "HLB innoVation Co.,Ltd.",
-   "src": "rule"
+   "what": "반도체용 리드프레임과 부품을 제조·판매하며, 세포 및 유전자 치료제 개발 사업도 영위한다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "007340.KS": {
-   "what": "자동차 부품 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "DN Automotive Corporation, together with its subsidiaries, engages in the manufacture and sale of automotive battery products in South Korea, China, the United States, Europe, and ",
-   "src": "rule"
+   "what": "자동차용 배터리, 부품, 튜브 및 산업용 공작기기를 제조·판매하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "EXE": {
-   "what": "석유·가스 개발 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Expand Energy Corporation operates as an independent natural gas production company in the United States.",
-   "src": "rule"
-  },
-  "VICI": {
-   "what": "REIT - Diversified 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "VICI Properties Inc.",
-   "src": "rule"
-  },
-  "LEN": {
-   "what": "Residential Construction 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Lennar Corporation, together with its subsidiaries, operates as a homebuilder primarily under the Lennar brand in the United States.",
-   "src": "rule"
+   "what": "미국 내 주요 셰일 분전지에서 천연가스와 석유를 탐사 및 생산하는 독립 천연가스 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "MU": {
-   "what": "반도체 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Micron Technology, Inc.",
-   "src": "rule"
+   "what": "DRAM 및 NAND 등 반도체 메모리 및 스토리지 제품을 개발·공급하는 글로벌 반도체 기업이다.",
+   "position": "DRAM 및 낸드 플래시 메모리 시장을 소수 주요 기업이 나누어 갖는 과점 구도의 선두권 기업이다.",
+   "moat": "미세공정 기술력과 대규모 생산 능력을 바탕으로 진입장벽이 높다.",
+   "moat_level": "강함",
+   "src": "ai"
   },
   "SNDK": {
-   "what": "컴퓨터 하드웨어 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Sandisk Corporation develops, manufactures, and sells data storage devices and solutions using NAND flash technology in the Americas, Europe, the Middle East, Africa, Asia, and int",
-   "src": "rule"
+   "what": "NAND 플래시 기술을 기반으로 한 데이터 저장 장치 및 솔루션을 제조·판매하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "WDC": {
-   "what": "컴퓨터 하드웨어 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Western Digital Corporation engages in the development, manufacture, and sale of data storage devices and solutions based on hard disk drive (HDD) technology in the United States, ",
-   "src": "rule"
+   "what": "하드디스크 드라이브(HDD) 기술을 기반으로 한 데이터 저장 장치 및 솔루션을 제공하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "EOG": {
-   "what": "석유·가스 개발 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "EOG Resources, Inc., together with its subsidiaries, explores for, develops, produces, and markets crude oil, natural gas liquids, and natural gas in producing basins in the United",
-   "src": "rule"
+   "what": "미국 및 국제 시장에서 원유, 천연가스 액화물, 천연가스를 탐사·개발 및 생산하는 에너지 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "FOX": {
-   "what": "엔터테인먼트 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Fox Corporation operates as a news, sports, and entertainment company in the United States.",
-   "src": "rule"
+   "what": "미국에서 뉴스, 스포츠, 엔터테인먼트 콘텐츠를 케이블 및 TV 방송 플랫폼을 통해 제공하는 미디어 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "AVGO": {
-   "what": "반도체 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Broadcom Inc.",
-   "src": "rule"
+   "what": "다양한 반도체 디바이스와 인프라 소프트웨어 솔루션을 설계·개발하여 공급하는 글로벌 기업이다.",
+   "position": "맞춤형 실리콘 및 네트워킹 반도체 분야의 선두권 기업이다.",
+   "moat": "뛰어난 맞춤형 반도체 설계 기술력과 폭넓은 소프트웨어 포트폴리오를 보유하고 있다.",
+   "moat_level": "독보적",
+   "src": "ai"
   },
   "RDDT": {
-   "what": "인터넷 서비스 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Reddit, Inc.",
-   "src": "rule"
+   "what": "사용자들이 대화를 나누고 관심사를 공유하는 디지털 커뮤니티 플랫폼을 운영하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "FIS": {
-   "what": "IT 서비스 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Fidelity National Information Services, Inc.",
-   "src": "rule"
+   "what": "전 세계 금융 기관과 기업에 은행 업무, 자본시장, 결제 관련 IT 솔루션을 제공하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "ECHO": {
-   "what": "통신 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "EchoStar Corporation provides pay-tv services in the United States, Mexico, Canada, South and Central America, Asia, Africa, Australia, Europe, India, and the Middle East.",
-   "src": "rule"
+   "what": "미국 및 글로벌 시장에서 유료 TV 서비스, 위성 방송, 무선 통신 및 광대역 서비스를 제공하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "MRNA": {
-   "what": "바이오 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Moderna, Inc., a biotechnology company, provides messenger RNA medicines in the United States, Europe, and internationally.",
-   "src": "rule"
+   "what": "메신저 RNA(mRNA) 기술을 활용한 호흡기 백신 및 항암 치료제를 개발하는 바이오테크 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "SN": {
-   "what": "Furnishings, Fixtures & Appliances 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "SharkNinja, Inc., a product design and technology company, engages in the provision of various solutions for consumers in the United States, China, and internationally.",
-   "src": "rule"
+   "what": "청소 가전, 주방·요리 가전, 뷰티 가전 등 다양한 소비자 가제품을 디자인하고 판매하는 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "PANW": {
-   "what": "인프라 소프트웨어 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Palo Alto Networks, Inc.",
-   "src": "rule"
+   "what": "네트워크 보안, 클라우드 보안, AI 기반 보안 운영 솔루션을 제공하는 사이버보안 기업이다.",
+   "position": "글로벌 사이버보안 시장의 선두권 기업이다.",
+   "moat": "포괄적인 클라우드 및 AI 기반 보안 플랫폼을 구축하여 높은 전환 비용과 기술 격차를 갖췄다.",
+   "moat_level": "강함",
+   "src": "ai"
   },
   "MPC": {
-   "what": "정유 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Marathon Petroleum Corporation, together with its subsidiaries, operates as an integrated downstream energy company in the United States.",
-   "src": "rule"
-  },
-  "OKTA": {
-   "what": "인프라 소프트웨어 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "Okta, Inc.",
-   "src": "rule"
+   "what": "미국 내에서 원유 정제, 석유제품 마케팅, 미드스트림 및 재생 디젤 사업을 영위하는 에너지 기업이다.",
+   "position": "확인 필요",
+   "moat": "확인 필요",
+   "moat_level": "확인 필요",
+   "src": "ai"
   },
   "NVDA": {
-   "what": "반도체 기업",
-   "position": "",
-   "moat": "",
-   "moat_level": "",
-   "biz_en": "NVIDIA Corporation operates as a data center scale AI infrastructure company in the United States, Taiwan, China, Hong Kong, Europe, and internationally.",
-   "src": "rule"
+   "what": "데이터센터 가속 컴퓨팅, 인공지능 인프라, 그래픽 처리 장치(GPU)를 제공하는 AI 컴퓨팅 기업이다.",
+   "position": "AI 가속기 및 GPU 시장에서 독보적인 위치를 차지하고 있는 선두 기업이다.",
+   "moat": "하드웨어 성능과 전용 소프트웨어 생태계(CUDA)를 결합하여 후발 주자가 쉽게 넘보기 어려운 강력한 기술 격차를 보유하고 있다.",
+   "moat_level": "독보적",
+   "src": "ai"
   }
  },
  "profile_stat": {
-  "asked": 27,
-  "ok": 0,
+  "asked": 23,
+  "ok": 23,
   "cached": 0,
   "mode": "ai"
  },
@@ -3175,218 +3216,218 @@
    "round": 1,
    "who": "host",
    "to": null,
-   "text": "코스피 +1.2%(12/8), 코스닥 +0.7%(12/8) 상승 반면 S&P500 -1.0%(12/7), 나스닥 -1.5%(12/7) 하락한 오늘, 거장들의 시장 진단을 들어봅니다.",
-   "easy": "날씨가 오락가락하는 장세에서 거장들의 생각을 들어보겠습니다."
-  },
-  {
-   "round": 1,
-   "who": "graham",
-   "to": null,
-   "text": "미스터 마켓이 변덕을 부려 미국 증시가 내렸지만, 오히려 내재가치보다 싼 진짜 가치를 볼 때입니다.",
-   "easy": "시장이 우울해할 때 진짜 알짜배기를 찾는 법입니다."
+   "text": "2026년 12월 8일 오늘 시장을 진단합니다. 코스피 +0.8%, 코스닥 +0.4%, S&P500 -1.0%(12/7), 나스닥 -1.5%(12/7), VIX +7.3%(12/7), 미 10년물 금리 5.00%입니다.",
+   "easy": "날씨가 쌀쌀해지고 변동성이 커진 오늘 시장을 열어봅니다."
   },
   {
    "round": 1,
    "who": "dalio",
    "to": null,
-   "text": "성장과 물가의 흔들림 속에서 VIX +7.3%(12/7) 상승은 위험 신호니 자산 배분이 답입니다.",
-   "easy": "파도가 거칠 때는 배 한 척에 모든 걸 싣지 않는 게 우산입니다."
+   "text": "미 10년물 금리가 5.00%에 VIX가 7.3% 올랐으니, 어느 한쪽으로 쏠리지 않고 자산을 고르게 나누어 담아야 할 때입니다.",
+   "easy": "비바람이 불 때는 우산과 장화가 다 필요하듯 골고루 챙겨야 합니다."
+  },
+  {
+   "round": 1,
+   "who": "marks",
+   "to": null,
+   "text": "AI와 반도체 고평가 논란 속에 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계해야 합니다.",
+   "easy": "다들 잘된다고 믿을 때가 오히려 가장 조심해야 할 때입니다."
   },
   {
    "round": 1,
    "who": "soros",
    "to": null,
-   "text": "시장의 틀린 생각들이 추세를 만들고 있으니 이 흐름 자체를 읽어야 합니다.",
-   "easy": "바람이 어느 방향으로 부는지 알아야 돛을 올립니다."
-  },
-  {
-   "round": 1,
-   "who": "simons",
-   "to": null,
-   "text": "감정은 빼고 데이터가 말하는 통계적 우위만 좇으면 됩니다.",
-   "easy": "복잡한 생각은 빼고 오직 점수만 믿습니다."
+   "text": "미국과 한국 반도체 추세가 200일선 아래로 무너져 내렸으니, 시장의 착각이 깨지는 과정입니다.",
+   "easy": "잘 달리던 기차가 레일을 이탈하면 일단 내려야 합니다."
   },
   {
    "round": 2,
    "who": "graham",
    "to": null,
-   "text": "Expand Energy는 PER 7.2배, PBR 1.04배로 그레이엄 수보다 43% 싸서 고릅니다.",
+   "text": "Expand Energy를 봅니다. PER 7.2배, PBR 1.04배로 그레이엄 수보다 43% 쌉니다.",
    "easy": "좋은 물건을 떨이 값에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "buffett",
    "to": null,
-   "text": "Micron Technology는 ROE 88.3%, 영업이익률 74.6%로 훌륭해서 고릅니다.",
+   "text": "Micron Technology는 ROE 88.3%, 영업이익률 74.6%, 부채비율 42%입니다.",
    "easy": "늘 손님이 줄 서는 맛집을 통째로 사는 느낌입니다."
   },
   {
    "round": 2,
    "who": "munger",
    "to": null,
-   "text": "Sandisk는 ROE 141.2%, 매출성장 +377.9%로 위대한 기업이라 고릅니다.",
+   "text": "Sandisk는 ROE 141.2%, 영업이익률 72.7%, 매출성장 +377.9%입니다.",
    "easy": "'아주 좋은 회사'를 '적당한 값'에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "lynch",
    "to": null,
-   "text": "EOG Resources는 PEG 0.19, PER 9.7배로 이익성장이 커서 고릅니다.",
+   "text": "EOG Resources는 PEG 0.19, PER 9.7배, 이익성장 +97%입니다.",
    "easy": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "fisher",
    "to": null,
-   "text": "HD현대마린엔진은 매출성장 +94%, ROE 43.4%로 쑥쑥 크니까 고릅니다.",
+   "text": "HD현대마린엔진은 매출성장 +94%, 영업이익률 26.0%, ROE 43.4%입니다.",
    "easy": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다."
   },
   {
    "round": 2,
    "who": "klarman",
    "to": null,
-   "text": "오늘은 안전마진을 채울 만한 확실한 기회가 없어 현금을 지킵니다.",
-   "easy": "확실한 세일 품목이 없으면 지갑을 닫는 법입니다."
+   "text": "현재 FCF 수익률 5.0%를 넘는 확실한 안전마진 종목이 없어 현금을 들고 기다립니다.",
+   "easy": "마음에 쏙 드는 할인 품목이 없으니 지갑을 닫습니다."
   },
   {
    "round": 2,
    "who": "marks",
    "to": null,
-   "text": "HB테크놀러지는 52주 고점 대비 -70%로 모두가 겁먹고 던져서 고릅니다.",
+   "text": "HB테크놀러지는 52주 고점 대비 -70%, ROE 13.7%, 부채비율 34%입니다.",
    "easy": "모두가 겁먹고 던진 물건을 줍는 방식입니다."
   },
   {
    "round": 2,
    "who": "templeton",
    "to": null,
-   "text": "EchoStar는 PER 3.4배로 비관이 극에 달해 바겐세일이라 고릅니다.",
+   "text": "EchoStar는 PER 3.4배로 시장 중앙값 22.7배보다 낮고 52주 저점 대비 +16%입니다.",
    "easy": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다."
   },
   {
    "round": 2,
    "who": "dalio",
    "to": null,
-   "text": "KODEX 200과 국채를 섞어 위험을 나눠 담으려고 고릅니다.",
-   "easy": "달걀을 여러 바구니에 나누어 담는 방식입니다."
+   "text": "KODEX 200 주식 30%와 RISE KIS국고채30년Enhanced 장기채 40%로 채웠습니다.",
+   "easy": "어떤 날씨에도 버티도록 장바구니를 골고루 채웁니다."
   },
   {
    "round": 2,
    "who": "soros",
    "to": null,
-   "text": "Moderna는 52주 +806%로 추세가 강해 올라탑니다.",
+   "text": "Moderna는 52주 +806%, 200일선 대비 +137%, 고점 대비 -8%입니다.",
    "easy": "달리는 열차에 올라타는 방식입니다."
   },
   {
    "round": 2,
    "who": "druckenmiller",
    "to": null,
-   "text": "HMM은 이익성장 +448%로 돈이 몰려 크게 겁니다.",
+   "text": "Marathon Petroleum은 이익성장 +490%, 200일선 대비 +18%로 가장 확실합니다.",
    "easy": "돈이 몰리는 쪽에 크게 거는 방식입니다."
   },
   {
    "round": 2,
    "who": "simons",
    "to": null,
-   "text": "Moderna는 합산 점수 3.32로 퀀트 점수가 높아 고릅니다.",
+   "text": "Moderna는 합산 점수 3.32, 52주 +806%, ROE -34.5%입니다.",
    "easy": "회사 이야기는 보지 않고 숫자 점수만 봅니다."
   },
   {
    "round": 2,
    "who": "bogle",
    "to": null,
-   "text": "KODEX 200은 시장 전체를 비용 없이 사기에 가장 좋습니다.",
+   "text": "VOO는 시장 전체를 담고 있으며 1년 +6.7% 수익을 기록 중입니다.",
    "easy": "바늘을 찾지 말고 건초더미를 통째로 사는 방식입니다."
   },
   {
    "round": 3,
-   "who": "simons",
-   "to": null,
-   "text": "그레이엄, PER 7.2배 같은 옛날 잣대보다 내 퀀트 합산 점수 3.32 같은 통계가 더 정확합니다.",
-   "easy": "낡은 자대보다 최신 계산기가 더 믿을만합니다."
-  },
-  {
-   "round": 3,
-   "who": "graham",
-   "to": null,
-   "text": "사이먼스, 숫자에만 매몰되면 미스터 마켓이 주는 진짜 안전마진을 놓치게 됩니다.",
-   "easy": "나무만 보고 숲을 못 보면 떨이 물건을 놓칩니다."
-  },
-  {
-   "round": 3,
    "who": "marks",
-   "to": null,
-   "text": "소로스, 52주 +806% 오른 열차에 올라타는 건 고점에서 거품을 쥐는 위험한 짓입니다.",
-   "easy": "이미 꼭대기까지 올라간 미끄럼틀을 타는 격입니다."
+   "to": "soros",
+   "text": "소로스 님, 모더나가 200일선 위라고 타지만 반도체 추세가 무너진 판에 사이클 상 고점 위험은 안 보이나요?",
+   "easy": "잘 달린다고 끝까지 타면 다칩니다."
   },
   {
    "round": 3,
    "who": "soros",
-   "to": null,
-   "text": "막스, -70% 떨어진 걸 줍는 게 바닥을 잡으려다 손가락이 잘리는 어리석은 짓일 수 있습니다.",
-   "easy": "떨어지는 칼날을 맨손으로 잡는 것과 같습니다."
+   "to": "marks",
+   "text": "막스 님, 사이클 바닥을 잡는다고 하셨지만 데이터상 추세가 강화되는 모더나의 모멘텀을 무시하는 건 틀렸습니다.",
+   "easy": "오르는 말에 올라타는 게 우선입니다."
   },
   {
    "round": 3,
-   "who": "bogle",
-   "to": null,
-   "text": "드러켄밀러, 그렇게 집중투자하다 수수료와 타이밍 실수로 시장 수익률을 놓치기 십상입니다.",
-   "easy": "요란하게 뛰어도 결국 제자리걸음이 되기 쉽습니다."
+   "who": "graham",
+   "to": "munger",
+   "text": "멍거 님, 샌디스크의 ROE가 141%라지만 미 10년물 금리가 5.0%인데 PER가 10배를 넘으면 안전마진이 부족합니다.",
+   "easy": "이자율이 높은데 비싸게 사면 위험합니다."
   },
   {
    "round": 3,
-   "who": "druckenmiller",
-   "to": null,
-   "text": "보글, 시장 전체를 그냥 사면 이익성장 +448% 같은 대박 기회를 다 놓치지 않습니까!",
-   "easy": "죽순 대신 잡초까지 전부 안고 가는 꼴입니다."
+   "who": "munger",
+   "to": "graham",
+   "text": "그레이엄 님, 싼 것만 찾다간 지저분한 부실 기업을 사기 쉽습니다. 샌디스크의 영업이익률 72.7%라는 위대함을 보십시오.",
+   "easy": "싼 게 비지떡이 될 수 있습니다."
+  },
+  {
+   "round": 3,
+   "who": "lynch",
+   "to": "klarman",
+   "text": "클라만 님, 현금만 쥐고 계시지만 EOG Resources의 PEG가 0.19로 이익성장 대비 너무 싼데 왜 놓치십니까?",
+   "easy": "알짜배기 싼 가게를 두고 왜 가만히 계시나요?"
+  },
+  {
+   "round": 3,
+   "who": "simons",
+   "to": "buffett",
+   "text": "버핏 님, 감성적인 맛집 비유는 그만하십시오. 모델 점수가 높은 샌디스크 합산 점수는 3.18로 데이터가 말해주고 있습니다.",
+   "easy": "감 대신 차가운 숫자만 믿으세요."
   },
   {
    "round": 4,
    "who": "buffett",
    "to": null,
-   "text": "Nvidia에 밀수출 이슈가 붙었지만, 역발상파는 공포 속 기회로 볼 것이고 퀀트는 뉴스를 보지 않고 점수만 봅니다.",
-   "easy": "남들이 뉴스에 흔들릴 때 원칙대로 판단합니다."
+   "text": "엔비디아는 분기보고서 제출 연기 및 재무보고 중대한 결함 주장 이슈가 있어 보류하며, 통상 압박도 점검합니다.",
+   "easy": "장부에 구멍이 보이면 일단 의심부터 해야 합니다."
   },
   {
    "round": 4,
    "who": "marks",
    "to": null,
-   "text": "시장 VIX가 +7.3%(12/7) 올랐어도 겁먹지 않고 저점 -68%인 종목을 보는 게 사이클을 이기는 2차적 사고입니다.",
-   "easy": "남들이 비를 맞고 도망갈 때 우산을 펼칩니다."
+   "text": "역발상파인 제게는 AI·반도체 고평가 논란과 통상 부담이 오히려 공포 속에서 바닥을 살피는 기회가 됩니다.",
+   "easy": "남들이 도망칠 때가 진짜 줍는 때입니다."
+  },
+  {
+   "round": 4,
+   "who": "simons",
+   "to": null,
+   "text": "퀀트인 저는 뉴스를 보지 않으며, AI·반도체 고평가 논란 속에서도 점수가 떨어지면 기계적으로 정리합니다.",
+   "easy": "인간의 뉴스에 눈감고 오직 기계 계산만 따릅니다."
   },
   {
    "round": 4,
    "who": "dalio",
    "to": null,
-   "text": "미 10년물 금리가 -0.4%(12/7) 변동하는 매크로 상황에선 금과 채권으로 충격을 흡수해야 합니다.",
-   "easy": "거센 파도가 칠 때 튼튼한 뗏목을 타는 원리입니다."
+   "text": "미 10년물 금리 5.0%와 경기 둔화 우려 속에서도 채권과 금·원자재를 섞어 위험을 분산하는 원칙을 지킵니다.",
+   "easy": "날씨가 궂어도 우산과 외투를 골고루 입습니다."
   },
   {
    "round": 4,
-   "who": "klarman",
+   "who": "buffett",
    "to": null,
-   "text": "이슈가 불확실할 때는 무리하게 움직이지 않고 확실한 안전마진이 올 때까지 현금을 쥡니다.",
-   "easy": "먹구름이 낄 때는 잠시 비를 피하는 게 상책입니다."
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함 주장' 이슈가 있어 이번엔 보류합니다.",
+   "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
   },
   {
    "round": 4,
    "who": "munger",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
+   "text": "Nvidia도 숫자 기준은 통과했지만 '대만 엔비디아 직원의 AI 서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
    "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
   },
   {
    "round": 4,
    "who": "fisher",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아 대만 직원, AI 서버 74대 중국 밀수출 적발' 이슈가 있어 이번엔 보류합니다.",
+   "text": "Nvidia도 숫자 기준은 통과했지만 '엔비디아, 분기보고서 제출 연기 및 재무보고 중대한 결함 주장' 이슈가 있어 이번엔 보류합니다.",
    "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
   },
   {
    "round": 5,
    "who": "host",
    "to": null,
-   "text": "장이 흔들릴 때는 보글처럼 느긋하게 시장을 사거나 버핏처럼 알짜를 쥐거나 막스처럼 줍는 등 각자의 무기가 맞습니다.",
-   "easy": "비가 올 때는 우산을 쓰든, 비옷을 입든 자기에 맞는 방식을 쓰면 됩니다."
+   "text": "금리 5% 속에서 숫자가 증명되면 버핏·멍거 말이 맞고, 공포를 줍는다면 막스·템플턴 말이 맞습니다. 안전한 투자를 응원합니다!",
+   "easy": "내 스타일에 맞는 옷을 입어야 돈을 법니다."
   }
  ],
  "debate_source": "ai"
