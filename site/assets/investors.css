@@ -48,7 +48,7 @@
   border: 3px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--ink);
   background: #fbfdff radial-gradient(var(--dot) 1.2px, transparent 1.5px) 0 0 / 11px 11px;
 }
-.say { display: flex; align-items: flex-end; gap: 10px; max-width: min(86%, 640px); }
+.say { display: flex; align-items: flex-start; gap: 10px; max-width: min(88%, 660px); }
 .say.left { align-self: flex-start; }
 .say.right { align-self: flex-end; flex-direction: row-reverse; }
 .say.host { align-self: center; max-width: min(94%, 720px); }
@@ -57,13 +57,42 @@
   font-family: var(--comic); font-size: 1.12rem; line-height: 1.35; color: var(--ink);
   transform: rotate(-0.6deg);
 }
+.caption p { margin: 0; }
 .caption b { font-family: inherit; margin-right: 6px; }
 
-.ava {
-  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
-  background: #fff; color: var(--c, var(--accent-strong)); border: 3px solid var(--c, var(--accent));
-  box-shadow: 0 0 0 2px var(--ink); font-weight: 800; font-size: 1.08rem;
+/* 캐리커처 얼굴 — SVG 가 자기 테두리(학파 색)를 갖는다. 소품 배지는 오른쪽 아래 */
+.ava { position: relative; flex: none; display: inline-block; width: 46px; height: 46px; line-height: 0; }
+.ava svg { display: block; width: 100%; height: 100%; }
+.ava.lg { width: 62px; height: 62px; }
+.ava.sm { width: 34px; height: 34px; }
+.ava .prop {
+  position: absolute; right: -5px; bottom: -3px; width: 24px; height: 24px; display: grid; place-items: center;
+  font-style: normal; font-size: 13px; line-height: 1; background: #fff; border: 1.5px solid var(--ink); border-radius: 50%;
 }
+.ava.lg .prop { width: 27px; height: 27px; font-size: 15px; }
+.ava.letter {
+  display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--c);
+  border: 3px solid var(--c); box-shadow: 0 0 0 2px var(--ink); font-weight: 800; line-height: 1;
+}
+.ava-link { flex: none; border-radius: 50%; text-decoration: none; }
+
+/* 라운드 머리말 — 만화 칸을 장면별로 끊는다 */
+.round { align-self: stretch; display: flex; align-items: center; gap: 10px; margin: 8px 0 0; }
+.round::before, .round::after { content: ""; flex: 1; border-top: 2px dashed rgba(26, 34, 48, 0.25); }
+.round span {
+  padding: 3px 12px; border: 2px solid var(--ink); border-radius: 999px; background: #fff;
+  font-weight: 800; font-size: 0.86rem; color: var(--ink); white-space: nowrap;
+}
+.panel .round:first-child { margin-top: 0; }
+
+/* 쉽게 말하면 — 말풍선 아래 작은 풀이 */
+.panel p.easy {
+  margin: 6px 0 0; padding-top: 5px; border-top: 1px dashed rgba(26, 34, 48, 0.2);
+  font-family: "Pretendard", -apple-system, "Malgun Gothic", sans-serif; font-size: 0.84rem; line-height: 1.55;
+  color: #475569; word-break: keep-all; overflow-wrap: anywhere;
+}
+.panel p.easy b { margin-right: 5px; color: #b45309; font-size: 0.78rem; font-family: inherit; }
+.panel .caption p.easy { border-top-color: rgba(26, 34, 48, 0.25); color: #57534e; }
 .bubble {
   position: relative; padding: 8px 15px 10px; background: #fff;
   border: 2.5px solid var(--ink); border-radius: 18px;
@@ -87,10 +116,10 @@
 .camp-legend b { color: var(--c); }
 /* 말꼬리: 먹선 삼각형 위에 흰 삼각형을 겹친다 */
 .say .bubble::before, .say .bubble::after { content: ""; position: absolute; border-style: solid; }
-.say.left .bubble::before { left: -15px; bottom: 11px; border-width: 8px 15px 8px 0; border-color: transparent var(--ink) transparent transparent; }
-.say.left .bubble::after  { left: -10px; bottom: 13px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; }
-.say.right .bubble::before { right: -15px; bottom: 11px; border-width: 8px 0 8px 15px; border-color: transparent transparent transparent var(--ink); }
-.say.right .bubble::after  { right: -10px; bottom: 13px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff; }
+.say.left .bubble::before { left: -15px; top: 20px; border-width: 8px 15px 8px 0; border-color: transparent var(--ink) transparent transparent; }
+.say.left .bubble::after  { left: -10px; top: 22px; border-width: 6px 11px 6px 0; border-color: transparent #fff transparent transparent; }
+.say.right .bubble::before { right: -15px; top: 20px; border-width: 8px 0 8px 15px; border-color: transparent transparent transparent var(--ink); }
+.say.right .bubble::after  { right: -10px; top: 22px; border-width: 6px 0 6px 11px; border-color: transparent transparent transparent #fff; }
 
 @media (prefers-reduced-motion: no-preference) {
   .say { animation: say-pop 0.34s ease-out both; animation-delay: calc(var(--i, 0) * 70ms); }
@@ -133,7 +162,7 @@
 }
 .co-n { flex: none; font-weight: 700; color: var(--accent-deep); }
 .co-who { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; }
-.co-who .ava { width: 32px; height: 32px; font-size: 0.82rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
+.co-who .ava { width: 34px; height: 34px; }
 .co-who a { text-decoration: none; border-radius: 50%; }
 .co-why { flex-basis: 100%; font-size: 0.86rem; }
 .co-why summary { cursor: pointer; color: var(--accent-deep); font-weight: 600; padding: 2px 0; }
@@ -257,7 +286,7 @@
 .eli5 .risk { color: #7c2d12; font-size: 0.82rem; }
 .eli5 .risk b { margin-right: 4px; color: #c2410c; }
 .eli5-who { display: flex; flex-wrap: wrap; gap: 6px; }
-.eli5-who .ava { width: 30px; height: 30px; font-size: 0.78rem; border-width: 2.5px; box-shadow: 0 0 0 1.5px var(--ink); }
+.eli5-who .ava { width: 34px; height: 34px; }
 .eli5-who a { text-decoration: none; border-radius: 50%; }
 .metric-h { margin: 24px 0 8px; font-size: 1.02rem; }
 .metric-list {
@@ -295,7 +324,9 @@
   .issue-list { grid-template-columns: 1fr; }
   .inv { padding: 14px 14px 16px; }
   .say, .say.host { max-width: 100%; }
-  .ava { width: 38px; height: 38px; font-size: 0.95rem; }
+  .ava.lg { width: 50px; height: 50px; }
+  .ava.lg .prop { width: 22px; height: 22px; font-size: 12px; }
+  .round span { font-size: 0.8rem; white-space: normal; text-align: center; }
   .bubble p, .caption { font-size: 1.06rem; }
   .panel { box-shadow: 4px 4px 0 var(--ink); }
 }

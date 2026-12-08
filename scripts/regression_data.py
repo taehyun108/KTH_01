@@ -1057,3 +1057,50 @@ def check_investor_issue_page() -> list[str]:
     if "숫자 기준만" not in off:
         out.append("  [이슈 페이지] 뉴스 점검을 못 한 날이라는 안내가 없습니다")
     return out
+
+
+def check_investor_debate_comic() -> list[str]:
+    """토론 — 캐리커처 얼굴, 다섯 라운드, 대사마다 '쉽게 말하면'(2026-12-08 사용자 요청)."""
+    import re
+    import caricature as C
+    import investors as I
+    import investor_rules as R
+    out = []
+    for p in R.INVESTORS:
+        face = C.svg(p["id"], p["short"], "#000")
+        if not face.startswith("<svg") or 'role="img"' not in face or " id=" in face:
+            out.append(f"  [캐리커처] {p['name']} 얼굴 SVG 가 없거나 id 가 들어 있습니다(한 페이지에 여러 번 나온다)")
+        if not C.SPECS.get(p["id"], {}).get("prop"):
+            out.append(f"  [캐리커처] {p['name']} 의 소품 배지가 없습니다")
+    if len({C.svg(p["id"]) for p in R.INVESTORS}) != len(R.INVESTORS):
+        out.append("  [캐리커처] 서로 똑같이 생긴 얼굴이 있습니다")
+    res = {"date": "2026-12-08", "market": {"코스피": {"d1": -0.3, "date": "2026-12-07"},
+                                            "S&P500": {"d1": -1.0, "date": "2026-12-07"}, "VIX": {"last": 23.3}},
+           "themes": {"KR": [{"name": "AI 전력기기", "m1": 34.7}], "US": []},
+           "picks": {"KR": {"graham": [{"t": "A", "name": "GS", "why": ["PER 3.9배"],
+                                        "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 이하 생략."}]}, "US": {}},
+           "holds": {"KR": {}, "US": {}}, "etf": {"dalio": {"KR": [], "US": []}, "bogle": {"KR": [], "US": []}}}
+    tmpl = I.template_debate(res)
+    if {ln["round"] for ln in tmpl} != set(I.ROUNDS):
+        out.append(f"  [라운드] 기본 대본에 빠진 라운드가 있습니다: {sorted({ln['round'] for ln in tmpl})}")
+    if any(not ln.get("easy") for ln in tmpl):
+        out.append("  [쉽게 말하면] 기본 대본에 풀이가 빠진 대사가 있습니다")
+    g = next((ln for ln in tmpl if ln["who"] == "graham"), {})
+    if "PER 3.9배" not in g.get("text", "") or g.get("easy") != "좋은 물건을 떨이 값에 사는 방식입니다.":
+        out.append(f"  [논리] 픽 대사에 근거 숫자·쉬운 비유가 없습니다: {g}")
+    if any("()" in ln["text"] for ln in tmpl):
+        out.append("  [기본 대본] 빈 괄호가 남았습니다")
+    raw = [{"round": 3, "who": "lynch", "to": "graham", "text": "PER 6배면 싸거든요!", "easy": "세일 중 70% 할인이라는 뜻"},
+           {"round": "x", "who": "buffett", "to": None, "text": "좋은 사업이라네.", "easy": "목표주가는 두 배예요."}]
+    got = I.validate_lines(raw, '{"x": "PER 6.0배"}', set(), set())
+    if [ln["round"] for ln in got] != [3, 2] or got[0]["easy"] or got[1]["easy"]:
+        out.append(f"  [쉽게 말하면 거르기] 지어낸 숫자·매매 지시가 든 풀이를 비우지 않았거나 라운드가 틀립니다: {got}")
+    page = I.render_debate(tmpl, "rule")
+    for need in ('class="round"', "① 오늘 시장", "⑤ 쉽게 정리하면", "💡 쉽게 말하면", 'class="ava lg"', "<svg"):
+        if need not in page:
+            out.append(f"  [토론 화면] '{need}' 가 없습니다")
+    if page.count('class="round"') != len(I.ROUNDS):
+        out.append("  [토론 화면] 라운드 머리말 수가 맞지 않습니다")
+    if not re.search(r'href="#graham"[^>]*>.*?caricature|href="#graham"', page):
+        out.append("  [토론 화면] 얼굴을 누르면 거장 카드로 가야 합니다")
+    return out

@@ -335,10 +335,28 @@ def _norm_nums(s: str) -> set[str]:
     return out
 
 
+# 토론은 다섯 라운드로 짠다(2026-12-08 사용자 요청 — '논리를 더 강화하고 누구나 쉽게 이해하게').
+# 대사마다 주장 → 근거(데이터의 숫자) → 그래서, 그리고 '쉽게 말하면'(비유 한 문장)을 붙인다.
+ROUNDS = {1: "① 오늘 시장, 어떻게 보세요?", 2: "② 내 종목은 이래서 고른다", 3: "③ 맞받아치기",
+          4: "④ 위험 점검 — 이슈·금리·관세", 5: "⑤ 쉽게 정리하면"}
+
+
+def _first_sentence(text: str) -> str:
+    m = re.match(r"(.+?[.!?])(?:\s|$)", text or "")
+    return (m.group(1) if m else (text or "")).strip()
+
+
+def _macro_brief(res: dict) -> dict:
+    """토론 자료에 넣을 거시·통상 요약(5번 작업의 macro 가 있을 때만)."""
+    mc = res.get("macro") or {}
+    return {k: v for k, v in (("지표", mc.get("facts")), ("뉴스", mc.get("signals_text"))) if v}
+
+
 def debate_payload(res: dict) -> dict:
     inv = []
+    stances = (res.get("macro") or {}).get("stances", {})
     for p in R.INVESTORS:
-        e = {"id": p["id"], "name": p["short"], "creed": p["creed"], "voice": p["voice"]}
+        e = {"id": p["id"], "name": p["short"], "style": R.STYLES[p["id"]], "creed": p["creed"], "voice": p["voice"]}
         for m in ("KR", "US"):
             if p["id"] == "dalio":
                 e[m] = [{"name": x["name"], "why": f"{x['role']} {R.fp(x['weight'], 1)} · 1개월 {R.fp(x.get('m1'), 1, True)}"}
@@ -349,12 +367,21 @@ def debate_payload(res: dict) -> dict:
                         for x in res["etf"]["bogle"][m]]
                 continue
             picks = res["picks"][m].get(p["id"], [])
-            e[m] = [{"name": x["name"], "why": " · ".join(x["why"][:3]) + (f" [{x['tag']}]" if x.get("tag") else "")
-                     + (f" [이슈: {x['view']['top']['text']} → {R.ACT_KO[x['view']['act']]}]" if x.get("view") else "")}
-                    for x in picks[:2]]
+            rows = []
+            for x in picks[:2]:
+                row = {"name": x["name"], "why": " · ".join(x["why"][:3]) + (f" [{x['tag']}]" if x.get("tag") else ""),
+                       "쉬운비유": _first_sentence(x.get("reason", ""))}
+                if x.get("view"):
+                    row["이슈"] = f"{x['view']['top']['text']} → {R.ACT_KO[x['view']['act']]}"
+                if x.get("macro"):
+                    row["거시"] = x["macro"]
+                rows.append(row)
+            e[m] = rows
             held = res.get("holds", {}).get(m, {}).get(p["id"], [])
             if held:
                 e[f"{m}_보류"] = [{"name": x["name"], "issue": x["view"]["top"]["text"]} for x in held[:2]]
+        if stances.get(p["id"]):
+            e["거시대응"] = stances[p["id"]]
         inv.append(e)
     mk = {k: f'{R.fp(v.get("d1"), 1, True)} ({_close_label(v.get("date", "")).replace(" 종가", "")})'
           for k, v in res["market"].items() if v.get("d1") is not None}
@@ -363,54 +390,61 @@ def debate_payload(res: dict) -> dict:
           for m in ("KR", "US")}
     co = {m: [f"{x['name']}({len(x['who'])}명이 함께 고름)" for x in res.get("consensus", {}).get(m, [])[:3]]
           for m in ("KR", "US")}
-    return {"date": res["date"], "market": mk, "themes": th, "consensus": co, "investors": inv}
+    out = {"date": res["date"], "market": mk, "themes": th, "consensus": co, "investors": inv}
+    if _macro_brief(res):
+        out["macro"] = _macro_brief(res)
+    return out
 
 
 def debate_prompt(payload: dict) -> str:
     ids = ", ".join(f"{p['id']}({p['short']})" for p in R.INVESTORS)
     return (
-        "너는 경제 웹툰 작가다. 아래 데이터만 근거로, 유명 투자자 13명이 오늘의 한국·미국 증시를 두고 "
-        "토론하는 만화 대사를 한국어로 써라.\n"
-        "규칙:\n"
-        f"1) 등장인물 id: host(사회자), {ids}. 첫 줄과 마지막 줄은 host.\n"
-        "2) 투자자마다 최소 한 번, 자기 KR 또는 US 목록의 종목 1~2개를 들어 자기 가치관으로 이유를 말한다. "
-        "목록이 비었으면 '오늘은 내 기준을 통과한 종목이 없다'는 식으로 자기 원칙을 말한다.\n"
-        "3) 토론이어야 한다: 서로 반박하거나 맞장구치는 대사를 6개 이상 넣고 to 에 상대 id 를 적어라 "
-        "(가치파 대 추세파, 종목 고르기 대 인덱스, 퀀트 대 이야기 등).\n"
-        "4) 숫자는 데이터에 적힌 값을 그대로만 쓴다. 새 숫자·목표주가·수익률 전망을 만들지 마라.\n"
-        "5) 종목·ETF 이름은 데이터에 있는 것만 쓴다.\n"
-        "6) 실제 인물의 실제 발언을 인용하는 것처럼 꾸미지 마라. 이 대화는 가상이다.\n"
-        "7) '사라·팔아라' 같은 매매 지시 대신 '내 기준으로는 ~가 눈에 띈다'처럼 말한다.\n"
-        "8) 대사 하나는 90자 이내, 각자 voice 의 말투로. 전체 18~26줄. voice 는 말투 힌트일 뿐이다 — "
-        "괄호 속 예시 표현을 그대로 끼워 넣지 마라.\n"
-        "8-1) market 의 등락에는 괄호 속 날짜가 붙어 있다. 그 날짜의 등락이니 '오늘'이라고 단정하지 말고 날짜와 함께 말하라.\n"
-        "9) 사회적 이슈: 'KR_보류'·'US_보류'가 있는 투자자는 숫자는 통과했지만 이슈 때문에 그 종목을 보류했다 — "
-        "자기 원칙으로 왜 보류했는지 말한다(가치파는 경영진 신뢰·평판). 종목에 [이슈: …]가 붙어 있으면 "
-        "그 이슈를 어떻게 보는지 한마디 한다(역발상파는 공포 속 기회, 퀀트는 뉴스를 보지 않음). "
-        "이슈 내용은 데이터에 적힌 말만 쓰고 의혹을 사실처럼 단정하지 마라.\n"
-        '출력: {"lines":[{"who":"host 또는 투자자 id","to":"상대 id 또는 null","text":"대사"}]} JSON 하나만.\n\n'
-        "데이터:\n" + json.dumps(payload, ensure_ascii=False))
+        "너는 경제 웹툰 작가이자 투자 선생님이다. 아래 데이터만 근거로, 투자 거장 13명이 한국·미국 증시를 두고 "
+        "토론하는 만화 대본을 한국어로 써라. 처음 보는 사람도 따라올 수 있게, 그러나 논리는 탄탄하게.\n"
+        f"등장인물 id: host(사회자), {ids}.\n"
+        "라운드(round) 구성:\n"
+        " 1 = 오늘 시장 진단 — 사회자가 market(괄호 속 날짜 포함)과 macro 를 소개하고, 학파가 다른 3~4명이 한 줄씩 진단.\n"
+        " 2 = 내 종목은 이래서 고른다 — 투자자 13명 모두. 자기 KR/US 목록의 종목 1~2개를 '주장 → 근거(데이터의 숫자) → "
+        "그래서'로 말한다. 목록이 비면 왜 오늘은 고를 게 없는지 원칙으로 말한다.\n"
+        " 3 = 맞받아치기 — 학파가 다른 사람끼리 6줄 이상. 상대가 든 숫자나 원칙을 정확히 짚어 반론하고 to 에 상대 id.\n"
+        " 4 = 위험 점검 — 보류(KR_보류·US_보류)한 사람은 왜 보류했는지, 이슈가 붙은 종목은 어떻게 보는지(역발상파는 공포 속 "
+        "기회일 수 있다, 퀀트는 뉴스를 보지 않는다), 거시대응·macro 가 있으면 금리·경기·통상이 내 방식에 어떤 뜻인지.\n"
+        " 5 = 정리 — 사회자가 '어떤 상황이면 누구 말이 맞는지'를 초등학생도 알아듣게 1~2줄로.\n"
+        "각 줄의 easy = '쉽게 말하면' 한 문장: 전문 용어 없이 비유로(예: 세일·묘목·파도·우산), 60자 이내.\n"
+        "규칙: 숫자는 데이터에 적힌 값만(새 숫자·목표주가·수익률 전망 금지). 종목·ETF 이름은 데이터에 있는 것만. "
+        "'사라·팔아라' 같은 매매 지시 대신 '내 기준으로는 ~가 눈에 띈다'. 실제 인물의 실제 발언을 인용하는 것처럼 꾸미지 마라"
+        "(가상 대화다). 의혹은 의혹으로만 말하라. market 등락에는 괄호 속 날짜가 있다 — '오늘'로 단정하지 말고 날짜와 함께. "
+        "voice 는 말투 힌트일 뿐 괄호 속 예시 표현을 그대로 끼워 넣지 마라. text 는 100자 이내.\n"
+        "전체 24~32줄, 첫 줄과 마지막 줄은 host.\n"
+        '출력: {"lines":[{"round":1,"who":"host 또는 투자자 id","to":"상대 id 또는 null","text":"대사","easy":"쉽게 말하면"}]}'
+        " JSON 하나만.\n\n데이터:\n" + json.dumps(payload, ensure_ascii=False))
 
 
 def validate_lines(lines: Any, payload_text: str, allowed_names: set[str], other_names: set[str]) -> list[dict]:
-    """데이터 밖 숫자·종목, 매매 지시가 든 대사는 버린다."""
+    """데이터 밖 숫자·종목, 매매 지시가 든 대사는 버린다. '쉽게 말하면'도 같은 기준 — 어기면 그 칸만 비운다."""
     ids = {p["id"] for p in R.INVESTORS} | {"host"}
     allowed_nums = _norm_nums(payload_text) | {"1", "2", "3", "13"}
     others = {n for n in other_names if len(n) >= 3 and n not in allowed_names
               and not any(n in a for a in allowed_names)}
+
+    def clean(t: str, limit: int) -> bool:
+        return bool(t) and len(t) <= limit and not _BANNED.search(t) and not (_norm_nums(t) - allowed_nums) \
+            and not any(n in t for n in others)
     out = []
     for ln in lines if isinstance(lines, list) else []:
         if not isinstance(ln, dict):
             continue
         who, text = str(ln.get("who", "")).strip(), str(ln.get("text", "")).strip()
         to = ln.get("to") if ln.get("to") in ids and ln.get("to") != who else None
-        if who not in ids or not text or len(text) > 140 or _BANNED.search(text):
+        if who not in ids or not clean(text, 140):
             continue
-        if _norm_nums(text) - allowed_nums:
-            continue
-        if any(n in text for n in others):
-            continue
-        out.append({"who": who, "to": to, "text": text})
+        easy = str(ln.get("easy") or "").strip()
+        try:
+            rnd = int(ln.get("round"))
+        except (TypeError, ValueError):
+            rnd = 2
+        out.append({"round": rnd if rnd in ROUNDS else 2, "who": who, "to": to, "text": text,
+                    "easy": easy if clean(easy, 110) else ""})
     return out
 
 
@@ -420,52 +454,99 @@ HOOK = {"graham": "안전마진부터 보게나.", "buffett": "해자가 있는 
         "marks": "남들이 두려워할 때가 기회일 수 있습니다.", "templeton": "비관의 끝을 찾지요.",
         "soros": "추세가 스스로를 키울 때 올라탑니다.", "druckenmiller": "확신이 서면 크게 갑니다!",
         "simons": "데이터상으로는 이렇습니다."}
+# (말하는 사람, 받는 사람, 대사, 쉽게 말하면)
 REBUTTALS = [
-    ("graham", "soros", "추세는 가격일 뿐 가치가 아닐세. 오른 이유를 숫자로 설명할 수 있나?"),
-    ("soros", "graham", "시장이 틀렸다는 것과 언제 바로잡힐지는 전혀 다른 문제죠."),
-    ("lynch", "graham", "싼 것만 찾다 보면 크는 회사를 다 놓치거든요!"),
-    ("munger", "lynch", "성장도 좋지만 해자가 없으면 그 성장은 결국 남의 것이 돼."),
-    ("marks", "druckenmiller", "모두가 확신할 때가 가장 위험할 때일 수 있습니다."),
-    ("druckenmiller", "marks", "그래서 틀리면 바로 접는 겁니다. 기다리다 놓치는 것도 손실이죠."),
-    ("simons", "buffett", "해자는 재기 어렵습니다. 저는 측정되는 것만 믿습니다."),
-    ("buffett", "simons", "허허, 나는 10년 뒤에도 사람들이 찾을 사업이면 충분하다네."),
-    ("templeton", "marks", "같은 생각입니다. 가장 외면받는 곳에 가장 큰 기회가 있지요."),
-    ("bogle", None, "다들 좋은 말씀인데, 수수료와 세금을 빼면 대부분은 시장을 못 이깁니다."),
-    ("dalio", None, "누가 맞을지 모르니, 저는 이 견해들을 전부 섞어 담아 둡니다."),
+    ("graham", "soros", "추세는 가격일 뿐 가치가 아닐세. 오른 이유를 숫자로 설명할 수 있나?",
+     "많이 올랐다고 좋은 물건이 되는 건 아니라는 뜻이에요."),
+    ("soros", "graham", "시장이 틀렸다는 것과 언제 바로잡힐지는 전혀 다른 문제죠.",
+     "싸다고 내일 바로 오르는 건 아니라는 뜻이에요."),
+    ("lynch", "graham", "싼 것만 찾다 보면 크는 회사를 다 놓치거든요!",
+     "세일 상품만 찾다 보면 쑥쑥 크는 묘목을 놓친다는 말이에요."),
+    ("munger", "lynch", "성장도 좋지만 해자가 없으면 그 성장은 결국 남의 것이 돼.",
+     "경쟁자가 쉽게 따라 하면 번 돈을 지키기 어렵다는 뜻이에요."),
+    ("marks", "druckenmiller", "모두가 확신할 때가 가장 위험할 때일 수 있습니다.",
+     "다들 '무조건 오른다'고 할 때 오히려 조심하자는 뜻이에요."),
+    ("druckenmiller", "marks", "그래서 틀리면 바로 접는 겁니다. 기다리다 놓치는 것도 손실이죠.",
+     "틀린 걸 알면 빨리 내리고, 맞으면 크게 가져가자는 뜻이에요."),
+    ("simons", "buffett", "해자는 재기 어렵습니다. 저는 측정되는 것만 믿습니다.",
+     "눈에 보이는 숫자로만 판단하겠다는 뜻이에요."),
+    ("buffett", "simons", "허허, 나는 10년 뒤에도 사람들이 찾을 사업이면 충분하다네.",
+     "오래 사랑받을 가게라면 숫자 몇 개보다 중요하다는 뜻이에요."),
+    ("templeton", "marks", "같은 생각입니다. 가장 외면받는 곳에 가장 큰 기회가 있지요.",
+     "모두가 싫어할 때 값이 가장 싸진다는 뜻이에요."),
+    ("bogle", None, "다들 좋은 말씀인데, 수수료와 세금을 빼면 대부분은 시장을 못 이깁니다.",
+     "고르느라 쓰는 비용 때문에 결국 평균보다 못하기 쉽다는 뜻이에요."),
+    ("dalio", None, "누가 맞을지 모르니, 저는 이 견해들을 전부 섞어 담아 둡니다.",
+     "누가 이길지 모르니 여러 팀에 나눠 거는 셈이에요."),
 ]
+# 픽 대사 끝에 붙는 '그래서' — 거장의 원칙을 한마디로
+SO = {"graham": "값이 조금 틀려도 크게 잃지 않는 가격이지.", "buffett": "좋은 사업을 적당한 값에 사는 셈이라네.",
+      "munger": "좋은 회사는 시간이 편이야.", "lynch": "크는 속도에 비해 싸다는 거죠!",
+      "fisher": "오래 품을 만한 성장이지요.", "klarman": "일이 꼬여도 잃을 게 적습니다만.",
+      "marks": "공포가 지나쳤는지 따져 볼 자리입니다.", "templeton": "비관이 깊은 곳에서 바겐세일을 찾지요.",
+      "soros": "눈덩이가 굴러가는 동안은 올라탑니다.", "druckenmiller": "실적과 가격이 같은 쪽을 가리키니 크게 가죠!",
+      "simons": "작은 확률 우위를 쌓을 뿐입니다."}
+
+
+def _mk(res: dict, name: str) -> str:
+    v = res.get("market", {}).get(name, {})
+    if v.get("d1") is None:
+        return ""
+    return f"{name} {R.fp(v['d1'], 1, True)}({_close_label(v.get('date', '')).replace(' 종가', '')})"
 
 
 def template_debate(res: dict) -> list[dict]:
-    mk = res["market"]
-    head = "최근 장 마감 기준입니다."
-    if mk.get("코스피", {}).get("d1") is not None and mk.get("S&P500", {}).get("d1") is not None:
-        kd = _close_label(mk["코스피"].get("date", "")).replace(" 종가", "")
-        ud = _close_label(mk["S&P500"].get("date", "")).replace(" 종가", "")
-        head += (f" 코스피 {R.fp(mk['코스피']['d1'], 1, True)}({kd}), "
-                 f"S&P500 {R.fp(mk['S&P500']['d1'], 1, True)}({ud}).")
-    lines = [{"who": "host", "to": None, "text": head + " 거장들의 눈에는 무엇이 보였을까요?"}]
+    """AI 대사를 못 쓴 날의 기본 대본 — 라운드 구성·쉬운 설명은 같게, 숫자는 데이터 그대로."""
+    def say(rnd, who, text, easy="", to=None):
+        lines.append({"round": rnd, "who": who, "to": to, "text": text, "easy": easy})
+    lines: list[dict] = []
+    head = " · ".join(x for x in (_mk(res, "코스피"), _mk(res, "S&P500")) if x)
+    say(1, "host", f"최근 장 마감 기준입니다{' — ' + head if head else ''}. 거장들의 눈에는 무엇이 보였을까요?",
+        "같은 시장을 봐도 사람마다 보는 곳이 달라요. 그 차이를 들어 봐요.")
+    vix = res.get("market", {}).get("VIX", {}).get("last")
+    if vix is not None:
+        calm = vix < 20
+        say(1, "marks", f"VIX {vix:,.1f} — " + ("겁이 크지 않은 장입니다. 모두 편할 때가 오히려 조심할 때죠."
+                                               if calm else "겁이 큰 장입니다. 망하지 않을 회사가 싸게 나올 수 있죠."),
+            "모두 마음 놓을 때 조심하고, 모두 무서워할 때 기회를 찾자는 뜻이에요." if calm
+            else "남들이 무서워 팔 때 좋은 물건이 싸게 나온다는 뜻이에요.")
+    hot = (res.get("themes", {}).get("KR") or [{}])[0]
+    if hot.get("name") and hot.get("m1") is not None:
+        say(1, "soros", f"지금 가장 뜨거운 건 {hot['name']}({R.fp(hot['m1'], 1, True)}, 1개월)입니다. 추세가 스스로를 키우는 중이죠.",
+            "사람이 몰리는 곳이 더 오르는 '눈덩이' 구간이라는 뜻이에요.")
+    say(1, "dalio", "누가 맞을지 모르니 주식·채권·금·원자재에 나눠 담습니다.",
+        "날씨를 모르니 우산과 선글라스를 같이 챙기는 거예요.")
     for p in R.INVESTORS:
         pid = p["id"]
         if pid == "dalio":
-            lines.append({"who": pid, "to": None, "text": "저는 종목보다 배분입니다. 주식 30, 장기채 40, 중기채 15, "
-                                                          "금과 원자재 7.5씩 — 어느 계절에도 버티게요."})
+            say(2, pid, "저는 종목보다 배분입니다. 주식 30, 장기채 40, 중기채 15, 금과 원자재 7.5씩 — 어느 계절에도 버티게요.",
+                "한 바구니에 달걀을 다 담지 않는 거예요.")
             continue
         if pid == "bogle":
-            lines.append({"who": pid, "to": None, "text": "바늘 찾기는 그만두고 건초더미를 통째로 사세요. "
-                                                          "한국은 코스피200, 미국은 S&P500 이면 충분합니다."})
+            say(2, pid, "바늘 찾기는 그만두고 건초더미를 통째로 사세요. 한국은 코스피200, 미국은 S&P500 이면 충분합니다.",
+                "맛있는 사과 하나 고르기보다 과일 가게를 통째로 사는 셈이에요.")
             continue
-        names = [x["name"] for m in ("KR", "US") for x in res["picks"][m].get(pid, [])[:1]]
+        picks = [x for m in ("KR", "US") for x in res["picks"][m].get(pid, [])[:1]]
         held = [x["name"] for m in ("KR", "US") for x in res.get("holds", {}).get(m, {}).get(pid, [])[:1]]
         tail = f" 다만 {'·'.join(held)} — 숫자는 좋아도 사회적 이슈가 있어 이번엔 보류입니다." if held else ""
-        if names:
-            lines.append({"who": pid, "to": None,
-                          "text": f"{HOOK[pid]} 내 기준으로는 {'·'.join(names)} 쪽이 눈에 띕니다.{tail}"})
+        if picks:
+            x = picks[0]
+            ev = ", ".join(w for w in x.get("why", [])[:2])
+            names = "·".join(y["name"] for y in picks)
+            say(2, pid, f"{HOOK[pid]} 내 기준으로는 {names} 쪽이 눈에 띕니다{f'({ev})' if ev else ''}. {SO[pid]}{tail}",
+                _first_sentence(x.get("reason", "")))
         else:
-            lines.append({"who": pid, "to": None, "text": f"{HOOK[pid]} 오늘은 기준을 통과한 종목이 없네요. "
-                                                          f"기다리는 것도 투자입니다.{tail}"})
-    lines += [{"who": a, "to": b, "text": t} for a, b, t in REBUTTALS]
-    lines.append({"who": "host", "to": None, "text": "가치파는 싼 회사, 추세파는 오르는 회사, 인덱스파는 시장 전체. "
-                                                     "근거 숫자는 아래 카드에서 확인하세요."})
+            say(2, pid, f"{HOOK[pid]} 오늘은 기준을 통과한 종목이 없네요. 기다리는 것도 투자입니다.{tail}",
+                "마음에 드는 물건이 없으면 사지 않고 기다리는 것도 방법이에요.")
+    for a, b, t, easy in REBUTTALS:
+        say(3, a, t, easy, b)
+    say(4, "klarman", "남들이 이슈 때문에 피한 종목은 값이 싸졌을 수 있습니다만, 최악을 견딜 회사인지가 먼저입니다.",
+        "흠집 난 물건이 싸다고 다 좋은 건 아니고, 튼튼한지부터 본다는 뜻이에요.")
+    say(4, "simons", "저는 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐이죠.",
+        "소문보다 가격이라는 숫자만 믿겠다는 뜻이에요.")
+    say(5, "host", "금리가 오르고 경기가 식으면 싼 주식을 고른 가치파가, 실적이 살아나면 성장주를 고른 쪽이 웃습니다. "
+                   "어느 쪽일지 모르겠다면 시장 전체(보글)나 나눠 담기(달리오)가 마음 편하죠.",
+        "누가 맞을지는 앞으로의 경제 날씨에 달렸어요. 모르면 나눠 담는 게 안전해요.")
     return lines
 
 
@@ -499,8 +580,9 @@ def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:
     speakers = {ln["who"] for ln in lines} - {"host"}
     if raw:
         print(f"  토론: 받은 {len(raw) if isinstance(raw, list) else 0}줄 중 {len(lines)}줄 통과 · 화자 {len(speakers)}명")
-    if len(lines) >= 12 and len(speakers) >= 9:
-        return ensure_hold_lines(fill_missing(lines, res), res), "ai"
+    if len(lines) >= 14 and len(speakers) >= 9:
+        lines = ensure_hold_lines(fill_missing(lines, res), res)
+        return sorted(lines, key=lambda ln: ln.get("round", 2)), "ai"     # 라운드 순(같은 라운드 안은 AI 순서 그대로)
     return template_debate(res), "rule"
 
 
@@ -532,8 +614,9 @@ def ensure_hold_lines(lines: list[dict], res: dict) -> list[dict]:
             issue = str(x["view"]["top"].get("text") or "")
             issue = issue if len(issue) <= 40 else issue[:39] + "…"
             keepers = [q for q, ps in res.get("picks", {}).get(m, {}).items() if any(y["t"] == x["t"] for y in ps)]
-            extra.append({"who": pid, "to": keepers[0] if keepers and keepers[0] != pid else None,
-                          "text": f"{x['name']}도 숫자 기준은 통과했지만 '{issue}' 이슈가 있어 이번엔 보류합니다."})
+            extra.append({"round": 4, "who": pid, "to": keepers[0] if keepers and keepers[0] != pid else None,
+                          "text": f"{x['name']}도 숫자 기준은 통과했지만 '{issue}' 이슈가 있어 이번엔 보류합니다.",
+                          "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."})
     if not extra:
         return lines
     if lines and lines[-1]["who"] == "host":
@@ -542,10 +625,10 @@ def ensure_hold_lines(lines: list[dict], res: dict) -> list[dict]:
 
 
 def fill_missing(lines: list[dict], res: dict) -> list[dict]:
-    """검증에서 대사가 빠진 거장은 기본 대사로 채운다 — 13명이 모두 한 번은 말하게(마지막 사회자 줄 앞에)."""
+    """검증에서 대사가 빠진 거장은 기본 대사(2라운드)로 채운다 — 13명이 모두 한 번은 말하게(마지막 사회자 줄 앞에)."""
     have = {ln["who"] for ln in lines}
     extra = [ln for ln in template_debate(res)
-             if ln["who"] not in have and ln["who"] != "host" and ln["to"] is None]
+             if ln["who"] not in have and ln["who"] != "host" and ln["to"] is None and ln["round"] == 2]
     if not extra:
         return lines
     if lines and lines[-1]["who"] == "host":
@@ -568,9 +651,17 @@ def _chg(v: float | None, nd: int = 1) -> str:
     return f'<span class="chg {_cls(v)}">{arrow} {abs(v):,.{nd}f}%</span>'
 
 
-def _avatar(p: dict) -> str:
+def _avatar(p: dict, size: str = "md") -> str:
+    """캐리커처 얼굴(SVG) + 투자 방식을 뜻하는 소품 배지. size: lg(토론) · md(카드) · sm(얼굴 줄)."""
+    import caricature
     color = R.CAMPS.get(p.get("camp"), ("", "#0284c7"))[1]
-    return f'<span class="ava" style="--c:{color}" aria-hidden="true">{E(p["mark"])}</span>'
+    face = caricature.svg(p["id"], p.get("short", ""), color)
+    if not face:
+        return f'<span class="ava letter {size}" style="--c:{color}" aria-hidden="true">{E(p["mark"])}</span>'
+    spec = caricature.SPECS[p["id"]]
+    prop = (f'<i class="prop" title="{E(spec["prop_label"])}" aria-hidden="true">{E(spec["prop"])}</i>'
+            if size != "sm" else "")
+    return f'<span class="ava {size}" style="--c:{color}">{face}{prop}</span>'
 
 
 def render_market(market: dict, asof: dict | None = None) -> str:
@@ -590,24 +681,33 @@ def render_market(market: dict, asof: dict | None = None) -> str:
 
 
 def render_debate(lines: list[dict], source: str) -> str:
-    out, side = [], 0
+    """캐리커처 캐릭터가 라운드별로 주고받는 만화 칸. 말풍선마다 '쉽게 말하면' 한 줄."""
+    out, side, cur = [], 0, None
     for i, ln in enumerate(lines):
-        p = HOST if ln["who"] == "host" else R.BY_ID[ln["who"]]
+        rnd = ln.get("round", 2)
+        if rnd != cur and rnd in ROUNDS:
+            out.append(f'<p class="round"><span>{E(ROUNDS[rnd])}</span></p>')
+            cur = rnd
+        easy = (f'<p class="easy"><b>💡 쉽게 말하면</b> {E(ln["easy"])}</p>' if ln.get("easy") else "")
         if ln["who"] == "host":
-            out.append(f'<div class="say host" style="--i:{i}"><p class="caption"><b>사회자</b> {E(ln["text"])}</p></div>')
+            out.append(f'<div class="say host" style="--i:{i}"><div class="caption"><p><b>🎙 사회자</b> {E(ln["text"])}</p>'
+                       f'{easy}</div></div>')
             continue
+        p = R.BY_ID[ln["who"]]
         side ^= 1
         to = R.BY_ID.get(ln.get("to") or "", {}).get("short")
         to_html = f'<span class="to">↪ {E(to)}에게</span>' if to else ""
         camp, color = R.CAMPS[p["camp"]]
-        out.append(f'<div class="say {"left" if side else "right"}" style="--i:{i};--c:{color}">{_avatar(p)}'
+        out.append(f'<div class="say {"left" if side else "right"}" style="--i:{i};--c:{color}">'
+                   f'<a class="ava-link" href="#{p["id"]}" title="{E(p["name"])} 카드로">{_avatar(p, "lg")}</a>'
                    f'<div class="bubble"><span class="who">{E(p["short"])}</span>'
-                   f'<span class="camp-tag">{E(camp)}</span>{to_html}<p>{E(ln["text"])}</p></div></div>')
-    note = ("AI가 아래 표의 숫자만으로 쓴 가상 대화입니다." if source == "ai"
-            else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 표로 만든 기본 대사입니다.")
+                   f'<span class="camp-tag">{E(camp)}</span>{to_html}<p>{E(ln["text"])}</p>{easy}</div></div>')
+    note = ("AI가 아래 숫자만으로 쓴 가상 대화입니다." if source == "ai"
+            else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 숫자로 만든 기본 대본입니다.")
     return (f'<section class="comic" aria-labelledby="comic-h"><h2 id="comic-h">오늘의 토론</h2>'
-            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다.</p>{render_legend()}'
-            f'<div class="panel">{"".join(out)}</div></section>')
+            f'<p class="comic-note">{note} 실제 인물의 발언이 아닙니다. 얼굴은 각자의 특징을 살린 캐리커처이고, '
+            f'옆의 작은 그림은 투자 방식을 뜻합니다(📘 책 · 🛒 장바구니 · ☂️ 우산 …). 말풍선 아래 💡 줄만 읽어도 흐름이 잡힙니다.</p>'
+            f'{render_legend()}<div class="panel">{"".join(out)}</div></section>')
 
 
 def render_legend() -> str:
@@ -782,7 +882,7 @@ def render_consensus(co: dict, picks: dict | None = None, res: dict | None = Non
             f'<li><div class="co-name"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
             f'{_price(x.get("m"), date) if x.get("m") else ""}</div>{mini(x)}{flag(x)}'
             f'<div class="co-who" aria-label="고른 거장">'
-            + "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w])}</a>' for w in x["who"])
+            + "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w], "sm")}</a>' for w in x["who"])
             + f'</div><span class="co-n">{len(x["who"])}명</span>{reasons(m, x)}</li>' for x in rows)
         return f'<div class="co-col"><h3>{title}</h3><ul class="consensus">{lis}</ul></div>'
     return (f'<section aria-labelledby="co-h"><h2 id="co-h">여러 거장이 함께 고른 종목</h2>'
@@ -838,7 +938,7 @@ def render_eli5() -> str:
     cards = []
     for st in R.STYLE_ELI5:
         color = R.CAMPS[st["camp"]][1]
-        who = "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w])}</a>' for w in st["who"])
+        who = "".join(f'<a href="#{w}" title="{E(R.BY_ID[w]["name"])}">{_avatar(R.BY_ID[w], "sm")}</a>' for w in st["who"])
         cards.append(f'<article class="eli5" style="--c:{color}"><h3>{E(st["name"])}</h3>'
                      f'<p class="like">{E(st["like"])}</p><p>{E(st["text"])}</p>'
                      f'<p class="risk"><b>조심할 점</b> {E(st["risk"])}</p><div class="eli5-who">{who}</div></article>')
@@ -912,7 +1012,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=5" />
+  <link rel="stylesheet" href="../assets/investors.css?v=6" />
 </head>
 <body class="investors">
   <header class="report-hero">
