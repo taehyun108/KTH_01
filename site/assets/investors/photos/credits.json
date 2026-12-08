@@ -1,12 +1,12 @@
 {
  "bogle": {
-  "author": "War Department. The Adjutant General's Office. 3/4/1907-9/18/1947",
+  "author": "BillCramer",
   "ext": "jpg",
-  "file": "(Vermont) Bogle, Edward W - 16th Infantry, Company F - DPLA - 6a02dd384800ab58d6ba6784d1d4e5c9.jpg",
-  "focus": false,
-  "license": "Public domain",
-  "license_url": "",
-  "src": "https://commons.wikimedia.org/wiki/File:(Vermont)_Bogle,_Edward_W_-_16th_Infantry,_Company_F_-_DPLA_-_6a02dd384800ab58d6ba6784d1d4e5c9.jpg"
+  "file": "Photo of a John C. Bogle By Bill Cramer.jpg",
+  "focus": true,
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "src": "https://commons.wikimedia.org/wiki/File:Photo_of_a_John_C._Bogle_By_Bill_Cramer.jpg"
  },
  "buffett": {
   "author": "USA International Trade Administration",
@@ -25,15 +25,6 @@
   "license": "CC BY 2.0",
   "license_url": "https://creativecommons.org/licenses/by/2.0",
   "src": "https://commons.wikimedia.org/wiki/File:Web_Summit_2018_-_Forum_-_Day_2,_November_7_HM1_7481_(44858045925).jpg"
- },
- "druckenmiller": {
-  "author": "War Department. The Adjutant General's Office. 3/4/1907-9/18/1947",
-  "ext": "jpg",
-  "file": "Druckenmiller, Henry - Unit- 54th Infantry, Company- K - Enlistment Rank- Pvt, Discharge Rank- Pvt - DPLA - b3e71b992c8f09ea5efd23dbc48316ca.jpg",
-  "focus": false,
-  "license": "Public domain",
-  "license_url": "",
-  "src": "https://commons.wikimedia.org/wiki/File:Druckenmiller,_Henry_-_Unit-_54th_Infantry,_Company-_K_-_Enlistment_Rank-_Pvt,_Discharge_Rank-_Pvt_-_DPLA_-_b3e71b992c8f09ea5efd23dbc48316ca.jpg"
  },
  "graham": {
   "author": "Anonymous Unknown author",
@@ -88,14 +79,5 @@
   "license": "CC BY-SA 4.0",
   "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
   "src": "https://commons.wikimedia.org/wiki/File:George_Soros_-_Festival_Economia_2018_1.jpg"
- },
- "templeton": {
-  "author": "Hsq7278",
-  "ext": "jpg",
-  "file": "Hampton Hill High Street, Middlesex home of John Templeton, opera singer.png",
-  "focus": false,
-  "license": "CC0",
-  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
-  "src": "https://commons.wikimedia.org/wiki/File:Hampton_Hill_High_Street,_Middlesex_home_of_John_Templeton,_opera_singer.png"
  }
 }
