@@ -876,20 +876,26 @@ def template_debate(res: dict) -> list[dict]:
     return lines
 
 
-def llm_debate(payload: dict) -> list[dict] | None:
+def llm_debate(payload: dict, tries: int = 2) -> list[dict] | None:
+    """AI 토론 대사. 응답 JSON 이 깨지면 한 번 더 묻는다(2026-12-08: 'Expecting : delimiter' 로 기본 대본이 나갔다)."""
     if os.getenv("INV_NO_LLM") == "1":
         return None
-    try:
-        import generate_report as g
-        from google.genai import types
-        client = g._get_client()
-        model = g._resolve_model(client)
-        resp = g._generate(client, model, types, debate_prompt(payload))
-        data = json.loads(g._strip_fences(resp.text))
-        return data.get("lines") if isinstance(data, dict) else data
-    except (Exception, SystemExit) as exc:  # noqa: BLE001 — 토론이 없어도 페이지는 나간다
-        print(f"  토론 생성 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
-        return None
+    for attempt in range(tries):
+        try:
+            import generate_report as g
+            from google.genai import types
+            client = g._get_client()
+            model = g._resolve_model(client)
+            resp = g._generate(client, model, types, debate_prompt(payload))
+            data = json.loads(g._strip_fences(resp.text))
+            return data.get("lines") if isinstance(data, dict) else data
+        except json.JSONDecodeError as exc:
+            print(f"  토론 응답 JSON 깨짐({attempt + 1}/{tries}) — {str(exc)[:80]}", file=sys.stderr)
+            continue
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 — 토론이 없어도 페이지는 나간다
+            print(f"  토론 생성 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+            return None
+    return None
 
 
 def make_debate(res: dict, universe_names: set[str]) -> tuple[list[dict], str]:

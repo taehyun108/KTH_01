@@ -1132,6 +1132,24 @@ def check_investor_debate_comic() -> list[str]:
     got = I.validate_lines(raw, '{"x": "PER 6.0배"}', set(), set())
     if [ln["round"] for ln in got] != [3, 2] or got[0]["easy"] or got[1]["easy"]:
         out.append(f"  [쉽게 말하면 거르기] 지어낸 숫자·매매 지시가 든 풀이를 비우지 않았거나 라운드가 틀립니다: {got}")
+    # AI 응답 JSON 이 한 번 깨져도 다시 물어 AI 대사를 쓴다(2026-12-08 'Expecting : delimiter' → 기본 대본)
+    import os as _os
+    import types as _types
+    import generate_report as G
+    saved_g = {k: getattr(G, k) for k in ("_get_client", "_resolve_model", "_generate")}
+    saved_env = _os.environ.pop("INV_NO_LLM", None)
+    answers = iter(['{"lines": [{"who": "buffett", "text": "좋은', '{"lines": [{"who": "buffett", "text": "좋은 사업"}]}'])
+    try:
+        G._get_client, G._resolve_model = (lambda: None), (lambda c: "m")
+        G._generate = lambda c, m, t, p: _types.SimpleNamespace(text=next(answers))
+        got_lines = I.llm_debate({"x": 1})
+    finally:
+        for k, v in saved_g.items():
+            setattr(G, k, v)
+        if saved_env is not None:
+            _os.environ["INV_NO_LLM"] = saved_env
+    if got_lines != [{"who": "buffett", "text": "좋은 사업"}]:
+        out.append(f"  [토론 재시도] JSON 이 깨진 첫 응답 뒤 다시 묻지 않습니다: {got_lines}")
     page = I.render_debate(tmpl, "rule")
     for need in ('class="round"', "① 오늘 시장", "⑤ 쉽게 정리하면", "💡 쉽게 말하면", 'class="ava ',
                  "가상 대화 — 실제 인물의 발언이 아닙니다"):
