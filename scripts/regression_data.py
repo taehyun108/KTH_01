@@ -1229,6 +1229,9 @@ def check_company_profiles() -> list[str]:
     got = P.validate({"000660.KS": good}, rows)
     if got.get("000660.KS", {}).get("moat_level") != "독보적" or got.get("000660.KS", {}).get("origin") != "기존 기업":
         out.append(f"  [기업 소개] 올바른 답을 버렸습니다: {got}")
+    wrapped = P.validate({"companies": {"000660.KS": good}}, rows).get("000660.KS", {})
+    if wrapped.get("moat_level") != "독보적":
+        out.append("  [기업 소개] {\"companies\": {...}} 처럼 한 겹 감싼 답을 읽지 못합니다")
     for og, want in (("분사", "분사·합작"), ("startup", "확인 필요"), ("창업", "창업"), (None, "확인 필요")):
         e_ = P.validate({"000660.KS": dict(good, origin=og)}, rows).get("000660.KS", {})
         if e_.get("origin") != want:
@@ -1518,15 +1521,17 @@ def check_tech_section() -> list[str]:
     c = dict(st, t="C", signals=["x"], rev_g=90.0)
     d = dict(st, t="D", signals=[])                                        # 근거 없음
     e = dict(st, t="E", signals=["x", "y", "z"])                           # AI 평가 없음
-    profs = {"A": {"moat_level": "독보적", "src": "ai"}, "B": {"moat_level": "강함", "src": "ai"},
-             "C": {"moat_level": "강함", "src": "ai"}, "D": {"moat_level": "독보적", "src": "ai"},
-             "E": {"moat_level": "독보적", "src": "rule"}}
+    profs = {"A": {"moat_level": "독보적", "src": "ai", "origin": "창업"},
+             "B": {"moat_level": "강함", "src": "ai", "origin": "창업"},
+             "C": {"moat_level": "강함", "src": "ai", "origin": "창업"},
+             "D": {"moat_level": "독보적", "src": "ai", "origin": "창업"},
+             "E": {"moat_level": "독보적", "src": "rule", "origin": "창업"}}
     if [r["t"] for r in R.select_startups([a, b, c, d, e], profs)] != ["B", "A", "C"]:
         out.append("  [스타트업 선택] 근거 많은 순 → 해자(독보적>강함) → 성장 순, AI 평가·근거 없는 곳은 빼야 합니다")
     # 대기업 분사·합작·오래된 회사는 스타트업이 아니다(INNIO = GE 가스엔진 사업) — AI 소개의 '출신'으로 거른다
-    profs2 = dict(profs, B=dict(profs["B"], origin="분사·합작"), A=dict(profs["A"], origin="창업"))
-    if [r["t"] for r in R.select_startups([a, b, c], profs2)] != ["A", "C"]:
-        out.append("  [스타트업 선택] 출신이 분사·합작인 회사를 골랐습니다")
+    profs2 = dict(profs, B=dict(profs["B"], origin="분사·합작"), C=dict(profs["C"], origin="확인 필요"))
+    if [r["t"] for r in R.select_startups([a, b, c], profs2)] != ["A"]:
+        out.append("  [스타트업 선택] 창업 출신으로 확인되지 않은 회사(분사·합작·확인 필요)를 골랐습니다")
     # 재무 통화(엔)와 거래 통화(달러)가 다르면 PSR 을 믿을 수 없다(PayPay PSR 0.02배)
     if R.startup_candidates([dict(st, t="JP", cur_ok=False)], 2026):
         out.append("  [스타트업 후보] 재무·거래 통화가 다른 회사를 후보로 넣었습니다")

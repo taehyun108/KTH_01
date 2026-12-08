@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "cache/profiles.json"
 TTL_DAYS = 30
 UNSURE_TTL_DAYS = 7         # '확인 필요'가 든 소개는 일주일 뒤 다시 묻는다
-VERSION = 5                 # 지시문을 바꾸면 올린다 — 예전 지시문으로 만든 소개는 다시 묻는다
+VERSION = 6                 # 지시문을 바꾸면 올린다 — 예전 지시문으로 만든 소개는 다시 묻는다
 BATCH = 25
 MAX_NEW = 75                # 한 번 실행에 새로 묻는 회사 수 상한(모델 한도 보호)
 LEVELS = ("독보적", "강함", "보통", "약함", "확인 필요")
@@ -102,14 +102,16 @@ def prompt_for(rows: list[dict]) -> str:
         "- moat: 기술력·진입장벽 — 남이 쉽게 따라오지 못하는 이유(기술 격차·특허·규모·전환 비용·네트워크·브랜드·인허가 등)가 "
         "있는지, 없으면 없다고. '초격차' 기술이 있다면 그 기술의 이름을 구체적으로(예: HBM 적층, 첨단 패키징). 80자 이내.\n"
         "- moat_level: 독보적(세계적으로 대체가 어려운 기술·지위) / 강함 / 보통 / 약함 / 확인 필요 중 하나.\n"
-        "- origin: 회사의 출신 — 창업(창업자가 새로 세운 스타트업 출신) / 분사·합작(대기업·기존 회사에서 떼어 냈거나 "
-        "여러 회사가 합작해 세움. 사모펀드가 기존 사업부를 사들이거나 여러 회사를 묶어 세운 회사도 여기) / "
-        "기존 기업(설립 20년이 넘은 회사) / 확인 필요 중 하나. 개요의 설립 연도만 믿지 말고 네가 아는 회사 내력으로 판단하라 — "
+        "- origin_why: 회사 내력 한 줄 — 누가 언제 어떻게 세웠나(예: '2014년 창업자 OOO가 설립', "
+        "'2018년 사모펀드가 대기업 사업부를 인수해 출범'). 개요의 설립 연도만 보지 말고 네가 아는 내력으로.\n"
+        "- origin: origin_why 에 따라 창업(창업자가 처음부터 새로 세운 스타트업) / 분사·합작(대기업·기존 회사에서 떼어 냈거나 "
+        "합작해 세움. 사모펀드가 기존 사업부를 사들이거나 여러 회사를 묶어 세운 회사도 여기) / 기존 기업(설립 20년이 넘은 회사) / "
+        "확인 필요 중 하나. 창업자가 처음부터 세운 회사라는 걸 알 때만 창업이라고 쓰고, 모르면 확인 필요. "
         "사업·브랜드의 역사가 설립 연도보다 훨씬 오래됐으면(예: 100년 된 엔진 브랜드를 가진 2018년 설립 회사) 분사·합작이다.\n"
         "규칙: 점유율·순위·매출 같은 숫자는 개요에 있는 것만 쓰고, 없으면 '선두권', '3강 과점'처럼 말로. 회사 고유의 사실이 "
         "불확실하면 '확인 필요'라고 쓰되, 업종 전체의 널리 알려진 구조(예: 낸드 플래시는 소수 업체 과점, 하드디스크는 2~3개사 "
         "과점)는 써도 된다. 매수·매도 권유 표현 금지. 문장은 '~합니다/~입니다'로 끝낸다.\n"
-        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함", "origin": "창업"}} JSON 하나만. '
+        '출력: {"티커": {"what": "…", "position": "…", "moat": "…", "moat_level": "강함", "origin_why": "…", "origin": "창업"}} JSON 하나만. '
         "'티커' 자리에는 대괄호 안의 티커를 그대로(예: 000660.KS, MU) 쓴다.\n\n"
         + "\n\n".join(blocks))
 
@@ -154,6 +156,11 @@ def validate(raw: Any, rows: dict[str, dict], why: dict | None = None) -> dict[s
     '무슨 회사' 칸이 없으면 그 회사는 버린다. why 에 거른 이유를 센다(로그로 원인을 보게)."""
     why = why if why is not None else {}
     out: dict[str, dict] = {}
+    # {"companies": {...}} 처럼 한 겹 감싸 와도 받는다(2026-12-08: 66곳 중 두 묶음이 이 모양이라 25곳만 남았다)
+    if isinstance(raw, dict) and len(raw) == 1:
+        (k0, v0), = raw.items()
+        if str(k0).strip().strip("[]").strip() not in rows and isinstance(v0, (dict, list)):
+            raw = v0
     if isinstance(raw, list):            # [{"ticker": …, …}] 모양으로 와도 받는다
         raw = {str(x.get("ticker") or x.get("t") or ""): x for x in raw if isinstance(x, dict)}
     if not isinstance(raw, dict):
@@ -187,6 +194,8 @@ def validate(raw: Any, rows: dict[str, dict], why: dict | None = None) -> dict[s
         e["moat_level"] = _level(v.get("moat_level")) or "확인 필요"
         og = str(v.get("origin") or "").strip()
         e["origin"] = og if og in ORIGINS else next((o for o in ORIGINS if o.split("·")[0] in og), "확인 필요")
+        # 출신 판단 근거 — 화면에는 쓰지 않는다(검증되지 않은 내력). 캐시에서 판정을 다시 볼 수 있게만 남긴다
+        e["origin_why"] = _trim(re.sub(r"\s+", " ", str(v.get("origin_why") or "")).strip(), 100)
         out[t] = e
     return out
 

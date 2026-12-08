@@ -971,7 +971,7 @@ def select_startups(cands: list[Row], profiles: dict[str, dict], k: int = 3) -> 
         sig = r.get("signals") or []
         if prof.get("src") != "ai" or prof.get("moat_level") not in MOAT_RANK or not sig:
             continue
-        if prof.get("origin") in ("분사·합작", "기존 기업"):     # 스타트업 출신이 아니다(대기업 분사·합작·오래된 회사)
+        if prof.get("origin") != "창업":    # 창업자가 세운 회사라고 확인된 곳만(분사·합작·기존 기업·확인 필요는 뺀다)
             continue
         graded.append((-len(sig), MOAT_RANK[prof["moat_level"]], -(r.get("rev_g") or 0), i, r))
     graded.sort(key=lambda x: x[:4])
