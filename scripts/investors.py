@@ -25,6 +25,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any
 
@@ -243,34 +244,72 @@ def kr_index_fallback(market: dict, prices: dict, today: dt.date, reader=None) -
     return out
 
 
-def report_buzz(today: dt.date, words: dict[str, list[str]]) -> dict[str, int]:
+def _recent_reports(today: dt.date, days: int = 7) -> list[dict]:
     try:
         d = json.loads(REPORTS.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {}
+        return []
     # reports.json 은 {"reports": [...], ...} 모양이다. 다른 목록(문자열 목록 등)을 집지 않게 이름으로 찾고,
     # 그래도 사전이 아닌 항목은 건너뛴다(2026-12-07 첫 실행이 여기서 멈췄다).
     items = d if isinstance(d, list) else d.get("reports") or d.get("items") or []
-    since = (today - dt.timedelta(days=7)).isoformat()
-    recent = [f"{x.get('title', '')} {x.get('summary', '')}" for x in items
-              if isinstance(x, dict) and str(x.get("date", "")) >= since]
+    since = (today - dt.timedelta(days=days)).isoformat()
+    return [x for x in items if isinstance(x, dict) and str(x.get("date", "")) >= since]
+
+
+def report_buzz(today: dt.date, words: dict[str, list[str]]) -> dict[str, int]:
+    recent = [f"{x.get('title', '')} {x.get('summary', '')}" for x in _recent_reports(today)]
     return {theme: sum(1 for t in recent if any(w in t for w in ws)) for theme, ws in words.items()}
 
 
+def report_hits(today: dt.date, patterns: dict[str, str], limit: int = 5) -> dict[str, list[dict]]:
+    """테마마다 그 테마를 다룬 최근 7일 리포트(제목에 나온 것 먼저, 최신순) — 페이지에 링크로 단다."""
+    recent = _recent_reports(today)
+    out: dict[str, list[dict]] = {}
+    for theme, pat in patterns.items():
+        rx = re.compile(pat)
+        hits = []
+        for x in recent:
+            in_title = bool(rx.search(str(x.get("title", ""))))
+            if in_title or rx.search(str(x.get("summary", ""))):
+                hits.append((in_title, str(x.get("date", "")), {"title": str(x.get("title", "")),
+                                                               "url": str(x.get("url", "")),
+                                                               "date": str(x.get("date", ""))}))
+        hits.sort(key=lambda h: (h[0], h[1]), reverse=True)
+        out[theme] = [h[2] for h in hits[:limit]]
+        out[theme + "#n"] = len(hits)          # 전체 건수(목록은 limit 개까지만)
+    return out
+
+
+def etf_source(code: str, mkt: str) -> str:
+    """ETF 시세를 사람이 확인할 수 있는 페이지 — 한국은 네이버 금융, 미국은 야후 파이낸스."""
+    if mkt == "KR":
+        return f"https://finance.naver.com/item/main.naver?code={urllib.parse.quote(code)}"
+    return f"https://finance.yahoo.com/quote/{urllib.parse.quote(code)}"
+
+
+def news_search(query: str, mkt: str) -> str:
+    hl = "hl=ko&gl=KR&ceid=KR:ko" if mkt == "KR" else "hl=en-US&gl=US&ceid=US:en"
+    return f"https://news.google.com/search?q={urllib.parse.quote(query)}&{hl}"
+
+
 def theme_rows(today: dt.date, prices: dict, kr_map: dict[str, tuple[str, str]]) -> dict[str, list[dict]]:
-    words = {name: R.THEME_WORDS.get(name, [name]) for name, _ in R.KR_THEMES}
-    words.update({name: R.THEME_WORDS.get(name, [name.split("·")[0]]) for name, _ in R.US_THEMES})
-    buzz = report_buzz(today, words)
+    pats = {name: R.THEME_PATTERNS[name] for name, _ in R.KR_THEMES}
+    us_pats = {name: R.THEME_PATTERNS[R.US_PATTERN_KEY.get(name, name)] for name, _ in R.US_THEMES}
+    kr_hits, us_hits = report_hits(today, pats), report_hits(today, us_pats)
     out: dict[str, list[dict]] = {"KR": [], "US": []}
     for name, _ in R.KR_THEMES:
         hit = kr_map.get(name)
         p = prices.get(f"{hit[1]}.KS", {}) if hit else {}
         if p.get("m1") is not None:
-            out["KR"].append({"name": name, "etf": hit[0], "code": hit[1], **p, "buzz": buzz.get(name, 0)})
+            out["KR"].append({"name": name, "etf": hit[0], "code": hit[1], **p, "buzz": kr_hits.get(name + "#n", 0),
+                              "reports": kr_hits.get(name, []), "src": etf_source(hit[1], "KR"),
+                              "news": news_search(R.THEME_QUERY.get(name, f"{name} 주가"), "KR")})
     for name, tk in R.US_THEMES:
         p = prices.get(tk, {})
         if p.get("m1") is not None:
-            out["US"].append({"name": name, "etf": tk, "code": tk, **p, "buzz": buzz.get(name, 0)})
+            out["US"].append({"name": name, "etf": tk, "code": tk, **p, "buzz": us_hits.get(name + "#n", 0),
+                              "reports": us_hits.get(name, []), "src": etf_source(tk, "US"),
+                              "news": news_search(f"{tk} ETF", "US")})
     for k in out:
         out[k].sort(key=lambda x: x["m1"], reverse=True)
     return out
@@ -721,6 +760,8 @@ def render_legend() -> str:
 
 
 def render_themes(themes: dict) -> str:
+    """테마 = 대표 ETF 의 1개월 수익률. 출처를 확인할 수 있게 ETF 시세 페이지·이 사이트 리포트·뉴스 검색을 링크한다
+    (2026-12-08 사용자 요청 — '리포트가 없는 것도 있고 출처가 확인이 안 된다')."""
     def col(m: str, title: str) -> str:
         rows = themes.get(m, [])
         if not rows:
@@ -729,16 +770,36 @@ def render_themes(themes: dict) -> str:
 
         def li(x):
             w = min(abs(x["m1"]) / span * 100, 100)
-            buzz = f'<span class="buzz">리포트 {x["buzz"]}건</span>' if x.get("buzz") else ""
+            src = str(x.get("src") or "")
+            etf = (f'<a href="{E(src)}" target="_blank" rel="noopener">{E(x["etf"])}</a>'
+                   if src.startswith("https://") else E(x["etf"]))
+            date = f" · {_close_label(x['date'])}" if x.get("date") else ""
+            reps = x.get("reports") or []
+            if reps:
+                more = x.get("buzz", len(reps))
+                lis = "".join(f'<li><a href="../news/{E(r["url"])}">{E(r["title"])}</a><span>{E(r["date"][5:].replace("-", "/"))}</span></li>'
+                              for r in reps if r.get("url"))
+                rep = (f'<details class="th-rep"><summary>이 사이트 리포트 {more}건</summary><ul>{lis}</ul>'
+                       + (f'<p class="th-more">최근 {len(reps)}건만 보여 줍니다</p>' if more > len(reps) else "")
+                       + '</details>')
+            else:
+                news = str(x.get("news") or "")
+                link = (f' · <a href="{E(news)}" target="_blank" rel="noopener">관련 뉴스 검색</a>'
+                        if news.startswith("https://") else "")
+                rep = f'<p class="th-none">최근 7일 이 사이트 리포트 없음{link}</p>'
             return (f'<li><span class="th-name">{E(x["name"])}</span>'
                     f'<span class="bar {_cls(x["m1"])}"><i style="width:{w:.0f}%"></i></span>'
-                    f'{_chg(x["m1"])}<span class="th-etf">{E(x["etf"])} · 1주 {R.fp(x.get("w1"), 1, True)}</span>{buzz}</li>')
+                    f'{_chg(x["m1"])}<span class="th-etf">{etf} · 1주 {R.fp(x.get("w1"), 1, True)}{E(date)}</span>'
+                    f'<div class="th-src">{rep}</div></li>')
         hot, cold = rows[:5], rows[-3:] if len(rows) > 5 else []
         cold_html = (f'<p class="th-sub">식은 테마 — 역발상 투자자들이 보는 곳</p><ul class="themes">{"".join(map(li, cold))}</ul>'
                      if cold else "")
         return (f'<div class="theme-col"><h3>{title}</h3><p class="th-sub">달아오른 테마 (1개월 수익률)</p>'
                 f'<ul class="themes">{"".join(map(li, hot))}</ul>{cold_html}</div>')
     return (f'<section class="theme-wrap" aria-labelledby="theme-h"><h2 id="theme-h">주목할 테마</h2>'
+            f'<p class="comic-note">수익률은 테마를 대표하는 ETF 의 종가(야후 파이낸스)로 계산합니다 — ETF 이름을 누르면 시세 페이지'
+            f'(한국은 네이버 금융, 미국은 야후 파이낸스)가 열립니다. 아래 리포트는 이 사이트가 최근 7일 정리한 영상 리포트 중 그 테마를 '
+            f'다룬 것이고, 없으면 뉴스 검색으로 이어 둡니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -1012,7 +1073,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=6" />
+  <link rel="stylesheet" href="../assets/investors.css?v=7" />
 </head>
 <body class="investors">
   <header class="report-hero">

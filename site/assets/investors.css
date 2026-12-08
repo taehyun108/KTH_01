@@ -131,10 +131,23 @@
 .theme-col h3 { margin: 0 0 2px; font-size: 1.05rem; }
 .th-sub { margin: 10px 0 0; color: var(--text-dim); font-size: 0.84rem; }
 .themes { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; gap: 10px; }
-.themes li {
-  display: grid; grid-template-columns: 7.2em 1fr auto; grid-template-areas: "name bar chg" "etf etf buzz";
+.themes > li {
+  display: grid; grid-template-columns: 7.2em 1fr auto; grid-template-areas: "name bar chg" "etf etf etf" "src src src";
   align-items: center; column-gap: 10px; row-gap: 1px;
 }
+.th-etf a { color: inherit; text-decoration: underline; text-decoration-color: rgba(26, 34, 48, 0.3); }
+.th-src { grid-area: src; min-width: 0; }
+.th-rep { font-size: 0.8rem; }
+.th-rep summary {
+  display: inline-block; cursor: pointer; padding: 0 9px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-deep); font-size: 0.76rem; font-weight: 600;
+}
+.th-rep ul { list-style: none; margin: 6px 0 2px; padding: 0 0 0 6px; display: grid; gap: 5px; border-left: 2px solid var(--accent-soft); }
+.th-rep li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; line-height: 1.45; }
+.th-rep li a { color: var(--text); overflow-wrap: anywhere; }
+.th-rep li span { font-size: 0.72rem; color: var(--text-faint); white-space: nowrap; }
+.th-more, .th-none { margin: 2px 0 0; font-size: 0.76rem; color: var(--text-faint); }
+.th-none a { color: var(--accent-deep); }
 .th-name { grid-area: name; font-weight: 700; }
 .bar { grid-area: bar; height: 9px; border-radius: 5px; overflow: hidden; background: var(--surface-2); color: var(--text-faint); }
 .bar i { display: block; height: 100%; background: currentColor; }

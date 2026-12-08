@@ -1104,3 +1104,41 @@ def check_investor_debate_comic() -> list[str]:
     if not re.search(r'href="#graham"[^>]*>.*?caricature|href="#graham"', page):
         out.append("  [토론 화면] 얼굴을 누르면 거장 카드로 가야 합니다")
     return out
+
+
+def check_theme_sources() -> list[str]:
+    """주목할 테마 — 테마 패턴이 엉뚱한 리포트를 잡지 않고, ETF 시세·리포트·뉴스 출처를 링크한다(2026-12-08 사용자 요청)."""
+    import re
+    import investors as I
+    import investor_rules as R
+    out = []
+    wrong = {"금": "지지부진한 증시 흐름과 내년도 금리 방향성 점검", "은행": "한국은행 기준금리 동결",
+             "조선": "역사에 색을 입히다, 조선통신사의 눈으로 본 한일 관계", "게임": "미국 정치권의 파워 게임",
+             "인프라": "AI 인프라 투자 확대와 빅테크 실적"}
+    right = {"금": "국제 금값 사상 최고", "은행": "은행주 배당 확대", "조선": "K반도체 관세 압박과 조선·방산 수주",
+             "게임": "넥슨 신작 흥행", "2차전지": "LG엔솔 배터리 수주"}
+    for theme, title in wrong.items():
+        if re.search(R.THEME_PATTERNS[theme], title):
+            out.append(f"  [테마 패턴] '{theme}' 가 엉뚱한 제목을 잡습니다: {title}")
+    for theme, title in right.items():
+        if not re.search(R.THEME_PATTERNS[theme], title):
+            out.append(f"  [테마 패턴] '{theme}' 가 맞는 제목을 놓칩니다: {title}")
+    names = [n for n, _ in R.KR_THEMES] + [R.US_PATTERN_KEY.get(n, n) for n, _ in R.US_THEMES]
+    if [n for n in names if n not in R.THEME_PATTERNS]:
+        out.append(f"  [테마 패턴] 패턴이 없는 테마: {[n for n in names if n not in R.THEME_PATTERNS]}")
+    if not I.etf_source("091160", "KR").startswith("https://finance.naver.com/") or \
+            not I.etf_source("SMH", "US").startswith("https://finance.yahoo.com/quote/SMH"):
+        out.append("  [테마 출처] ETF 시세 링크가 네이버(한국)·야후(미국)가 아닙니다")
+    rows = {"KR": [{"name": "반도체", "etf": "KODEX 반도체", "code": "091160", "m1": 5.0, "w1": 1.0, "date": "2026-12-07",
+                    "buzz": 1, "reports": [{"title": "HBM 수요 점검", "url": "2026-12-07-hbm.html", "date": "2026-12-07"}],
+                    "src": I.etf_source("091160", "KR"), "news": I.news_search("반도체 주가", "KR")},
+                   {"name": "게임", "etf": "KODEX 게임산업", "code": "300950", "m1": -3.0, "w1": -1.0, "date": "2026-12-07",
+                    "buzz": 0, "reports": [], "src": I.etf_source("300950", "KR"), "news": I.news_search("게임주", "KR")}],
+            "US": []}
+    html = I.render_themes(rows)
+    for need in ("https://finance.naver.com/item/main.naver?code=091160", 'href="../news/2026-12-07-hbm.html"',
+                 "이 사이트 리포트 1건", "최근 7일 이 사이트 리포트 없음", "https://news.google.com/search?q=",
+                 "12/7 종가", 'rel="noopener"'):
+        if need not in html:
+            out.append(f"  [테마 출처] '{need}' 가 없습니다")
+    return out
