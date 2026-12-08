@@ -137,7 +137,9 @@ def is_noise(title: str) -> bool:
 
 
 # 앞선 이슈가 풀렸다는 후속 소식 — 판정 자료에 '[후속]'으로 함께 넘겨, 이미 해소된 이슈를 빼게 한다
-_FOLLOW_UP = re.compile(r"해소|해결|철회|종결|일단락|무혐의|무죄|불기소|기각|승소|재개|정상화|제출\s?완료|지연\s?제출|"
+# '지연 제출'만으로는 안 된다 — '보고서 지연 제출 통지'는 문제 그 자체다(2026-12-08 엔비디아). 제출을 마쳤다는 말만 해소로 본다
+_FOLLOW_UP = re.compile(r"해소|해결|철회|종결|일단락|무혐의|무죄|불기소|기각|승소|재개|정상화|제출\s?완료|"
+                        r"(?:지연|늑장)\s?제출(?:했|을\s?마|\s?완료|\s?마무리)|"
                         r"복귀|사과|합의|settle|resolv|dismiss|drop(?:s|ped)? (?:probe|case|charges|lawsuit)|cleared|acquit"
                         r"|resum|reinstat|lifted|ends? (?:probe|investigation)|files? (?:its |delayed )?(?:10-Q|10-K|quarterly)"
                         r"|completes? filing|back on track", re.I)
@@ -310,8 +312,23 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
             elif rule_issue(f"{x['title']} {x.get('desc', '')}"):
                 risky.append(x)
         # 판정할 이슈가 있을 때만 후속 소식을 붙인다(최신순, 이슈 뒤에)
-        out[t] = (risky[:PER_TICKER] + follow[:FOLLOW_UPS]) if risky else []
+        out[t] = (spread(risky, PER_TICKER) + follow[:FOLLOW_UPS]) if risky else []
     return out, stat
+
+
+def spread(items: list[dict], n: int) -> list[dict]:
+    """분야별로 고르게 n개(최신순 목록 → 최신순 목록). 한 분야 기사가 쏟아져도 다른 분야의 큰 이슈가 밀려나지 않게.
+    2026-12-08: 엔비디아 밀수출(지정학) 기사가 몰린 날, 이틀 전의 '분기보고서 제출 연기·중대한 결함'(회계)이
+    최신 8개 밖으로 밀려 판정에서 빠졌다 — 풀린 일이 아닌데 페이지에서 사라졌다."""
+    by: dict[str, list[dict]] = {}
+    for x in items:
+        by.setdefault(category(f"{x['title']} {x.get('desc', '')}") or "기타", []).append(x)
+    out: list[dict] = []
+    while len(out) < n and any(by.values()):
+        for q in by.values():           # 분야마다 가장 최신 것부터 한 개씩 돌아가며
+            if q and len(out) < n:
+                out.append(q.pop(0))
+    return sorted(out, key=lambda x: str(x.get("date", "")), reverse=True)
 
 
 # ── 2. 판정 ──────────────────────────────────────────────────────────────

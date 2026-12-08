@@ -1264,6 +1264,20 @@ def check_latest_issues_and_graham() -> list[str]:
         out.append(f"  [해소된 이슈] 후속 '제출 완료'가 있는데 보고서 지연 이슈를 남겼습니다: {left}")
     if S.validate({"NVDA": [{"i": 3, "party": "당사자", "cat": "회계", "sev": "high", "text": "보고서 제출"}]}, c).get("NVDA"):
         out.append("  [해소된 이슈] 후속 소식 자체를 이슈로 골랐습니다")
+    # '지연 제출 통지'는 문제 그 자체 — 해소(후속)로 보면 안 된다. 제출을 마쳤다는 말만 해소
+    for title, want in (("엔비디아, 분기보고서 지연 제출 통지…재무보고 중대한 결함", False),
+                        ("엔비디아, 지연된 분기보고서 제출 완료", True), ("엔비디아, 분기보고서 지연 제출했다", True),
+                        ("Nvidia files delayed 10-Q", True)):
+        if bool(S._FOLLOW_UP.search(title)) != want:
+            out.append(f"  [해소된 이슈] '{title}' 을 {'해소로 못 봤습니다' if want else '해소로 봤습니다'}")
+    # 한 분야 기사가 쏟아져도(밀수출 9건) 다른 분야의 큰 이슈(회계)가 판정 목록에서 밀려나면 안 된다
+    flood = [{"title": f"엔비디아 직원 AI 서버 중국 밀수출 적발 {i}", "date": f"2026-12-0{8 if i < 5 else 7}"} for i in range(9)]
+    acct = {"title": "엔비디아, 분기보고서 제출 연기…재무보고에 중대한 결함", "date": "2026-12-06"}
+    picked = S.spread(flood + [acct], S.PER_TICKER)
+    if acct not in picked or len(picked) != S.PER_TICKER or picked != sorted(picked, key=lambda x: x["date"], reverse=True):
+        out.append(f"  [이슈 수집] 한 분야 기사 폭주에 다른 분야 이슈가 밀려났습니다: {[x['title'][:12] for x in picked]}")
+    if S.spread(flood[:3], 8) != flood[:3]:
+        out.append("  [이슈 수집] 후보가 적으면 그대로(최신순) 넘겨야 합니다")
     html = I._latest_issues([dict(c["NVDA"][0], sev="high", cat="회계", text="보고서 지연"),
                              dict(c["NVDA"][1], sev="high", cat="지정학", text="밀수출")])
     if html.find("밀수출") > html.find("보고서 지연") or 'href="https://b"' not in html or "12/07" not in html:
