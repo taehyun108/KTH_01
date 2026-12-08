@@ -1165,7 +1165,8 @@ def render_tech(res: dict) -> str:
         lv = (profs.get(x["t"]) or {}).get("moat_level", "")
         easy = (f"기술 해자는 '{lv}', 성장은 매출 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
                 + (("·".join(f"{c}({', '.join(n)})" for c, n in camps.items()) + " 기준은 통과했고, ") if camps else "")
-                + (f"{len(no_)}명은 아직 아니라고 봅니다 — 가장 흔한 이유는 '{no_[0]['why']}'." if no_ else "모두 통과했습니다."))
+                + (f"{len(no_)}명은 아직 아니라고 봅니다 — 예를 들어 {R.BY_ID[no_[0]['pid']]['short']}: '{no_[0]['why']}'."
+                   if no_ else "모두 통과했습니다."))
         mac = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
                 f'{_price(mm, _px_date(res, m))}</div>{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>'
