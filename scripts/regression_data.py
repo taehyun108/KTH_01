@@ -818,8 +818,13 @@ def check_investor_metrics() -> list[str]:
         out.append("  [픽 칸] 그 거장이 보는 칸(굵게)이 맞지 않습니다")
     gp = R.s_graham([_inv_row("G", per=8.0, pbr=0.8, debt=50.0, price=1000.0)], {})
     gh = I._pick_list(gp, "", "graham", "2026-12-08", {})
-    if "<li>PER 8.0배</li>" in gh or "그레이엄 수보다" not in gh:
+    if "<li>PER 8.0배</li>" in gh or "이 상한보다" not in gh:
         out.append("  [칩] 지표 칸과 겹치는 칩은 빼고, 칸에 없는 정보(그레이엄 수 할인)는 남겨야 합니다")
+    if "그레이엄 수보다" in gh:     # 그레이엄 수 줄이 있으면 같은 말의 칩은 뺀다(2026-12-08 화면에서 두 번 나왔다)
+        out.append("  [칩] 그레이엄 수 할인이 줄과 칩으로 두 번 나옵니다")
+    gp0 = R.s_graham([_inv_row("G", per=8.0, pbr=0.8, debt=50.0)], {})     # 가격이 없으면 줄이 없으니 칩이 남아야
+    if "그레이엄 수보다" not in I._pick_list(gp0, "", "graham", "2026-12-08", {}):
+        out.append("  [칩] 그레이엄 수 줄을 못 만들 때는 할인 칩을 남겨야 합니다")
     if set(R.KEY_METRICS) != set(R.SCREENS):
         out.append("  [굵은 칸] 선별 규칙이 있는 거장마다 '보는 칸'이 있어야 합니다")
     co = I.consensus({"US": {w: [dict(pk[0], t="A")] for w in ("buffett", "munger", "fisher")}})
@@ -1301,7 +1306,9 @@ def check_macro_regime() -> list[str]:
     if M.regime({"y10_m1_pp": 0.05}, {})["rate_up"]:
         out.append("  [국면] 금리가 거의 안 움직였는데 상승으로 봤습니다")
     for row, want in (({"industry": "Semiconductors", "name": "Micron"}, "반도체"), ({"industry": "", "name": "LG에너지솔루션"}, "이차전지"),
-                      ({"industry": "Auto Manufacturers", "name": "x"}, "자동차"), ({"industry": "Banks", "name": "y"}, None)):
+                      ({"industry": "Auto Manufacturers", "name": "x"}, "자동차"), ({"industry": "Banks", "name": "y"}, None),
+                      # 삼성전자는 야후 업종이 'Consumer Electronics' — 그래도 반도체(메모리) 회사로 본다
+                      ({"industry": "Consumer Electronics", "name": "삼성전자"}, "반도체")):
         if M.sector_of(row) != want:
             out.append(f"  [업종] {row} → {M.sector_of(row)} (기대 {want})")
     ctx5 = {"median_per": 20.0, "y10": 5.0}
@@ -1317,6 +1324,9 @@ def check_macro_regime() -> list[str]:
     so = [_inv_row("S", chg52=80, vs50=5, vs200=20, off_hi=-3, industry="Semiconductors")]
     if R.s_soros(so, {"semis_broken": True}) or not R.s_soros(so, {}):
         out.append("  [소로스·추세] 반도체 추세가 꺾이면 반도체를 빼야 합니다")
+    sam = [dict(_inv_row("SS", chg52=80, vs50=5, vs200=20, off_hi=-3, industry="Consumer Electronics"), name="삼성전자")]
+    if R.s_soros(sam, {"semis_broken": True}):
+        out.append("  [소로스·추세] 삼성전자도 반도체 추세가 꺾이면 빼야 합니다(야후 업종이 가전이어도)")
     if R.macro_n_map({"rate_up": True}) != {"druckenmiller": 1} or R.macro_n_map({}) != {}:
         out.append("  [드러켄밀러·금리] 금리 상승기 1종목 규칙이 틀립니다")
     rules = R.macro_rules({"y10": 5.0, "rate_up": True})

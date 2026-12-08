@@ -213,8 +213,9 @@ def regime(f: dict, sig: dict) -> dict[str, Any]:
 
 def sector_of(row: dict) -> str | None:
     """종목 → 통상·거시 영향 업종(SECTORS). 야후 업종과 회사 이름으로."""
+    from investor_rules import is_semis     # 반도체 판정은 한 곳에서(삼성전자는 야후 업종이 'Consumer Electronics')
     ind, name = str(row.get("industry") or ""), str(row.get("name") or "")
-    if "Semiconductor" in ind:
+    if is_semis(row):
         return "반도체"
     if re.search(r"에너지솔루션|삼성SDI|에코프로|퓨처엠|엘앤에프|배터리|2차전지", name) or "Batter" in ind:
         return "이차전지"

@@ -285,6 +285,16 @@ GRAHAM_NUMBER_ELI5 = ("그레이엄 수 = √(22.5 × 주당순이익 × 주당�
                       "줘도 된다'는 상한선 — 지금 주가가 이보다 낮을수록 예상이 빗나가도 덜 잃는 안전마진이 큽니다.")
 
 
+# 야후 업종이 반도체가 아닌 반도체 회사 — 삼성전자는 야후에서 'Consumer Electronics' 지만 이익의 큰 몫이 메모리다
+# (2026-12-08: 기술 칸의 삼성전자에 '반도체 고평가·통상 부담' 메모가 빠졌다)
+SEMIS_BY_NAME = ("삼성전자",)
+
+
+def is_semis(r: Row) -> bool:
+    """반도체 업종인가 — 야후 업종(Semiconductors·Semiconductor Equipment…) 또는 이름 목록."""
+    return "Semiconductor" in str(r.get("industry") or "") or str(r.get("name") or "") in SEMIS_BY_NAME
+
+
 def metrics_of(r: Row) -> dict[str, Any]:
     m = {k: (round(r[k], 4) if ok(r.get(k)) else None) for k, _, _ in METRICS if k != "peg"}
     p = peg(r)
@@ -629,7 +639,7 @@ def s_soros(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
         ch, v50, v200, off = r.get("chg52"), r.get("vs50"), r.get("vs200"), r.get("off_hi")
         if not ok(ch, v50, v200, off) or not (ch >= 30 and v50 > 0 and v200 > 0 and off >= -10):
             continue
-        if ctx.get("semis_broken") and "Semiconductor" in str(r.get("industry") or ""):
+        if ctx.get("semis_broken") and is_semis(r):
             continue                # 업종 추세가 꺾였다(반도체 ETF 가 200일선 아래) — 눈덩이가 멈춘 곳은 타지 않는다
         tag = "거품 경계" if ok(r.get("per")) and r["per"] > 60 else ""
         c.append((min(ch, 300) + v200, r, [f"52주 {fp(ch, 0, True)}", f"200일선 대비 {fp(v200, 0, True)}",
@@ -1007,7 +1017,7 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
         return f"1년 저점 대비 {_f(g('off_lo'), '%', 0)} — 바닥 근처(20% 이내)가 아니에요"
     if pid == "soros":
         ch, v200 = g("chg52"), g("vs200")
-        if ctx.get("semis_broken") and "Semiconductor" in str(g("industry") or ""):
+        if ctx.get("semis_broken") and is_semis(r):
             return "반도체 업종 추세가 꺾였어요(ETF 가 200일선 아래)"
         if not ok(ch) or ch < 30:
             return f"1년 수익률 {_f(ch, '%', 0)} — 30% 넘게 달리는 추세만 타요"

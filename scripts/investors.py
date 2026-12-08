@@ -983,14 +983,17 @@ def _pick_list(picks: list[dict], empty: str, pid: str = "", date: str = "", iss
     items = []
     for x in picks:
         tag = f'<span class="tag">{E(x["tag"])}</span>' if x.get("tag") else ""
-        chips = "".join(f"<li>{E(w)}</li>" for w in x["why"] if not (x.get("m") and _IN_GRID.match(w)))
+        gline = _gnum(x.get("m")) if pid == "graham" else ""
+        # 지표 칸·그레이엄 수 줄에 이미 나온 근거는 다시 적지 않는다(2026-12-08: '그레이엄 수보다 68% 쌈'이 바로 위 줄과 겹쳤다)
+        chips = "".join(f"<li>{E(w)}</li>" for w in x["why"]
+                        if not (x.get("m") and _IN_GRID.match(w)) and not (gline and w.startswith("그레이엄 수")))
         chips = f'<ul class="why">{chips}</ul>' if chips else ""
         why = f'<p class="reason buy"><b>왜 사나</b> {E(x["reason"])}</p>' if x.get("reason") else ""
         out_ = f'<p class="reason sell"><b>이럴 때 판다</b> {E(x["sell"])}</p>' if x.get("sell") else ""
         mnote = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         items.append(f'<li><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>{tag}'
                      f'{_price(x.get("m"), date)}</div>{_company(profiles.get(x["t"]), compact=True)}'
-                     f'{_gnum(x.get("m")) if pid == "graham" else ""}'
+                     f'{gline}'
                      f'{chips}{_metric_grid(x.get("m"), pid)}'
                      f'{_issue_box(x.get("view"), pid, issues.get(x["t"], []))}{mnote}{why}{out_}</li>')
     return f'<ol class="picks">{"".join(items)}</ol>'
