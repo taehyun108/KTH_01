@@ -205,7 +205,7 @@ def _download(url: str) -> bytes:
 
 def _review(pid: str, files: list[str], note: dict) -> None:
     """검토 후보의 원본을 REVIEW 폴더에 둔다(사람이 보고 PREFER·FOCUS 를 정한다)."""
-    for i, fname in enumerate(files[:4]):
+    for i, fname in enumerate(files[:2]):       # 요청 제한 속에서 시간이 오래 걸린다 — 사람마다 2장만
         info, reason = commons_info(fname)
         if not info:
             continue
