@@ -1164,6 +1164,44 @@ def check_investor_debate_comic() -> list[str]:
     return out
 
 
+def check_investor_photos_keep() -> list[str]:
+    """거장 사진 — 요청 제한(429) 같은 일시적 실패에 이미 받은 확인된 사진을 지우지 않는다(2026-12-08 막스·보글).
+    그리고 확인 목록(PREFER)에 없는 파일은 사진 출처에 오르지 않는다."""
+    import json as _json
+    import tempfile
+    from pathlib import Path as _Path
+    import investor_photos as IP
+    out = []
+    names = ("OUT", "CREDITS", "REVIEW", "PAGES", "candidates", "commons_info", "_download", "_pace")
+    saved = {k: getattr(IP, k) for k in names}
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            IP.OUT = _Path(tmp) / "photos"
+            IP.OUT.mkdir()
+            IP.CREDITS, IP.REVIEW = IP.OUT / "credits.json", _Path(tmp) / "review"
+            IP.PAGES = {"marks": "Howard Marks (investor)"}
+            (IP.OUT / "marks.jpg").write_bytes(b"old")
+            prev = {"marks": {"file": IP.PREFER["marks"], "ext": "jpg", "author": "kellywritershouse",
+                              "license": "CC BY 2.0", "license_url": "", "src": "https://commons.wikimedia.org/x"}}
+            IP.CREDITS.write_text(_json.dumps(prev), encoding="utf-8")
+            IP.candidates = lambda pid, title: ([IP.PREFER[pid]], [])
+            IP.commons_info = lambda f: ({"file": f, "thumb": "https://upload.example/t.jpg", "src": "https://x",
+                                          "author": "a", "license": "CC BY 2.0", "license_url": ""}, "")
+
+            def _boom(url):
+                raise RuntimeError("429 — 요청 제한")
+            IP._download = _boom
+            IP._pace = lambda gap=1.5: None
+            IP.main()
+            cr = _json.loads(IP.CREDITS.read_text(encoding="utf-8"))
+            if "marks" not in cr or not (IP.OUT / "marks.jpg").exists():
+                out.append("  [사진 유지] 요청 제한으로 못 받았다고 이미 있던 확인된 사진을 지웠습니다")
+        finally:
+            for k, v in saved.items():
+                setattr(IP, k, v)
+    return out
+
+
 def check_theme_sources() -> list[str]:
     """주목할 테마 — 테마 패턴이 엉뚱한 리포트를 잡지 않고, ETF 시세·리포트·뉴스 출처를 링크한다(2026-12-08 사용자 요청)."""
     import datetime as _dt_mod

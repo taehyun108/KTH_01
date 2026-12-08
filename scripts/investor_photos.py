@@ -192,8 +192,8 @@ def crop_face(data: bytes, fname: str) -> bytes:
 
 
 def _download(url: str) -> bytes:
-    for attempt in range(4):
-        _pace()
+    for attempt in range(6):
+        _pace(3.0)                      # 이미지 서버(upload.wikimedia.org)는 요청 제한이 더 빡빡하다
         r = requests.get(url, headers=UA, timeout=60)
         if r.status_code == 429:
             time.sleep(min(float(r.headers.get("Retry-After") or 0) or 15 * (attempt + 1), 60))
@@ -221,6 +221,21 @@ def main() -> int:
     REVIEW.mkdir(parents=True, exist_ok=True)
     credits: dict[str, dict] = {}
     review_note: dict[str, dict] = {}
+    try:
+        old = json.loads(CREDITS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+
+    def keep_old(pid: str) -> bool:
+        """일시적인 실패(요청 제한·조회 실패)면 지난번에 받은, 확인된 같은 파일의 사진을 그대로 둔다.
+        2026-12-08: 429 로 막스·보글 내려받기가 실패하자 정리 단계가 멀쩡한 사진까지 지웠다."""
+        prev = old.get(pid)
+        if prev and prev.get("file") == PREFER.get(pid) and (OUT / f"{pid}.jpg").exists():
+            credits[pid] = prev
+            print(f"  {pid}: 일시적 실패 — 지난번 사진을 그대로 둔다")
+            return True
+        return False
+
     for pid, title in PAGES.items():
         got, why = None, []
         use, review = candidates(pid, title)
@@ -229,6 +244,8 @@ def main() -> int:
             if got:
                 break
             why.append(f"{fname[:50]} → {reason}")
+        if not got and any(w.endswith("조회 실패") for w in why) and keep_old(pid):
+            continue
         if not got:
             print(f"  {pid}: 자유 이용 사진 없음 — 이니셜로 그린다 (검토 후보 {len(review)}개)")
             for w in why[:6]:
@@ -242,6 +259,7 @@ def main() -> int:
             img = crop_face(raw, got["file"])
         except Exception as exc:  # noqa: BLE001
             print(f"  {pid}: 내려받기·자르기 실패 — {type(exc).__name__}")
+            keep_old(pid)
             continue
         (OUT / f"{pid}.jpg").write_bytes(img)
         credits[pid] = dict({k: got[k] for k in ("file", "src", "author", "license", "license_url")},
