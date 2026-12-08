@@ -69,6 +69,9 @@ FOCUS = {
     "Charlie Munger (cropped).jpg": (0.48, 0.35, 0.84),
     "James Simons 2007.jpg": (0.33, 0.39, 0.33),
     "Photo of a John C. Bogle By Bill Cramer.jpg": (0.54, 0.35, 0.40),
+    # 얼굴을 가깝게 찍은 사진 — 폭 전체로 넓혀 이마·턱이 잘리지 않게(자른 결과를 보고 고쳤다)
+    "George Soros - Festival Economia 2018 1.jpg": (0.50, 0.42, 1.00),
+    "Web Summit 2018 - Forum - Day 2, November 7 HM1 7481 (44858045925).jpg": (0.50, 0.36, 0.90),
 }
 FREE = re.compile(r"^(?:public domain|pd[- ]|cc0|cc[- ]by(?:-sa)?(?:[- ]\d\.\d)?)", re.I)
 NOT_FREE = re.compile(r"fair use|non-?free|all rights reserved", re.I)
