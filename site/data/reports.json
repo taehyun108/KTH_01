@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T19:27:58",
+  "generated_at": "2026-12-09T23:31:39",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -125,6 +125,22 @@
       "url": "2026-12-09-주문-5년-밀린-가스터빈-금값-된-날개와-빅테크-투자의-딜레마.html",
       "video": "https://www.youtube.com/watch?v=0KamabcHDrc",
       "video_id": "0KamabcHDrc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
+    },
+    {
+      "id": "2026-12-09-미국-기준금리-0-25-p-인상과-2차-차이나-쇼크-우려",
+      "date": "2026-12-09",
+      "channel": "손에 잡히는 경제",
+      "title": "미국 기준금리 0.25%p 인상과 2차 차이나 쇼크 우려",
+      "summary": "미국 기준금리 0.25%포인트 인상 소식과 2차 차이나 쇼크 우려를 짚어봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-09-미국-기준금리-0-25-p-인상과-2차-차이나-쇼크-우려.html",
+      "video": "https://www.youtube.com/watch?v=Mh-TaqVFjH4",
+      "video_id": "Mh-TaqVFjH4",
       "pv": 6,
       "av": 1,
       "scope": "battery",
