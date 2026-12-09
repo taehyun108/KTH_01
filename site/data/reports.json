@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T13:24:32",
+  "generated_at": "2026-12-09T00:49:47",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,38 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-09-코스피-반등-뒤에-숨은-진짜-변수-연준과-엔비디아를-보는-시선",
+      "date": "2026-12-09",
+      "channel": "삼프로TV",
+      "title": "코스피 반등 뒤에 숨은 진짜 변수…연준과 엔비디아를 보는 시선",
+      "summary": "코스피가 반등했지만 방심은 이른데요, 연준의 금리 방향과 엔비디아의 실적 불확실성을 차분히 짚어 보았습니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-09-코스피-반등-뒤에-숨은-진짜-변수-연준과-엔비디아를-보는-시선.html",
+      "video": "https://www.youtube.com/watch?v=59lXmqbopQ4",
+      "video_id": "59lXmqbopQ4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-09-중국-무역흑자-신기록과-엔비디아-칩-우회-수입의-모든-것",
+      "date": "2026-12-09",
+      "channel": "손에 잡히는 경제",
+      "title": "중국 무역흑자 신기록과 엔비디아 칩 우회 수입의 모든 것",
+      "summary": "중국의 수출 호조와 무역흑자 속에서도 내수 침체가 계속되는 배경과, 미국의 규제를 피해 유럽으로 향하는 엔비디아 AI 칩 우회 수입 현황을 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-09-중국-무역흑자-신기록과-엔비디아-칩-우회-수입의-모든-것.html",
+      "video": "https://www.youtube.com/watch?v=BJOu1eVsxSo",
+      "video_id": "BJOu1eVsxSo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-12-08-버블-붕괴가-아니라-바람이-빠지는-과정-시장이-다시-살아날-조건은",
       "date": "2026-12-08",
@@ -81,6 +113,38 @@
       "av": 1,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-12-08-ai-시장을-위협하는-진짜-리스크는-전력이-아닙니다",
+      "date": "2026-12-08",
+      "channel": "삼프로TV",
+      "title": "AI 시장을 위협하는 진짜 리스크는 전력이 아닙니다",
+      "summary": "AI 데이터센터 건설 붐 뒤에 숨은 자금 조달 비용과 신용 리스크를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-08-ai-시장을-위협하는-진짜-리스크는-전력이-아닙니다.html",
+      "video": "https://www.youtube.com/watch?v=z4lnJhQsKXQ",
+      "video_id": "z4lnJhQsKXQ",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-08-월가-메모리-고점론과-hbm-전망-스마트폰-부진과-조선업-수주-점검",
+      "date": "2026-12-08",
+      "channel": "삼프로TV",
+      "title": "월가 메모리 고점론과 HBM 전망… 스마트폰 부진과 조선업 수주 점검",
+      "summary": "월가의 메모리 고점론과 HBM 가격 전망을 다루며, 스마트폰 출하량 감소와 조선업 수주 전망을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-08-월가-메모리-고점론과-hbm-전망-스마트폰-부진과-조선업-수주-점검.html",
+      "video": "https://www.youtube.com/watch?v=hmzjJ7a8T3s",
+      "video_id": "hmzjJ7a8T3s",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-12-07-코스피-5-급락-이번-주-목요일이-중요한-이유",
@@ -782,6 +846,22 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-12-03-금리와-실적의-역학-관계-그리고-ai-투자를-바라보는-시선",
+      "date": "2026-12-03",
+      "channel": "언더스탠딩",
+      "title": "금리와 실적의 역학 관계, 그리고 AI 투자를 바라보는 시선",
+      "summary": "금리와 실적의 관계를 통해 주가 조정 국면을 짚어보고, AI 투자와 닷컴 버블의 차이를 살펴봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-03-금리와-실적의-역학-관계-그리고-ai-투자를-바라보는-시선.html",
+      "video": "https://www.youtube.com/watch?v=002uETAj9sY",
+      "video_id": "002uETAj9sY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
+    },
+    {
       "id": "2026-12-02-가상자산-거래소들이-주식시장으로-향하는-이유",
       "date": "2026-12-02",
       "channel": "삼프로TV",
@@ -930,6 +1010,22 @@
       "url": "2026-12-02-ai-데이터센터-열풍에-달리는-전선주-가온전선-대한전선-대원전선-비교.html",
       "video": "https://www.youtube.com/watch?v=Kx5xvhXosKc",
       "video_id": "Kx5xvhXosKc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-02-쏠림이-컸던-증시-삼성전자와-sk하이닉스-전고점-회복이-쉽지-않은-이유",
+      "date": "2026-12-02",
+      "channel": "삼프로TV",
+      "title": "쏠림이 컸던 증시, 삼성전자와 SK하이닉스 전고점 회복이 쉽지 않은 이유",
+      "summary": "올해 증시의 흐름을 돌아보고, 삼성전자와 SK하이닉스가 전고점을 쉽게 회복하기 어려운 이유를 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-02-쏠림이-컸던-증시-삼성전자와-sk하이닉스-전고점-회복이-쉽지-않은-이유.html",
+      "video": "https://www.youtube.com/watch?v=s-qrVw88NKE",
+      "video_id": "s-qrVw88NKE",
       "pv": 6,
       "av": 1,
       "scope": "battery",
