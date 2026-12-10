@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T23:31:39",
+  "generated_at": "2026-12-10T01:50:46",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,54 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-10-매파적-연준에도-시장금리는-먼저-움직인다-금리-하락-시작될까",
+      "date": "2026-12-10",
+      "channel": "삼프로TV",
+      "title": "매파적 연준에도 시장금리는 먼저 움직인다…금리 하락 시작될까?",
+      "summary": "연준의 금리 인상 기조에도 시장금리는 이미 하락 국면에 들어섰는데요, 배터리와의 직접 연결은 다소 약하지만 실물 경제 흐름을 짚어 볼 시점입니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-10-매파적-연준에도-시장금리는-먼저-움직인다-금리-하락-시작될까.html",
+      "video": "https://www.youtube.com/watch?v=lHxzu055gzs",
+      "video_id": "lHxzu055gzs",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-10-로봇과-반도체가-이끄는-증시-반등-다음-기회는-어디에-있을까",
+      "date": "2026-12-10",
+      "channel": "삼프로TV",
+      "title": "로봇과 반도체가 이끄는 증시 반등, 다음 기회는 어디에 있을까",
+      "summary": "반도체와 로봇주가 증시 반등을 이끄는 가운데, 전력 설비와 기판 관련 종목 흐름을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-10-로봇과-반도체가-이끄는-증시-반등-다음-기회는-어디에-있을까.html",
+      "video": "https://www.youtube.com/watch?v=fFri5kyXIAE",
+      "video_id": "fFri5kyXIAE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-10-매파적-fomc에도-시장은-반등했다-반도체가-살린-증시와-증시-전망",
+      "date": "2026-12-10",
+      "channel": "삼프로TV",
+      "title": "매파적 FOMC에도 시장은 반등했다…반도체가 살린 증시와 증시 전망",
+      "summary": "매파적 FOMC에도 미국 시장에서 반도체가 살아나며 국내 증시가 방어력을 보였습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-10-매파적-fomc에도-시장은-반등했다-반도체가-살린-증시와-증시-전망.html",
+      "video": "https://www.youtube.com/watch?v=5BUY8-ZEi_Q",
+      "video_id": "5BUY8-ZEi_Q",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-12-09-코스피-반등-뒤에-숨은-진짜-변수-연준과-엔비디아를-보는-시선",
       "date": "2026-12-09",
@@ -145,6 +193,22 @@
       "av": 1,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-12-09-위대한-투자자-워런-버핏-그가-남긴-투자의-지혜와-철학",
+      "date": "2026-12-09",
+      "channel": "슈카월드",
+      "title": "위대한 투자자 워런 버핏, 그가 남긴 투자의 지혜와 철학",
+      "summary": "위대한 투자자 워런 버핏의 삶을 돌아보며, 그가 남긴 투자의 철학과 대체 불가능한 소비주 투자의 의미를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-09-위대한-투자자-워런-버핏-그가-남긴-투자의-지혜와-철학.html",
+      "video": "https://www.youtube.com/watch?v=-2CmSWwXTGY",
+      "video_id": "-2CmSWwXTGY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-12-08-버블-붕괴가-아니라-바람이-빠지는-과정-시장이-다시-살아날-조건은",
@@ -758,6 +822,22 @@
       "video": "https://www.youtube.com/watch?v=NmolelZIe5E",
       "video_id": "NmolelZIe5E",
       "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-04-엿새간의-반등-뒤-다시-급락한-증시-추가-하락-가능성과-손실-만회를-위한-12월-전략",
+      "date": "2026-12-04",
+      "channel": "삼프로TV",
+      "title": "엿새간의 반등 뒤 다시 급락한 증시…추가 하락 가능성과 손실 만회를 위한 12월 전략",
+      "summary": "미국 증시와 반도체·가상자산 이슈로 증시가 출렁인 이유와, 12월 장세를 버텨내는 투자 전략을 짚어 봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-04-엿새간의-반등-뒤-다시-급락한-증시-추가-하락-가능성과-손실-만회를-위한-12월-전략.html",
+      "video": "https://www.youtube.com/watch?v=0-dsLOqTpYQ",
+      "video_id": "0-dsLOqTpYQ",
+      "pv": 6,
+      "av": 1,
       "scope": "battery",
       "src": "gemini-video"
     },
@@ -3104,6 +3184,22 @@
       "video": "https://www.youtube.com/watch?v=E2-V6z2WQzo",
       "video_id": "E2-V6z2WQzo",
       "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-11-17-엔비디아-젠슨-황-사임-충격과-ai-생태계의-흔들림",
+      "date": "2026-11-17",
+      "channel": "슈카월드",
+      "title": "엔비디아 젠슨 황 사임 충격과 AI 생태계의 흔들림",
+      "summary": "엔비디아 젠슨 황의 사임과 얽힌 사내 불륜 의혹, 그리고 AI 반도체 생태계에 미치는 파장",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-11-17-엔비디아-젠슨-황-사임-충격과-ai-생태계의-흔들림.html",
+      "video": "https://www.youtube.com/watch?v=1NuMdHW8lio",
+      "video_id": "1NuMdHW8lio",
+      "pv": 6,
+      "av": 1,
       "scope": "battery",
       "src": "gemini-video"
     },
