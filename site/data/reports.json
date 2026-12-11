@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T04:46:38",
+  "generated_at": "2026-12-11T08:41:03",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -65,6 +65,22 @@
       "av": 1,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-11-미중-갈등이-만든-베트남의-수출-호황-그리고-그-이면",
+      "date": "2026-12-11",
+      "channel": "언더스탠딩",
+      "title": "미중 갈등이 만든 베트남의 수출 호황, 그리고 그 이면",
+      "summary": "미중 갈등 속에서 베트남이 거둔 수출 호황의 명암과 국내 기업들이 마주한 과제",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-11-미중-갈등이-만든-베트남의-수출-호황-그리고-그-이면.html",
+      "video": "https://www.youtube.com/watch?v=0g_a_aufnyo",
+      "video_id": "0g_a_aufnyo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
     },
     {
       "id": "2026-12-10-매파적-연준에도-시장금리는-먼저-움직인다-금리-하락-시작될까",
