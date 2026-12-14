@@ -1094,8 +1094,10 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
             return "주가가 평균선(50일·200일) 아래예요"
         return f"고점 대비 {_f(g('off_hi'), '%', 0)} — 고점에서 10% 넘게 밀렸어요"
     if pid == "druckenmiller":
-        if not ok(g("vs200")) or g("vs200") <= 0 or not ok(g("chg52")) or g("chg52") <= 0:
-            return "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+        if not ok(g("vs200")) or g("vs200") <= 0:
+            return f"주가가 200일 평균선 아래예요({_f(g('vs200'), '%', 0)}) — 오르는 흐름에만 집중해요"
+        if not ok(g("chg52")) or g("chg52") <= 0:
+            return f"1년 수익률 {_f(g('chg52'), '%', 0)} — 1년 동안 오른 종목에만 집중해요"
         return (f"이익성장 {_f(g('eps_g'), '%', 0)} · 매출성장 {_f(g('rev_g'), '%', 0)} — "
                 "둘 중 하나는 20% 를 넘어야 해요")
     if pid == "simons":
