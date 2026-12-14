@@ -1,6 +1,6 @@
 {
  "date": "2026-12-14",
- "generated_at": "2026-12-14 18:07 KST",
+ "generated_at": "2026-12-14 18:16 KST",
  "market": {
   "코스피": {
    "last": 5131.240234375,
@@ -47,24 +47,24 @@
    "live": false
   },
   "원/달러": {
-   "last": 1325.449951171875,
-   "d1": -0.0,
-   "w1": 0.7,
+   "last": 1326.1800537109375,
+   "d1": 0.0,
+   "w1": 0.8,
    "m1": -0.6,
-   "m3": -2.8,
+   "m3": -2.7,
    "y1": -10.0,
-   "vs200": -7.3,
+   "vs200": -7.2,
    "date": "2026-12-14",
    "live": true
   },
   "VIX": {
-   "last": 22.829999923706055,
-   "d1": -1.8,
-   "w1": -1.8,
-   "m1": 18.3,
-   "m3": 28.9,
-   "y1": 38.4,
-   "vs200": 20.7,
+   "last": 23.09000015258789,
+   "d1": -0.7,
+   "w1": -0.7,
+   "m1": 19.6,
+   "m3": 30.4,
+   "y1": 39.9,
+   "vs200": 22.1,
    "date": "2026-12-14",
    "live": true
   },
@@ -1071,7 +1071,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 47 · MACD 상승 흐름 · 200일선 아래(-22%) · 20일선 회복 · 기술 등급 '중립'",
       "rsi": 47.4,
@@ -1140,10 +1140,10 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "low",
-       "text": "삼성전자 전삼노 노조, 반도체 성과급 거부 법적 대응"
+       "text": "삼성전자 전삼노, 성과급 거부 및 법적 대응 예고"
       }
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 40 · MACD 상승 흐름 · 200일선 아래(-27%) · 기술 등급 '매도 우위'",
       "rsi": 39.5,
@@ -1160,7 +1160,7 @@
       "stop": "주가 손절 대신 사업 점검 — ROE(41.6%)가 15% 아래로 두 해 이어지거나 영업이익률(46.1%)이 꺾이면 다시 본다"
      },
      "bear": [
-      "최근 이슈(낮음·안전·환경·노동): 삼성전자 전삼노 노조, 반도체 성과급 거부 법적 대응",
+      "최근 이슈(낮음·안전·환경·노동): 삼성전자 전삼노, 성과급 거부 및 법적 대응 예고",
       "200일선보다 27% 아래 — 하락 추세가 이어지는 중"
      ]
     },
@@ -1257,7 +1257,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 47 · MACD 상승 흐름 · 200일선 아래(-22%) · 20일선 회복 · 기술 등급 '중립'",
       "rsi": 47.4,
@@ -1326,10 +1326,10 @@
        "kind": "news",
        "cat": "안전·환경·노동",
        "sev": "low",
-       "text": "삼성전자 전삼노 노조, 반도체 성과급 거부 법적 대응"
+       "text": "삼성전자 전삼노, 성과급 거부 및 법적 대응 예고"
       }
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 40 · MACD 상승 흐름 · 200일선 아래(-27%) · 기술 등급 '매도 우위'",
       "rsi": 39.5,
@@ -1346,7 +1346,7 @@
       "stop": "주가 손절 대신 사업 점검 — ROE(41.6%)가 20% 아래로 두 해 이어지거나 영업이익률(46.1%)이 꺾이면 다시 본다 · 멍거: 망할 길(빚·소송·경쟁)부터 뒤집어 점검"
      },
      "bear": [
-      "최근 이슈(낮음·안전·환경·노동): 삼성전자 전삼노 노조, 반도체 성과급 거부 법적 대응",
+      "최근 이슈(낮음·안전·환경·노동): 삼성전자 전삼노, 성과급 거부 및 법적 대응 예고",
       "200일선보다 27% 아래 — 하락 추세가 이어지는 중"
      ]
     },
@@ -1617,7 +1617,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 47 · MACD 상승 흐름 · 200일선 아래(-22%) · 20일선 회복 · 기술 등급 '중립'",
       "rsi": 47.4,
@@ -1674,7 +1674,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 49 · MACD 상승 흐름 · 200일선 아래(-13%) · 20일선 회복 · 기술 등급 '중립'",
       "rsi": 48.8,
@@ -1918,7 +1918,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "통상 부담 업종(자동차) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "통상 부담 업종(자동차) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 61 · MACD 상승 흐름 · 200일선 아래(-13%) · 20일 종가 고점 돌파 · 기술 등급 '매수 우위'",
       "rsi": 60.6,
@@ -1978,7 +1978,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 47 · MACD 상승 흐름 · 200일선 아래(-22%) · 20일선 회복 · 기술 등급 '중립'",
       "rsi": 47.4,
@@ -2095,7 +2095,7 @@
       "px_live": false,
       "mkt": "KR"
      },
-     "macro": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가 논란 — 모두가 확신할 때가 가장 위험할 수 있어 사이클을 경계합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 46 · MACD 상승 흐름 · 200일선 아래(-32%) · 기술 등급 '중립'",
       "rsi": 46.1,
@@ -2786,7 +2786,7 @@
       "px_live": false,
       "mkt": "US"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 52 · MACD 상승 흐름 · 200일선 아래(-5%) · 기술 등급 '매수 우위'",
       "rsi": 51.6,
@@ -2954,7 +2954,7 @@
       "px_live": false,
       "mkt": "US"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 52 · MACD 상승 흐름 · 200일선 아래(-5%) · 기술 등급 '매수 우위'",
       "rsi": 51.6,
@@ -3241,7 +3241,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "mid",
-       "text": "미주리주, 비료 가격 담합 관련 제소"
+       "text": "미주리주, 비료 가격 담합 혐의로 CF인더스트리즈 등 제소"
       }
      },
      "tech": {
@@ -3258,7 +3258,7 @@
       "stop": "이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — 지금 이익성장 +31%"
      },
      "bear": [
-      "최근 이슈(중간·법률·규제): 미주리주, 비료 가격 담합 관련 제소",
+      "최근 이슈(중간·법률·규제): 미주리주, 비료 가격 담합 혐의로 CF인더스트리즈 등 제소",
       "기술 등급 '강한 매도 신호' — 차트는 아직 내리는 쪽"
      ]
     }
@@ -3299,7 +3299,7 @@
       "px_live": false,
       "mkt": "US"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 52 · MACD 상승 흐름 · 200일선 아래(-5%) · 기술 등급 '매수 우위'",
       "rsi": 51.6,
@@ -3406,7 +3406,7 @@
       "px_live": false,
       "mkt": "US"
      },
-     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+     "macro": "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다 · 통상 부담 업종(반도체) — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
      "tech": {
       "line": "RSI 57 · MACD 상승 전환 · 200일선 아래(-4%) · 20일선 회복 · 기술 등급 '매수 우위'",
       "rsi": 57.4,
@@ -3755,14 +3755,14 @@
       "act": "watch",
       "text": "나쁜 뉴스로 다들 외면할 때가 바겐세일일 수 있습니다. 견딜 체력이 있는지만 봅니다.",
       "top": {
-       "title": "Ex-Supermicro Sales Director Sues Over China Chip Warning",
-       "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxONF9xcWE1amplN1Fha2R4d0lwT1RPdXJzRTRiU0xBQmpPOEVURjE3Q3NGeWtoaFc1QTB5aXRlMElLdWI3YnpBM05sVVp1MlMwVEVGc2FKMWpCcUdZVVJDT2pRRmEzNXZiMnpaelRtRHE3SHpkNVBaQVBqSUVGQUxXdVNNLWtJYkhjai0wNEp5X2FCSmtnS011SW5ZYlZCeGR6?oc=5",
-       "source": "The Defiant",
-       "date": "2026-12-12",
+       "title": "Nvidia smuggling whistleblower claims they were fired by Supermicro a month after raising export control concerns — former sales director was fired because of subpar performance, company claims",
+       "url": "https://news.google.com/rss/articles/CBMi3AJBVV95cUxNN0Q5Wk5lRlI3S1N0MEJaeDM2dmY2RE5sQ2NEc3BjZFBwM0p4d2NGTUNwQ3VtcG10dVJxb05QeDgwTmJXM2VoQ0NLaExCaVEzQnk5SlFQa1U5MXlBVGtCYUdWdEswbU5zUnZuOUhKdjNTYlptRXVhNVZZOUJZdXd6X3kyek16LTUtdDA3NjNlUlVWSXdoZWdISU01VVpHNW1RNXVzbnhaSUJNNjFtYkJfbHA1RFNtZ1FkVlNrcm1zdkp1anVCS0k5OVRSdkQ3RVBUZko0WEZoMXc3QS1sMURFTXk5ZTlXS0FPcGxmVGN0NTg2bzJRcEVqemlRc2gwd29keHpQbXN3Y2RhcHUwMHh4NlZ5aGR3ejJyVTRIMUxGVFZTWHRoSW15RFlwOHBEVlFTMVRuamRDbHc3VXVZNi0tUGlFZ0FSZ1FOVEx4aEw0VFJmOHBMby1Udk9kZWg?oc=5",
+       "source": "Tom's Hardware",
+       "date": "2026-12-10",
        "kind": "news",
-       "cat": "법률·규제",
-       "sev": "mid",
-       "text": "전 슈퍼마이크로 판매 이사, 중국 칩 경고 관련 해고 소송"
+       "cat": "지정학",
+       "sev": "high",
+       "text": "전 슈퍼마이크로 이사, 중국 칩 수출통제 우려 제기 후 해고 주장 소송"
       }
      },
      "tech": {
@@ -3779,7 +3779,7 @@
       "stop": "회계를 믿을 수 없게 되거나 체력(부채)이 무너지면 정리"
      },
      "bear": [
-      "최근 이슈(중간·법률·규제): 전 슈퍼마이크로 판매 이사, 중국 칩 경고 관련 해고 소송",
+      "최근 이슈(높음·지정학): 전 슈퍼마이크로 이사, 중국 칩 수출통제 우려 제기 후 해고 주장 소송",
       "200일선보다 32% 아래 — 하락 추세가 이어지는 중"
      ]
     }
@@ -3948,8 +3948,8 @@
      "plan": {
       "levels": {
        "entry": 178.6999969482422,
-       "stop": 168.23200160667275,
-       "target": 199.63598763138106
+       "stop": 168.23200160179724,
+       "target": 199.6359876411321
       },
       "entry": "20일 종가 고점 $178.70을 종가로 넘을 때 들어간다",
       "stop": "손절 $168.23(진입가 −2×ATR, -5.9%) — 틀렸으면 빨리 접는다",
@@ -4007,8 +4007,8 @@
      "plan": {
       "levels": {
        "entry": 413.4970703125,
-       "stop": 383.8729444459116,
-       "target": 472.74532204567674
+       "stop": 383.8729444459151,
+       "target": 472.7453220456698
       },
       "entry": "20일 종가 고점 $413.50을 종가로 넘을 때 들어간다",
       "stop": "손절 $383.87(진입가 −2×ATR, -7.2%) — 틀렸으면 빨리 접는다 · 확신이 크면 크게, 틀리면 바로",
@@ -4250,7 +4250,7 @@
        "kind": "news",
        "cat": "법률·규제",
        "sev": "high",
-       "text": "의원들, 청문회 후 엔비디아 스캔들을 방첩 재앙으로 규정"
+       "text": "의원들, 엔비디아 청문회 후 스캔들을 방첩 재앙으로 규정"
       }
      },
      "tech": {
@@ -4269,7 +4269,7 @@
       "stop": "매출 성장이 15% 아래로 두 분기 이어지거나 경영진 정직성에 물음표가 붙으면 정리 — 지금 매출 103.2%"
      },
      "bear": [
-      "최근 이슈(높음·법률·규제): 의원들, 청문회 후 엔비디아 스캔들을 방첩 재앙으로 규정",
+      "최근 이슈(높음·법률·규제): 의원들, 엔비디아 청문회 후 스캔들을 방첩 재앙으로 규정",
       "200일선보다 36% 아래 — 하락 추세가 이어지는 중",
       "기술 등급 '강한 매도 신호' — 차트는 아직 내리는 쪽"
      ]
@@ -4293,7 +4293,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "low",
-    "text": "삼성전자 전삼노 노조, 반도체 성과급 거부 법적 대응"
+    "text": "삼성전자 전삼노, 성과급 거부 및 법적 대응 예고"
    }
   ],
   "086280.KS": [
@@ -4329,7 +4329,7 @@
     "kind": "news",
     "cat": "법률·규제",
     "sev": "mid",
-    "text": "미주리주, 비료 가격 담합 관련 제소"
+    "text": "미주리주, 비료 가격 담합 혐의로 CF인더스트리즈 등 제소"
    }
   ],
   "NVDA": [
@@ -4341,19 +4341,29 @@
     "kind": "news",
     "cat": "법률·규제",
     "sev": "high",
-    "text": "의원들, 청문회 후 엔비디아 스캔들을 방첩 재앙으로 규정"
+    "text": "의원들, 엔비디아 청문회 후 스캔들을 방첩 재앙으로 규정"
+   },
+   {
+    "title": "Nvidia investor sues board for damage caused by rehiring Huang",
+    "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxPQVNPaXF5b3pFVlU5dFQzR2JSTDV6dXZ6S0tMZm8xSUU1NEFHb25tQWU1ZklGUkFLTXNpeDFsVmFIcG4yRU9PT0F4ZkJ1M19hM3p3UXlTaER2TzJJSzFsZFFpVjBhTWdVNWluT3ZDcExoblQ4T01vNFFhQ1B6YmtqRzYzYW3SAYoBQVVfeXFMUEk4RlNNQm1ITU1YSlE4cURVbHFHVXdOQkt2cThrMXMzOFVmRlc1MVp2OXYxRWlqbll4LWpkeTRJRHNWUVdpRC1tR1lyenNDODlRRW1xR1NGRnR4MUI4UGdBa3Uwbm00dTRQd3B2MzVXWERLZlo3bjlWTHVKd1JUdWplVUlEZ3d0MlZB?oc=5",
+    "source": "CNBC",
+    "date": "2026-12-08",
+    "kind": "news",
+    "cat": "법률·규제",
+    "sev": "mid",
+    "text": "엔비디아 투자자, 황 재고용 피해 관련 이사회 제소"
    }
   ],
   "SMCI": [
    {
-    "title": "Ex-Supermicro Sales Director Sues Over China Chip Warning",
-    "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxONF9xcWE1amplN1Fha2R4d0lwT1RPdXJzRTRiU0xBQmpPOEVURjE3Q3NGeWtoaFc1QTB5aXRlMElLdWI3YnpBM05sVVp1MlMwVEVGc2FKMWpCcUdZVVJDT2pRRmEzNXZiMnpaelRtRHE3SHpkNVBaQVBqSUVGQUxXdVNNLWtJYkhjai0wNEp5X2FCSmtnS011SW5ZYlZCeGR6?oc=5",
-    "source": "The Defiant",
-    "date": "2026-12-12",
+    "title": "Nvidia smuggling whistleblower claims they were fired by Supermicro a month after raising export control concerns — former sales director was fired because of subpar performance, company claims",
+    "url": "https://news.google.com/rss/articles/CBMi3AJBVV95cUxNN0Q5Wk5lRlI3S1N0MEJaeDM2dmY2RE5sQ2NEc3BjZFBwM0p4d2NGTUNwQ3VtcG10dVJxb05QeDgwTmJXM2VoQ0NLaExCaVEzQnk5SlFQa1U5MXlBVGtCYUdWdEswbU5zUnZuOUhKdjNTYlptRXVhNVZZOUJZdXd6X3kyek16LTUtdDA3NjNlUlVWSXdoZWdISU01VVpHNW1RNXVzbnhaSUJNNjFtYkJfbHA1RFNtZ1FkVlNrcm1zdkp1anVCS0k5OVRSdkQ3RVBUZko0WEZoMXc3QS1sMURFTXk5ZTlXS0FPcGxmVGN0NTg2bzJRcEVqemlRc2gwd29keHpQbXN3Y2RhcHUwMHh4NlZ5aGR3ejJyVTRIMUxGVFZTWHRoSW15RFlwOHBEVlFTMVRuamRDbHc3VXVZNi0tUGlFZ0FSZ1FOVEx4aEw0VFJmOHBMby1Udk9kZWg?oc=5",
+    "source": "Tom's Hardware",
+    "date": "2026-12-10",
     "kind": "news",
-    "cat": "법률·규제",
-    "sev": "mid",
-    "text": "전 슈퍼마이크로 판매 이사, 중국 칩 경고 관련 해고 소송"
+    "cat": "지정학",
+    "sev": "high",
+    "text": "전 슈퍼마이크로 이사, 중국 칩 수출통제 우려 제기 후 해고 주장 소송"
    }
   ],
   "VG": [
@@ -4365,7 +4375,7 @@
     "kind": "news",
     "cat": "안전·환경·노동",
     "sev": "mid",
-    "text": "루이지애나 어민들이 벤처 글로벌 LNG를 상대로 환경 위반 소송 제기"
+    "text": "루이지애나 낚시꾼들이 벤처 글로벌 LNG를 상대로 환경 위반 소송 제기"
    }
   ]
  },
@@ -4398,13 +4408,13 @@
   "KR": {
    "ok": 150,
    "fail": 0,
-   "bs_new": 137,
+   "bs_new": 0,
    "stopped": false
   },
   "US": {
    "ok": 503,
    "fail": 0,
-   "bs_new": 503,
+   "bs_new": 0,
    "stopped": false
   }
  },
@@ -4413,8 +4423,8 @@
    "y10": 4.88,
    "y10_m1_pp": -0.11,
    "y10_d1_pp": -0.044,
-   "vix": 22.8,
-   "usdkrw": 1325.4,
+   "vix": 23.1,
+   "usdkrw": 1326.2,
    "usdkrw_m1": -0.6,
    "smh_m1": -15.8,
    "smh_vs200": -19.0,
@@ -4431,7 +4441,7 @@
   "signals": {
    "rates": {
     "view": "up",
-    "text": "연준의 추가 금리 인상 가능성이 제기되면서 금리가 더 오를 것이라는 관측이 나오고 있습니다.",
+    "text": "연준의 금리 인상이 이어질 거라는 전망이 많습니다.",
     "src": [
      {
       "topic": "rates",
@@ -4439,19 +4449,12 @@
       "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxQbndEMm9oVUZReWlkZGJJSUJpY0RjNzFhZ2RBTTVZOG13OWJRMGd4SVRodlNjNWxPNHZXc3ZqMThxNmo3Wlhqdl9pYmptSzhvRm91RlNjWDIyTFhVeVJ3SFVYRC1WWmVYN19yU1dlM2hkZW1FZFlRZVVGRHBaOGNURXl0Y3NsLWht?oc=5",
       "source": "Forbes",
       "date": "2026-12-10"
-     },
-     {
-      "topic": "rates",
-      "title": "Treasuries Slip as CPI Data Backs the Case for More Fed Hikes",
-      "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxQVWRjTE1waHJIaHZ0eUdmWjVTQ19IZFlvNXVhcW1YV2Z4ZHFXZjU0N21KTDdzRExHOWdUai1oaTZqLUF3bnFzbDlFNF8yWW5ybFFHZklRdWdJZktyNlEyVDducWwySVpoSmFyVHlmNUdGaUpGSVN0V3VEcm5LR2xFQUJJSXhKU3VJYzBzUVYySVdDaDZPLWpWcl9fRXlXcDBFNTJSR0RmY3hENUxfOXRGVGRn?oc=5",
-      "source": "Bloomberg.com",
-      "date": "2026-12-10"
      }
     ]
    },
    "ai": {
     "view": "cautious",
-    "text": "일부 실적 기대치 하회와 밸류에이션 조정으로 인해 AI 및 반도체 분야에 경계감이 나타나고 있습니다.",
+    "text": "실적 기대치 하회 등으로 반도체와 AI 관련 실적 경계감이 커지고 있습니다.",
     "src": [
      {
       "topic": "ai",
@@ -4462,16 +4465,16 @@
      },
      {
       "topic": "ai",
-      "title": "Semiconductor Stocks Face Selloff as Valuations Fall",
-      "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE4zN3htWnRkMWhZUzR3SzhkS01DVnZlMWV2UFozR0VXNlZxRjNObDFlSEttbTVCbnQ2UFQwUnZNRzlGQnh5NDdvRlBNcUEtUC1fZ3U3aDJHZHZZNmx3ek5YTlBlUmdCdVhKU3FGUkRCc2REV0Zr?oc=5",
-      "source": "Demokratis.co.id",
+      "title": "[리포트 브리핑]삼성전자, '4Q26 실적 기대치 하회 예상' 목표가 270,000원 - 키움증권",
+      "url": "https://news.google.com/rss/articles/CBMiXEFVX3lxTE9STUxnZmJGQVAzWGRVUk5JVV9ud25ZRDRHeUJROW5PUUs1QWhlWGNseG9kbldEb2c3SUZZS1lDY3I3VEllZElpbzdzT0w2ME43d2VLb3lPV1RaOFMt?oc=5",
+      "source": "뉴스핌",
       "date": "2026-12-13"
      }
     ]
    },
    "growth": {
     "view": "slowing",
-    "text": "대기업의 투자 결정 보류와 경기 불확실성으로 인해 투자와 경기가 둔화되는 양상을 보이고 있습니다.",
+    "text": "경기 불확실성과 투자 보류로 인해 경기 둔화 우려가 제기되고 있습니다.",
     "src": [
      {
       "topic": "growth",
@@ -4482,16 +4485,16 @@
      },
      {
       "topic": "growth",
-      "title": "주요 기업 3곳 중 2곳, 내년 국내 투자계획 미정",
-      "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE50Z0c0dnp1cV94SFhzRWllcTlnSXd0WVlLRGZPQ0RUc2xOSVdrRXp1Nkl0ajJXVzJDZEowVmxsY2hMTldSdEp0V2lUNEpHb2NLLW5zTldnTm0?oc=5",
-      "source": "포커스타임즈",
+      "title": "한미 금리 인상에도 은행주 약세…경기 둔화·자본규제 부담",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTFA4MFlBcExaSUxIS1Fkcy03eVhpd2pTOHEwRm9QS0dUTXM4dDA4U1VjcDZndFdHMFkwOFNyVmpFcUJkVGh6X3V4WGZkcmNtVVRXdzJHOXByMkx3bUJ2MHlobFdSNkdRcWxkMXIxMHU1ckfSAXRBVV95cUxQZlc0RmU2SkUwa29jMGs3cWtmQXJ3aWI3WGJ1bWpKX0RBMFlKLUJ5aE1qUnJDUlo4TExUdTVGY3BCOWJTcVRPN0tDNHUyUElPOXhObnFGQV8yNzRCbk80S0RrMVZGRktoTm8yRFR6R3FNcm1saw?oc=5",
+      "source": "산경투데이",
       "date": "2026-12-14"
      }
     ]
    },
    "trade": {
     "view": "tightening",
-    "text": "미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다.",
+    "text": "미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다.",
     "src": [
      {
       "topic": "trade",
@@ -4506,13 +4509,6 @@
       "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE9EcmpyUzVBUjRDakNVVURNYVY4V2NsVGhiMWRUUFlwdk1Hdk5MWGw3WUc2d0F0NThKRjZfSDY0ZFlKdzJ3NXJmcHNnbk9uZnd3LVMtMS1JMzg1NGlWcVg0TWxNWTZrLXREQ1E?oc=5",
       "source": "OBC 뉴스",
       "date": "2026-12-11"
-     },
-     {
-      "topic": "trade",
-      "title": "호남 반도체는 '과잉생산', 미국 투자 안 하면 300% 관세",
-      "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9NR0luS0NTRVNXX3dwSVFMeGdyNHUyQnNFWWpKVVc0d2p0dmFwb190LVB6U0hNS0dfSUswTVpXb3gzRGdDaDREM2VXMTZYQ2RnNm9kUXRaWDlVdHcyaWFTRWQxQVJmTHZXaU5wRjZ3?oc=5",
-      "source": "현장언론 민플러스",
-      "date": "2026-12-07"
      }
     ],
     "sectors": [
@@ -4540,15 +4536,15 @@
   },
   "stat": {
    "queries": 8,
-   "fail": 1,
-   "items": 35,
+   "fail": 0,
+   "items": 36,
    "mode": "ai"
   },
   "signals_text": {
-   "금리": "오를 것 — 연준의 추가 금리 인상 가능성이 제기되면서 금리가 더 오를 것이라는 관측이 나오고 있습니다.",
-   "AI·반도체": "실적 경계 — 일부 실적 기대치 하회와 밸류에이션 조정으로 인해 AI 및 반도체 분야에 경계감이 나타나고 있습니다.",
-   "경기": "둔화 — 대기업의 투자 결정 보류와 경기 불확실성으로 인해 투자와 경기가 둔화되는 양상을 보이고 있습니다.",
-   "통상·관세": "부담 커짐 — 미국의 표적 관세 압박과 부품 관련 지적이 이어지면서 통상 환경의 부담이 커지고 있습니다."
+   "금리": "오를 것 — 연준의 금리 인상이 이어질 거라는 전망이 많습니다.",
+   "AI·반도체": "실적 경계 — 실적 기대치 하회 등으로 반도체와 AI 관련 실적 경계감이 커지고 있습니다.",
+   "경기": "둔화 — 경기 불확실성과 투자 보류로 인해 경기 둔화 우려가 제기되고 있습니다.",
+   "통상·관세": "부담 커짐 — 미국의 표적 관세 압박으로 통상 부담이 커지고 있습니다."
   },
   "stances": {
    "graham": {
@@ -5028,7 +5024,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-28%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5151,7 +5147,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-24%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5217,14 +5213,14 @@
      {
       "pid": "buffett",
       "state": "fail",
-      "why": "부채비율 — — 80% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "munger",
       "state": "fail",
-      "why": "부채비율 — — 60% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "lynch",
@@ -5247,8 +5243,8 @@
      {
       "pid": "marks",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "templeton",
@@ -5270,7 +5266,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-29%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5287,7 +5283,7 @@
     ],
     "kinds": [
      [
-      "수익성·재무",
+      "금융업이라 제외",
       3
      ],
      [
@@ -5352,8 +5348,8 @@
      {
       "pid": "lynch",
       "state": "fail",
-      "why": "이익성장 — — 10% 이상 꾸준히 크는 회사만 봐요",
-      "kind": "성장 부족"
+      "why": "이익성장 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "fisher",
@@ -5393,7 +5389,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-8%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5422,7 +5418,7 @@
       2
      ],
      [
-      "성장 부족",
+      "데이터 없음",
       1
      ],
      [
@@ -5524,7 +5520,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "1년 수익률 -18% — 1년 동안 오른 종목에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5628,7 +5624,7 @@
      {
       "pid": "marks",
       "state": "fail",
-      "why": "ROE 13.0% 또는 현금흐름이 약해요",
+      "why": "벌어들이는 현금(FCF)이 마이너스예요",
       "kind": "수익성·재무"
      },
      {
@@ -5651,7 +5647,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-21%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5749,7 +5745,7 @@
      {
       "pid": "klarman",
       "state": "fail",
-      "why": "빚이 많아요(순현금도 아니고 부채비율 50% 초과)",
+      "why": "빚이 많아요(순현금도 아니고 부채비율 189% — 50% 초과)",
       "kind": "수익성·재무"
      },
      {
@@ -5778,7 +5774,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-39%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -5999,14 +5995,14 @@
      {
       "pid": "klarman",
       "state": "fail",
-      "why": "빚이 많아요(순현금도 아니고 부채비율 50% 초과)",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "marks",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "templeton",
@@ -6028,7 +6024,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-11%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -6046,10 +6042,14 @@
     "kinds": [
      [
       "수익성·재무",
-      5
+      3
      ],
      [
       "비싸서",
+      2
+     ],
+     [
+      "금융업이라 제외",
       2
      ],
      [
@@ -6096,8 +6096,8 @@
      {
       "pid": "graham",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "buffett",
@@ -6126,14 +6126,14 @@
      {
       "pid": "klarman",
       "state": "fail",
-      "why": "빚이 많아요(순현금도 아니고 부채비율 50% 초과)",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "marks",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "금융업(은행·보험·지주)이라 부채비율 기준을 쓰지 않아 이 거장의 선별에서 빠져요",
+      "kind": "금융업이라 제외"
      },
      {
       "pid": "templeton",
@@ -6155,7 +6155,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-10%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -6172,8 +6172,12 @@
     ],
     "kinds": [
      [
+      "금융업이라 제외",
+      3
+     ],
+     [
       "수익성·재무",
-      5
+      2
      ],
      [
       "성장 부족",
@@ -6350,14 +6354,14 @@
      {
       "pid": "buffett",
       "state": "fail",
-      "why": "부채비율 — — 80% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "munger",
       "state": "fail",
-      "why": "부채비율 — — 60% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "lynch",
@@ -6380,8 +6384,8 @@
      {
       "pid": "marks",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "templeton",
@@ -6403,7 +6407,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-20%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -6424,7 +6428,7 @@
       3
      ],
      [
-      "수익성·재무",
+      "데이터 없음",
       3
      ],
      [
@@ -6530,7 +6534,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-2%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -6600,14 +6604,14 @@
      {
       "pid": "buffett",
       "state": "fail",
-      "why": "부채비율 — — 80% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "munger",
       "state": "fail",
-      "why": "부채비율 — — 60% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "lynch",
@@ -6630,8 +6634,8 @@
      {
       "pid": "marks",
       "state": "fail",
-      "why": "부채비율 — — 100% 를 넘어요",
-      "kind": "수익성·재무"
+      "why": "부채비율 값을 받지 못해 판단을 미뤄요(데이터 없음)",
+      "kind": "데이터 없음"
      },
      {
       "pid": "templeton",
@@ -6653,7 +6657,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-36%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -6674,7 +6678,7 @@
       3
      ],
      [
-      "수익성·재무",
+      "데이터 없음",
       3
      ],
      [
@@ -7034,7 +7038,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-4%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -7134,7 +7138,7 @@
      {
       "pid": "marks",
       "state": "fail",
-      "why": "ROE 3.8% 또는 현금흐름이 약해요",
+      "why": "ROE 3.8% — 5% 이상 버는 회사여야 해요",
       "kind": "수익성·재무"
      },
      {
@@ -7157,7 +7161,7 @@
      {
       "pid": "druckenmiller",
       "state": "fail",
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)",
+      "why": "주가가 200일 평균선 아래예요(-8%) — 오르는 흐름에만 집중해요",
       "kind": "주가 흐름"
      },
      {
@@ -8002,13 +8006,13 @@
    "what": "소상공인 및 가계 대상 은행업, 할부금융, 리스 서비스를 제공합니다."
   },
   "053800.KQ": {
-   "what": "V3 백신, 안랩 EPP 등 정보보호 솔루션을 개인 및 기업 고객에게 제공합니다.",
-   "position": "국내 보안 시장의 선두권 기업으로, 다수의 국내 보안 소프트웨어 기업들과 경쟁합니다.",
    "moat": "오랫동안 축적된 악성코드 분석 데이터와 국내 시장에 최적화된 보안 솔루션으로 높은 신뢰성을 확보했습니다.",
    "moat_level": "강함",
    "origin": "창업",
    "origin_why": "1995년 안철수가 설립하여 국내 최초의 백신 프로그램을 상용화하며 성장했습니다.",
-   "src": "ai"
+   "position": "국내 보안 시장의 선두권 기업으로, 다수의 국내 보안 소프트웨어 기업들과 경쟁합니다.",
+   "src": "ai",
+   "what": "V3 백신, 안랩 EPP 등 정보보호 솔루션을 개인 및 기업 고객에게 제공합니다."
   },
   "028050.KS": {
    "moat": "고난도 화공 플랜트 설계 및 시공 경험, 프로젝트 관리 역량을 보유하고 있습니다.",
@@ -8210,10 +8214,10 @@
   }
  },
  "profile_stat": {
-  "asked": 1,
-  "ok": 1,
-  "cached": 68,
-  "mode": "ai"
+  "asked": 0,
+  "ok": 0,
+  "cached": 69,
+  "mode": "cache"
  },
  "tech": {
   "KR": [
@@ -8300,7 +8304,7 @@
      {
       "pid": "druckenmiller",
       "ok": false,
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+      "why": "주가가 200일 평균선 아래예요(-12%) — 오르는 흐름에만 집중해요"
      },
      {
       "pid": "simons",
@@ -8415,7 +8419,7 @@
      {
       "pid": "druckenmiller",
       "ok": false,
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+      "why": "주가가 200일 평균선 아래예요(-15%) — 오르는 흐름에만 집중해요"
      },
      {
       "pid": "simons",
@@ -8531,7 +8535,7 @@
      {
       "pid": "druckenmiller",
       "ok": false,
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+      "why": "주가가 200일 평균선 아래예요(-4%) — 오르는 흐름에만 집중해요"
      },
      {
       "pid": "simons",
@@ -8649,7 +8653,7 @@
      {
       "pid": "druckenmiller",
       "ok": false,
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+      "why": "주가가 200일 평균선 아래예요(-19%) — 오르는 흐름에만 집중해요"
      },
      {
       "pid": "simons",
@@ -8680,7 +8684,7 @@
      "atr_pct": 5.71
     },
     "bear": [
-     "최근 이슈(중간·안전·환경·노동): 루이지애나 어민들이 벤처 글로벌 LNG를 상대로 환경 위반 소송 제기",
+     "최근 이슈(중간·안전·환경·노동): 루이지애나 낚시꾼들이 벤처 글로벌 LNG를 상대로 환경 위반 소송 제기",
      "부채비율 419% — 빚이 자기자본의 1.5배를 넘는다",
      "벌어들이는 현금(FCF)이 마이너스"
     ]
@@ -8723,17 +8727,17 @@
      {
       "pid": "buffett",
       "ok": false,
-      "why": "ROE — — 15% 에 못 미쳐요"
+      "why": "ROE 값을 받지 못해 판단을 미뤄요(데이터 없음)"
      },
      {
       "pid": "munger",
       "ok": false,
-      "why": "ROE — — 20% 에 못 미쳐요"
+      "why": "ROE 값을 받지 못해 판단을 미뤄요(데이터 없음)"
      },
      {
       "pid": "lynch",
       "ok": false,
-      "why": "이익성장 — — 10% 이상 꾸준히 크는 회사만 봐요"
+      "why": "이익성장 값을 받지 못해 판단을 미뤄요(데이터 없음)"
      },
      {
       "pid": "fisher",
@@ -8748,7 +8752,7 @@
      {
       "pid": "marks",
       "ok": false,
-      "why": "ROE — 또는 현금흐름이 약해요"
+      "why": "ROE 값을 받지 못해 판단을 미뤄요(데이터 없음)"
      },
      {
       "pid": "templeton",
@@ -8768,7 +8772,7 @@
      {
       "pid": "druckenmiller",
       "ok": false,
-      "why": "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
+      "why": "주가가 200일 평균선 아래예요(-10%) — 오르는 흐름에만 집중해요"
      },
      {
       "pid": "simons",
@@ -8806,205 +8810,261 @@
    "round": 1,
    "who": "host",
    "to": null,
-   "text": "오늘은 2026년 12월 14일, 코스피 +1.3%, 코스닥 +3.7%, S&P500 +0.3%, 원/달러 -0.0%, VIX -1.8%, 미 10년물 금리 4.88%입니다.",
-   "easy": "날씨가 맑았다 흐렸다 하는 것처럼 증시와 금리가 조금씩 움직인 날입니다."
+   "text": "최근 장 마감 기준입니다 — 코스피 +1.3%(12/14) · S&P500 +0.3%(12/11). 거장들의 눈에는 무엇이 보였을까요?",
+   "easy": "같은 시장을 봐도 사람마다 보는 곳이 달라요. 그 차이를 들어 봐요."
   },
   {
    "round": 1,
-   "who": "graham",
+   "who": "marks",
    "to": null,
-   "text": "미 10년물 금리가 4.88%인데, 이익수익률이 국채 금리의 2배는 돼야 하니 미국은 PER 10.2배 이하만 보게나.",
-   "easy": "안전하게 이자보다 두 배는 벌어야 하니 비싼 물건은 거들떠도 안 봅니다."
+   "text": "VIX 23.1 — 겁이 큰 장입니다. 망하지 않을 회사가 싸게 나올 수 있죠.",
+   "easy": "남들이 무서워 팔 때 좋은 물건이 싸게 나온다는 뜻이에요."
+  },
+  {
+   "round": 1,
+   "who": "soros",
+   "to": null,
+   "text": "지금 가장 뜨거운 건 화장품(+21.1%, 1개월)입니다. 추세가 스스로를 키우는 중이죠.",
+   "easy": "사람이 몰리는 곳이 더 오르는 '눈덩이' 구간이라는 뜻이에요."
   },
   {
    "round": 1,
    "who": "dalio",
    "to": null,
-   "text": "금리가 오르고 경기 둔화 우려가 있으니, 주식만 보지 말고 채권과 원자재를 섞어 위험을 나눠 담아야 합니다.",
-   "easy": "비가 올지 눈이 올지 모르니 우산과 장화와 선글라스를 골고루 챙기는 셈입니다."
-  },
-  {
-   "round": 1,
-   "who": "bogle",
-   "to": null,
-   "text": "예측에 시간을 쓰지 말고, 그냥 비용이 낮은 시장 전체인 VOO나 KODEX 200을 사서 오래 묵히세요.",
-   "easy": "바늘 찾느라 고생 말고 건초더미 통째로 사는 게 가장 속 편합니다."
-  },
-  {
-   "round": 1,
-   "who": "simons",
-   "to": null,
-   "text": "데이터상으로는 감정적 뉴스 대신 상위 10% 점수를 기계적으로 따르는 것이 유리합니다.",
-   "easy": "사람 말은 믿지 않고 오직 기계가 매긴 성적표만 보고 줄을 세웁니다."
+   "text": "누가 맞을지 모르니 주식·채권·금·원자재에 나눠 담습니다.",
+   "easy": "날씨를 모르니 우산과 선글라스를 같이 챙기는 거예요."
   },
   {
    "round": 2,
    "who": "graham",
    "to": null,
-   "text": "GS는 PER 2.9배, PBR 0.52배로 그레이엄 수보다 74% 쌉니다. 내 기준으론 211,063원 아래여야 산다.",
-   "easy": "값어치보다 훨씬 헐값에 나온 물건을 줍는 방식입니다."
+   "text": "안전마진부터 보게나. 내 기준으로는 GS·Expand Energy 쪽이 눈에 띕니다(PER 2.9배, PBR 0.52배). 값이 조금 틀려도 크게 잃지 않는 가격이지.",
+   "easy": "좋은 물건을 떨이 값에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "buffett",
    "to": null,
-   "text": "SK하이닉스는 ROE 92.5%, 영업이익률 74.5%입니다. 내 기준으론 PER 25배인 6,681,693원 이하면 산다.",
-   "easy": "손님이 끊이지 않는 알짜배기 맛집을 통째로 사들이는 기분입니다."
+   "text": "해자가 있는 좋은 사업이 먼저라네. 내 기준으로는 SK하이닉스·Micron Technology 쪽이 눈에 띕니다(ROE 92.5%, 영업이익률 74.5%). 좋은 사업을 적당한 값에 사는 셈이라네.",
+   "easy": "늘 손님이 줄 서는 맛집을 통째로 사는 느낌입니다."
   },
   {
    "round": 2,
    "who": "munger",
    "to": null,
-   "text": "SK하이닉스는 매출성장 +327.9%의 위대한 기업입니다. 내 기준으론 PER 35배인 9,354,371원 이하면 산다.",
-   "easy": "아주 훌륭한 가게라면 비싸지 않은 선에서 기꺼이 지갑을 엽니다."
+   "text": "위대한 기업만 본다. 내 기준으로는 SK하이닉스·Micron Technology 쪽이 눈에 띕니다(ROE 92.5%, 영업이익률 74.5%). 좋은 회사는 시간이 편이야.",
+   "easy": "'아주 좋은 회사'를 '적당한 값'에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "lynch",
    "to": null,
-   "text": "GS는 이익성장이 +90%인데 PEG 0.06입니다. 이익 크는 속도에 비해 주가가 싸니 PEG 1 이하일 때 산다.",
-   "easy": "쑥쑥 자라는 가게를 아직 남들이 알아채지 못한 값에 사는 셈입니다."
+   "text": "성장보다 싼 회사가 핵심이거든요! 내 기준으로는 GS·EOG Resources 쪽이 눈에 띕니다(PEG 0.06, PER 2.9배). 크는 속도에 비해 싸다는 거죠!",
+   "easy": "빨리 크는 가게를 아직 덜 오른 값에 사는 방식입니다."
   },
   {
    "round": 2,
    "who": "fisher",
    "to": null,
-   "text": "SK하이닉스는 매출성장 +328%, 영업이익률 74.5%입니다. 지금 사고 시장 조정 때 -10%인 1,071,900원에 더 산다.",
-   "easy": "튼튼하게 자라는 나무를 심고 날씨가 흔들릴 때 물을 더 줍니다."
+   "text": "오래 클 회사를 고르지요. 내 기준으로는 SK하이닉스·Micron Technology 쪽이 눈에 띕니다(매출성장 +328%, 영업이익률 74.5%). 오래 품을 만한 성장이지요. 다만 Nvidia — 숫자는 좋아도 사회적 이슈가 있어 이번엔 보류입니다.",
+   "easy": "쑥쑥 크는 나무를 심고 오래 기다리는 방식입니다."
   },
   {
    "round": 2,
    "who": "klarman",
    "to": null,
-   "text": "LG생활건강은 PBR 0.70배에 FCF 수익률 10.4%입니다. 내 기준으론 FCF 수익률이 국채 금리 3.6% 아래로 떨어지면 정리한다.",
-   "easy": ""
+   "text": "자산보다 한참 싸야 합니다만. 내 기준으로는 LG생활건강 쪽이 눈에 띕니다(PBR 0.70배, FCF 수익률 10.4%). 일이 꼬여도 잃을 게 적습니다만.",
+   "easy": "1만 원이 든 지갑을 7,035원에 사는 셈입니다(PBR 0.70배 — 회사 순재산 대비 주가)."
+  },
+  {
+   "round": 2,
+   "who": "marks",
+   "to": null,
+   "text": "남들이 두려워할 때가 기회일 수 있습니다. 내 기준으로는 SK하이닉스·Sandisk 쪽이 눈에 띕니다(52주 고점 대비 -60%, ROE 92.5%). 공포가 지나쳤는지 따져 볼 자리입니다.",
+   "easy": "모두가 겁먹고 던진 물건을 줍는 방식입니다."
   },
   {
    "round": 2,
    "who": "templeton",
    "to": null,
-   "text": "기업은행은 PER 6.0배로 시장 중앙값 16.0배보다 낮습니다. 비관이 극에 달할 때가 바겐세일입니다.",
-   "easy": "가장 암울하다고 소문난 동네로 찾아가 떨이 물건을 쓸어담습니다."
+   "text": "비관의 끝을 찾지요. 내 기준으로는 기업은행·Fidelity National Information Services 쪽이 눈에 띕니다(PER 6.0배 (시장 중앙값 16.0배), 52주 저점 대비 +2%). 비관이 깊은 곳에서 바겐세일을 찾지요.",
+   "easy": "세계에서 가장 비관적인 곳에서 바겐세일을 찾는 방식입니다."
   },
   {
    "round": 2,
    "who": "dalio",
    "to": null,
-   "text": "KODEX 200 30%, 국고채30년 40% 등으로 위험을 나눕니다. 내 기준으론 어떤 날씨에도 비율을 그대로 둔다.",
-   "easy": "계란을 한 바구니에 담지 않고 여러 상자에 나누어 담아둡니다."
+   "text": "저는 종목보다 배분입니다. 주식 30, 장기채 40, 중기채 15, 금과 원자재 7.5씩 — 어느 계절에도 버티게요.",
+   "easy": "한 바구니에 달걀을 다 담지 않는 거예요."
   },
   {
    "round": 2,
    "who": "soros",
    "to": null,
-   "text": "안랩은 52주 +242% 올랐고 20일 종가 고점을 넘었습니다. 내 기준으론 손절가 217,742원 아래로 밀리면 바로 접는다.",
-   "easy": "세차게 달리는 열차에 올라타서 속도가 붙으면 계속 타고 갑니다."
+   "text": "추세가 스스로를 키울 때 올라탑니다. 내 기준으로는 안랩·Palo Alto Networks 쪽이 눈에 띕니다(52주 +242%, 200일선 대비 +254%). 눈덩이가 굴러가는 동안은 올라탑니다.",
+   "easy": "달리는 열차에 올라타는 방식입니다."
   },
   {
    "round": 2,
    "who": "druckenmiller",
    "to": null,
-   "text": "코스맥스는 이익성장 +376%이며 200일선 대비 +55%입니다. 내 기준으론 손절가 308,435원 아래면 뒤돌아보지 않는다.",
-   "easy": "가장 돈 냄새가 진하게 나는 곳에 통 크게 베팅합니다."
+   "text": "확신이 서면 크게 갑니다! 내 기준으로는 코스맥스·Marathon Petroleum 쪽이 눈에 띕니다(이익성장 +376%, 매출성장 +50%). 실적과 가격이 같은 쪽을 가리키니 크게 가죠!",
+   "easy": "돈이 몰리는 쪽에 크게 거는 방식입니다."
   },
   {
    "round": 2,
    "who": "simons",
    "to": null,
-   "text": "안랩은 합산 점수 2.61입니다. 내 기준으론 점수 상위 10% 안에 드는 동안 월 1회 정해진 날에만 기계적으로 사고판다.",
-   "easy": "감정은 싹 빼고 오직 컴퓨터가 매긴 순위표대로만 움직입니다."
+   "text": "데이터상으로는 이렇습니다. 내 기준으로는 안랩·Moderna 쪽이 눈에 띕니다(합산 점수 2.61, 52주 +242%). 작은 확률 우위를 쌓을 뿐입니다.",
+   "easy": "회사 이야기는 보지 않고 숫자 점수만 봅니다."
   },
   {
    "round": 2,
    "who": "bogle",
    "to": null,
-   "text": "KODEX 200은 1년 +39.4% 올랐습니다. 내 기준으론 시장 전체를 그대로 사서 비용을 낮추고 오래 보유한다.",
-   "easy": "지루하더라도 시장이라는 거대한 흐름에 올라타 가만히 누워 있습니다."
+   "text": "바늘 찾기는 그만두고 건초더미를 통째로 사세요. 한국은 코스피200, 미국은 S&P500 이면 충분합니다.",
+   "easy": "맛있는 사과 하나 고르기보다 과일 가게를 통째로 사는 셈이에요."
   },
   {
    "round": 3,
    "who": "graham",
    "to": "soros",
-   "text": "소로스, 안랩이 PER 66.3배에 이익까지 -33% 줄었는데 그걸 달리다니 안전마진이 전혀 없잖나!",
-   "easy": "안전장치도 없이 낭떠러지를 향해 전력 질주하는 꼴입니다."
+   "text": "추세는 가격일 뿐 가치가 아닐세. 오른 이유를 숫자로 설명할 수 있나?",
+   "easy": "많이 올랐다고 좋은 물건이 되는 건 아니라는 뜻이에요."
   },
   {
    "round": 3,
    "who": "soros",
    "to": "graham",
-   "text": "그레이엄, 시장은 늘 틀리고 추세는 스스로를 강화합니다. 안랩은 RSI 84 과매수 속에서도 20일 고점을 돌파했잖습니까.",
-   "easy": "비싸든 말든 지금 사람들의 광기가 진짜 돈을 만들어내고 있습니다."
+   "text": "시장이 틀렸다는 것과 언제 바로잡힐지는 전혀 다른 문제죠.",
+   "easy": "싸다고 내일 바로 오르는 건 아니라는 뜻이에요."
   },
   {
    "round": 3,
-   "who": "buffett",
-   "to": "templeton",
-   "text": "템플턴, 한국전력은 부채비율이 417%고 이익이 -78% 줄었는데 이건 해자가 아니라 샌님 허점일세.",
-   "easy": "값만 싸다고 부실한 가게를 덜컥 샀다가 빚더미에 깔릴 수 있습니다."
+   "who": "lynch",
+   "to": "graham",
+   "text": "싼 것만 찾다 보면 크는 회사를 다 놓치거든요!",
+   "easy": "세일 상품만 찾다 보면 쑥쑥 크는 묘목을 놓친다는 말이에요."
   },
   {
    "round": 3,
    "who": "munger",
-   "to": "templeton",
-   "text": "맞아, 어떻게 하면 망하는지 뒤집어 보면 빚 많은 기업은 절대 답이 아니야. 어리석은 짓이지.",
-   "easy": "망하기 딱 좋은 조건을 다 갖춘 곳에 왜 기웃거리나요."
+   "to": "lynch",
+   "text": "성장도 좋지만 해자가 없으면 그 성장은 결국 남의 것이 돼.",
+   "easy": "경쟁자가 쉽게 따라 하면 번 돈을 지키기 어렵다는 뜻이에요."
+  },
+  {
+   "round": 3,
+   "who": "marks",
+   "to": "druckenmiller",
+   "text": "모두가 확신할 때가 가장 위험할 때일 수 있습니다.",
+   "easy": "다들 '무조건 오른다'고 할 때 오히려 조심하자는 뜻이에요."
+  },
+  {
+   "round": 3,
+   "who": "druckenmiller",
+   "to": "marks",
+   "text": "그래서 틀리면 바로 접는 겁니다. 기다리다 놓치는 것도 손실이죠.",
+   "easy": "틀린 걸 알면 빨리 내리고, 맞으면 크게 가져가자는 뜻이에요."
   },
   {
    "round": 3,
    "who": "simons",
    "to": "buffett",
-   "text": "버핏, SK하이닉스가 200일선보다 22% 아래에 RSI 47인데 인간적 판단보다 모델 점수를 믿어야 합니다.",
-   "easy": "아무리 좋은 맛집이라도 지금 차트가 아래를 향하면 멈칫해야 합니다."
+   "text": "해자는 재기 어렵습니다. 저는 측정되는 것만 믿습니다.",
+   "easy": "눈에 보이는 숫자로만 판단하겠다는 뜻이에요."
   },
   {
    "round": 3,
-   "who": "lynch",
-   "to": "klarman",
-   "text": "클라만, LG생활건강 이익이 1년 새 -60% 줄었는데 싼 맛에 사기엔 성장이 꺾인 이야기가 더 중요하잖아요!",
-   "easy": "물건이 헐값이면 뭐 합니까, 장사가 안 돼서 문을 닫게 생겼는데요."
+   "who": "buffett",
+   "to": "simons",
+   "text": "허허, 나는 10년 뒤에도 사람들이 찾을 사업이면 충분하다네.",
+   "easy": "오래 사랑받을 가게라면 숫자 몇 개보다 중요하다는 뜻이에요."
+  },
+  {
+   "round": 3,
+   "who": "templeton",
+   "to": "marks",
+   "text": "같은 생각입니다. 가장 외면받는 곳에 가장 큰 기회가 있지요.",
+   "easy": "모두가 싫어할 때 값이 가장 싸진다는 뜻이에요."
+  },
+  {
+   "round": 3,
+   "who": "bogle",
+   "to": null,
+   "text": "다들 좋은 말씀인데, 수수료와 세금을 빼면 대부분은 시장을 못 이깁니다.",
+   "easy": "고르느라 쓰는 비용 때문에 결국 평균보다 못하기 쉽다는 뜻이에요."
+  },
+  {
+   "round": 3,
+   "who": "dalio",
+   "to": null,
+   "text": "누가 맞을지 모르니, 저는 이 견해들을 전부 섞어 담아 둡니다.",
+   "easy": "누가 이길지 모르니 여러 팀에 나눠 거는 셈이에요."
   },
   {
    "round": 4,
-   "who": "klarman",
+   "who": "graham",
    "to": null,
-   "text": "US_보류 종목은 현금흐름과 안전마진이 부족해 보류했고, 뉴스는 보지 않으며 오직 FCF 수익률이 국채 금리를 넘을 때만 움직입니다.",
-   "easy": "남들이 뭐라고 떠들든 내 기준에 돈이 안 남으면 지갑을 닫습니다."
+   "text": "미 10년물이 4.9%면 이익수익률은 그 두 배, 9.8%는 돼야 하네. 그래서 오늘은 PER 10.2배까지만 보네.",
+   "easy": "은행 이자가 높으면 주식은 훨씬 더 벌어야 살 만하다는 뜻이에요."
+  },
+  {
+   "round": 4,
+   "who": "druckenmiller",
+   "to": null,
+   "text": "금리가 오르는 쪽이면 돈이 마릅니다. 오늘은 가장 확신하는 종목 하나만 갑니다.",
+   "easy": "물이 빠질 때는 배를 여러 척 띄우지 않고 제일 튼튼한 한 척만 띄우는 셈이에요."
   },
   {
    "round": 4,
    "who": "marks",
-   "to": null,
-   "text": "반도체 픽에 '사이클 경계'를 켠 이유는 모두가 AI와 반도체 고평가에 환호할 때가 가장 위험하기 때문입니다.",
-   "easy": "잔치가 절정에 달해 모두가 취해 있을 때가 사실은 가장 조심해야 할 때입니다."
-  },
-  {
-   "round": 4,
-   "who": "simons",
-   "to": null,
-   "text": "퀀트는 하루 뉴스와 통상 압박 뉴스를 보지 않습니다. 오직 합산 점수와 규칙대로만 움직입니다.",
-   "easy": "시끄러운 뉴스 소리는 헤드폰을 끼고 차단한 채 오직 성적표만 봅니다."
+   "to": "fisher",
+   "text": "AI·반도체를 두고 고평가 걱정이 많습니다. 모두가 확신할 때가 가장 위험할 수 있지요.",
+   "easy": "다들 '무조건 오른다'고 할 때가 오히려 조심할 때라는 뜻이에요."
   },
   {
    "round": 4,
    "who": "dalio",
    "to": null,
-   "text": "미 10년물 금리가 4.88%로 높은 매크로 환경이지만, 날씨를 맞추려 하지 않고 채권과 금·원자재 배분으로 버팁니다.",
-   "easy": "날씨가 궂어도 튼튼한 우산과 방한복을 골고루 입어 바람을 견딥니다."
+   "text": "관세 부담이 반도체·자동차 쪽에 걸려 있습니다. 그래서 한쪽에 몰지 않습니다.",
+   "easy": "비바람이 한쪽에서 불면 그쪽 창문만 믿지 않는 거예요."
   },
   {
    "round": 4,
-   "who": "fisher",
+   "who": "graham",
    "to": null,
-   "text": "Nvidia도 숫자 기준은 통과했지만 '의원들, 청문회 후 엔비디아 스캔들을 방첩 재앙으로 규정' 이슈가 있어 이번엔 보류합니다.",
-   "easy": "성적표가 좋아도 믿음이 흔들리는 회사는 잠시 지켜보겠다는 뜻이에요."
+   "text": "GS 실행 계획 — 211,063원 이하에서 산다.",
+   "easy": "물건값의 3분의 2 아래일 때만 사서, 틀려도 덜 잃게 하는 거예요."
+  },
+  {
+   "round": 4,
+   "who": "soros",
+   "to": null,
+   "text": "안랩 실행 계획 — 오늘 20일 종가 고점을 넘었다 / 손절 217,742원(진입가 −2×ATR, -18.3%).",
+   "easy": "올라탈 자리와 내릴 자리를 먼저 정해 두는 거예요."
+  },
+  {
+   "round": 4,
+   "who": "klarman",
+   "to": null,
+   "text": "남들이 이슈 때문에 피한 종목은 값이 싸졌을 수 있습니다만, 최악을 견딜 회사인지가 먼저입니다.",
+   "easy": "흠집 난 물건이 싸다고 다 좋은 건 아니고, 튼튼한지부터 본다는 뜻이에요."
+  },
+  {
+   "round": 4,
+   "who": "simons",
+   "to": null,
+   "text": "저는 뉴스를 읽지 않습니다. 이슈가 가격에 반영되면 그때 점수로 들어올 뿐이죠.",
+   "easy": "소문보다 가격이라는 숫자만 믿겠다는 뜻이에요."
   },
   {
    "round": 5,
    "who": "host",
    "to": null,
-   "text": "숫자와 펀더멘털이 튼튼한 좋은 기업을 싸게 사거나, 기계적 규칙과 추세를 따르면 거인의 길을 따라갈 수 있습니다.",
-   "easy": "튼튼한 우산을 쓰거나 남들이 버린 세일 물건을 잘 고르면 폭풍우 속에서도 안전합니다."
+   "text": "금리가 오르고 경기가 식으면 싼 주식을 고른 가치파가, 실적이 살아나면 성장주를 고른 쪽이 웃습니다. 어느 쪽일지 모르겠다면 시장 전체(보글)나 나눠 담기(달리오)가 마음 편하죠.",
+   "easy": "누가 맞을지는 앞으로의 경제 날씨에 달렸어요. 모르면 나눠 담는 게 안전해요."
   }
  ],
- "debate_source": "ai"
+ "debate_source": "rule"
 }
