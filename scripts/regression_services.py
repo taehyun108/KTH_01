@@ -815,7 +815,16 @@ def check_trade_watch() -> list[str]:
              "글로벌 ESS 수요 급증에 배터리 가격 반등": "기타",
              # 2026-12-07 첫 시험 실행에서 엇나갔던 것 — 정책을 내는 쪽이 먼저 나온다
              "'한국판 IRA' 국내생산세액공제 내년 도입…7개 전략산업": "한국",
-             "자동차냐 배터리냐…유럽, '중국산' 규제 앞두고 갈등 고조": "유럽"}
+             "자동차냐 배터리냐…유럽, '중국산' 규제 앞두고 갈등 고조": "유럽",
+             # 2026-12-14 점검에서 중국 칸으로 갔던 것 — 미국이 주어인 관세·안보 조사 기사
+             "美, 수입배터리 등 국가안보 조사 착수…對중국 추가관세 포석": "미국 관세",
+             "미국, 수입 배터리 국가안보 조사…중국산 추가관세 겨냥": "미국 관세",
+             "미국 IRA 세액공제 FEOC 지침 발표": "미국 보조금·세제",
+             '트럼프 행정부 "한국이 중국산 부품 세탁...표적 관세 필요"': "미국 관세",
+             "그리어 미 무역대표 “한국이 중국산 부품 세탁해 미국에 해 끼쳐”": "미국 관세",
+             "US Trade Representative Targets South Korean Cars, Alleging Chinese Parts Laundering": "미국 관세",
+             "China tells us it will keep graphite export curbs": "중국",
+             "재정경제부, 국내생산세액공제 시행준비 TF 첫 회의": "한국"}
     for title, want in cases.items():
         got = tw.classify(title)
         if got != want:
@@ -841,9 +850,22 @@ def check_trade_watch() -> list[str]:
         out.append("  [제도 메모 만료] 빠지기 5일 전 경고가 없습니다")
     if "들어가지 않습니다" not in "\n".join(tw.date_checks(drop + dt.timedelta(days=1), html)):
         out.append("  [제도 메모 만료] 이미 빠졌다는 경고가 없습니다")
+    # 표형 '다음 고비'(2026-12-14~) — <time datetime> 만 읽고, 상자 밖 날짜는 섞지 않는다
+    html2 = ('<div class="callout-title">⏳ 다음 고비 — 연말연시에 몰려 있습니다</div>'
+             '<table><tr><td><time datetime="2027-01-06">1월 6일</time></td></tr><tr><td>1월 중</td></tr>'
+             '<tr><td><time datetime="2026-12-16">12월 16일</time></td></tr>'
+             '<tr><td><time datetime="2027-01-06">1월 6일</time></td></tr></table>'
+             '<div class="callout-title">다른 상자</div><time datetime="2030-01-01">x</time>')
+    if tw.page_dates(html2)[1] != [dt.date(2026, 12, 16), dt.date(2027, 1, 6)]:
+        out.append(f"  [날짜 읽기 · 표형] {tw.page_dates(html2)[1]} (기대 2026-12-16, 2027-01-06)")
     root = Path(__file__).resolve().parent.parent
-    if tw.page_dates((root / "site/trade/index.html").read_text(encoding="utf-8"))[0] is None:
+    real_base, real_next = tw.page_dates((root / "site/trade/index.html").read_text(encoding="utf-8"))
+    if real_base is None:
         out.append("  [실제 페이지] '⚠ 기준일 — YYYY년 M월 D일' 문구를 읽지 못합니다 — 점검이 기준일을 놓칩니다")
+    if not real_next:
+        out.append("  [실제 페이지] '다음 고비' 날짜를 하나도 읽지 못합니다 — 주간 점검이 고비를 놓칩니다")
+    elif real_base and [d for d in real_next if d < real_base]:
+        out.append("  [실제 페이지] '다음 고비'에 기준일보다 앞선 날짜가 남아 있습니다 — 지난 고비를 정리하세요")
     wf = (root / ".github/workflows/trade-watch.yml").read_text(encoding="utf-8")
     if "contents: write" in wf:
         out.append("  [워크플로] 페이지를 고칠 수 있는 권한(contents: write)이 있습니다 — 알림만 해야 합니다")

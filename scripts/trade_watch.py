@@ -44,8 +44,14 @@ SECTIONS: list[tuple[str, str]] = [
     ("일본", r"일본|Japan|Japanese"),
     ("미국 보조금·세제", r"45X|30D|FEOC|foreign entity|금지 외국|\bIRA\b|Inflation Reduction"
                       r"|OBBBA|One Big Beautiful|IRS|Treasury|AMPC|advanced manufacturing"),
-    ("미국 관세", r"301|232|관세|tariff|USTR|무역대표부|CBP|customs|무역법|IEEPA|reciprocal"),
-    ("한국", r"한국판 IRA|국내생산세액공제|산업통상|산업부|기획재정부|기재부|특별법|국회|K-배터리|이차전지 지원"),
+    # '美, 수입배터리 국가안보 조사…對중국 추가관세'처럼 미국이 주어인데 '중국'이 '관세'보다 먼저 나오는
+    #   제목이 중국 칸으로 갔다(2026-12-14 점검: 중국 칸 11건 중 7건이 미국 관세 기사).
+    #   미국을 가리키는 말(美·미국·트럼프 행정부·US·U.S.)은 뒤에 관세·안보 조사 낱말이 있을 때만 잡는다
+    #   — '미국 IRA 세액공제'는 그대로 보조금 칸으로 간다. 'US'는 대문자일 때만(영어 'us' 오인 방지).
+    ("미국 관세", r"(?:美|미국|트럼프 행정부|(?-i:\bUS\b)|U\.S\.)(?=.*(?:관세|안보 ?조사|232|301|쿼터|tariff))"
+                 r"|301|232|관세|tariff|USTR|무역대표|Trade Representative|CBP|customs|무역법|IEEPA|reciprocal"),
+    ("한국", r"한국판 IRA|국내생산세액공제|산업통상|산업부|재정경제부|재경부|기획재정부|기재부|특별법|국회|K-배터리"
+             r"|이차전지 지원"),
 ]
 SECTION_ORDER = [s for s, _ in SECTIONS] + ["기타"]
 _SEC_RE = [(name, re.compile(rx, re.I)) for name, rx in SECTIONS]
@@ -65,7 +71,8 @@ GNEWS_KEEP = re.compile(r"관세|규정|규제|수출통제|수출 통제|세액
 GNEWS_QUERIES = [
     ("배터리 관세", "ko"), ("301조 한국 관세", "ko"), ("중국 수출통제 배터리", "ko"),
     ("흑연 수출통제", "ko"), ("EU 배터리 규정", "ko"), ("국내생산세액공제", "ko"), ("45X 세액공제 FEOC", "ko"),
-    ("USTR Section 301 Korea", "en"), ("EU Battery Regulation passport", "en"),
+    ("배터리 232조", "ko"), ("USTR Section 301 Korea", "en"), ("Section 232 batteries investigation", "en"),
+    ("EU Battery Regulation passport", "en"),
     ("China export controls battery graphite", "en"), ("Industrial Accelerator Act batteries", "en"),
 ]
 USTR_RSS = "https://ustr.gov/rss.xml"
@@ -235,7 +242,14 @@ def _kdate(y: str, m: str, d: str) -> dt.date:
 
 
 def page_dates(html: str) -> tuple[dt.date | None, list[dt.date]]:
-    """통상 페이지의 기준일과 '다음 고비' 날짜들(예: '2027년 1월 5일·10일·25일·27일')."""
+    """통상 페이지의 기준일과 '다음 고비' 날짜들(빠른 날부터, 중복 없이).
+
+    두 형식을 다 읽는다.
+      · 제목형 — '다음 고비 — 2027년 1월 5일·10일·25일·27일'
+      · 표형  — '다음 고비' 상자 안 표의 <time datetime="2027-01-05">
+        (2026-12-14: 고비가 열 개를 넘어 제목에 다 넣을 수 없게 되자 상자를 날짜 표로 바꿨다.
+         제목은 사람이 읽기 좋게 두고, 날짜는 기계가 읽는 칸에서 가져온다.
+         상자 범위는 다음 상자 제목(callout-title) 전까지 — 본문 다른 표의 날짜를 섞지 않는다.)"""
     base = None
     m = re.search(r"기준일 — (\d{4})년 (\d{1,2})월 (\d{1,2})일", html)
     if m:
@@ -245,7 +259,14 @@ def page_dates(html: str) -> tuple[dt.date | None, list[dt.date]]:
     if m:
         for y, mo, days in re.findall(r"(\d{4})년 (\d{1,2})월 ((?:\d{1,2}일·?)+)", m.group(1)):
             nexts += [_kdate(y, mo, d) for d in re.findall(r"(\d{1,2})일", days)]
-    return base, nexts
+        end = html.find('class="callout-title"', m.end())
+        box = html[m.end(): end if end > 0 else len(html)]
+        for iso in re.findall(r'<time datetime="(\d{4}-\d{2}-\d{2})"', box):
+            try:
+                nexts.append(dt.date.fromisoformat(iso))
+            except ValueError:
+                continue
+    return base, sorted(set(nexts))
 
 
 def date_checks(today: dt.date, html: str) -> list[str]:
