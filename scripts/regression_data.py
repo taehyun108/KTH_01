@@ -1698,6 +1698,19 @@ def check_investor_coverage() -> list[str]:
     s0 = next(x for x in R.bigcap_review(rows, picks, {}, ctx, n=10) if x["t"] == "S0")
     if {x["pid"]: x for x in s0["verdicts"]}["fisher"]["state"] != "pick":
         out.append("  [대형주] 그 거장이 고른 종목은 '골랐음'이어야 합니다")
+    # 값이 빈 종목·금융업 — '부채비율 — — 80% 를 넘어요'처럼 넘었다고 적지 않는다(2026-12-14 SK스퀘어·삼성생명)
+    blank = {"t": "E", "name": "빈", "mkt": "KR", "mcap": 1e12}
+    # 앞 기준(PER·PEG·PBR·고점 대비)은 다 통과해 부채 단계에 닿는 금융사
+    fin = row("F", "금융", 1e12, sector="Financial Services", debt=None, fcf_y=None, eps_g=15.0, pbr=0.8,
+              off_hi=-30.0)
+    for pid in R.SCREENS:
+        w = R.fail_reason(pid, blank, ctx)
+        if "— —" in w or "(—)" in w:
+            out.append(f"  [빈 값] {pid}: 값이 없는데 기준을 넘었다고 적습니다 — '{w}'")
+    for pid in ("graham", "lynch", "klarman", "marks"):
+        w = R.fail_reason(pid, fin, ctx)
+        if "금융업" not in w or R.why_kind(w) != "금융업이라 제외":
+            out.append(f"  [금융업] {pid}: 부채비율을 일부러 비운 금융업을 그대로 설명하지 않습니다 — '{w}'")
     page = I.render_bigcaps({"bigcaps": {"KR": got, "US": []}, "stats": {"KR": {"ok": 16}, "US": {"ok": 0}}})
     if "순위 밖" not in page or "거장별 판정 보기" not in page or "통과한 종목이 없다는 뜻이 아닙니다" not in page:
         out.append("  [대형주] 판정 칸(순위 밖·거장별 판정·데이터 실패 안내)이 그려지지 않습니다")

@@ -470,3 +470,7 @@ details.plan summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; co
 .tech.big { border-top-color: #0ea5e9; }
 .tech.big .tech-score b { color: #0369a1; }
 .tech-v li.rank span { color: #b45309; }
+.big-more { margin: 0 0 14px; }
+.big-more > summary { cursor: pointer; padding: 8px 2px; font-weight: 600; font-size: 0.9rem; color: var(--accent-deep);
+  line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.big-more[open] > summary { margin-bottom: 8px; }

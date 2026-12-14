@@ -988,6 +988,17 @@ def _f(v: float | None, unit: str = "", nd: int = 1) -> str:
     return "—" if v is None else f"{v:,.{nd}f}{unit}"
 
 
+FIN_SECTOR = "Financial Services"
+
+
+def _nd(r: Row, name: str) -> str:
+    """값이 빈 이유. 금융업은 부채·현금흐름을 일부러 비운다(빚이 영업 재료라 다른 업종과 견줄 수 없다).
+    2026-12-14: 값이 비었는데도 '부채비율 — — 80% 를 넘어요'라고 적었다(SK스퀘어·삼성생명)."""
+    if r.get("sector") == FIN_SECTOR and name in ("부채비율", "현금흐름 수익률"):
+        return f"금융업(은행·보험·지주)이라 {name} 기준을 쓰지 않아 이 거장의 선별에서 빠져요"
+    return f"{name} 값을 받지 못해 판단을 미뤄요(데이터 없음)"
+
+
 def _no_per(r: Row) -> str | None:
     """PER 이 없을 때의 이유 — 적자인지, 값을 못 받았는지.
     2026-12-08: 시총을 못 받아 PER 이 빈 흑자 회사(HD현대일렉트릭, ROE 41%)에 '적자라'고 적었다."""
@@ -1015,14 +1026,19 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
             return f"PBR {_f(pbr, '배', 2)} — 회사 재산의 1.5배보다 비싸요"
         if per * pbr > 22.5:
             return f"PER×PBR {per * pbr:.1f} — 22.5 를 넘어요"
+        if not ok(debt):
+            return _nd(r, "부채비율")
         return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
     if pid == "buffett":
         cap = per_cap("buffett", ctx)
-        if not ok(roe) or roe < 15:
-            return f"ROE {_f(roe, '%')} — 15% 에 못 미쳐요"
-        if not ok(opm) or opm < 15:
-            return f"영업이익률 {_f(opm, '%')} — 15% 에 못 미쳐요"
-        if not ok(debt) or debt > 80:
+        for v, lim, name in ((roe, 15, "ROE"), (opm, 15, "영업이익률")):
+            if not ok(v):
+                return _nd(r, name)
+            if v < lim:
+                return f"{name} {_f(v, '%')} — {lim}% 에 못 미쳐요"
+        if not ok(debt):
+            return _nd(r, "부채비율")
+        if debt > 80:
             return f"부채비율 {_f(debt, '%', 0)} — 80% 를 넘어요"
         if (np_ := _no_per(r)):
             return np_
@@ -1032,14 +1048,24 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
     if pid == "munger":
         cap = per_cap("munger", ctx)
         for k, lim, name in (("roe", 20, "ROE"), ("opm", 20, "영업이익률")):
-            if not ok(g(k)) or g(k) < lim:
+            if not ok(g(k)):
+                return _nd(r, name)
+            if g(k) < lim:
                 return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
-        if not ok(debt) or debt > 60:
+        if not ok(debt):
+            return _nd(r, "부채비율")
+        if debt > 60:
             return f"부채비율 {_f(debt, '%', 0)} — 60% 를 넘어요"
+        if not ok(g("rev_g")):
+            return _nd(r, "매출성장")
+        if g("rev_g") <= 0:
+            return f"매출성장 {_f(g('rev_g'), '%', 0)} — 매출이 늘어야 해요"
         return _no_per(r) or f"PER {_f(per, '배')} — {cap:.0f}배 상한을 넘어요"
     if pid == "lynch":
         eg = g("eps_g")
-        if not ok(eg) or eg < 10:
+        if not ok(eg):
+            return _nd(r, "이익성장")
+        if eg < 10:
             return f"이익성장 {_f(eg, '%', 0)} — 10% 이상 꾸준히 크는 회사만 봐요"
         if eg > 100:
             # 2026-12-08: 엔비디아(+108%)에 '급한 반등'이 맞지 않았다 — 린치가 100% 넘는 급증을 빼는 이유(오래 못 간다)로
@@ -1051,10 +1077,14 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
         p = peg(r)
         if p is not None and p > 1:
             return f"PEG {p:.2f} — 1 보다 커서 성장 대비 비싸요"
+        if not ok(debt):
+            return _nd(r, "부채비율")
         return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
     if pid == "fisher":
         for k, lim, name in (("rev_g", 15, "매출성장"), ("opm", 15, "영업이익률"), ("roe", 12, "ROE")):
-            if not ok(g(k)) or g(k) < lim:
+            if not ok(g(k)):
+                return _nd(r, name)
+            if g(k) < lim:
                 return f"{name} {_f(g(k), '%')} — {lim}% 에 못 미쳐요"
         return "기준은 넘지만 점수 순위에서 밀렸어요"
     if pid == "klarman":
@@ -1062,19 +1092,31 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
             return "PBR 값을 받지 못해 판단을 미뤄요(데이터 없음)"
         if pbr > 1.0:
             return f"PBR {_f(pbr, '배', 2)} — 회사 재산보다 비싸게(1배 초과) 사야 해요"
-        if not (g("net_cash") or (ok(debt) and debt <= 50)):
-            return "빚이 많아요(순현금도 아니고 부채비율 50% 초과)"
+        if not g("net_cash") and not ok(debt):
+            return _nd(r, "부채비율")
+        if not (g("net_cash") or debt <= 50):
+            return f"빚이 많아요(순현금도 아니고 부채비율 {_f(debt, '%', 0)} — 50% 초과)"
         y = ctx.get("y10") or 0.0
-        if not ok(g("fcf_y")) or g("fcf_y") <= y:
+        if not ok(g("fcf_y")):
+            return _nd(r, "현금흐름 수익률")
+        if g("fcf_y") <= y:
             return f"현금흐름 수익률 {_f(g('fcf_y'), '%')} — 국채 금리 {y:.1f}% 보다 낮아요"
         return f"EV/EBITDA {_f(g('ev_ebitda'), '배')} — 8배를 넘어요"
     if pid == "marks":
         off = g("off_hi")
-        if not ok(off) or off > -25:
+        if not ok(off):
+            return _nd(r, "52주 고점 대비")
+        if off > -25:
             return f"고점 대비 {_f(off, '%', 0)} — 25% 넘게 빠진 '외면받은' 종목만 봐요"
-        if not ok(debt) or debt > 100:
+        if not ok(debt):
+            return _nd(r, "부채비율")
+        if debt > 100:
             return f"부채비율 {_f(debt, '%', 0)} — 100% 를 넘어요"
-        return f"ROE {_f(roe, '%')} 또는 현금흐름이 약해요"
+        if not ok(roe):
+            return _nd(r, "ROE")
+        if roe < 5:
+            return f"ROE {_f(roe, '%')} — 5% 이상 버는 회사여야 해요"
+        return "벌어들이는 현금(FCF)이 마이너스예요"
     if pid == "templeton":
         med = ctx.get("median_per")
         if (np_ := _no_per(r)):
@@ -1083,20 +1125,31 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
             return "시장 PER 중앙값을 받지 못해 비교할 수 없어요"
         if per > med * 0.6:
             return f"PER {_f(per, '배')} — 시장 보통({_f(med, '배')})의 60% 이하만 봐요"
-        return f"1년 저점 대비 {_f(g('off_lo'), '%', 0)} — 바닥 근처(20% 이내)가 아니에요"
+        if not ok(g("off_lo")):
+            return _nd(r, "52주 저점 대비")
+        if g("off_lo") > 20:
+            return f"1년 저점 대비 {_f(g('off_lo'), '%', 0)} — 바닥 근처(20% 이내)가 아니에요"
+        if not ok(roe):
+            return _nd(r, "ROE")
+        return f"ROE {_f(roe, '%')} — 이익을 내는 회사여야 해요"
     if pid == "soros":
         ch, v200 = g("chg52"), g("vs200")
         if ctx.get("semis_broken") and is_semis(r):
             return "반도체 업종 추세가 꺾였어요(ETF 가 200일선 아래)"
-        if not ok(ch) or ch < 30:
+        if not ok(ch):
+            return _nd(r, "1년 수익률")
+        if ch < 30:
             return f"1년 수익률 {_f(ch, '%', 0)} — 30% 넘게 달리는 추세만 타요"
         if not ok(v200) or v200 <= 0 or not ok(g("vs50")) or g("vs50") <= 0:
             return "주가가 평균선(50일·200일) 아래예요"
         return f"고점 대비 {_f(g('off_hi'), '%', 0)} — 고점에서 10% 넘게 밀렸어요"
     if pid == "druckenmiller":
-        if not ok(g("vs200")) or g("vs200") <= 0:
+        for k, name in (("vs200", "200일선 대비"), ("chg52", "1년 수익률")):
+            if not ok(g(k)):
+                return _nd(r, name)
+        if g("vs200") <= 0:
             return f"주가가 200일 평균선 아래예요({_f(g('vs200'), '%', 0)}) — 오르는 흐름에만 집중해요"
-        if not ok(g("chg52")) or g("chg52") <= 0:
+        if g("chg52") <= 0:
             return f"1년 수익률 {_f(g('chg52'), '%', 0)} — 1년 동안 오른 종목에만 집중해요"
         return (f"이익성장 {_f(g('eps_g'), '%', 0)} · 매출성장 {_f(g('rev_g'), '%', 0)} — "
                 "둘 중 하나는 20% 를 넘어야 해요")
@@ -1141,7 +1194,7 @@ def tech_verdict(pid: str, r: Row, ctx: dict, issues: list[dict] | None = None) 
 # 시장마다 시가총액 상위 종목을 거장 기준에 하나씩 대입해 네 가지로 나눈다:
 #   골랐음 · 이슈로 보류(숫자는 통과) · 통과했지만 순위 밖(거장마다 점수 순으로 2~3곳만 고른다) · 기준 미달(첫 걸림돌)
 BIG_N = 10
-WHY_KINDS = (("데이터 없음", ("데이터 없음",)), ("적자", ("적자",)),
+WHY_KINDS = (("데이터 없음", ("데이터 없음",)), ("금융업이라 제외", ("금융업",)), ("적자", ("적자",)),
              ("비싸서", ("PER", "PBR", "PEG", "EV/EBITDA", "현금흐름 수익률", "비싸")),
              ("수익성·재무", ("ROE", "영업이익률", "FCF", "빚", "부채")),
              ("성장 부족", ("성장",)),

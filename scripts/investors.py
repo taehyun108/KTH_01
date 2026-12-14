@@ -1605,6 +1605,7 @@ def _topic(word: str) -> str:
     return "은" if "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 else "는"
 
 
+BIG_SHOW = 5                 # 대형주 칸에서 처음부터 펼쳐 두는 수(시장마다)
 STATE_TXT = {"pick": ("pass", "✅ 골랐음"), "rank": ("rank", "🟡 통과 · 순위 밖"), "hold": ("hold", "⛔ 이슈로 보류"),
              "fail": ("fail", "❌ 기준 미달"), "skip": ("skip", "➖ 해당 없음")}
 
@@ -1653,7 +1654,15 @@ def render_bigcaps(res: dict) -> str:
         if market_failed(res, m):
             return f'<div class="tech-col"><h3>{title}</h3><p class="empty">{E(failed_text(res, m))}</p></div>'
         xs = big.get(m) or []
-        body = "".join(card(m, x) for x in xs) or '<p class="empty">오늘은 판정할 종목 지표가 없습니다.</p>'
+        if not xs:
+            return f'<div class="tech-col"><h3>{title}</h3><p class="empty">오늘은 판정할 종목 지표가 없습니다.</p></div>'
+        # 휴대폰에서 20장이 이어지면 7,800px 가 넘는다(2026-12-14) — 상위 5곳만 펼쳐 두고 나머지는 접는다
+        head, rest = xs[:BIG_SHOW], xs[BIG_SHOW:]
+        body = "".join(card(m, x) for x in head)
+        if rest:
+            names = "·".join(x["name"] for x in rest)
+            body += (f'<details class="big-more"><summary>시가총액 {len(head) + 1}~{len(xs)}위 더 보기 — {E(names)}</summary>'
+                     + "".join(card(m, x) for x in rest) + "</details>")
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
     return (f'<section aria-labelledby="big-h"><h2 id="big-h">대형주는 왜 안 골랐나 — 시가총액 상위 {R.BIG_N}곳</h2>'
             f'<p class="comic-note">덩치가 크거나 많이 오른 종목이 거장 픽에 없다고 해서 빠뜨린 것은 아닙니다. '
@@ -1850,7 +1859,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=14" />
+  <link rel="stylesheet" href="../assets/investors.css?v=15" />
 </head>
 <body class="investors">
   <header class="report-hero">
