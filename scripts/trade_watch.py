@@ -341,8 +341,37 @@ def post_issue(title: str, body: str) -> str:
     return r.json().get("html_url", "")
 
 
+def already_posted(today: dt.date, titles: list[str]) -> bool:
+    """같은 날 점검 이슈가 이미 있으면 True — 예비 예약 실행이 이슈를 두 번 만들지 않게."""
+    return any(t.startswith(f"[통상 점검] {today} ") for t in titles)
+
+
+def recent_issue_titles(since: dt.date) -> list[str]:
+    """since 이후 갱신된 이슈 제목들(닫힌 것 포함). 토큰이 없으면 빈 목록."""
+    import requests
+    repo, token = os.getenv("GITHUB_REPOSITORY", ""), os.getenv("GITHUB_TOKEN", "")
+    if not (repo and token):
+        return []
+    r = requests.get(f"https://api.github.com/repos/{repo}/issues",
+                     params={"state": "all", "since": f"{since}T00:00:00Z", "per_page": 50},
+                     headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+                     timeout=30)
+    r.raise_for_status()
+    return [i.get("title", "") for i in r.json()]
+
+
 def main() -> int:
     today = dt.date.fromisoformat(os.getenv("TRADE_WATCH_TODAY", "") or dt.date.today().isoformat())
+    # 예약 실행이 통째로 빠지는 날이 있다(2026-12-14 월요일 09:13 예약이 아예 돌지 않았다).
+    #   그래서 같은 날 예비 시각에 한 번 더 예약해 두고, 이미 이슈가 있으면 예비 실행은 건너뛴다.
+    #   손으로 돌린 실행(workflow_dispatch)과 --dry-run 은 막지 않는다.
+    if os.getenv("GITHUB_EVENT_NAME") == "schedule" and "--dry-run" not in sys.argv:
+        try:
+            if already_posted(today, recent_issue_titles(today)):
+                print(f"[통상 점검] {today} 이슈가 이미 있습니다 — 예비 실행을 건너뜁니다")
+                return 0
+        except Exception as exc:
+            print(f"  (이슈 목록 확인 실패 — {exc.__class__.__name__}; 그대로 진행)")
     items, errors = collect(today)
     summarized = summarize(items)
     checks = date_checks(today, TRADE_PAGE.read_text(encoding="utf-8"))

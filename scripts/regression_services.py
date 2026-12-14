@@ -872,6 +872,15 @@ def check_trade_watch() -> list[str]:
     for need in ("issues: write", "cron:", "NVIDIA_API_KEY:"):
         if need not in wf:
             out.append(f"  [워크플로] {need} 가 없습니다")
+    # 예약이 빠지는 날을 대비한 예비 실행 + 같은 날 이슈 중복 방지(2026-12-14)
+    if wf.count("- cron:") < 2:
+        out.append("  [워크플로] 예비 예약(cron 두 줄)이 없습니다 — 예약이 한 번 빠지면 한 주를 통째로 놓칩니다")
+    today_title = "[통상 점검] 2026-12-14 — 새 소식 30건 · 날짜 확인 5건"
+    if not tw.already_posted(dt.date(2026, 12, 14), ["[전송] x", today_title]):
+        out.append("  [중복 방지] 같은 날 만든 점검 이슈를 알아보지 못합니다 — 예비 실행이 이슈를 또 만듭니다")
+    if tw.already_posted(dt.date(2026, 12, 14), ["[통상 점검] 2026-12-07 — 새 소식 30건",
+                                                  "[전송] 2026-12-14-배터리-리포트"]):
+        out.append("  [중복 방지] 다른 날·다른 종류 이슈를 오늘 점검 이슈로 착각합니다")
     body = tw.build_body(dt.date(2027, 1, 12), [{"title": "t [x]", "url": "u", "source": "s", "section": "중국"}],
                          ["c"], [], 0)
     if "페이지는 자동으로 고치지 않습니다" not in body or "### 중국 (1)" not in body:

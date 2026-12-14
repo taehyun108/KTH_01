@@ -7,6 +7,9 @@ name: Weekly trade watch
 on:
   schedule:
     - cron: "13 0 * * 1"     # 매주 월요일 09:13 KST
+    # 예비 — GitHub 예약이 빠지는 날이 있다(2026-12-14 월요일 실행 없음). 같은 날 이슈가 이미 있으면
+    #   스크립트가 아무것도 하지 않으므로(already_posted) 이슈가 두 번 생기지 않는다.
+    - cron: "43 6 * * 1"     # 매주 월요일 15:43 KST
   workflow_dispatch:
     inputs:
       dry_run:
