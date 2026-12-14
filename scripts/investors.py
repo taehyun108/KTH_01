@@ -103,11 +103,49 @@ def fill_marcap(df, today: dt.date, prev_reader=None):
 KR_BOARDS = ("KOSPI", "KOSDAQ", "KOSDAQ GLOBAL")
 
 
+def _cached_krx(today: dt.date, days: int = 10):
+    """FinanceDataReader 가 읽는 것과 같은 KRX 목록 캐시를 직접 읽는다 → (날짜, 목록) 또는 None.
+    오늘부터 하루씩 거슬러 처음 읽히는 파일(2,000종목 이상). 시가총액이 빈 파일(장중·주말)은 fill_marcap 이 채운다."""
+    import pandas as pd
+    for k in range(0, days + 1):
+        d = today - dt.timedelta(days=k)
+        try:
+            df = pd.read_csv(KRX_CACHE.format(kind="krx", d=d.isoformat()), index_col=0,
+                             dtype={"Code": str, "Dept": str, "ChangeCode": str, "MarketId": str})
+        except Exception:  # noqa: BLE001 — 아직 안 만든 날·없는 날은 건너뛴다
+            continue
+        if {"Code", "Name", "Market"} <= set(df.columns) and len(df) >= 2000:
+            return d, df.reset_index(drop=True)
+    return None
+
+
+def krx_listing(today: dt.date, reader=None, cached=None):
+    """KRX 상장 목록 → (목록, 출처 설명).
+    2026-12-11·12 실행: FinanceDataReader 는 거래소에 '최근 영업일'을 물은 뒤 그날 캐시 파일을 읽는데,
+    장중에는 그날 파일이 아직 없어 404, 주말에는 거래소 응답이 깨져 ValueError 가 났다 — 한국 종목이 0개였고
+    페이지는 '기준을 통과한 종목이 없다'고 잘못 적었다. 실패하면 같은 캐시를 날짜를 거슬러 직접 읽는다."""
+    try:
+        if reader is None:
+            import FinanceDataReader as fdr
+            reader = lambda: fdr.StockListing("KRX")  # noqa: E731
+        return reader(), "KRX 목록"
+    except Exception as exc:  # noqa: BLE001
+        err = type(exc).__name__
+    got = (cached or _cached_krx)(today)
+    if not got:
+        raise RuntimeError(f"KRX 목록 실패({err}) — 캐시 파일도 읽지 못했습니다")
+    d, df = got
+    return df, f"{d.month}/{d.day} 캐시 목록(거래소 목록 {err})"
+
+
 def kr_universe(n: int, today: dt.date | None = None) -> list[dict]:
-    import FinanceDataReader as fdr
-    df = fdr.StockListing("KRX")
-    df, src = fill_marcap(df, today or dt.date.today())
+    today = today or dt.date.today()
+    df, src0 = krx_listing(today)
+    df, src = fill_marcap(df, today)
     _KRX["df"] = df
+    _KRX["note"] = " · ".join(x for x in (src0, src) if x != "KRX 목록")
+    if src0 != "KRX 목록":
+        print(f"::warning::[KR] 종목 목록 — {src0}")
     if src != "KRX 목록":
         print(f"{'::warning::' if '못해' in src else ''}[KR] 시가총액 — {src}")
     df = df[df["Market"].isin(KR_BOARDS)]
@@ -172,8 +210,7 @@ def kr_ipo_universe(today: dt.date, listing=None, desc=None) -> list[dict]:
     import pandas as pd
     df = listing if listing is not None else _KRX.get("df")
     if df is None:
-        import FinanceDataReader as fdr
-        df, _ = fill_marcap(fdr.StockListing("KRX"), today)
+        df, _ = fill_marcap(krx_listing(today)[0], today)
     desc = desc if desc is not None else _krx_desc(today)
     if desc is None or df is None or not len(df):
         return []
@@ -315,7 +352,15 @@ def build_row(base: dict, info: dict, bs: dict) -> dict[str, Any]:
     pbr = (mcap / eq) if mcap and eq and eq > 0 else None
     roe = pct("returnOnEquity")
     per = g("trailingPE") if base["mkt"] == "US" else None
-    if per is None and pbr and roe and roe > 0:
+    # 한국은 야후가 PER 을 주지 않는다. 시가총액 ÷ 최근 4분기 순이익(지배주주)이 표준 정의이고,
+    # PBR ÷ ROE 는 자본이 크게 변한 회사에서 어긋난다(2026-12-14: 인적분할로 자본이 줄어든 삼성바이오로직스가
+    # 42배인데 59배로 나왔다 — ROE 는 평균 자본, PBR 은 지금 자본으로 계산되기 때문). 순이익을 못 받을 때만 그 방식을 쓴다.
+    ni = g("netIncomeToCommon")
+    fin_cur0, trade_cur0 = info.get("financialCurrency"), info.get("currency")
+    same_cur = not (fin_cur0 and trade_cur0 and str(fin_cur0).upper() != str(trade_cur0).upper())
+    if per is None and base["mkt"] == "KR" and ni and mcap and same_cur:
+        per = (mcap / ni) if ni > 0 else None
+    elif per is None and pbr and roe and roe > 0:
         per = pbr / (roe / 100)
     if per is not None and not (0 < per < 1000):
         per = None
@@ -1425,8 +1470,9 @@ def render_consensus(co: dict, picks: dict | None = None, res: dict | None = Non
     def col(m: str, title: str) -> str:
         rows = co.get(m, [])
         if not rows:
-            return (f'<div class="co-col"><h3>{title}</h3><p class="empty">오늘은 세 명 이상이 겹친 종목이 없습니다 — '
-                    '거장들의 시각이 갈린 날입니다.</p></div>')
+            msg = (failed_text(res, m) if market_failed(res, m)
+                   else "오늘은 세 명 이상이 겹친 종목이 없습니다 — 거장들의 시각이 갈린 날입니다.")
+            return f'<div class="co-col"><h3>{title}</h3><p class="empty">{E(msg)}</p></div>'
         date = _px_date(res, m)
         lis = "".join(
             f'<li><div class="co-name"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
@@ -1559,6 +1605,65 @@ def _topic(word: str) -> str:
     return "은" if "가" <= ch <= "힣" and (ord(ch) - 0xAC00) % 28 else "는"
 
 
+STATE_TXT = {"pick": ("pass", "✅ 골랐음"), "rank": ("rank", "🟡 통과 · 순위 밖"), "hold": ("hold", "⛔ 이슈로 보류"),
+             "fail": ("fail", "❌ 기준 미달"), "skip": ("skip", "➖ 해당 없음")}
+
+
+def render_bigcaps(res: dict) -> str:
+    """대형주는 왜 없나 — 시가총액 상위 종목마다 거장 13명의 판정(2026-12-14 사용자 질문)."""
+    big = res.get("bigcaps") or {}
+    if not any(big.get(m) for m in ("KR", "US")) and not any(market_failed(res, m) for m in ("KR", "US")):
+        return ""
+
+    def card(m: str, x: dict) -> str:
+        mm = x.get("m") or {}
+        vs = x["verdicts"]
+        cnt = {k: sum(1 for v in vs if v["state"] == k) for k in STATE_TXT}
+        chips = "".join(
+            f'<li class="{STATE_TXT[v["state"]][0]}" style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">'
+            f'{_avatar(R.BY_ID[v["pid"]], "sm")}<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> '
+            f'<span>{STATE_TXT[v["state"]][1]}</span><p>{E(v["why"])}</p></div></li>' for v in vs)
+        line = " · ".join(f"{label} {R.metric_text(mm.get(k), kind)}" for k, label, kind in (
+            ("chg52", "1년", "ps0"), ("per", "PER", "x"), ("pbr", "PBR", "x"), ("roe", "ROE", "p"),
+            ("opm", "영업이익률", "p"), ("eps_g", "이익성장", "ps0"), ("off_hi", "52주 고점 대비", "ps0")))
+        who = lambda st: ", ".join(R.BY_ID[v["pid"]]["short"] for v in vs if v["state"] == st)  # noqa: E731
+        bits = []
+        if cnt["pick"]:
+            bits.append(f"{who('pick')}{_topic(who('pick'))} 오늘 골랐습니다.")
+        if cnt["rank"]:
+            bits.append(f"{who('rank')}{_topic(who('rank'))} 기준은 통과했지만 점수 순위에서 밀렸습니다"
+                        " — 거장마다 2~3곳만 고르기 때문입니다.")
+        if cnt["hold"]:
+            bits.append(f"{who('hold')}{_topic(who('hold'))} 숫자로는 통과지만 이슈 때문에 보류했습니다.")
+        if x.get("kinds"):
+            top_k, top_n = x["kinds"][0]
+            ex = next(v for v in vs if v.get("kind") == top_k)
+            rest = ", ".join(f"{k} {n}명" for k, n in x["kinds"][1:3])
+            bits.append(f"가장 많이 걸린 곳은 '{top_k}'({top_n}명) — 예: {R.BY_ID[ex['pid']]['short']} "
+                        f"'{ex['why']}'." + (f" 그 밖에 {rest}." if rest else ""))
+        score = (f'<p class="tech-score">거장 13명 중 골랐음 <b>{cnt["pick"]}</b> · 통과했지만 순위 밖 <b>{cnt["rank"]}</b>'
+                 + (f' · <span class="w-hold">이슈 보류 {cnt["hold"]}</span>' if cnt["hold"] else "")
+                 + f' · 기준 미달 {cnt["fail"]}</p>')
+        return (f'<article class="tech big"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
+                f'{_price(mm, _px_date(res, m))}</div><p class="co-m">{E(line)}</p>{score}'
+                f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(" ".join(bits))}</p>'
+                f'<details class="tech-v"><summary>거장별 판정 보기</summary><ul>{chips}</ul></details></article>')
+
+    def col(m: str, title: str) -> str:
+        if market_failed(res, m):
+            return f'<div class="tech-col"><h3>{title}</h3><p class="empty">{E(failed_text(res, m))}</p></div>'
+        xs = big.get(m) or []
+        body = "".join(card(m, x) for x in xs) or '<p class="empty">오늘은 판정할 종목 지표가 없습니다.</p>'
+        return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
+    return (f'<section aria-labelledby="big-h"><h2 id="big-h">대형주는 왜 안 골랐나 — 시가총액 상위 {R.BIG_N}곳</h2>'
+            f'<p class="comic-note">덩치가 크거나 많이 오른 종목이 거장 픽에 없다고 해서 빠뜨린 것은 아닙니다. '
+            f'시장마다 시가총액 상위 {R.BIG_N}곳을 거장 13명의 기준(오늘 금리 반영)에 하나씩 대입했습니다. '
+            f'가치파는 <b>이미 많이 오른 비싼 종목</b>을 사지 않고, 추세파는 <b>1년 수익률과 평균선</b>을 보며, '
+            f'거장마다 기준을 통과한 종목 가운데 <b>점수 순으로 2~3곳만</b> 고르기 때문에 '
+            f"'통과했지만 순위 밖'인 경우가 많습니다. 투자 권유가 아니라 기준을 대입한 결과입니다.</p>"
+            f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
+
+
 def render_tech(res: dict) -> str:
     """마지막 칸 — 독보적 기술력·성장 기대 기업을 거장 13명의 기준으로(통과·탈락 이유와 함께)."""
     tech = res.get("tech") or {}
@@ -1661,6 +1766,33 @@ def _px_date(res: dict, m: str) -> str:
     return max(ds) if ds else str(res.get("date", ""))
 
 
+MKT_KO = {"KR": "한국", "US": "미국"}
+
+
+def market_failed(res: dict, m: str) -> bool:
+    """그 시장 종목 지표를 하나도 받지 못한 날(목록 실패·야후 차단). 0종목을 '통과한 종목이 없다'로 적으면 안 된다."""
+    st = (res.get("stats") or {}).get(m)
+    return isinstance(st, dict) and not st.get("ok")
+
+
+def failed_text(res: dict, m: str) -> str:
+    why = ((res.get("stats") or {}).get(m) or {}).get("error") or "지표를 받지 못함"
+    return (f"오늘은 {MKT_KO[m]} 종목 데이터를 받지 못해 고르지 못했습니다({why}) — "
+            "기준을 통과한 종목이 없다는 뜻이 아닙니다.")
+
+
+def render_data_alert(res: dict) -> str:
+    """맨 위 경고 — 한쪽 시장을 통째로 못 본 날, 또는 거래소 목록 대신 저장본을 쓴 날."""
+    bad = [m for m in ("KR", "US") if market_failed(res, m)]
+    note = ((res.get("stats") or {}).get("KR") or {}).get("note", "")
+    if bad:
+        return (f'<p class="notice warn">⚠️ {E(" ".join(failed_text(res, m) for m in bad))} '
+                f'다음 갱신 때 다시 받습니다.</p>')
+    if note:
+        return f'<p class="notice soft">ℹ️ 한국 종목 목록: {E(note)} — 같은 출처의 저장본을 썼습니다.</p>'
+    return ""
+
+
 def render_cards(res: dict) -> str:
     cards = []
     stances = (res.get("macro") or {}).get("stances") or {}
@@ -1686,7 +1818,8 @@ def render_cards(res: dict) -> str:
                     if p["id"] == "graham" else "")
             for m, title in (("KR", "한국"), ("US", "미국")):
                 date = _px_date(res, m)
-                body += (f'<h4>{title}</h4>{_pick_list(res["picks"][m].get(p["id"], []), empty, p["id"], date, iss, profs)}'
+                why_empty = failed_text(res, m) if market_failed(res, m) else empty
+                body += (f'<h4>{title}</h4>{_pick_list(res["picks"][m].get(p["id"], []), why_empty, p["id"], date, iss, profs)}'
                          f'{_held_list(res.get("holds", {}).get(m, {}).get(p["id"], []), p["id"], date, iss, profs)}')
         cards.append(
             f'<article class="inv" id="{p["id"]}" style="--c:{color}">'
@@ -1717,7 +1850,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=13" />
+  <link rel="stylesheet" href="../assets/investors.css?v=14" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1739,6 +1872,7 @@ def render_page(res: dict) -> str:
   <main class="wrap report">
     <p class="notice">투자 권유가 아닙니다. 공개된 투자 원칙을 단순화한 기준에 지표를 대입한 결과이고,
       토론은 가상 대화입니다. 실제 인물이 이 종목을 고른 것이 아닙니다.</p>
+    {render_data_alert(res)}
     {render_market(res["market"], {"KR": kr_d, "US": us_d})}
     {render_debate(res["debate"], res["debate_source"])}
     {render_macro(res)}
@@ -1747,13 +1881,18 @@ def render_page(res: dict) -> str:
     {render_issues(res)}
     {render_eli5()}
     {render_cards(res)}
+    {render_bigcaps(res)}
     {render_tech(res)}
     <section class="method" aria-labelledby="m-h">
       <h2 id="m-h">이렇게 만들었습니다</h2>
       <ul>
         <li>한국: 거래소 상장 보통주(코스닥 글로벌 포함) 시가총액 상위 {KR_TOP}종목({E(med(ctxk))}). 미국: S&amp;P500({E(med(ctxu))}).</li>
-        <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 PBR ÷ ROE 로 계산했고(적자면 비움),
+        <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 시가총액 ÷ 최근 4분기 순이익으로
+          계산했고(순이익을 못 받으면 PBR ÷ ROE, 적자면 비움),
           부채비율은 총부채 ÷ 총자본입니다. 성장률은 최근 분기의 전년 대비라 들쭉날쭉할 수 있습니다.</li>
+        <li>'대형주는 왜 안 골랐나'는 시장마다 시가총액 상위 종목을 거장마다 같은 기준에 대입한 결과입니다. '순위 밖'은 기준을
+          통과한 종목 가운데 그 거장의 점수 순위가 고르는 수(2~3곳)보다 뒤라는 뜻입니다. 한국 종목 목록은 거래소 목록(FinanceDataReader)을
+          쓰고, 그게 실패하면 같은 출처의 날짜별 저장본을 씁니다.</li>
         <li>테마는 대표 ETF 수익률이고, '리포트 N건'은 이 사이트의 최근 7일 리포트에서 그 테마가 언급된 횟수입니다.</li>
         <li>현재가는 장 마감 가격이고, 모든 종목에 PER·PBR·PEG·ROE·부채비율·영업이익률·성장률·배당·현금흐름·주가 위치를
           같은 칸으로 보여 줍니다(굵은 칸이 그 거장이 실제로 보는 숫자). PEG 는 성장률을 50%까지만 넣어 계산합니다.</li>
@@ -1924,14 +2063,19 @@ def main() -> int:
     rows: dict[str, list[dict]] = {}
     names: set[str] = set()
     for m, uni in (("KR", lambda: kr_universe(KR_TOP, today)), ("US", lambda: us_universe(US_MAX))):
+        err = ""
         try:
             base = uni()
         except Exception as exc:  # noqa: BLE001
-            print(f"[{m}] 종목 목록 실패 — {type(exc).__name__}: {exc}", file=sys.stderr)
-            base = []
+            print(f"::warning::[{m}] 종목 목록 실패 — {type(exc).__name__}: {exc}")
+            base, err = [], f"종목 목록 실패({type(exc).__name__})"
         names |= {b["name"] for b in base}
         t0 = time.time()
         rows[m], stats[m] = fetch_rows(base, cache, today) if base else ([], {"ok": 0})
+        if err:
+            stats[m]["error"] = err
+        if m == "KR" and _KRX.get("note"):
+            stats[m]["note"] = _KRX["note"]
         print(f"[{m}] 지표 {stats[m]} · {time.time() - t0:.0f}s")
     if not rows["KR"] and not rows["US"]:
         print("::error::두 시장 모두 지표를 받지 못했습니다 — 어제 페이지를 그대로 둡니다")
@@ -2017,6 +2161,10 @@ def main() -> int:
         "etf": safe("ETF", lambda: etf_picks(prices, kr_lookup), {"dalio": dict(empty), "bogle": dict(empty)}),
     }
     res["consensus"] = consensus(picks)
+    # 대형주는 왜 없나(2026-12-14 사용자 질문: '삼성바이오로직스 같은 대기업이 왜 추천에 없나, 누락 아닌가')
+    #   — 시장마다 시가총액 상위 종목을 거장 기준에 하나씩 대입해 골랐음·이슈 보류·통과했지만 순위 밖·기준 미달을 보여 준다
+    res["bigcaps"] = safe("대형주 판정", lambda: {m: R.bigcap_review(rows[m], picks[m], holds[m], ctx[m])
+                                               for m in ("KR", "US")}, dict(empty))
     tech_c, res["startup_stat"] = safe("최근 상장 스타트업", lambda: startup_rows(today, cache), (dict(empty), {}))
     res["tech_cands"] = {m: [{"t": r["t"], "name": r["name"]} for r in tech_c[m]] for m in ("KR", "US")}
     all_rows = {m: rows[m] + tech_c[m] for m in ("KR", "US")}

@@ -463,3 +463,10 @@ details.plan summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; co
 .pl-bear ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.55; }
 .pl-note { margin: 8px 0 2px; font-size: 0.74rem; color: var(--text-faint); line-height: 1.5; }
 
+
+/* ---------- 대형주는 왜 안 골랐나(2026-12-14) · 데이터 경고 ---------- */
+.notice.warn { background: #fef2f2; border-color: #fecaca; color: #991b1b; font-weight: 600; }
+.notice.soft { background: #f0f9ff; border-color: #bae6fd; color: #075985; }
+.tech.big { border-top-color: #0ea5e9; }
+.tech.big .tech-score b { color: #0369a1; }
+.tech-v li.rank span { color: #b45309; }

@@ -1096,7 +1096,8 @@ def fail_reason(pid: str, r: Row, ctx: dict) -> str:
     if pid == "druckenmiller":
         if not ok(g("vs200")) or g("vs200") <= 0 or not ok(g("chg52")) or g("chg52") <= 0:
             return "주가 흐름이 꺾여 있어요(200일선 아래 또는 1년 하락)"
-        return "이익·매출 성장이 20% 에 못 미치거나 더 센 후보에 밀렸어요"
+        return (f"이익성장 {_f(g('eps_g'), '%', 0)} · 매출성장 {_f(g('rev_g'), '%', 0)} — "
+                "둘 중 하나는 20% 를 넘어야 해요")
     if pid == "simons":
         return "다섯 가지 숫자 점수의 합이 상위 10% 밖이에요"
     return ""
@@ -1129,6 +1130,84 @@ def tech_verdict(pid: str, r: Row, ctx: dict, issues: list[dict] | None = None) 
         out.update(ok=False, hold=True,
                    why=f"숫자 기준은 통과했지만 {top.get('cat') or '사회적'} 이슈로 보류해요 — "
                        f"{top.get('text') or top.get('title') or ''}".rstrip(" —"))
+    return out
+
+
+# ── 대형주는 왜 없나 ────────────────────────────────────────────────────
+# 2026-12-14 사용자 질문 — '삼성바이오로직스 같이 대기업이지만 많이 오른 주식들은 있는데 거장들이 추천을 안 하네.
+# 이유를 알려 주고 누락이 아닌지도 점검해 달라.' 거장 카드는 고른 종목만 보여 주니, 빠진 대형주는 이유를 알 길이 없었다.
+# 시장마다 시가총액 상위 종목을 거장 기준에 하나씩 대입해 네 가지로 나눈다:
+#   골랐음 · 이슈로 보류(숫자는 통과) · 통과했지만 순위 밖(거장마다 점수 순으로 2~3곳만 고른다) · 기준 미달(첫 걸림돌)
+BIG_N = 10
+WHY_KINDS = (("데이터 없음", ("데이터 없음",)), ("적자", ("적자",)),
+             ("비싸서", ("PER", "PBR", "PEG", "EV/EBITDA", "현금흐름 수익률", "비싸")),
+             ("수익성·재무", ("ROE", "영업이익률", "FCF", "빚", "부채")),
+             ("성장 부족", ("성장",)),
+             ("주가 흐름", ("고점", "수익률", "평균선", "흐름", "추세", "저점", "반도체 업종")),
+             ("종합 점수", ("점수",)))
+
+
+def why_kind(why: str) -> str:
+    """탈락 이유 문장 → 묶음 이름(요약 줄에 '비싸서 6명'처럼 세려고)."""
+    for kind, keys in WHY_KINDS:
+        if any(k in why for k in keys):
+            return kind
+    return "기타"
+
+
+def _same_company(a: Row, b: Row) -> bool:
+    """같은 회사의 다른 주식(알파벳 A·C 주) — 괄호 앞 이름이 같다(한국은 우선주를 목록에서 이미 뺀다)."""
+    na, nb = str(a.get("name") or "").split(" (")[0], str(b.get("name") or "").split(" (")[0]
+    return bool(na) and na == nb
+
+
+def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str, list[dict]],
+                  ctx: dict, n: int = BIG_N) -> list[dict[str, Any]]:
+    """시가총액 상위 n곳 × 거장 13명 판정. rows 는 그 시장 전체(순위 계산에 쓴다)."""
+    big: list[Row] = []
+    for r in sorted((r for r in rows if ok(r.get("mcap"))), key=lambda r: r["mcap"], reverse=True):
+        if any(_same_company(r, b) for b in big):
+            continue
+        big.append(r)
+        if len(big) >= n:
+            break
+    if not big:
+        return []
+    vctx = dict(ctx)
+    vctx["simons_top"] = {p["t"] for p in s_simons(rows, ctx, n=max(1, len(rows) // 10))}
+    ranks = {pid: {x["t"]: i for i, x in enumerate(fn(rows, vctx, n=len(rows)), 1)} for pid, fn in SCREENS.items()}
+    out = []
+    for r in big:
+        verdicts = []
+        for p in INVESTORS:
+            pid = p["id"]
+            if pid not in SCREENS:
+                verdicts.append({"pid": pid, "state": "skip",
+                                 "why": "종목을 고르지 않아요 — 시장 전체(ETF)로 담아요"})
+                continue
+            got = [x["t"] for x in picks.get(pid, [])]
+            held = [x["t"] for x in holds.get(pid, [])]
+            rank = ranks[pid].get(r["t"])
+            if r["t"] in got:
+                verdicts.append({"pid": pid, "state": "pick", "why": "오늘 이 거장이 고른 종목이에요", "rank": rank})
+            elif r["t"] in held:
+                verdicts.append({"pid": pid, "state": "hold", "why": "숫자 기준은 통과했지만 최근 이슈로 보류했어요",
+                                 "rank": rank})
+            else:
+                passed, why = verdict(pid, r, vctx)
+                if passed:
+                    k = len(got) or SCREEN_N.get(pid, 3)
+                    why = (f"기준은 통과했어요 — 다만 점수 {rank}위라, 점수 순으로 {k}곳만 고르는 데서 밀렸어요"
+                           if rank else "기준은 통과했지만 다른 후보가 앞섰어요")
+                    verdicts.append({"pid": pid, "state": "rank", "why": why, "rank": rank})
+                else:
+                    verdicts.append({"pid": pid, "state": "fail", "why": why, "kind": why_kind(why)})
+        kinds: dict[str, int] = {}
+        for v in verdicts:
+            if v["state"] == "fail":
+                kinds[v["kind"]] = kinds.get(v["kind"], 0) + 1
+        out.append({"t": r["t"], "code": r.get("code", r["t"]), "name": r["name"], "m": metrics_of(r),
+                    "verdicts": verdicts, "kinds": sorted(kinds.items(), key=lambda kv: -kv[1])})
     return out
 
 

@@ -1621,6 +1621,105 @@ def check_kr_marcap() -> list[str]:
     return out
 
 
+def check_investor_coverage() -> list[str]:
+    """2026-12-14 사용자 질문('삼성바이오로직스 같은 대형주가 왜 추천에 없나, 누락 아닌가')에서 찾은 것들.
+    ① 12-11·12 실행: 거래소 목록이 404·오류로 실패해 한국 종목 0개 — 페이지는 '통과한 종목이 없다'고 잘못 적었다.
+    ② 한국 PER 을 PBR÷ROE 로만 계산해 자본이 줄어든 회사(인적분할)가 실제보다 비싸게 나왔다.
+    ③ 빠진 대형주의 이유를 페이지에서 볼 수 없었다. ④ 예약이 8~17시간 늦어 장중·주말에 돌았다."""
+    import datetime as _dt
+    import investor_rules as R
+    import investors as I
+    import investors_due as D
+    out = []
+    # ① 목록 실패 → 같은 출처 저장본으로
+    def boom():
+        raise ValueError("Failed to load data")
+    df, src = I.krx_listing(_dt.date(2026, 12, 12), reader=boom,
+                            cached=lambda d: (_dt.date(2026, 12, 11), ["저장본"]))
+    if df != ["저장본"] or "12/11" not in src or "ValueError" not in src:
+        out.append(f"  [한국 목록] 거래소 목록이 실패하면 저장본을 써야 합니다: {src}")
+    try:
+        I.krx_listing(_dt.date(2026, 12, 12), reader=boom, cached=lambda d: None)
+        out.append("  [한국 목록] 저장본도 없는데 조용히 넘어갑니다 — 실패로 알려야 합니다")
+    except RuntimeError:
+        pass
+    df2, src2 = I.krx_listing(_dt.date(2026, 12, 12), reader=lambda: ["정상"], cached=lambda d: None)
+    if df2 != ["정상"] or src2 != "KRX 목록":
+        out.append(f"  [한국 목록] 정상 목록을 그대로 쓰지 않습니다: {src2}")
+    # ① 페이지 — 0종목인 날은 '데이터를 받지 못함'
+    res = {"stats": {"KR": {"ok": 0, "error": "종목 목록 실패(HTTPError)"}, "US": {"ok": 503}}}
+    if not I.market_failed(res, "KR") or I.market_failed(res, "US"):
+        out.append("  [데이터 실패] 0종목 시장을 알아보지 못합니다")
+    if "통과한 종목이 없다는 뜻이 아닙니다" not in I.failed_text(res, "KR") or "HTTPError" not in I.failed_text(res, "KR"):
+        out.append("  [데이터 실패] 안내 문구에 원인·'통과 종목 없음이 아님'이 빠졌습니다")
+    if "⚠️" not in I.render_data_alert(res) or I.render_data_alert({"stats": {"KR": {"ok": 150}, "US": {"ok": 503}}}):
+        out.append("  [데이터 실패] 맨 위 경고가 실패한 날에만 나와야 합니다")
+    # ② 한국 PER = 시가총액 ÷ 최근 4분기 순이익(지배주주)
+    base = {"t": "X.KS", "code": "X", "name": "x", "mkt": "KR", "mcap": None, "shares": 10.0}
+    info = {"currentPrice": 100.0, "returnOnEquity": 0.2, "netIncomeToCommon": 50.0,
+            "financialCurrency": "KRW", "currency": "KRW"}
+    r = I.build_row(base, info, {"equity": 400.0})
+    if abs((r.get("per") or 0) - 20.0) > 1e-9:
+        out.append(f"  [한국 PER] 시가총액÷순이익(20배)이어야 합니다: {r.get('per')}")
+    r_loss = I.build_row(base, dict(info, netIncomeToCommon=-5.0, returnOnEquity=-0.01), {"equity": 400.0})
+    if r_loss.get("per") is not None:
+        out.append(f"  [한국 PER] 적자인데 PER 이 나옵니다: {r_loss.get('per')}")
+    # ③ 대형주 판정 — 삼성바이오로직스(12-14 실제 값)처럼 비싸고 1년 하락한 대형주
+    def row(t, name, mcap, **kw):
+        base_r = {"t": t, "code": t, "name": name, "mkt": "KR", "mcap": mcap, "per": 12.0, "pbr": 1.2, "roe": 10.0,
+                  "debt": 50.0, "opm": 10.0, "rev_g": 5.0, "eps_g": 5.0, "fcf_y": 3.0, "chg52": 5.0, "vs50": 1.0,
+                  "vs200": 1.0, "off_hi": -5.0, "off_lo": 30.0, "beta": 1.0, "sector": "Industrials"}
+        base_r.update(kw)
+        return base_r
+    bio = row("BIO", "바이오", 7e13, per=42.3, pbr=9.9, roe=16.7, opm=43.6, debt=48.0, rev_g=18.5, eps_g=-31.8,
+              fcf_y=1.9, chg52=-18.3, vs50=10.7, vs200=4.7, off_hi=-23.5, off_lo=32.2, beta=0.17, sector="Healthcare")
+    strong = [row(f"S{i}", f"성장{i}", 1e13, rev_g=60.0, opm=60.0, roe=30.0, sector="Technology") for i in range(3)]
+    goog = [row("GOOGL", "Alphabet Inc. (Class A)", 9e13), row("GOOG", "Alphabet Inc. (Class C)", 9e13)]
+    rows = [bio] + strong + goog + [row(f"Z{i}", f"보통{i}", 1e11) for i in range(10)]
+    ctx = R.market_ctx(rows) | {"y10": 3.6}
+    picks = {"fisher": [{"t": x["t"]} for x in strong]}
+    got = R.bigcap_review(rows, picks, {}, ctx, n=4)
+    names = [x["name"] for x in got]
+    if sum(1 for n_ in names if n_.startswith("Alphabet")) != 1:
+        out.append(f"  [대형주] 같은 회사의 두 주식(알파벳 A·C)을 한 번만 보여야 합니다: {names}")
+    b = next((x for x in got if x["t"] == "BIO"), None)
+    if not b:
+        out.append(f"  [대형주] 시가총액 상위 종목이 빠졌습니다: {names}")
+        return out
+    v = {x["pid"]: x for x in b["verdicts"]}
+    if v["fisher"]["state"] != "rank" or v["fisher"].get("rank") != 4 or "4위" not in v["fisher"]["why"]:
+        out.append(f"  [대형주] 피셔 기준은 통과·4위로 밀린 것을 '순위 밖'으로 보여야 합니다: {v['fisher']}")
+    if v["graham"]["state"] != "fail" or v["graham"].get("kind") != "비싸서":
+        out.append(f"  [대형주] 그레이엄 탈락 이유가 '비싸서'가 아닙니다: {v['graham']}")
+    if v["soros"]["state"] != "fail" or v["soros"].get("kind") != "주가 흐름":
+        out.append(f"  [대형주] 소로스 탈락(1년 하락)이 '주가 흐름'이 아닙니다: {v['soros']}")
+    if v["dalio"]["state"] != "skip" or len(b["verdicts"]) != len(R.INVESTORS):
+        out.append("  [대형주] 달리오·보글은 '해당 없음'으로, 13명 모두 보여야 합니다")
+    s0 = next(x for x in R.bigcap_review(rows, picks, {}, ctx, n=10) if x["t"] == "S0")
+    if {x["pid"]: x for x in s0["verdicts"]}["fisher"]["state"] != "pick":
+        out.append("  [대형주] 그 거장이 고른 종목은 '골랐음'이어야 합니다")
+    page = I.render_bigcaps({"bigcaps": {"KR": got, "US": []}, "stats": {"KR": {"ok": 16}, "US": {"ok": 0}}})
+    if "순위 밖" not in page or "거장별 판정 보기" not in page or "통과한 종목이 없다는 뜻이 아닙니다" not in page:
+        out.append("  [대형주] 판정 칸(순위 밖·거장별 판정·데이터 실패 안내)이 그려지지 않습니다")
+    # ④ 장 마감 뒤 한 번 — 늦게 온 예약이 저녁 페이지를 아침 장중 값으로 덮지 않게
+    K = D.KST
+    if D.last_close(_dt.datetime(2026, 12, 12, 9, 48, tzinfo=K)) != _dt.datetime(2026, 12, 11, 15, 40, tzinfo=K):
+        out.append("  [실행 시점] 토요일의 '마지막 장 마감'이 금요일 15:40 이 아닙니다")
+    if D.due(_dt.datetime(2026, 12, 15, 9, 48, tzinfo=K), _dt.datetime(2026, 12, 14, 18, 30, tzinfo=K)):
+        out.append("  [실행 시점] 전날 장 마감 뒤 페이지가 있는데 아침에 다시 만듭니다(장중 값으로 덮어씀)")
+    if not D.due(_dt.datetime(2026, 12, 15, 16, 5, tzinfo=K), _dt.datetime(2026, 12, 14, 18, 30, tzinfo=K)):
+        out.append("  [실행 시점] 오늘 장 마감 뒤인데 다시 만들지 않습니다")
+    if not D.due(_dt.datetime(2026, 12, 15, 9, 48, tzinfo=K), _dt.datetime(2026, 12, 14, 18, 30, tzinfo=K), True):
+        out.append("  [실행 시점] 한쪽 시장을 통째로 못 받은 페이지는 다시 만들어야 합니다")
+    from pathlib import Path as _P
+    wf = (_P(__file__).resolve().parent.parent / ".github/workflows/investors.yml").read_text(encoding="utf-8")
+    for need in ("workflow_run:", '"Build report archive"', "investors_due.py", "needs: due",
+                 "needs.due.outputs.run == 'true'", "steps.again.outputs.run == 'true'"):
+        if need not in wf:
+            out.append(f"  [워크플로] {need} 가 없습니다 — 예약이 늦으면 장중·주말에 돌아 한국 종목이 빠집니다")
+    return out
+
+
 def check_tech_section() -> list[str]:
     """마지막 칸 — 최근 상장 기술 스타트업 중 저평가 후보: 스타트업 판정·저평가 근거·해자 등급으로 고르기,
     거장별 판정과 이유, 화면(2026-12-08 사용자 요청: '지금 상장한 스타트업 중 저평가된 곳')."""

@@ -6,32 +6,73 @@ name: Investor debate
 on:
   schedule:
     - cron: "40 7 * * 1-5"     # 평일 16:40 KST — 한국은 당일 마감, 미국은 전날 마감
+  # GitHub 예약이 이 저장소에서 8~17시간씩 늦게 돈다(2026-12-08~12: 16:40 예약이 다음 날 04:44~09:48 KST 실행 →
+  #   한국 장중·주말에 돌면서 거래소 목록이 실패해 한국 종목이 통째로 빠졌다). 리포트 아카이브가 끝날 때마다 깨워 보고,
+  #   마지막 장 마감(평일 15:40 KST) 뒤 페이지가 이미 있으면 첫 단계에서 끝낸다(scripts/investors_due.py).
+  workflow_run:
+    workflows: ["Build report archive"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# reports.json 을 쓰는 워크플로들과 같은 그룹 — main 에 동시에 push 하다 한쪽이 거부되지 않게
-concurrency:
-  group: site-data-writer
-  cancel-in-progress: false
-
 jobs:
+  # 가벼운 확인만 — 공유 동시성 그룹 밖에서 돈다. 건너뛰는 실행이 그룹에 들어가 대기 중인 아카이브 실행을
+  # 밀어내지(취소하지) 않게 하려는 것이다.
+  due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # reports.json 을 쓰는 워크플로들과 같은 그룹 — main 에 동시에 push 하다 한쪽이 거부되지 않게
+    concurrency:
+      group: site-data-writer
+      cancel-in-progress: false
     steps:
       # 수동 실행은 '요청한 시점의 커밋'을 받는다. 앞 실행을 기다리는 동안 그 실행이 같은 파일을 커밋하면
       # push 가 거부되고 되붙이기도 충돌했다(2026-12-08). 차례가 온 시점의 최신 main 을 받는다.
       - uses: actions/checkout@v4
         with:
           ref: main
+      # 그룹 차례를 기다리는 동안 앞 실행이 이미 만들었을 수 있다 — 차례가 온 시점의 main 으로 한 번 더 본다
+      - id: again
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-python@v5
+        if: steps.again.outputs.run == 'true'
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt yfinance finance-datareader
+        if: steps.again.outputs.run == 'true'
 
       - name: Build investor page
+        if: steps.again.outputs.run == 'true'
         env:
           PYTHONUNBUFFERED: "1"
           TEXT_BACKEND: gemini
@@ -47,6 +88,7 @@ jobs:
 
       # archive.yml 과 같은 방식 — 원격이 앞서 있으면 받아 붙인 뒤 다시 push 한다.
       - name: Commit investor page
+        if: steps.again.outputs.run == 'true'
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
