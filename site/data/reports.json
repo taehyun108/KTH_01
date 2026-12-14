@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T02:42:38",
+  "generated_at": "2026-12-14T05:09:59",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -45,6 +45,22 @@
       "url": "2026-12-14-연말-연초-시장을-움직일-수급과-밸류체인-진단.html",
       "video": "https://www.youtube.com/watch?v=VxkQ9X5bugQ",
       "video_id": "VxkQ9X5bugQ",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-14-비트코인과-이더리움을-흔드는-유동성과-양자-컴퓨터의-변수",
+      "date": "2026-12-14",
+      "channel": "삼프로TV",
+      "title": "비트코인과 이더리움을 흔드는 유동성과 양자 컴퓨터의 변수",
+      "summary": "미국 연준의 유동성 공급과 일본은행의 금리 인상 움직임이 디지털자산 시장에 미치는 영향을 살펴봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-14-비트코인과-이더리움을-흔드는-유동성과-양자-컴퓨터의-변수.html",
+      "video": "https://www.youtube.com/watch?v=rlcs5EgFFQ0",
+      "video_id": "rlcs5EgFFQ0",
       "pv": 6,
       "av": 1,
       "scope": "battery",
