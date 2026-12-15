@@ -769,8 +769,14 @@ def check_investor_page_wiring() -> list[str]:
                  "git rebase -X theirs origin/main", "ref: main", "TEXT_BACKEND: gemini"):
         if need not in wf:
             out.append(f"  [워크플로] {need} 가 없습니다")
-    if '"Investor debate"' not in (root / ".github/workflows/pages.yml").read_text(encoding="utf-8"):
+    pages_wf = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    if '"Investor debate"' not in pages_wf:
         out.append("  [배포] pages.yml 이 Investor debate 실행 뒤에 다시 배포하지 않습니다")
+    # 2026-12-14: 투자 거장이 아카이브마다 깨어나 건너뛰는데, 그 실행이 배포를 또 걸어 아카이브의 배포를 취소했다
+    if "github.event.workflow_run.head_sha != github.sha" not in pages_wf:
+        out.append("  [배포] 새 커밋 없이 끝난 투자 거장 실행으로도 배포합니다 — 아카이브 배포가 취소됩니다")
+    if pages_wf.split("jobs:", 1)[0].count("concurrency:"):
+        out.append("  [배포] 동시성 그룹이 워크플로 단위입니다 — 건너뛸 실행이 진행 중인 배포를 취소합니다")
     # 실제 reports.json 모양({"reports": [...]})으로 리포트 언급 수를 셀 수 있어야 한다(첫 실행이 여기서 멈췄다)
     import datetime as _dt
     try:
