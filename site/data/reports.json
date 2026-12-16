@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:19:52",
+  "generated_at": "2026-12-16T13:33:26",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -77,6 +77,22 @@
       "url": "2026-12-16-반도체가-불러온-칩플레이션-전자제품-가격은-언제-내려갈까요.html",
       "video": "https://www.youtube.com/watch?v=ubwEBSlnJkw",
       "video_id": "ubwEBSlnJkw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
+    },
+    {
+      "id": "2026-12-16-중국-배터리-견제와-ess-성장-k배터리의-새로운-반등-기회",
+      "date": "2026-12-16",
+      "channel": "손에 잡히는 경제",
+      "title": "중국 배터리 견제와 ESS 성장, K배터리의 새로운 반등 기회",
+      "summary": "중국의 수출 지원 폐지와 미국·유럽의 견제로 K배터리에 반등 기회가 열리고 있습니다.",
+      "category": "global-market",
+      "relation": "direct",
+      "url": "2026-12-16-중국-배터리-견제와-ess-성장-k배터리의-새로운-반등-기회.html",
+      "video": "https://www.youtube.com/watch?v=B_n_AFdc7Fk",
+      "video_id": "B_n_AFdc7Fk",
       "pv": 6,
       "av": 1,
       "scope": "battery",
