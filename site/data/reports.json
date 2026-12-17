@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T13:33:26",
+  "generated_at": "2026-12-17T01:40:54",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,38 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-17-미중-무역-휴전-시한-임박-희토류-공급망-불안과-테크노-달러",
+      "date": "2026-12-17",
+      "channel": "손에 잡히는 경제",
+      "title": "미중 무역 휴전 시한 임박… 희토류 공급망 불안과 테크노 달러",
+      "summary": "미중 무역 휴전 시한이 한 달 앞으로 다가오면서 희토류 공급망 불안이 커지고 있습니다.",
+      "category": "global-policy",
+      "relation": "indirect",
+      "url": "2026-12-17-미중-무역-휴전-시한-임박-희토류-공급망-불안과-테크노-달러.html",
+      "video": "https://www.youtube.com/watch?v=8Y9GwQlqkk0",
+      "video_id": "8Y9GwQlqkk0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-17-하락-멈춘-반도체-마이크론-실적이-국내-증시-반등의-신호탄-될까요",
+      "date": "2026-12-17",
+      "channel": "삼프로TV",
+      "title": "하락 멈춘 반도체, 마이크론 실적이 국내 증시 반등의 신호탄 될까요?",
+      "summary": "하락세를 멈춘 반도체와 마이크론 실적 발표가 국내 증시 반등의 신호탄이 될지 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-17-하락-멈춘-반도체-마이크론-실적이-국내-증시-반등의-신호탄-될까요.html",
+      "video": "https://www.youtube.com/watch?v=gztmJmorqx8",
+      "video_id": "gztmJmorqx8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-12-16-반도체만의-문제가-아니다-미국-증시-하락의-중심이-바뀌고-있다",
       "date": "2026-12-16",
@@ -97,6 +129,54 @@
       "av": 1,
       "scope": "battery",
       "src": "unavailable"
+    },
+    {
+      "id": "2026-12-16-삼성-지분-15-요구설부터-무인택시까지-경제-산업-주요-소식-점검",
+      "date": "2026-12-16",
+      "channel": "삼프로TV",
+      "title": "삼성 지분 15% 요구설부터 무인택시까지…경제·산업 주요 소식 점검",
+      "summary": "삼성 지분 15% 요구설의 진실부터 무인택시, 부실징후기업 증가까지 경제 현안을 짚어봤습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-16-삼성-지분-15-요구설부터-무인택시까지-경제-산업-주요-소식-점검.html",
+      "video": "https://www.youtube.com/watch?v=Am37-ShGWkU",
+      "video_id": "Am37-ShGWkU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-16-연말연초-증시-흐름과-ai-에이전트-결제-시장의-변화",
+      "date": "2026-12-16",
+      "channel": "삼프로TV",
+      "title": "연말연초 증시 흐름과 AI 에이전트 결제 시장의 변화",
+      "summary": "연말연초 증시의 흐름과 AI 에이전트 결제 시장의 확산, 그리고 업종별 투자 전략을 점검했습니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-16-연말연초-증시-흐름과-ai-에이전트-결제-시장의-변화.html",
+      "video": "https://www.youtube.com/watch?v=8-xwkjj7u7I",
+      "video_id": "8-xwkjj7u7I",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-16-지하철-비극이-불러온-촉법소년-논쟁과-미국의-사법-시스템",
+      "date": "2026-12-16",
+      "channel": "슈카월드",
+      "title": "지하철 비극이 불러온 촉법소년 논쟁과 미국의 사법 시스템",
+      "summary": "뉴욕 지하철에서 발생한 아시안 이민자 사망 사건을 계기로 미국의 촉법소년 제도를 둘러싼 논쟁이 뜨겁게 일고 있는데요.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-16-지하철-비극이-불러온-촉법소년-논쟁과-미국의-사법-시스템.html",
+      "video": "https://www.youtube.com/watch?v=9hx55f67KIE",
+      "video_id": "9hx55f67KIE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
     },
     {
       "id": "2026-12-15-저점의-신호가-보이기-시작했다-연말-연초-증시-반전-가능성은",
@@ -2109,6 +2189,22 @@
       "video": "https://www.youtube.com/watch?v=FRyXRNo4jSA",
       "video_id": "FRyXRNo4jSA",
       "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-01-테슬라의-자율주행과-byd의-저가-공세-그리고-위기에-선-현대차-기아",
+      "date": "2026-12-01",
+      "channel": "슈카월드",
+      "title": "테슬라의 자율주행과 BYD의 저가 공세, 그리고 위기에 선 현대차·기아",
+      "summary": "테슬라의 자율주행 기술과 중국산 전기차의 저가 공세 사이에서, 현대차·기아가 맞닥뜨린 경쟁과 옵션 논란을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-01-테슬라의-자율주행과-byd의-저가-공세-그리고-위기에-선-현대차-기아.html",
+      "video": "https://www.youtube.com/watch?v=zkoopvF5vL0",
+      "video_id": "zkoopvF5vL0",
+      "pv": 6,
+      "av": 1,
       "scope": "battery",
       "src": "gemini-video"
     },
