@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T01:40:54",
+  "generated_at": "2026-12-17T08:33:42",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -49,6 +49,22 @@
       "av": 1,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-17-중국차가-바꾼-글로벌-자동차-판도-현대차의-위기와-과제",
+      "date": "2026-12-17",
+      "channel": "언더스탠딩",
+      "title": "중국차가 바꾼 글로벌 자동차 판도, 현대차의 위기와 과제",
+      "summary": "중국 자동차가 가격 경쟁력을 넘어 첨단 기술로 세계 시장을 넓히고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-17-중국차가-바꾼-글로벌-자동차-판도-현대차의-위기와-과제.html",
+      "video": "https://www.youtube.com/watch?v=qU8Kp0bcN9Y",
+      "video_id": "qU8Kp0bcN9Y",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
     },
     {
       "id": "2026-12-16-반도체만의-문제가-아니다-미국-증시-하락의-중심이-바뀌고-있다",
