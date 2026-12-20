@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T08:02:52",
+  "generated_at": "2026-12-20T02:24:34",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -45,6 +45,22 @@
       "url": "2026-12-19-산과-신전-고대-근동과-성경이-품은-비밀.html",
       "video": "https://www.youtube.com/watch?v=PPXBYcj0cmg",
       "video_id": "PPXBYcj0cmg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-19-방송-뒷이야기와-사회생활-강연료-현실부터-인간관계까지",
+      "date": "2026-12-19",
+      "channel": "손에 잡히는 경제",
+      "title": "방송 뒷이야기와 사회생활: 강연료 현실부터 인간관계까지",
+      "summary": "출연자들이 방송 뒷이야기와 사회생활 속 인간관계, 그리고 강연료 현실을 편하게 털어놓았습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-19-방송-뒷이야기와-사회생활-강연료-현실부터-인간관계까지.html",
+      "video": "https://www.youtube.com/watch?v=2eCBHvPZ7ZM",
+      "video_id": "2eCBHvPZ7ZM",
       "pv": 6,
       "av": 1,
       "scope": "battery",
