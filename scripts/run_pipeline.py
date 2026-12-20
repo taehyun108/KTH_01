@@ -154,6 +154,32 @@ def _round_robin(items: list, cap: float) -> list:
     return out
 
 
+# 영상 직접 분석은 길이만큼 하루 예산(분)을 깎는다. 50분짜리 하나가 10분짜리 다섯 건 값이므로
+# 영상으로 넘어갈 계층에서는 짧은 영상을 먼저 둔다. 길이를 모르면 가운데로 본다.
+SHORT_MAX_SEC = 30 * 60
+LONG_MIN_SEC = 60 * 60
+
+
+def _length_bucket(c: dict) -> int:
+    try:
+        sec = float(c.get("duration"))
+    except (TypeError, ValueError):
+        return 1
+    if sec <= 0:
+        return 1
+    return 0 if sec <= SHORT_MAX_SEC else (2 if sec > LONG_MIN_SEC else 1)
+
+
+def _short_first(items: list, cap: float) -> list:
+    """짧은 영상 → 보통 → 긴 영상 순. 각 구간 안에서는 채널을 번갈아 뽑는다."""
+    out: list = []
+    for b in (0, 1, 2):
+        if len(out) >= cap:
+            break
+        out += _round_robin([c for c in items if _length_bucket(c) == b], cap - len(out))
+    return out
+
+
 def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
                      empty_dates: set[str] | None = None):
     """근거가 좋은 후보부터 오도록 정렬한다.
@@ -192,10 +218,11 @@ def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
     without = [c for c in rest if not _has_desc(c)]
 
     out: list = []
-    for tier in (gap, cached, with_desc, without):
+    for tier, pick in ((gap, _short_first), (cached, _round_robin),
+                       (with_desc, _round_robin), (without, _short_first)):
         if len(out) >= cap:
             break
-        out += _round_robin(tier, cap - len(out))
+        out += pick(tier, cap - len(out))
     if report:
         return out, (len(cached), len(with_desc), len(without), len(gap))
     return out

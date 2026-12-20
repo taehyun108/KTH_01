@@ -269,6 +269,30 @@ def check_priority() -> list[str]:
     return []
 
 
+# 2026-12-20 은 영상 분석 예산(420분)이 8건(437분)에 바닥나 발행이 0건이었다.
+# 영상으로 넘어갈 계층(빈 날·설명글 없음)은 짧은 영상이 먼저여야 같은 예산으로 더 많이 본다.
+def check_short_first() -> list[str]:
+    from run_pipeline import order_candidates
+    mk = lambda i, ch, sec, d="": {"video_id": i, "channel": ch, "description": d,
+                                   "published": "2026-12-20", "duration": sec}
+    fresh = [mk("LONG", "A", 70 * 60), mk("MID", "B", 45 * 60), mk("SHORT", "C", 12 * 60),
+             mk("UNK", "A", None), mk("SHORT2", "A", 20 * 60)]
+    got = [c["video_id"] for c in order_candidates(fresh, float("inf"), has_cache=lambda v: False)]
+    out = []
+    if got.index("LONG") != len(got) - 1:
+        out.append(f"  [60분 넘는 영상은 맨 뒤여야 함] → {got}")
+    if {got[0], got[1]} != {"SHORT", "SHORT2"}:
+        out.append(f"  [짧은 영상이 먼저여야 함] → {got}")
+    if sorted(got) != sorted(c["video_id"] for c in fresh):
+        out.append(f"  [후보를 잃거나 중복시키면 안 됨] → {got}")
+    # 설명글이 충분한 후보(텍스트로 처리)는 길이와 상관없이 영상 계층보다 앞
+    fresh2 = [mk("SHORTV", "A", 5 * 60), mk("LONGDESC", "B", 80 * 60, "x" * 300)]
+    got2 = [c["video_id"] for c in order_candidates(fresh2, float("inf"), has_cache=lambda v: False)]
+    if got2 != ["LONGDESC", "SHORTV"]:
+        out.append(f"  [설명글 충분 계층이 먼저] → {got2}")
+    return out
+
+
 # 2026-08-16 은 발행이 0건이었다. 후보가 없어서가 아니라 재시도 대상 101건이
 # 전부 7일 타이머에 묶여 있었고, 그날 새로 올라온 영상 1건이 근거부족으로
 # 끝나면서 하루가 통째로 비었다. 두 장치가 살아 있는지 본다.
