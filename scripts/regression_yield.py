@@ -398,6 +398,14 @@ def check_figures() -> list[str]:
         bad = F.mismatched(text)
         if len(bad) != 1 or F.drop_conversion([text], bad) != [cut]:
             out.append(f"  [틀린 환산] {text} → {bad} → {F.drop_conversion([text], bad)}")
+    import html
+    import re
+    from pathlib import Path
+    news = Path(__file__).resolve().parent.parent / "site/news"
+    for f in sorted(news.glob("20*.html")):
+        body = re.sub(r"<(script|style)[\s\S]*?</\1>", "", f.read_text(encoding="utf-8"))
+        for bad in F.mismatched(html.unescape(re.sub(r"<[^>]+>", "\n", body))):
+            print(f"  [수치 확인 필요] {f.name}: {bad}")
     heard = {"t": "하나에어로스페이스와 엔캠, 엔트로픽 · 하나금융지주", "l": ["에스케이하이닉스"]}
     if O.fix_misheard(heard) != {"t": "한화에어로스페이스와 엔켐, 앤트로픽 · 하나금융지주", "l": ["SK하이닉스"]}:
         out.append(f"  [잘못 들은 이름] {O.fix_misheard(heard)}")
