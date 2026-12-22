@@ -376,6 +376,143 @@ def check_model_fallback() -> list[str]:
     return out
 
 
+def check_push_merges() -> list[str]:
+    """두 실행이 함께 올려도 어느 쪽 글도 잃지 않는가 — 실제 git 으로 겹치는 상황을 만들어 push_site.sh 를 돌린다."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    if not (shutil.which("git") and shutil.which("bash")):
+        return []
+    out: list[str] = []
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "PUSH_WAIT_SEC": "0",
+           "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def sh(cwd, *cmd: str, ok: bool = True) -> str:
+        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+        if ok and r.returncode:
+            raise RuntimeError(f"{' '.join(cmd)[:60]}: {(r.stdout + r.stderr)[-400:]}")
+        return r.stdout + r.stderr
+
+    def rep(rid: str, vid: str, day: str = "2026-12-22", **kw) -> dict:
+        return {"id": rid, "date": day, "title": rid, "video_id": vid, "url": f"{rid}.html", **kw}
+
+    def write(site: Path, reports: list, skipped: dict, budget: dict) -> None:
+        (site / "data").mkdir(parents=True, exist_ok=True)
+        (site / "news").mkdir(exist_ok=True)
+        files = {"reports.json": ({"generated_at": budget["at"], "channels": ["C"], "reports": reports}, {"indent": 2}),
+                 "skipped.json": ({"skipped": skipped}, {"indent": 1, "sort_keys": True}),
+                 "video_budget.json": ({k: v for k, v in budget.items() if k != "at"}, {"indent": 1})}
+        for name, (data, fmt) in files.items():
+            (site / "data" / name).write_text(json.dumps(data, ensure_ascii=False, **fmt), encoding="utf-8")
+        for r in reports:
+            (site / "news" / r["url"]).write_text(f"<p>{r['title']} {r.get('pv', '')}</p>\n", encoding="utf-8")
+
+    def push(work: Path) -> tuple[str, str]:
+        note = work.parent / f"{work.name}.out"
+        env["GITHUB_OUTPUT"] = str(note)
+        log = sh(work, "bash", "scripts/push_site.sh", "chore: 시험", ok=False)
+        return note.read_text(encoding="utf-8").strip(), log
+
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        seed = t / "seed"
+        (seed / "scripts").mkdir(parents=True)
+        for f in ("scripts/merge_site_json.py", "scripts/push_site.sh", ".gitattributes"):
+            shutil.copy(root / f, seed / f)
+        old = [rep("옛글", "V0", "2026-12-20"), rep("지울글", "V9", "2026-12-20"), rep("고칠글", "V8", "2026-12-19")]
+        day = {"date": "2026-12-22", "minutes": 10.0, "count": 1, "transcripts": 2, "exhausted": False}
+        write(seed / "site", old, {"S0": {"reason": "무관"}}, {**day, "at": "1"})
+        sh(seed, "git", "init", "-q", "-b", "main")
+        sh(seed, "git", "add", "-A")
+        sh(seed, "git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed")
+        sh(t, "git", "clone", "-q", "--bare", "seed", "origin.git")
+        arch, user = t / "arch", t / "user"
+        for w in (arch, user):              # Actions 처럼 얕게 받는다
+            sh(t, "git", "clone", "-q", "--depth", "1", f"file://{t / 'origin.git'}", w.name)
+        # 사용자: 글 하나를 지우고, URL 두 개를 요약했다
+        (user / "site/news/지울글.html").unlink()
+        write(user / "site", [rep("사용자글", "V3"), rep("같은영상-먼저", "V2"), old[0], old[2]],
+              {"S0": {"reason": "무관"}, "V9": {"reason": "삭제"}}, {**day, "count": 2, "minutes": 15.0, "at": "2"})
+        # 아카이브: 새 글 셋(하나는 사용자와 같은 영상), 옛 글 재생성(주소가 바뀐다), 한 글 수정, 중간에 끊긴 찌꺼기
+        (arch / "site/news/옛글.html").unlink()
+        write(arch / "site", [rep("새글", "V1"), rep("같은영상-나중", "V2"), rep("옛글-새제목", "V0", "2026-12-20"), old[1],
+                              {**old[2], "pv": 9}],
+              {"S0": {"reason": "무관"}, "S1": {"reason": "근거부족"}}, {**day, "transcripts": 32, "count": 3, "minutes": 40.0, "at": "3"})
+        (arch / "site/news/찌꺼기.html").write_text("x", encoding="utf-8")
+        for who, work in (("사용자", user), ("아카이브", arch)):
+            got, log = push(work)
+            if got != "committed=true":
+                out.append(f"  [{who} 저장] 올리지 못했습니다: {got}\n{log[-500:]}")
+        got, _ = push(arch)
+        if not got.endswith("committed=false"):
+            out.append(f"  [바뀐 것 없음] committed=false 여야 합니다: {got}")
+        end = t / "end"
+        sh(t, "git", "clone", "-q", "origin.git", "end")
+        reports = json.loads((end / "site/data/reports.json").read_text(encoding="utf-8"))["reports"]
+        ids = [r["id"] for r in reports]
+        if sorted(ids) != sorted(["사용자글", "같은영상-먼저", "새글", "옛글-새제목", "고칠글"]) or [r["date"] for r in reports] != \
+                sorted((r["date"] for r in reports), reverse=True):
+            out.append(f"  [합친 목록] {ids}")
+        if {p.stem for p in (end / "site/news").glob("*.html")} != set(ids):
+            out.append(f"  [글 파일] 목록과 다릅니다: {sorted(p.stem for p in (end / 'site/news').glob('*.html'))}")
+        if "9" not in (end / "site/news/고칠글.html").read_text(encoding="utf-8"):
+            out.append("  [고친 글] 아카이브가 고친 내용이 사라졌습니다")
+        skipped = json.loads((end / "site/data/skipped.json").read_text(encoding="utf-8"))["skipped"]
+        if set(skipped) != {"S0", "S1", "V9"}:
+            out.append(f"  [판정 기록] {sorted(skipped)}")
+        b = json.loads((end / "site/data/video_budget.json").read_text(encoding="utf-8"))
+        if (b["minutes"], b["count"], b["transcripts"]) != (45.0, 4, 32):
+            out.append(f"  [하루 사용량] 양쪽이 쓴 만큼 더해야 합니다: {b}")
+    # 합친 파일의 형식이 원래 쓰는 쪽과 같아야 한다 — 다르면 커밋마다 파일 전체가 바뀐 것으로 잡힌다
+    import merge_site_json as M
+    for name in M.KINDS:
+        text = (root / "site/data" / name).read_text(encoding="utf-8")
+        if M.dumps(name, json.loads(text)) != text:
+            out.append(f"  [저장 형식] {name} 이 원래 형식과 다릅니다")
+    # 그 사이 사용자가 지운 글은 재생성이 새 제목으로 되살리지 않는다
+    base = {"reports": [rep("가", "V1")]}
+    if M.merge_reports(base, {"reports": []}, {"reports": [rep("가-새제목", "V1")]})["reports"]:
+        out.append("  [지운 글] 재생성이 되살렸습니다")
+    return out
+
+
+def check_deleted_stays_deleted() -> list[str]:
+    """사용자가 지운 글의 영상을 다음 실행이 새 영상으로 알고 다시 만들지 않는다."""
+    import contextlib
+    import io
+    import os
+    import delete_report as D
+    import report_archive as A
+    import seen_store as ss
+    out = []
+    store: dict = {}
+    patches = {(A, "remove_ids"): lambda ids: [{"id": "가", "video_id": "V1", "title": "가", "url": "가.html"}],
+               (A, "load"): lambda: [], (ss, "load"): lambda: store, (ss, "save"): lambda s: None}
+    saved = {k: getattr(*k) for k in patches}
+    env = {k: os.environ.pop(k, None) for k in ("REPORT_ID", "GITHUB_OUTPUT")}
+    try:
+        os.environ["REPORT_ID"] = "가"
+        for (mod, name), fn in patches.items():
+            setattr(mod, name, fn)
+        with contextlib.redirect_stdout(io.StringIO()):
+            D.main()
+    finally:
+        for (mod, name), fn in saved.items():
+            setattr(mod, name, fn)
+        os.environ.pop("REPORT_ID", None)
+        os.environ.update({k: v for k, v in env.items() if v is not None})
+    if store.get("V1", {}).get("reason") != ss.REASON_DELETED:
+        out.append(f"  [삭제 기록] 지운 영상이 판정 기록에 남지 않았습니다: {store}")
+    old = {"V1": {"reason": ss.REASON_DELETED, "date": "2020-01-01", "v": 1}}
+    if "V1" not in ss.blocked_ids(old) or ss.thaw_oldest(old, {"V1"}, 5):
+        out.append("  [삭제 기록] 시간이 지나거나 빈 날이 있어도 풀리면 안 됩니다")
+    return out
+
+
 def check_parallel_safety() -> list[str]:
     """여러 편을 함께 열 때 — 키를 두 번 버리지 않고, 자막은 주력 모델로만 보고, 마감이 지나면 새로 걸지 않는다."""
     import time
@@ -450,6 +587,7 @@ def check_pipeline_end_to_end() -> list[str]:
     store: dict = {}
     seen_calls: list[str] = []
     merged: list = []
+    batches: list = []
     state: dict = {}
 
     def look(meta):                 # 스레드에서 돈다 — 여기서 난 예외가 process_video 자리로 그대로 와야 한다
@@ -472,8 +610,9 @@ def check_pipeline_end_to_end() -> list[str]:
         (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
         (ss, "load"): lambda: store, (ss, "save"): lambda s: None,
         (triage, "rank"): lambda c: {"BAT": 3, "ECO": 2, "DEFER": 2, "COOK": 0, "NOPE": 2},
-        (R, "process_video"): process, (R, "look_at_video"): look, (R, "merge"): merged.extend,
-        (R, "WORKERS"): 1,
+        (R, "process_video"): process, (R, "look_at_video"): look,
+        (R, "merge"): lambda rs: (merged.extend(rs), batches.append((len(rs), len(seen_calls)))),
+        (R, "WORKERS"): 1, (R, "SAVE_EVERY"): 1,
         (R, "write_state"): lambda **k: state.update(k), (vb, "save"): lambda s: None,
         (R, "video_left"): lambda: len(seen_calls) < 4,
     }
@@ -497,6 +636,8 @@ def check_pipeline_end_to_end() -> list[str]:
         out.append(f"  [처리 순서] 배터리 먼저, 발행된 것·무관한 것은 열지 않아야 합니다: {seen_calls}")
     if [r["video_id"] for r in merged] != ["BAT", "ECO"]:
         out.append(f"  [발행] {[r.get('video_id') for r in merged]}")
+    if len(batches) != 2 or batches[0][1] >= len(seen_calls):
+        out.append(f"  [중간 저장] 끝까지 기다리지 않고 그때그때 목록에 넣어야 합니다: {batches}")
     got = {k: v["reason"] for k, v in store.items()}
     if got != {"COOK": ss.REASON_OFFTOPIC, "NOPE": ss.REASON_IRRELEVANT}:
         out.append(f"  [판정 기록] 보류(DEFER)·상한 밖(OVER)은 기록하면 안 됩니다: {got}")

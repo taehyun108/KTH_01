@@ -1,0 +1,6 @@
+# 여러 워크플로가 함께 고치는 파일 — 줄이 아니라 글 단위로 합친다(scripts/merge_site_json.py).
+# 병합기는 scripts/push_site.sh 가 등록한다. 등록하지 않은 곳(내 컴퓨터)에서는 보통 방식으로 합쳐진다.
+site/data/reports.json       merge=site
+site/data/skipped.json       merge=site
+site/data/video_budget.json  merge=site
+site/news/*.html             merge=site

@@ -545,16 +545,22 @@ def check_workflow_models_perm() -> list[str]:
 # 실행 도중 사람이 main 에 커밋하면 언제든 재현되는 상황이다.
 def check_workflow_push_retry() -> list[str]:
     from pathlib import Path
-    wf = (Path(__file__).resolve().parent.parent
-          / ".github/workflows/archive.yml").read_text(encoding="utf-8")
+    root = Path(__file__).resolve().parent.parent
+    wf = (root / ".github/workflows/archive.yml").read_text(encoding="utf-8")
+    push = (root / "scripts/push_site.sh").read_text(encoding="utf-8")
     out = []
     for needle, why in (
-        ("git fetch origin main", "push 거부 시 원격을 받아 와야 한다"),
+        ("git fetch -q origin main", "push 거부 시 원격을 받아 와야 한다"),
         ("git rebase origin/main", "받아 온 것을 붙여야 한다"),
         ("rebase --abort", "충돌 시 깨끗이 되돌려야 한다"),
+        ("merge_site_json.py %O %A %B %P", "글 단위로 합치는 병합기를 등록해야 한다"),
     ):
-        if needle not in wf:
-            out.append(f"  [{why}] {needle!r} 가 사라졌습니다")
+        if needle not in push:
+            out.append(f"  [{why}] push_site.sh 에서 {needle!r} 가 사라졌습니다")
+    # 저장하지 못한 실행이 없는 페이지의 링크를 보내면 안 된다
+    notify = wf.split("- name: Notify Telegram", 1)[-1]
+    if "steps.commit.outputs.committed == 'true'" not in notify.split("run:", 1)[0]:
+        out.append("  [알림] 실제로 올라간 실행만 텔레그램을 보내야 합니다")
     # 예약이 걸러졌을 때를 대비해 하루 여러 번 돌아야 한다
     if wf.count("- cron:") < 8:
         out.append("  [예약을 넉넉히] GitHub 는 예약을 건너뛸 수 있어 3시간 간격(8회)이어야 합니다")
@@ -583,7 +589,8 @@ def check_workflow_url_comment_honesty() -> list[str]:
                     "무관한 옛 명칭 위반이 새 등록을 다시 막을 수 있습니다]")
     if 'id: commit' not in commit_block:
         out.append("  [Commit new report 단계에 id: commit 이 없습니다]")
-    if "committed=" not in commit_block or "GITHUB_OUTPUT" not in commit_block:
+    push = (Path(__file__).resolve().parent / "push_site.sh").read_text(encoding="utf-8")
+    if "push_site.sh" not in commit_block or "committed=" not in push or "GITHUB_OUTPUT" not in push:
         out.append("  [커밋 단계가 실제로 커밋했는지를 출력으로 남기지 않습니다]")
     # 2) 결과 댓글이 그 출력을 실제로 확인해야 한다 — summarize 의 자기 신고만
     #    믿으면 커밋이 안 됐어도 성공했다고 말해 버린다
@@ -593,15 +600,34 @@ def check_workflow_url_comment_honesty() -> list[str]:
 
 
 def check_writer_concurrency() -> list[str]:
-    """reports.json 을 쓰는 워크플로는 같은 concurrency 그룹이어야 서로 충돌하지 않는다."""
+    """reports.json 을 쓰는 워크플로 — 겹쳐 돌아도 글을 잃지 않고, 사용자 요청이 긴 아카이브 뒤에 줄 서지 않는다.
+
+    2026-12-22 까지는 셋을 한 동시성 그룹에 세웠다. 아카이브가 35분으로 길어지자 요청이 40분을 기다리고,
+    기다리던 아카이브는 옛 커밋을 받아 같은 영상을 다시 만들었다. 지금은 push_site.sh 가 글 단위로 합친다
+    (합치기 자체는 regression_yield.check_push_merges 가 실제 git 으로 확인한다).
+    """
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent / ".github/workflows"
     out = []
+    try:
+        import yaml
+    except ImportError:
+        yaml = None
     for name in ("archive", "summarize-url", "delete-report"):
         t = (root / f"{name}.yml").read_text(encoding="utf-8")
-        if "group: site-data-writer" not in t:
-            out.append(f"  [{name}.yml] site-data-writer 동시성 그룹이 없습니다 — "
-                       "동시 실행 시 reports.json 이 충돌합니다")
+        if "actions/checkout@v4\n        with:\n          ref: main" not in t:
+            out.append(f"  [{name}.yml] 차례가 온 시점의 main 을 받지 않습니다(ref: main) — 옛 커밋으로 시작합니다")
+        if "bash scripts/push_site.sh" not in t:
+            out.append(f"  [{name}.yml] push_site.sh 로 올리지 않습니다 — 겹치면 충돌로 글을 잃습니다")
+        if ("group: archive" in t) != (name == "archive") or "group: site-data-writer" in t:
+            out.append(f"  [{name}.yml] 아카이브만 자기 그룹(archive)을 갖고, 요청 처리는 줄을 서지 않아야 합니다")
+    # 문법이 깨진 워크플로는 오류도 없이 예약이 멈춘다
+    for f in sorted(root.glob("*.yml")) if yaml else ():
+        try:
+            if not yaml.safe_load(f.read_text(encoding="utf-8")).get("jobs"):
+                out.append(f"  [{f.name}] jobs 가 없습니다")
+        except yaml.YAMLError as exc:
+            out.append(f"  [{f.name}] YAML 문법 오류: {' '.join(str(exc).split())[:120]}")
     return out
 
 

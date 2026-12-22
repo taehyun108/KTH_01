@@ -44,7 +44,7 @@ jobs:
     if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # reports.json 을 쓰는 워크플로들과 같은 그룹 — main 에 동시에 push 하다 한쪽이 거부되지 않게
+    # 투자 거장끼리만 한 번에 하나씩. 아카이브와 겹쳐도 고치는 파일이 달라 아래 되붙이기로 합쳐진다
     concurrency:
       group: site-data-writer
       cancel-in-progress: false

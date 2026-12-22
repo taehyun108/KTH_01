@@ -38,6 +38,8 @@ TIME_BUDGET_MIN = int(os.getenv("PIPELINE_BUDGET_MIN", "35"))
 WORKERS = max(1, int(os.getenv("PIPELINE_WORKERS", "4")))
 # 시간 상한이 지났을 때 이미 열어 둔 영상을 기다려 줄 여유(초). 넘으면 접고 다음 실행에 넘긴다.
 FINISH_SEC = 300
+# 새 글이 이만큼 쌓일 때마다 목록에 넣는다. 끝에 한 번만 넣으면 실행이 중간에 끊겼을 때 다 잃는다.
+SAVE_EVERY = 5
 
 # 빈 날이 있으면 재시도 기한을 무시하고 이만큼 다시 집어 든다.
 # 하루 한 건이라도 반드시 올라오게 하기 위한 바닥선이다.
@@ -442,6 +444,16 @@ def main() -> int:
     quota_hit = False
     handled = 0
     stop: dict = {}
+    n_saved = 0
+
+    def save_progress() -> None:
+        nonlocal n_saved
+        if len(new_reports) > n_saved:
+            merge(new_reports[n_saved:])
+            n_saved = len(new_reports)
+        # 판정도 함께 남긴다 — 다음 실행이 같은 영상을 처음부터 다시 물어보지 않게 한다.
+        seen_store.save(skip_store)
+
     opened = open_ahead(fresh, look_at_video, can_open=video_left, has_text=transcript_cache.has,
                         time_left=lambda: time.monotonic() - started <= budget, stop=stop)
     for meta, looked in opened:
@@ -451,6 +463,8 @@ def main() -> int:
             if result:
                 print(f"  ✔ 생성: {result['id']}")
                 new_reports.append(result)
+                if len(new_reports) - n_saved >= SAVE_EVERY:
+                    save_progress()
             else:
                 n_drafts += 1
                 # 설명글만 보고 내린 '무관'은 근거가 약하다. 자막이 열리면 판단이
@@ -490,11 +504,7 @@ def main() -> int:
     if n_left:
         print(f"  ! 여기서 마무리합니다 — 남은 후보 {n_left}건은 다음 실행이 이어서 봅니다", file=sys.stderr)
 
-    if new_reports:
-        merge(new_reports)
-    # 판정 결과를 남긴다. 쿼터 소진으로 중간에 끊겼더라도 여기까지의 판정은 저장해,
-    # 다음 실행이 같은 영상을 처음부터 다시 물어보지 않게 한다.
-    seen_store.save(skip_store)
+    save_progress()
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()
     print(f"완료 — 신규 {len(new_reports)}건 · 무관판정 {n_drafts}건 · 근거부족 건너뜀 {n_skip}건 · "
