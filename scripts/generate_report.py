@@ -909,7 +909,9 @@ VIDEO_MAX_MINUTES = int(os.getenv("VIDEO_MAX_MINUTES", "0"))
 #   진짜 한도는 video_budget 이 <분> 단위로 하루치를 이어 세며 지킨다.
 #   여기 숫자는 '한 실행이 하루치를 다 쓰지 못하게' 하는 역할만 남았다.
 # 2026-12-22: 자막 레이어로 바꾸면서 한 건이 가벼워져 15 → 60. 실행 시간(PIPELINE_BUDGET_MIN)이 다음 방파제다.
-VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "60"))
+# 2026-12-23: 60 → 200. 하루 요청 한도를 실행마다 나눠 쓰는 장치(video_budget.share · 첫 실행 약 146회)가 생겨
+#   건수 상한은 폭주를 막는 비상용이면 된다. 60 이면 밀린 94편을 저녁 첫 실행에서 다 못 끝낸다.
+VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "200"))
 _video_used = 0
 _video_fails = 0            # 서버 쪽 오류로 못 본 영상 수(결산용)
 

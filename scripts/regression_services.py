@@ -976,6 +976,12 @@ def check_mobile_readability() -> list[str]:
         out.append("  [그림] 9~9.5 단위 글씨를 10.5 로 올리는 규칙이 없습니다")
     if "table.stack tbody tr { display: block" not in css or "@media (max-width: 640px)" not in css:
         out.append("  [표] 휴대폰에서 표를 줄마다 쌓는 규칙(table.stack)이 없습니다")
+    # 리포트 글의 표(2026-12-23) — 긴 용어 하나가 칸을 밀어 1,336편 중 341편이 360px 화면 밖으로 넘쳤다
+    for need in (".report section > table td, .report section > table th { overflow-wrap: anywhere",
+                 ".report section > table.glossary:not(.impl) { table-layout: fixed",
+                 ".report .section-grid > * { min-width: 0"):
+        if need not in css:
+            out.append(f"  [표] 리포트 표를 휴대폰 폭에 맞추는 규칙이 없습니다: {need[:60]}")
     js = (root / "assets/tables.js").read_text(encoding="utf-8")
     if "classList.contains('num')" not in js or "rowspan" not in js or "data-label" not in js:
         out.append("  [표] tables.js 가 숫자 비교표·합친 칸을 건너뛰고 머리글을 붙이지 않습니다")

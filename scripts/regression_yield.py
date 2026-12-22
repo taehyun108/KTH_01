@@ -837,6 +837,9 @@ def check_request_budget() -> list[str]:
         st["requests"][main] = st["requests"].get(main, 0) + n
     if sum(shares) != 440 or shares[0] > 200 or min(shares[:5]) < 30:
         out.append(f"  [나눠 쓰기] 하루 500회 중 60회를 남기고 여러 실행이 나눠 써야 합니다: {shares}")
+    # 건수 상한이 요청 몫보다 먼저 걸리면, 요청이 남아 있는데도 밀린 영상을 두고 끝난다(2026-12-22 밤 '60편 상한'으로 67건이 밀렸다)
+    if g.VIDEO_ANALYSIS_MAX < vb.share({"requests": {}}, main):
+        out.append(f"  [실행당 상한] {g.VIDEO_ANALYSIS_MAX}편이 첫 실행 몫 {vb.share({'requests': {}}, main)}회보다 작습니다 — 요청이 남아도 멈춥니다")
     if vb.share({"requests": {}}, spare) > 10:
         out.append("  [나눠 쓰기] 하루 20회짜리 모델을 한 실행이 다 쓰면 안 됩니다")
     back = _keep_limits(g)
