@@ -76,7 +76,77 @@ def run(label: str, fn, text: str, model: str) -> None:
     print(f"  {label:42} {time.time() - t:5.1f}s in{tin:>5} out{tout:>5}  {judge(raw, text)}")
 
 
+# ── 영상 입력 방식 비교(BENCH_ONLY=video) ─────────────────────────────────
+# 같은 영상을 ① 지금 방식(화면+음성) ② 자막 레이어만 ③ 음성만 … 으로 넘겨 토큰·시간·결과를 견준다.
+#   자막 레이어는 구글 서버가 유튜브에서 뽑아 주므로 러너 IP 차단과 무관하고, 텍스트 토큰으로만 계산된다.
+VIDEO_CASES = [   # (영상 id, 채널, 제목, 방식들)
+    ("uREkIhVVSZ4", "소수몽키", "산타랠리 대신 설날랠리? 반도체 전망", ("자막", "화면+음성", "음성", "자막+드문화면")),
+    ("6SgzwJZfbMs", "삼프로TV", "반도체 다음 시장 전망", ("자막", "자막 0-15분", "화면+음성")),
+    ("RRn7ow_21-0", "삼프로TV", "[12월 22일 마감시황] 외국인 수급에 휘둘리는 연말 증시", ("자막",)),
+    ("jwArGSpUHZk", "Patrick Boyle", "China Makes Everything and Buys Nothing", ("자막",)),
+]
+VIDEO_MODES = {
+    "화면+음성": {"fps": 0.2},
+    "자막": {"content_layers": ["TRANSCRIPT"]},
+    "자막 0-15분": {"content_layers": ["TRANSCRIPT"], "end_offset": "900s"},
+    "음성": {"content_layers": ["AUDIO"]},
+    "자막+드문화면": {"content_layers": ["TRANSCRIPT", "FRAMES"], "fps": 0.02},
+}
+
+
+def _safe(msg: str) -> str:
+    return re.sub(r"AIza[\w-]+", "(키)", " ".join(str(msg).split()))
+
+
+def video_modes(key: str) -> None:
+    from google import genai
+    from google.genai import types
+    client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=300_000))
+    model = os.getenv("BENCH_MODEL") or "gemini-3.5-flash-lite"
+    print(f"[영상 입력 방식 비교] {model}")
+    for vid, ch, title, modes in VIDEO_CASES:
+        print(f"■ {vid} [{ch}] {title}")
+        for name in modes:
+            text = (f"{g.SYSTEM_PROMPT}\n\n{g.JSON_SPEC}\n\n--- 분석 대상 ---\n채널: {ch}\n제목: {title}\n\n"
+                    "위 유튜브 영상에서 실제로 말한 내용만을 근거로 작성하라. "
+                    "내용을 파악할 수 없으면 relevant 를 false 로 두어라.")
+            part = types.Part(file_data=types.FileData(file_uri=f"https://www.youtube.com/watch?v={vid}"),
+                              video_metadata=types.VideoMetadata(**VIDEO_MODES[name]))
+            cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.4,
+                                              max_output_tokens=8192,
+                                              media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
+            t = time.time()
+            try:
+                r = client.models.generate_content(
+                    model=model, config=cfg,
+                    contents=[types.Content(role="user", parts=[part, types.Part(text=text)])])
+            except Exception as exc:  # noqa: BLE001
+                print(f"  {name:12} {time.time() - t:5.1f}s 실패 — {_safe(exc)[:260]}")
+                time.sleep(6)
+                continue
+            u = r.usage_metadata
+            by = {str(getattr(d.modality, "value", d.modality)): d.token_count
+                  for d in (getattr(u, "prompt_tokens_details", None) or [])}
+            try:
+                d = json.loads(g._strip_fences(r.text))
+                flat = " ".join(g._all_strings(d))
+                nums = g._NUM_UNIT.findall(flat)
+                out = (f"relevant={d.get('relevant')} 섹션 {len(d.get('sections') or [])} · 단위 수치 {len(set(nums))}개 "
+                       f"· 본문 {len(flat):,}자 · {str(d.get('title'))[:44]}")
+            except Exception as exc:  # noqa: BLE001
+                out = f"JSON✗ {exc.__class__.__name__} 앞 80자 {(r.text or '')[:80]!r}"
+            print(f"  {name:12} {time.time() - t:5.1f}s 입력 {u.prompt_token_count:>7,}토큰 {by} "
+                  f"출력 {u.candidates_token_count or 0:,} | {out}")
+            time.sleep(6)
+
+
 def main() -> None:
+    if os.getenv("BENCH_ONLY", "").lower().startswith("video"):
+        k = os.getenv("GEMINI_API_KEY", "")
+        if not k:
+            sys.exit("GEMINI_API_KEY 가 없습니다")
+        video_modes(k)
+        return
     cached = transcript_cache.get("fryDxgcKcxQ")
     if not cached:
         sys.exit("cache/transcripts/fryDxgcKcxQ.json 이 없습니다")
