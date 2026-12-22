@@ -242,7 +242,7 @@ def check_open_ahead() -> list[str]:
         n[0] += 1
         return n[0] <= 2
     got, why = run(can_open=two)
-    if why != "cap" or set(got) != {"V0", "V1", "V5"}:
+    if why != "더 열 수 없음" or set(got) != {"V0", "V1", "V5"}:
         out.append(f"  [상한] 두 편만 열고 집 PC 자막은 이어 가야 합니다: {sorted(got)} {why}")
     # 과부하로 막혔다가 쉬고 나면 끝까지 간다
     busy, rests = [True], []
@@ -255,7 +255,7 @@ def check_open_ahead() -> list[str]:
     if len(got) != 9 or why or len(rests) != 1:
         out.append(f"  [쉬었다 이어 가기] 한 번 쉬고 끝까지 가야 합니다: {len(got)}건 {why} 쉼 {len(rests)}번")
     got, why = run(time_left=lambda: False)
-    if why != "time" or got:
+    if "시간 상한" not in str(why) or got:
         out.append(f"  [시간] 더 열지 않아야 합니다: {got} {why}")
     return out
 
@@ -878,13 +878,13 @@ def check_overload_pause() -> list[str]:
             with contextlib.redirect_stderr(io.StringIO()):
                 return g.wait_out_overload()
         g.PAUSE_SEC = 0
-        if not ask(8, 2) or not g.video_left():
+        if not ask(9, 1) or not g.video_left():
             out.append("  [과부하] 쉰 뒤에는 다시 열 수 있어야 합니다")
-        g._recent.extend([True] * 4 + [False])
+        g._recent.extend([True] * 6)
         if not g._busy():
-            out.append("  [쉰 뒤] 다섯 번만 두드려 보고 다시 판단해야 합니다")
+            out.append("  [쉰 뒤] 여섯 번만 두드려 보고 다시 판단해야 합니다")
         g.PAUSE_SEC = 0.01
-        for what, kw in (("평소처럼 가끔 실패", {"fails": 3, "oks": 7}), ("아직 몇 번 안 보냄", {"fails": 5}),
+        for what, kw in (("평소처럼 가끔 실패", {"fails": 3, "oks": 7}), ("반쯤 실패", {"fails": 6, "oks": 4}), ("아직 몇 번 안 보냄", {"fails": 5}),
                          ("하루 한도 소진", {"fails": 10, "spent": True}), ("실행당 상한", {"fails": 10, "used": g.VIDEO_ANALYSIS_MAX}),
                          ("쉴 만큼 쉼", {"fails": 10, "pauses": g.MAX_PAUSES}), ("시간 부족", {"fails": 10, "left": 0.001})):
             if ask(**kw):

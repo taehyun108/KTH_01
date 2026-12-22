@@ -943,12 +943,13 @@ def note_request(model: str) -> None:
 
 
 # ── 과부하 ──────────────────────────────────────────────────────────────
-# 최근 요청의 80%가 과부하로 실패하면 멈춰서 쉰다. 계속 두드리면 되지도 않으면서 하루 요청 한도만 태운다.
-#   2026-12-22 밤에는 요청 열에 여덟이 503 이었고, 그 재시도가 하루 500회의 절반을 썼다. 평소에는 열에 두셋이다.
+# 최근 요청 열에 아홉이 과부하로 실패하면 멈춰서 쉰다. 계속 두드리면 되지도 않으면서 하루 요청 한도만 태운다.
+#   2026-12-22 밤에는 열에 여덟이 503 이었고, 그 재시도가 하루 500회의 절반을 썼다. 평소에는 열에 두셋이다.
+#   열에 대여섯이 실패하는 정도면 두 번에 한 번은 되므로 쉬지 않고 이어 가는 편이 낫다.
 PAUSE_SEC, MAX_PAUSES = 150, 4
 _pauses = 0
 _recent: deque = deque(maxlen=10)       # 최근 요청이 과부하로 실패했는가
-_window = 10                            # 이만큼 보내 보고 판단한다(쉰 뒤에는 다섯 번이면 된다)
+_window = 10                            # 이만큼 보내 보고 판단한다(쉰 뒤에는 여섯 번이면 된다)
 
 
 def _note_result(failed: bool) -> None:
@@ -959,7 +960,7 @@ def _note_result(failed: bool) -> None:
 def _busy() -> bool:
     with _count_lock:
         last = list(_recent)
-    return len(last) >= _window and sum(last) >= 0.8 * len(last)
+    return len(last) >= _window and sum(last) >= 0.9 * len(last)
 
 
 def video_left() -> bool:
@@ -988,7 +989,7 @@ def wait_out_overload() -> bool:
     _pauses += 1
     print(f"  [영상분석] 구글 서버가 붐빕니다 — {PAUSE_SEC}초 쉬었다가 이어 갑니다 ({_pauses}/{MAX_PAUSES})", file=sys.stderr)
     time.sleep(PAUSE_SEC)
-    _window = 5
+    _window = 6
     with _count_lock:
         _recent.clear()
     return True

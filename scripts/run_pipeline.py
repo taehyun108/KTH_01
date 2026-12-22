@@ -170,20 +170,21 @@ def _round_robin(items: list, cap: float) -> list:
     return out
 
 
-def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None):
+def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None,
+               why=lambda: "더 열 수 없음"):
     """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
 
     여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
     집 PC 자막이 있는 영상(has_text)은 열 필요가 없어 함수 자리에 None 을 준다.
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
-    더 열지 않게 된 까닭은 stop["why"] 에 남긴다: "cap"(실행당 상한·한도·과부하) · "time"(시간 상한).
+    더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
     """
     running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
         while queue or running:
             while queue and len(running) < (workers or WORKERS):
                 if not time_left():
-                    stop["why"] = "time"
+                    stop["why"] = f"시간 상한({TIME_BUDGET_MIN}분)"
                     queue.clear()
                     break
                 meta = queue.popleft()
@@ -192,7 +193,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                 elif not stop.get("why") and (can_open() or (rest and rest())):
                     running[pool.submit(look, meta)] = meta
                 else:
-                    stop["why"] = "cap"         # 뒤에 집 PC 자막이 있는 것만 이어 간다
+                    stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것만 이어 간다
             if running:
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for f in done:
@@ -457,7 +458,7 @@ def main() -> int:
 
     queue, again = deque(fresh), set()
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
-                        time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload)
+                        time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped)
     for meta, looked in opened:
         handled += 1
         try:
@@ -525,8 +526,7 @@ def main() -> int:
     #   ※ 사유를 정확히 적는 것도 중요하다. 예전에는 쿼터로 멈춘 실행도 '시간 상한'
     #     이라고 찍어서, 76초 만에 끝난 실행이 '35분 상한에 걸렸다'고 말하고 있었다.
     if n_left:
-        local = f"시간 상한({TIME_BUDGET_MIN}분)" if stop.get("why") == "time" else why_stopped()
-        why = "일일 쿼터 소진" if quota_hit else local
+        why = "일일 쿼터 소진" if quota_hit else stop.get("why", "알 수 없음")
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:
         print("  멈춘 이유: 없음 — 후보를 끝까지 처리했습니다")
