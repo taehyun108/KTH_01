@@ -408,7 +408,8 @@ _MODEL_SPENT: set[str] = set()
 LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 # 영상 자막을 볼 모델 — 앞에서부터 쓰고, 하루 한도가 끝나면 다음 것으로 넘어간다(한도는 모델마다 따로다).
 #   3.1 Lite 는 넣지 않는다. 자막은 보면서도 시각을 제대로 옮기지 못해 결과가 확인을 통과하지 못한다(2026-12-22 11건).
-TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash")
+#   flash 네 가지는 하루 20회씩이라 주력(500회)이 끝난 뒤의 예비다. 넷 다 71분 방송을 끝까지 읽고 지수를 맞게 옮겼다.
+TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash")
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1089,7 +1090,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
                          max_retries: int = 3, layer: str = "av", force: bool = False):
     """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다.
 
-    세 번까지만 한다. 붐벼서 못 본 영상은 부르는 쪽이 맨 뒤로 보내 한 번 더 본다(run_pipeline).
+    과부하는 세 번까지만 해 본다(모델·키를 바꾸는 것은 세지 않는다). 그래도 못 본 영상은 부르는 쪽이 맨 뒤로 보내
+    한 번 더 본다(run_pipeline).
     """
     # 자막 레이어에는 구간(end_offset)을 붙이지 않는다 — 함께 주면 300초 매달린 끝에 500 을 돌려줬다(2026-12-22).
     if layer == "transcript":
@@ -1106,8 +1108,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
     # 자막은 보통 10초 안팎이면 끝난다. 매달린 요청을 5분씩 기다리지 않고 다시 건다.
     patience = TRANSCRIPT_TIMEOUT_SEC if layer == "transcript" else REQUEST_TIMEOUT_SEC
-    delay = 10.0
-    for attempt in range(max_retries):
+    delay, attempt = 10.0, 0
+    while True:
         if _remaining() < MIN_REQUEST_SEC:
             raise NotAttempted("이번 실행 시간이 다 됐습니다 — 다음 실행에서 이어서")
         try:
@@ -1123,6 +1125,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
             msg = str(exc)
             if _is_model_gone(msg):
                 nxt = _note_model_gone(model)
+                if layer == "transcript":       # 자막은 읽을 줄 아는 모델로만 넘어간다
+                    nxt = _transcript_model(client, force)
                 if nxt and nxt != model:
                     model = nxt
                     continue
@@ -1151,7 +1155,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
                       file=sys.stderr)
                 time.sleep(wait)
                 delay *= 2.5
-                if layer != "transcript" and not is_429 and attempt >= 1 and (alt_model := _other_lite(model)):
+                attempt += 1
+                if layer != "transcript" and not is_429 and attempt >= 2 and (alt_model := _other_lite(model)):
                     model = alt_model       # 두 번 연속 과부하면 덜 붐비는 모델로 — 이 요청에만
                 continue
             raise

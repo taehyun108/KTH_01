@@ -227,8 +227,11 @@ def _short_first(items: list, cap: float) -> list:
 
 
 def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
-                     empty_dates: set[str] | None = None, scores: dict[str, int] | None = None):
+                     empty_dates: set[str] | None = None, scores: dict[str, int] | None = None, since: str = ""):
     """근거가 좋은 후보부터 오도록 정렬한다.
+
+    since(날짜)가 있으면 그날 이후 올라온 영상을 통째로 앞에 세운다. 하루 요청 한도가 빠듯한 날에는 뒤쪽이 다음 날로
+    밀리는데, 밀려도 되는 것은 지난주 영상이지 오늘 방송이 아니다(2026-12-23).
 
     scores(triage.rank)가 있으면 3점(배터리·전력·통상 직접) → 2점(경제 일반) → 1점(모름) 묶음 순으로 세우고,
     각 묶음 안에서 아래 순서를 따른다.
@@ -250,6 +253,16 @@ def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
     """
     def _has_desc(c) -> bool:
         return len((c.get("description") or "").strip()) >= MIN_CONTEXT_CHARS
+
+    if since:
+        out, counts = [], [0, 0, 0, 0]
+        for new in (True, False):
+            group = [c for c in fresh if ((c.get("published") or "")[:10] >= since) == new]
+            got, n = order_candidates(group, max(0, cap - len(out)), has_cache, report=True,
+                                      empty_dates=empty_dates, scores=scores)
+            out += got
+            counts = [a + b for a, b in zip(counts, n)]
+        return (out, tuple(counts)) if report else out
 
     if scores:
         out, counts = [], [0, 0, 0, 0]
@@ -414,10 +427,12 @@ def main() -> int:
                   file=sys.stderr)
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
+    recent = (date.today() - timedelta(days=1)).isoformat()
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
-                                    empty_dates=empty, scores=scores)
+                                    empty_dates=empty, scores=scores, since=recent)
+    n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
     n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
-    print(f"  처리 순서: 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
+    print(f"  처리 순서: 최근 이틀 {n_new}건 먼저 · 그 안에서 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
           + (f" (빈 날 영상 {tiers[3]}건은 각 묶음의 맨 앞)" if tiers[3] else "")
           + (f" · 집 PC 자막 {tiers[0]}건" if tiers[0] else ""))
 

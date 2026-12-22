@@ -260,6 +260,21 @@ def check_open_ahead() -> list[str]:
     return out
 
 
+def check_recent_first() -> list[str]:
+    """요청 한도가 빠듯해도 오늘 방송이 지난주 영상에 밀리지 않는다."""
+    import run_pipeline as R
+    cand = [{"video_id": v, "channel": "C", "published": p, "description": "", "duration": 600}
+            for v, p in (("오늘경제", "2026-12-23T01:00:00Z"), ("어제직접", "2026-12-22"), ("지난주직접", "2026-12-15"),
+                         ("지난주경제", "2026-12-14"), ("날짜모름", ""))]
+    scores = {"오늘경제": 2, "어제직접": 3, "지난주직접": 3, "지난주경제": 2, "날짜모름": 3}
+    got = [c["video_id"] for c in R.order_candidates(cand, float("inf"), lambda v: False, scores=scores, since="2026-12-22")]
+    if got[:2] != ["어제직접", "오늘경제"] or set(got[2:4]) != {"지난주직접", "날짜모름"} or len(got) != 5:
+        return [f"  [최근 먼저] 최근 이틀 → 그 안에서 점수순이어야 합니다: {got}"]
+    if len(R.order_candidates(cand, 2, lambda v: False, scores=scores, since="2026-12-22")) != 2:
+        return ["  [최근 먼저] 상한을 지켜야 합니다"]
+    return []
+
+
 def check_alert_recency() -> list[str]:
     """밀린 영상을 정리한 글은 텔레그램에 '새 소식'으로 울리지 않는다."""
     from datetime import date
@@ -852,6 +867,16 @@ def check_request_budget() -> list[str]:
         over = RuntimeError("429 RESOURCE_EXHAUSTED quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit: 500")
         if ask(lambda m: over if m == main else None) != "성공" or sent != [main, spare] or vb.share(g._day_budget, main):
             out.append(f"  [하루 한도] 다음 모델로 이어 가고, 이 모델은 다 쓴 것으로 적어야 합니다: {sent} {g._day_budget['requests']}")
+        _limits(g)
+        g._MODEL = main
+        gone = RuntimeError("404 NOT_FOUND. This model is no longer available")
+        resolve, g._resolve_model = g._resolve_model, lambda c: g.LITE_MODELS[1]
+        try:
+            if ask(lambda m: gone if m == main else None) != "성공" or sent != [main, spare]:
+                out.append(f"  [없어진 모델] 자막을 읽을 줄 아는 다음 모델로 가야 합니다: {sent}")
+        finally:
+            g._resolve_model = resolve
+            g._MODEL_BLOCKED.discard(main)
         _limits(g)
         if ask(lambda m: over) != "VideoQuotaExhausted" or sent != list(g.TRANSCRIPT_MODELS) or "한도" not in g.why_stopped():
             out.append(f"  [모두 소진] 모델을 한 번씩만 두드리고 멈춰야 합니다: {sent} · {g.why_stopped()}")
