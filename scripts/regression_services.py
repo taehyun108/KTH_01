@@ -936,6 +936,10 @@ def check_channel_scout() -> list[str]:
     busy = sc.summarize([v(i / 100, "증시 속보") for i in range(50)], now)
     if not 90 <= busy["per_day"] <= 101:
         out.append(f"  [하루 편수] 반나절에 50편 올리는 곳은 하루 약 100편으로 세야 합니다: {busy['per_day']:.0f}")
+    tips = ["[긴급속보]🚨 9시에 총 맞아도 사라! 이 주식 모으세요", "2차전지 초비상 터졌다? 딱 1주라도 있으면", "[주식추천] 전고체 新대장주 미친 듯이 쓸어 담았다"]
+    fine = ["GM이 먼저 찾았다...피엔티 나트륨 배터리, 내년 평가", "배터리 3사 조단위 수주, ESS 시장이 커지는 이유", "유틸리티 전력 인프라 2027 전망 리서치 포럼"]
+    if sc.hype(tips) != 1 or sc.hype(fine) or sc.hype([]):
+        out.append(f"  [추천성 제목] 종목 추천 제목만 가려내야 합니다: {[bool(sc.HYPE.search(t)) for t in tips + fine]}")
     if sc.summarize([], now)["count"] or sc.summarize([v(0, "쇼츠", 30)], now)["per_day"]:
         out.append("  [빈 채널] 볼 영상이 없는 곳에서 0 이 나오지 않습니다")
     keep, err = (requests.get, sc.api_key, sc.UNITS, sc._used), io.StringIO()

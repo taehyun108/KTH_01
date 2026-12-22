@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import html
 import os
 import re
 import sys
@@ -41,6 +42,11 @@ QUERIES = {
 }
 # '셀'·'EV' 처럼 짧은 낱말은 여기서도 오검출되므로 뺀다(비율을 재는 용도라 놓치는 편이 낫다).
 BATTERY = [k for k in KW_DIRECT + KW_EN_DIRECT if k not in ("셀",)]
+# 종목 추천·선동성 제목 — 배터리 영상을 많이 올리는 국내 채널의 상당수가 이런 곳이었다(2026-12-23 첫 측정).
+#   요약해 실으면 사이트가 '어느 종목을 사라'는 글을 퍼뜨리게 되므로, 찾기 단계에서 빼고 재기 결과에도 비율을 적는다.
+HYPE = re.compile(r"긴급\s*속보|무조건\s*(?:사|모)|당장\s*(?:사|모으|매수)|지금\s*당장|1주라도|이\s*[‘’'\"“”]?\s*(?:주식|종목|기업)[‘’'\"“”]?\s*(?:하나|단|미친|벼락|사|모으|고민|1주)|"
+                  r"미친\s*듯이|불기둥|텐베거|급등주|추천주|주식\s*추천|종목\s*추천|대장주|벼락\s*맞|초비상|마지막\s*기회|몰빵|떡상|🚨")
+MAX_HYPE = 0.34
 RELATED = BATTERY + [k for k in KW_APPLICATION + KW_EN_APPLICATION if k not in ("기아", "charging", "UPS", "PPA")]
 
 _used = 0
@@ -64,12 +70,18 @@ def call(path: str, cost: int, **params) -> dict | None:
     return r.json()
 
 
+def hype(titles) -> float:
+    """종목 추천·선동성 제목의 비율."""
+    titles = [t for t in titles if t]
+    return sum(1 for t in titles if HYPE.search(t)) / (len(titles) or 1)
+
+
 def split(name: str) -> list[str]:
     return [x.strip() for x in re.split(r"[,\n]", os.getenv(name) or "") if x.strip()]
 
 
 def discover() -> dict[str, dict]:
-    """검색어마다 최근 영상을 찾아 채널별로 모은다. {channel_id: {"lang", "hits": {영상id}, "queries": {검색어}}}"""
+    """검색어마다 최근 영상을 찾아 채널별로 모은다. {channel_id: {"lang", "name", "hits": {영상id: 제목}, "queries": {검색어}}}"""
     given = split("SCOUT_QUERIES")
     plan = QUERIES if not given else {} if given == ["-"] else {
         "ko": [q for q in given if re.search("[가-힣]", q)], "en": [q for q in given if not re.search("[가-힣]", q)]}
@@ -81,10 +93,11 @@ def discover() -> dict[str, dict]:
                 d = call("search", 100, part="snippet", type="video", q=q, maxResults=50, order="relevance",
                          publishedAfter=since, videoDuration=length, relevanceLanguage=lang,
                          regionCode="KR" if lang == "ko" else "US",
-                         fields="items(id(videoId),snippet(channelId,channelTitle))")
+                         fields="items(id(videoId),snippet(channelId,channelTitle,title))")
                 for it in (d or {}).get("items") or []:
-                    c = found.setdefault(it["snippet"]["channelId"], {"lang": lang, "hits": set(), "queries": set()})
-                    c["hits"].add(it["id"].get("videoId"))
+                    s = it["snippet"]
+                    c = found.setdefault(s["channelId"], {"lang": lang, "name": s.get("channelTitle") or "", "hits": {}, "queries": set()})
+                    c["hits"][it["id"].get("videoId")] = html.unescape(s.get("title") or "")
                     c["queries"].add(q)
     return found
 
@@ -96,14 +109,14 @@ def resolve(found: dict[str, dict]) -> None:
         ids = [x["id"] for x in (d or {}).get("items") or []]
         print(f"  [scout] 핸들 {h} → {ids[0] if ids else '없음'}")
         for i in ids:
-            found.setdefault(i, {"lang": "", "hits": set(), "queries": set()})["asked"] = h
+            found.setdefault(i, {"lang": "", "name": "", "hits": {}, "queries": set()})["asked"] = h
     for n in split("SCOUT_NAMES"):
         d = call("search", 100, part="snippet", type="channel", q=n, maxResults=3,
                  fields="items(id(channelId),snippet(title))")
         got = [(x["id"]["channelId"], x["snippet"]["title"]) for x in (d or {}).get("items") or []]
         print(f"  [scout] 이름 '{n}' → {got}")
         for i, _ in got[:2]:
-            found.setdefault(i, {"lang": "", "hits": set(), "queries": set()})["asked"] = n
+            found.setdefault(i, {"lang": "", "name": "", "hits": {}, "queries": set()})["asked"] = n
 
 
 def summarize(videos: list[dict], now: datetime) -> dict:
@@ -127,7 +140,7 @@ def summarize(videos: list[dict], now: datetime) -> dict:
         "battery_per_day": len(direct) / span, "related_per_day": len(related) / span, "passed_per_day": len(passed) / span,
         "minutes": median([x["duration"] / 60 for x in body]) if body else 0,
         "views": int(median([x["views"] for x in body])) if body else 0,
-        "count": len(body), "span": span,
+        "count": len(body), "span": span, "hype": hype(x["title"] for x in body),
         "titles": [x["title"] for x in (direct or related or body)[:4]],
     }
 
@@ -173,17 +186,21 @@ def main() -> int:
     print(f"찾기 — 채널 {len(found)}곳 (이미 넣은 곳 {len(have & set(found))}곳) · {_used}유닛")
     resolve(found)
     keep = [i for i, c in found.items() if c.get("asked")]
+    tips = [i for i, c in found.items() if i not in keep and hype(c["hits"].values()) >= MAX_HYPE]
+    print(f"  종목 추천성 제목이 많은 {len(tips)}곳은 뺍니다: " + ", ".join(found[i]["name"][:16] for i in tips[:40]))
     for lang, n in KEEP.items():
-        pool = sorted((i for i, c in found.items() if c["lang"] == lang and i not in keep),
+        pool = sorted((i for i, c in found.items() if c["lang"] == lang and i not in keep and i not in tips),
                       key=lambda i: (-len(found[i]["hits"]), -len(found[i]["queries"])))
         keep += pool[:n]
+        print(f"  {lang} 못 잰 곳(걸린 수 2 이상): " + ", ".join(f"{found[i]['name'][:22]}({len(found[i]['hits'])})" for i in pool[n:n + 90]
+                                                            if len(found[i]["hits"]) >= 2))
     rows = measure([i for i in dict.fromkeys(keep) if i not in have])
     rows.sort(key=lambda r: (-r["related_per_day"], -r["battery_per_day"]))
     print(f"재기 — 채널 {len(rows)}곳 · 모두 {_used}유닛\n")
-    print("하루 편수(4분↑) | 배터리% | 관련% | 우리 키워드% | 길이(분) | 조회 중앙값 | 구독 | 언어 | 검색에 걸린 수 | 이름 | 핸들 | id")
+    print("하루 편수(4분↑) | 배터리% | 관련% | 우리 키워드% | 추천성 제목% | 길이(분) | 조회 중앙값 | 구독 | 언어 | 검색에 걸린 수 | 이름 | 핸들 | id")
     for r in rows:
         f = found.get(r["id"], {})
-        print(f"ROW|{r['per_day']:.2f}|{r['direct']:.0%}|{r['related']:.0%}|{r['passed']:.0%}|{r['minutes']:.0f}|{r['views']}|"
+        print(f"ROW|{r['per_day']:.2f}|{r['direct']:.0%}|{r['related']:.0%}|{r['passed']:.0%}|{r['hype']:.0%}|{r['minutes']:.0f}|{r['views']}|"
               f"{r['subs']}|{r['lang']}|{len(f.get('hits', ()))}|{r['name']}|{r['handle']}|{r['id']}|{f.get('asked', '')}")
         for t in r["titles"]:
             print(f"    · {t[:90]}")
