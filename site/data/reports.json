@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T14:43:54",
+  "generated_at": "2026-12-22T16:00:38",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -1613,6 +1613,22 @@
       "url": "2026-12-15-코스피-급락과-코스닥-반등-그리고-로봇주의-흐름.html",
       "video": "https://www.youtube.com/watch?v=zHWVpu9m66Q",
       "video_id": "zHWVpu9m66Q",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript"
+    },
+    {
+      "id": "2026-12-15-미국-증시-조정-속-이번-주-주목-테마-it-보안과-제조용-로봇",
+      "date": "2026-12-15",
+      "channel": "슈퍼개미 이세무사TV",
+      "title": "미국 증시 조정 속 이번 주 주목 테마: IT 보안과 제조용 로봇",
+      "summary": "지난주 증시 테마 예측 결과를 점검하고, 이번 주 증시에서 주목할 IT 보안과 제조용 로봇 테마를 살펴봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-12-15-미국-증시-조정-속-이번-주-주목-테마-it-보안과-제조용-로봇.html",
+      "video": "https://www.youtube.com/watch?v=uytqbZsDBzo",
+      "video_id": "uytqbZsDBzo",
       "pv": 6,
       "av": 1,
       "scope": "battery",
