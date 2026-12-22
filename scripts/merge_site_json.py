@@ -25,7 +25,7 @@ def merge_reports(base: dict, up: dict, mine: dict) -> dict:
     """먼저 올라간 쪽(up) 위에 내가 더하고·고치고·지운 것만 얹는다."""
     b, m = ({r["id"]: r for r in d.get("reports", [])} for d in (base, mine))
     out = {r["id"]: r for r in up.get("reports", [])}
-    for rid in b.keys() - m.keys():         # 내가 지운 글(재생성으로 주소가 바뀐 옛 글 포함)
+    for rid in b.keys() - m.keys():         # 내가 지운 글(주소가 바뀌어 옛 항목이 빠진 것 포함)
         out.pop(rid, None)
     def videos(reports) -> set:
         return {r["video_id"] for r in reports if r.get("video_id")}
