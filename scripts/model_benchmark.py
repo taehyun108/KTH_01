@@ -116,7 +116,7 @@ def video_check() -> None:
         ends = re.findall(r"([가-힣]{2})[.?!]", flat)
         nida = sum(e == "니다" for e in ends) / max(1, len(ends))
         ov = d.get("overview") if isinstance(d.get("overview"), dict) else {}
-        return (f"{head}\n    {'확인됨' if ok else '✗ 자막 흔적 없음'} {time.time() - t:.0f}s 마지막 시각 {ev.get('last_time')!r}"
+        return (f"{head}\n    {'확인됨' if ok else '✗ 자막 흔적 없음'} {time.time() - t:.0f}s 마지막 시각 {g.evidence_times(d)}"
                 f" 말 {str(ev.get('last_words'))[:30]!r} · relevant={d.get('relevant')} {d.get('category')}/{d.get('relation')}"
                 f" · 본문 {len(flat):,}자 · 니다 {nida:.0%}\n    제목: {str(d.get('title'))[:70]}\n    수치: {_safe(ov.get('key_figures'))[:170]}")
 

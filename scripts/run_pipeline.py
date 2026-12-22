@@ -13,12 +13,14 @@ import os
 import re
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import date, timedelta
 
 from fetch_rss import collect_candidates
+import generate_report
 import seen_store
-from generate_report import (process_video, QuotaExhausted, InsufficientContext,
+from generate_report import (look_at_video, process_video, QuotaExhausted, InsufficientContext,
                              NotAttempted, Throttled, MIN_CONTEXT_CHARS,
                              VIDEO_ANALYSIS_MAX, video_left, video_usage)
 from build_index import merge, load_existing
@@ -30,6 +32,12 @@ from config import MAX_CANDIDATES_PER_RUN, ROOT
 #     건너뛰어져, 이미 만들어 둔 리포트까지 버려진다(2026-08-05 저녁 실행에서 발생).
 #     한도에 닿기 한참 전에 우리 손으로 끝내는 것이 안전하다.
 TIME_BUDGET_MIN = int(os.getenv("PIPELINE_BUDGET_MIN", "35"))
+
+# 영상을 몇 편씩 함께 열지. 걸리는 시간의 대부분은 구글 응답과 과부하(503) 재시도를 <기다리는> 시간이라,
+# 한 편씩 열면 35분에 33편이 고작이었다(2026-12-22). 분당 요청 간격은 generate_report._pace 가 따로 지킨다.
+WORKERS = max(1, int(os.getenv("PIPELINE_WORKERS", "4")))
+# 시간 상한이 지났을 때 이미 열어 둔 영상을 기다려 줄 여유(초). 넘으면 접고 다음 실행에 넘긴다.
+FINISH_SEC = 300
 
 # 빈 날이 있으면 재시도 기한을 무시하고 이만큼 다시 집어 든다.
 # 하루 한 건이라도 반드시 올라오게 하기 위한 바닥선이다.
@@ -158,6 +166,34 @@ def _round_robin(items: list, cap: float) -> list:
                 if len(out) >= cap:
                     break
     return out
+
+
+def open_ahead(metas: list, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0):
+    """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
+
+    여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
+    집 PC 자막이 있는 영상(has_text)은 열 필요가 없어 함수 자리에 None 을 준다.
+    더 열지 않게 된 까닭은 stop["why"] 에 남긴다: "cap"(실행당 상한·한도) · "time"(시간 상한).
+    """
+    queue, running = deque(metas), {}
+    with ThreadPoolExecutor(workers or WORKERS) as pool:
+        while queue or running:
+            while queue and len(running) < (workers or WORKERS):
+                if not time_left():
+                    stop["why"] = "time"
+                    queue.clear()
+                    break
+                meta = queue.popleft()
+                if has_text(meta["video_id"]):
+                    yield meta, None
+                elif can_open():
+                    running[pool.submit(look, meta)] = meta
+                else:
+                    stop["why"] = stop.get("why") or "cap"      # 뒤에 집 PC 자막이 있는 것만 이어 간다
+            if running:
+                done, _ = wait(running, return_when=FIRST_COMPLETED)
+                for f in done:
+                    yield running.pop(f), f.result
 
 
 # 영상 직접 분석은 길이만큼 하루 예산(분)을 깎는다. 50분짜리 하나가 10분짜리 다섯 건 값이므로
@@ -402,24 +438,16 @@ def main() -> int:
     n_drafts = n_error = n_skip = n_defer = 0
     started = time.monotonic()
     budget = TIME_BUDGET_MIN * 60
-    n_left = 0
-    quota_hit = capped = False
-    for i, meta in enumerate(fresh):
-        # 이번 실행에서 더 열 수 없으면 남은 후보를 하나씩 두드리지 않는다. 집 PC 자막이 있는 것만 이어 간다.
-        if not video_left() and not transcript_cache.has(meta["video_id"]):
-            if not capped:
-                capped = True
-                print("  ! 이번 실행에서 열 수 있는 영상을 다 썼습니다 — 남은 후보는 다음 실행이 이어서 봅니다",
-                      file=sys.stderr)
-            n_left += 1
-            continue
-        if time.monotonic() - started > budget:
-            n_left += len(fresh) - i
-            print(f"  ! 시간 상한({TIME_BUDGET_MIN}분) 도달 — 여기서 마무리합니다 "
-                  f"(남은 후보 {n_left}건은 다음 실행에서 처리)", file=sys.stderr)
-            break
+    generate_report.DEADLINE = started + budget + FINISH_SEC
+    quota_hit = False
+    handled = 0
+    stop: dict = {}
+    opened = open_ahead(fresh, look_at_video, can_open=video_left, has_text=transcript_cache.has,
+                        time_left=lambda: time.monotonic() - started <= budget, stop=stop)
+    for meta, looked in opened:
+        handled += 1
         try:
-            result = process_video(meta)
+            result = process_video(meta, looked=looked)
             if result:
                 print(f"  ✔ 생성: {result['id']}")
                 new_reports.append(result)
@@ -448,14 +476,19 @@ def main() -> int:
             print(f"  – 건너뜀(일시 제한): {meta['title'][:38]}", file=sys.stderr)
         except QuotaExhausted:
             quota_hit = True
-            n_left += len(fresh) - i
+            handled -= 1
             print(f"  ! 일일 쿼터 소진 — 이번 실행 조기 종료 (성공 {len(new_reports)}건 저장)",
                   file=sys.stderr)
+            opened.close()
             break
         except Exception as exc:  # noqa: BLE001
             n_error += 1
             print(f"  ! 실패 {meta.get('video_id')}: {' '.join(str(exc).split())[:120]}",
                   file=sys.stderr)
+
+    n_left = len(fresh) - handled
+    if n_left:
+        print(f"  ! 여기서 마무리합니다 — 남은 후보 {n_left}건은 다음 실행이 이어서 봅니다", file=sys.stderr)
 
     if new_reports:
         merge(new_reports)
@@ -473,8 +506,8 @@ def main() -> int:
     #   ※ 사유를 정확히 적는 것도 중요하다. 예전에는 쿼터로 멈춘 실행도 '시간 상한'
     #     이라고 찍어서, 76초 만에 끝난 실행이 '35분 상한에 걸렸다'고 말하고 있었다.
     if n_left:
-        local = (f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한 또는 오늘 영상 한도" if capped
-                 else f"시간 상한({TIME_BUDGET_MIN}분)")
+        local = (f"시간 상한({TIME_BUDGET_MIN}분)" if stop.get("why") == "time"
+                 else f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한 또는 오늘 영상 한도")
         why = "일일 쿼터 소진" if quota_hit else local
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:

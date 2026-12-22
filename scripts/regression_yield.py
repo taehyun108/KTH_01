@@ -195,6 +195,55 @@ def check_candidate_selection() -> list[str]:
     return out
 
 
+def check_open_ahead() -> list[str]:
+    """여러 편을 함께 열기 — 동시 수를 지키고, 예외를 그 영상 자리로 돌려주고, 상한·시간에 멈춘다."""
+    import threading
+    import time
+    import run_pipeline as R
+    out = []
+    lock, now, peak = threading.Lock(), [0], [0]
+
+    def look(meta):
+        with lock:
+            now[0] += 1
+            peak[0] = max(peak[0], now[0])
+        time.sleep(0.01)
+        with lock:
+            now[0] -= 1
+        if meta["video_id"] == "V3":
+            raise ValueError("이 영상만 실패")
+        return meta["video_id"]
+    metas = [{"video_id": f"V{i}"} for i in range(9)]
+
+    def run(**kw):
+        stop: dict = {}
+        args = dict(can_open=lambda: True, has_text=lambda v: v == "V5", time_left=lambda: True, workers=3)
+        got = {}
+        for meta, looked in R.open_ahead(metas, look, stop=stop, **{**args, **kw}):
+            try:
+                got[meta["video_id"]] = looked() if looked else "자막"
+            except ValueError:
+                got[meta["video_id"]] = "실패"
+        return got, stop.get("why")
+    got, why = run()
+    if got != {**{f"V{i}": f"V{i}" for i in range(9)}, "V3": "실패", "V5": "자막"} or why:
+        out.append(f"  [함께 열기] 결과가 어긋났습니다: {got} {why}")
+    if not 2 <= peak[0] <= 3:
+        out.append(f"  [함께 열기] 동시에 3편까지여야 하는데 {peak[0]}편이었습니다")
+    n = [0]
+
+    def two():
+        n[0] += 1
+        return n[0] <= 2
+    got, why = run(can_open=two)
+    if why != "cap" or set(got) != {"V0", "V1", "V5"}:
+        out.append(f"  [상한] 두 편만 열고 집 PC 자막은 이어 가야 합니다: {sorted(got)} {why}")
+    got, why = run(time_left=lambda: False)
+    if why != "time" or got:
+        out.append(f"  [시간] 더 열지 않아야 합니다: {got} {why}")
+    return out
+
+
 def check_alert_recency() -> list[str]:
     """밀린 영상을 정리한 글은 텔레그램에 '새 소식'으로 울리지 않는다."""
     from datetime import date
@@ -214,7 +263,9 @@ def check_transcript_evidence() -> list[str]:
                           ({"last_time": "없음"}, None, False), ("17:01", 1034, True),
                           # 분 3자리 표기와, 그것을 시:분:초로 잘못 묶은 표기(2026-12-22 실측)
                           ({"last_time": "037:00"}, 2225, True), ({"last_time": "01:04:51"}, 651, True),
-                          ({"last_time": "12:00"}, 300, False)):
+                          ({"last_time": "12:00"}, 300, False),
+                          ({"last_times": ["05:49", "05:50", "015:51"]}, 955, True), ({"last_times": []}, 955, False),
+                          ({"last_times": ["3:19", "3:20", "3:21"]}, 2080, False)):
         if g.transcript_seen({"evidence": ev}, dur) is not want:
             out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
     if "길이" in g.TRANSCRIPT_RULES:
@@ -252,8 +303,9 @@ def check_look_at_video_flow() -> list[str]:
         except g.InsufficientContext:
             return "근거부족"
 
-    good = {"relevant": True, "evidence": {"last_time": "16:35"}}
-    blind = {"relevant": True, "evidence": {"last_time": ""}}
+    good = {"relevant": True, "evidence": {"last_times": ["16:30", "16:33", "16:35"]}}
+    blind = {"relevant": True, "evidence": {"last_times": []}}
+    wrong = {"relevant": True, "evidence": {"last_times": ["3:19", "3:20", "3:21"]}}
     try:
         g.VIDEO_LAYER = "transcript"
         g.analyze = lambda *a, **k: calls.append("desc") or {"relevant": False}
@@ -263,6 +315,9 @@ def check_look_at_video_flow() -> list[str]:
         r = run({"transcript": blind, "av": good})
         if calls != ["transcript", "av"] or r.get("_transcript_source") != "gemini-video":
             out.append(f"  [자막 없음] 지어낸 결과를 버리고 화면·음성으로 넘어가야 합니다: {calls}")
+        r = run({"transcript": wrong, "av": good})
+        if calls != ["transcript", "transcript", "av"] or r.get("_transcript_source") != "gemini-video":
+            out.append(f"  [시각이 어긋남] 한 번 더 묻고 화면·음성으로 넘어가야 합니다: {calls}")
         if run({"transcript": blind, "av": good}, minutes=9999.0) != "보류" or calls != ["transcript"]:
             out.append(f"  [자막 없음 + 예산 없음] 판정을 남기지 말고 보류여야 합니다: {calls}")
         if run({"transcript": RuntimeError("503 UNAVAILABLE"), "av": good}) != "보류":
@@ -271,7 +326,11 @@ def check_look_at_video_flow() -> list[str]:
             out.append("  [응답 형식 깨짐] 영상 탓이 아닌데 근거부족으로 남겼습니다")
         if run({"transcript": g.VideoQuotaExhausted("x"), "av": good}) != "보류" or not vb.exhausted(g._day_budget):
             out.append("  [하루 한도] 보류하고 '한도에 닿음'을 적어야 합니다")
-        if run({"transcript": RuntimeError("400 no supported video format"), "av": good}) != "근거부족":
+        r = run({"transcript": RuntimeError("400 transcript not available"), "av": good})
+        if calls != ["transcript", "av"] or not isinstance(r, dict):
+            out.append(f"  [자막 레이어만 안 되는 영상] 화면·음성으로 봐야 합니다: {calls}")
+        bad = RuntimeError("400 no supported video format")
+        if run({"transcript": bad, "av": bad}) != "근거부족":
             out.append("  [열 수 없는 영상] 근거부족이어야 합니다")
         if "desc" in calls:
             out.append("  [열 수 없는 영상] 설명글이 빈약하면 글을 쓰게 하지 않아야 합니다")
@@ -317,6 +376,61 @@ def check_model_fallback() -> list[str]:
     return out
 
 
+def check_parallel_safety() -> list[str]:
+    """여러 편을 함께 열 때 — 키를 두 번 버리지 않고, 자막은 주력 모델로만 보고, 마감이 지나면 새로 걸지 않는다."""
+    import time
+    from types import SimpleNamespace as NS
+    import gemini_keys
+    import generate_report as g
+    out = []
+    names = ("_CLIENT", "_MODEL", "DEADLINE", "_video_tried", "_last_call_at", "_usage")
+    saved = {n: getattr(g, n) for n in names}
+    blocked, spent, retired, rotate = set(g._MODEL_BLOCKED), set(g._MODEL_SPENT), list(g._RETIRED), gemini_keys.spend_and_rotate
+    turns: list = []
+    try:
+        g._usage = dict(saved["_usage"])
+        gemini_keys.spend_and_rotate = lambda: turns.append(1) or True
+        old = object()
+        if not (g.rotate_key("시험", old) and g.rotate_key("시험", old)) or len(turns) != 1:
+            out.append(f"  [키 교체] 같은 키로 나간 요청 둘이 한도에 걸리면 한 번만 바꿔야 하는데 {len(turns)}번 바꿨습니다")
+        main, spare = g.LITE_MODELS[:2]
+        g._MODEL_BLOCKED.discard(main)
+        g._MODEL = spare
+        if g._transcript_model(None) != main:
+            out.append("  [자막 모델] 다른 단계가 예비 모델로 옮겨도 자막은 주력 모델이어야 합니다")
+        g._MODEL_BLOCKED.add(main)
+        if g._transcript_model(None) != spare:
+            out.append("  [자막 모델] 주력 모델이 없어졌으면 고른 모델을 써야 합니다")
+        g._MODEL_BLOCKED.discard(main)
+
+        def box(**k):
+            return NS(**k)
+        types = NS(VideoMetadata=box, FileData=box, Part=box, Content=box, GenerateContentConfig=box, HttpOptions=box,
+                   MediaResolution=NS(MEDIA_RESOLUTION_LOW="low"))
+        sent: list = []
+        client = NS(models=NS(generate_content=lambda **k: sent.append(k["config"].http_options.timeout)
+                              or NS(text="{}", usage_metadata=None)))
+        g.DEADLINE = time.monotonic() + 40
+        g._generate_from_video(client, main, types, "p", "u", layer="transcript")
+        if len(sent) != 1 or not 15_000 <= sent[0] <= 40_000:
+            out.append(f"  [마감] 남은 시간보다 오래 기다리면 안 됩니다: {sent}")
+        g.DEADLINE = time.monotonic() - 1
+        try:
+            g._generate_from_video(client, main, types, "p", "u", layer="transcript")
+            out.append("  [마감] 시간이 지났는데 새로 걸었습니다")
+        except g.NotAttempted:
+            pass
+    finally:
+        gemini_keys.spend_and_rotate = rotate
+        for n, v in saved.items():
+            setattr(g, n, v)
+        for live, old_set in ((g._MODEL_BLOCKED, blocked), (g._MODEL_SPENT, spent)):
+            live.clear()
+            live.update(old_set)
+        g._RETIRED[:] = retired
+    return out
+
+
 def check_pipeline_end_to_end() -> list[str]:
     """main() 을 가짜 입력으로 처음부터 끝까지 — 발행·선별 제외·보류·상한 도달이 각각 제대로 기록되는가."""
     import contextlib
@@ -338,15 +452,19 @@ def check_pipeline_end_to_end() -> list[str]:
     merged: list = []
     state: dict = {}
 
-    def process(meta):
+    def look(meta):                 # 스레드에서 돈다 — 여기서 난 예외가 process_video 자리로 그대로 와야 한다
         v = meta["video_id"]
         seen_calls.append(v)
         if v == "DEFER":
             raise R.NotAttempted("과부하")
-        if v == "NOPE":
+        return {"relevant": v != "NOPE"}
+
+    def process(meta, looked=None):
+        data = looked()
+        if not data["relevant"]:
             meta["_evidence"] = "gemini-transcript"
             return None
-        return {"id": f"r-{v}", "video_id": v, "date": day}
+        return {"id": f"r-{meta['video_id']}", "video_id": meta["video_id"], "date": day}
     patches = {
         (R, "collect_candidates"): lambda: [dict(c) for c in cand],
         (fetch_history, "collect_history"): lambda *a, **k: [],
@@ -354,7 +472,8 @@ def check_pipeline_end_to_end() -> list[str]:
         (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
         (ss, "load"): lambda: store, (ss, "save"): lambda s: None,
         (triage, "rank"): lambda c: {"BAT": 3, "ECO": 2, "DEFER": 2, "COOK": 0, "NOPE": 2},
-        (R, "process_video"): process, (R, "merge"): merged.extend,
+        (R, "process_video"): process, (R, "look_at_video"): look, (R, "merge"): merged.extend,
+        (R, "WORKERS"): 1,
         (R, "write_state"): lambda **k: state.update(k), (vb, "save"): lambda s: None,
         (R, "video_left"): lambda: len(seen_calls) < 4,
     }
