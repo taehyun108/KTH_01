@@ -77,67 +77,84 @@ def run(label: str, fn, text: str, model: str) -> None:
 
 
 # ── 영상 입력 방식 비교(BENCH_ONLY=video) ─────────────────────────────────
-# 같은 영상을 ① 지금 방식(화면+음성) ② 자막 레이어만 ③ 음성만 … 으로 넘겨 토큰·시간·결과를 견준다.
-#   자막 레이어는 구글 서버가 유튜브에서 뽑아 주므로 러너 IP 차단과 무관하고, 텍스트 토큰으로만 계산된다.
-VIDEO_CASES = [   # (영상 id, 채널, 제목, 방식들)
-    ("uREkIhVVSZ4", "소수몽키", "산타랠리 대신 설날랠리? 반도체 전망", ("자막", "화면+음성", "음성", "자막+드문화면")),
-    ("6SgzwJZfbMs", "삼프로TV", "반도체 다음 시장 전망", ("자막", "자막 0-15분", "화면+음성")),
-    ("RRn7ow_21-0", "삼프로TV", "[12월 22일 마감시황] 외국인 수급에 휘둘리는 연말 증시", ("자막",)),
-    ("jwArGSpUHZk", "Patrick Boyle", "China Makes Everything and Buys Nothing", ("자막",)),
+# 같은 영상을 여러 방식으로 넘겨 토큰·시간을 재고, <정말 봤는지>를 확인한다.
+#   ※ 1차 시험(2026-12-22)에서 generateContent 의 TRANSCRIPT 레이어는 오류 없이 답이 왔지만 입력 토큰이
+#     프롬프트 글자 수와 똑같았다 — 자막이 비어 있었고, 모델은 제목만 보고 리포트를 지어냈다.
+#     그래서 결과 문장보다 <영상에서 온 토큰>을 먼저 본다.
+PROBE = ("이 영상에서 실제로 들리는 말만 근거로 JSON 하나만 출력하라. 추측 금지. 내용을 들을 수 없으면 "
+         '{"seen": false} 만 출력하라.\n'
+         '{"seen": true, "opening": "맨 처음 말한 문장(그대로)", "numbers": ["말에 나온 수치와 맥락 6개"], '
+         '"closing": "맨 끝부분에서 말한 내용 한 문장"}')
+V58, V17 = "6SgzwJZfbMs", "uREkIhVVSZ4"       # 58분 · 17분 한국어 방송
+LITE = "gemini-3.5-flash-lite"
+_WIN = [("0s", "300s"), ("1500s", "1800s"), ("3100s", "3400s")]
+VIDEO_CASES = [   # (이름, 경로, 모델, 영상, 처리 옵션 목록 — 여러 개면 같은 영상을 여러 구간으로)
+    ("화면+음성 전체 fps0.2", "gc", LITE, V17, [{"fps": 0.2}]),
+    ("화면+음성 전체 fps0.05", "gc", LITE, V17, [{"fps": 0.05}]),
+    ("음성만 전체", "gc", LITE, V17, [{"content_layers": ["AUDIO"]}]),
+    ("앞 10분만", "gc", LITE, V58, [{"fps": 0.05, "start_offset": "0s", "end_offset": "600s"}]),
+    ("앞·중간·끝 5분씩", "gc", LITE, V58, [{"fps": 0.05, "start_offset": a, "end_offset": b} for a, b in _WIN]),
+    ("자막(3.1 lite)", "gc", "gemini-3.1-flash-lite", V17, [{"content_layers": ["TRANSCRIPT"]}]),
+    ("IX 자막 17분", "ix", LITE, V17, [{"type": "static", "content_layers": ["transcript"]}]),
+    ("IX 자막 58분", "ix", LITE, V58, [{"type": "static", "content_layers": ["transcript"]}]),
+    ("IX agentic 17분", "ix", LITE, V17, ["agentic"]),
+    ("IX agentic 58분", "ix", LITE, V58, ["agentic"]),
+    ("IX 음성 앞·중간·끝", "ix", LITE, V58, [{"type": "static", "content_layers": ["audio"], "start_offset": a,
+                                       "end_offset": b} for a, b in _WIN]),
 ]
-VIDEO_MODES = {
-    "화면+음성": {"fps": 0.2},
-    "자막": {"content_layers": ["TRANSCRIPT"]},
-    "자막 0-15분": {"content_layers": ["TRANSCRIPT"], "end_offset": "900s"},
-    "음성": {"content_layers": ["AUDIO"]},
-    "자막+드문화면": {"content_layers": ["TRANSCRIPT", "FRAMES"], "fps": 0.02},
-}
 
 
-def _safe(msg: str) -> str:
+def _safe(msg: object) -> str:
     return re.sub(r"AIza[\w-]+", "(키)", " ".join(str(msg).split()))
 
 
+def _video_call(client, types, kind: str, model: str, vid: str, opts: list) -> tuple[str, str]:
+    url = f"https://www.youtube.com/watch?v={vid}"
+    if kind == "gc":
+        parts = [types.Part(file_data=types.FileData(file_uri=url),
+                            video_metadata=types.VideoMetadata(**o)) for o in opts]
+        r = client.models.generate_content(
+            model=model, contents=[types.Content(role="user", parts=[*parts, types.Part(text=PROBE)])],
+            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2,
+                                               max_output_tokens=2048,
+                                               media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW))
+        u = r.usage_metadata
+        by = {str(getattr(d.modality, "value", d.modality)): d.token_count
+              for d in (getattr(u, "prompt_tokens_details", None) or [])}
+        return r.text or "", f"입력 {u.prompt_token_count:>7,} {by}"
+    r = client.interactions.create(
+        model=model, store=False, generation_config={"temperature": 0.2, "max_output_tokens": 2048},
+        input=[*({"type": "video", "uri": url, "processing": o} for o in opts), {"type": "text", "text": PROBE}])
+    u = r.usage
+    by = {str(d.modality): d.tokens for d in (u.input_tokens_by_modality or [])}
+    tool = {str(d.modality): d.tokens for d in (u.tool_use_tokens_by_modality or [])}
+    return r.output_text or "", (f"입력 {u.total_input_tokens or 0:>7,} {by} 도구 {tool} "
+                                 f"생각 {u.total_thought_tokens or 0:,}")
+
+
 def video_modes(key: str) -> None:
+    from concurrent.futures import ThreadPoolExecutor
     from google import genai
     from google.genai import types
-    client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=300_000))
-    model = os.getenv("BENCH_MODEL") or "gemini-3.5-flash-lite"
-    print(f"[영상 입력 방식 비교] {model}")
-    for vid, ch, title, modes in VIDEO_CASES:
-        print(f"■ {vid} [{ch}] {title}")
-        for name in modes:
-            text = (f"{g.SYSTEM_PROMPT}\n\n{g.JSON_SPEC}\n\n--- 분석 대상 ---\n채널: {ch}\n제목: {title}\n\n"
-                    "위 유튜브 영상에서 실제로 말한 내용만을 근거로 작성하라. "
-                    "내용을 파악할 수 없으면 relevant 를 false 로 두어라.")
-            part = types.Part(file_data=types.FileData(file_uri=f"https://www.youtube.com/watch?v={vid}"),
-                              video_metadata=types.VideoMetadata(**VIDEO_MODES[name]))
-            cfg = types.GenerateContentConfig(response_mime_type="application/json", temperature=0.4,
-                                              max_output_tokens=8192,
-                                              media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
+    client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=150_000))
+
+    def one(case):
+        name, kind, model, vid, opts = case
+        for n in range(5):
             t = time.time()
             try:
-                r = client.models.generate_content(
-                    model=model, config=cfg,
-                    contents=[types.Content(role="user", parts=[part, types.Part(text=text)])])
+                text, use = _video_call(client, types, kind, model, vid, opts)
+                return f"■ {name} [{vid}] {time.time() - t:.1f}s {use}\n    {_safe(text)[:620]}"
             except Exception as exc:  # noqa: BLE001
-                print(f"  {name:12} {time.time() - t:5.1f}s 실패 — {_safe(exc)[:260]}")
-                time.sleep(6)
-                continue
-            u = r.usage_metadata
-            by = {str(getattr(d.modality, "value", d.modality)): d.token_count
-                  for d in (getattr(u, "prompt_tokens_details", None) or [])}
-            try:
-                d = json.loads(g._strip_fences(r.text))
-                flat = " ".join(g._all_strings(d))
-                nums = g._NUM_UNIT.findall(flat)
-                out = (f"relevant={d.get('relevant')} 섹션 {len(d.get('sections') or [])} · 단위 수치 {len(set(nums))}개 "
-                       f"· 본문 {len(flat):,}자 · {str(d.get('title'))[:44]}")
-            except Exception as exc:  # noqa: BLE001
-                out = f"JSON✗ {exc.__class__.__name__} 앞 80자 {(r.text or '')[:80]!r}"
-            print(f"  {name:12} {time.time() - t:5.1f}s 입력 {u.prompt_token_count:>7,}토큰 {by} "
-                  f"출력 {u.candidates_token_count or 0:,} | {out}")
-            time.sleep(6)
+                msg = _safe(exc)
+                if not re.search(r"503|429|UNAVAILABLE|overloaded", msg) or n == 4:
+                    return f"■ {name} [{vid}] {time.time() - t:.1f}s 실패({n + 1}회째) — {msg[:300]}"
+                time.sleep(12 + 6 * n)
+
+    print("[영상 입력 방식 비교]")
+    with ThreadPoolExecutor(3) as ex:
+        for line in ex.map(one, VIDEO_CASES):
+            print(line, flush=True)
 
 
 def main() -> None:
