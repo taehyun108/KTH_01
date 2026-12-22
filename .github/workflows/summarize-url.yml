@@ -60,6 +60,8 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.KTH_01_NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
           NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
+          # 원제목·영상 길이 확인용(무료, 1유닛). 길이는 자막을 끝까지 봤는지 대조하는 데 쓴다.
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           VIDEO_URL: ${{ inputs.video_url }}
         run: python scripts/summarize_url.py

@@ -20,7 +20,7 @@ from fetch_rss import collect_candidates
 import seen_store
 from generate_report import (process_video, QuotaExhausted, InsufficientContext,
                              NotAttempted, Throttled, MIN_CONTEXT_CHARS,
-                             VIDEO_ANALYSIS_MAX, video_usage)
+                             VIDEO_ANALYSIS_MAX, video_left, video_usage)
 from build_index import merge, load_existing
 from config import MAX_CANDIDATES_PER_RUN, ROOT
 
@@ -403,10 +403,18 @@ def main() -> int:
     started = time.monotonic()
     budget = TIME_BUDGET_MIN * 60
     n_left = 0
-    quota_hit = False
+    quota_hit = capped = False
     for i, meta in enumerate(fresh):
+        # 이번 실행에서 더 열 수 없으면 남은 후보를 하나씩 두드리지 않는다. 집 PC 자막이 있는 것만 이어 간다.
+        if not video_left() and not transcript_cache.has(meta["video_id"]):
+            if not capped:
+                capped = True
+                print("  ! 이번 실행에서 열 수 있는 영상을 다 썼습니다 — 남은 후보는 다음 실행이 이어서 봅니다",
+                      file=sys.stderr)
+            n_left += 1
+            continue
         if time.monotonic() - started > budget:
-            n_left = len(fresh) - i
+            n_left += len(fresh) - i
             print(f"  ! 시간 상한({TIME_BUDGET_MIN}분) 도달 — 여기서 마무리합니다 "
                   f"(남은 후보 {n_left}건은 다음 실행에서 처리)", file=sys.stderr)
             break
@@ -440,7 +448,7 @@ def main() -> int:
             print(f"  – 건너뜀(일시 제한): {meta['title'][:38]}", file=sys.stderr)
         except QuotaExhausted:
             quota_hit = True
-            n_left = len(fresh) - i
+            n_left += len(fresh) - i
             print(f"  ! 일일 쿼터 소진 — 이번 실행 조기 종료 (성공 {len(new_reports)}건 저장)",
                   file=sys.stderr)
             break
@@ -465,7 +473,9 @@ def main() -> int:
     #   ※ 사유를 정확히 적는 것도 중요하다. 예전에는 쿼터로 멈춘 실행도 '시간 상한'
     #     이라고 찍어서, 76초 만에 끝난 실행이 '35분 상한에 걸렸다'고 말하고 있었다.
     if n_left:
-        why = "일일 쿼터 소진" if quota_hit else f"시간 상한({TIME_BUDGET_MIN}분)"
+        local = (f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한 또는 오늘 영상 한도" if capped
+                 else f"시간 상한({TIME_BUDGET_MIN}분)")
+        why = "일일 쿼터 소진" if quota_hit else local
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:
         print("  멈춘 이유: 없음 — 후보를 끝까지 처리했습니다")

@@ -866,7 +866,7 @@ def day_budget() -> dict:
     return _day_budget
 
 
-def _video_left() -> bool:
+def video_left() -> bool:
     """이번 실행에서 영상을 더 열어 볼 수 있는가(자막 레이어·화면 공통)."""
     import video_budget
     # 오늘 한도를 다 쓴 것으로 기록돼 있어도 실행마다 한 번은 두드려 본다 — 한도가 풀렸을 수 있다.
@@ -877,7 +877,7 @@ def _video_left() -> bool:
 def _video_budget_left() -> bool:
     """화면·음성으로 볼 <분> 예산이 남았는가. 자막 레이어는 이 예산을 쓰지 않는다."""
     import video_budget
-    return _video_left() and video_budget.can_afford(day_budget(), 0)
+    return video_left() and video_budget.can_afford(day_budget(), 0)
 
 
 # 이번 실행에서 실제로 쓴 토큰 — '토큰을 줄였다'는 말을 로그의 숫자로 확인하기 위한 집계.
@@ -1604,7 +1604,7 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
       그래서 처음부터 영상을 본다. 못 본 것은 NotAttempted 로 올려 <판정을 남기지 않는다>.
     """
     global _video_fails
-    if not (force or _video_left()):
+    if not (force or video_left()):
         raise NotAttempted("이번 실행에서 열어 볼 영상 수(또는 오늘 한도)를 다 썼습니다 — 다음 실행에서 이어서")
     try:
         data = None
@@ -1631,6 +1631,8 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
         _video_fails = VIDEO_FAIL_LIMIT
         print("  [영상분석] 오늘 한도를 다 썼습니다 — 남은 후보는 다음 실행으로 넘깁니다.", file=sys.stderr)
         raise NotAttempted("영상 분석 한도 소진 — 다음 실행에서 재시도") from exc
+    except ValueError as exc:       # 응답 JSON 이 깨졌다 — 영상 탓이 아니므로 판정으로 남기지 않는다
+        raise NotAttempted(f"응답 형식이 깨짐({' '.join(str(exc).split())[:60]}) — 다음 실행에서 재시도") from exc
     except Exception as exc:  # noqa: BLE001
         brief = " ".join(str(exc).split())[:120]
         # 모델 404·429·5xx 처럼 다음에 풀릴 오류와, 이 영상 자체의 문제(비공개·연령제한 등)를 가른다.

@@ -267,6 +267,8 @@ def check_look_at_video_flow() -> list[str]:
             out.append(f"  [자막 없음 + 예산 없음] 판정을 남기지 말고 보류여야 합니다: {calls}")
         if run({"transcript": RuntimeError("503 UNAVAILABLE"), "av": good}) != "보류":
             out.append("  [서버 과부하] 근거부족으로 남기면 7일 동안 묻힙니다 — 보류여야 합니다")
+        if run({"transcript": ValueError("Expecting ',' delimiter"), "av": good}) != "보류":
+            out.append("  [응답 형식 깨짐] 영상 탓이 아닌데 근거부족으로 남겼습니다")
         if run({"transcript": g.VideoQuotaExhausted("x"), "av": good}) != "보류" or not vb.exhausted(g._day_budget):
             out.append("  [하루 한도] 보류하고 '한도에 닿음'을 적어야 합니다")
         if run({"transcript": RuntimeError("400 no supported video format"), "av": good}) != "근거부족":
@@ -312,4 +314,75 @@ def check_model_fallback() -> list[str]:
         g._MODEL_SPENT.clear()
         g._MODEL_SPENT.update(saved[0])
         g._MODEL = saved[1]
+    return out
+
+
+def check_pipeline_end_to_end() -> list[str]:
+    """main() 을 가짜 입력으로 처음부터 끝까지 — 발행·선별 제외·보류·상한 도달이 각각 제대로 기록되는가."""
+    import contextlib
+    import io
+    import os
+    import fetch_history
+    import run_pipeline as R
+    import seen_store as ss
+    import triage
+    import video_budget as vb
+    import yt_meta
+    out: list[str] = []
+    day = __import__("datetime").date.today().isoformat()
+    vids = ["DONE", "BAT", "ECO", "DEFER", "COOK", "NOPE", "OVER"]
+    cand = [{"video_id": v, "title": f"관세 {v}", "channel": "C", "description": "", "published": day,
+             "matched_keywords": ["관세"]} for v in vids]
+    store: dict = {}
+    seen_calls: list[str] = []
+    merged: list = []
+    state: dict = {}
+
+    def process(meta):
+        v = meta["video_id"]
+        seen_calls.append(v)
+        if v == "DEFER":
+            raise R.NotAttempted("과부하")
+        if v == "NOPE":
+            meta["_evidence"] = "gemini-transcript"
+            return None
+        return {"id": f"r-{v}", "video_id": v, "date": day}
+    patches = {
+        (R, "collect_candidates"): lambda: [dict(c) for c in cand],
+        (fetch_history, "collect_history"): lambda *a, **k: [],
+        (yt_meta, "enrich"): lambda *a, **k: (0, 0),
+        (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
+        (ss, "load"): lambda: store, (ss, "save"): lambda s: None,
+        (triage, "rank"): lambda c: {"BAT": 3, "ECO": 2, "DEFER": 2, "COOK": 0, "NOPE": 2},
+        (R, "process_video"): process, (R, "merge"): merged.extend,
+        (R, "write_state"): lambda **k: state.update(k), (vb, "save"): lambda s: None,
+        (R, "video_left"): lambda: len(seen_calls) < 4,
+    }
+    saved = {k: getattr(*k) for k in patches}
+    env = os.environ.get("GEMINI_API_KEY")
+    buf = io.StringIO()
+    try:
+        os.environ["GEMINI_API_KEY"] = "k"
+        for (mod, name), fn in patches.items():
+            setattr(mod, name, fn)
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            R.main()
+    finally:
+        for (mod, name), fn in saved.items():
+            setattr(mod, name, fn)
+        os.environ.pop("GEMINI_API_KEY", None)
+        if env is not None:
+            os.environ["GEMINI_API_KEY"] = env
+    log = buf.getvalue()
+    if seen_calls[:1] != ["BAT"] or "DONE" in seen_calls or "COOK" in seen_calls:
+        out.append(f"  [처리 순서] 배터리 먼저, 발행된 것·무관한 것은 열지 않아야 합니다: {seen_calls}")
+    if [r["video_id"] for r in merged] != ["BAT", "ECO"]:
+        out.append(f"  [발행] {[r.get('video_id') for r in merged]}")
+    got = {k: v["reason"] for k, v in store.items()}
+    if got != {"COOK": ss.REASON_OFFTOPIC, "NOPE": ss.REASON_IRRELEVANT}:
+        out.append(f"  [판정 기록] 보류(DEFER)·상한 밖(OVER)은 기록하면 안 됩니다: {got}")
+    if state.get("left") != 2 or state.get("new") != 2:
+        out.append(f"  [다음 단계 쪽지] 남은 2건(보류 1 + 상한 밖 1)·신규 2건이어야 합니다: {state}")
+    if "상한" not in log.split("멈춘 이유:")[-1].split("\n")[0]:
+        out.append("  [멈춘 이유] 상한 때문에 멈췄다고 적어야 합니다")
     return out

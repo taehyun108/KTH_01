@@ -71,12 +71,17 @@ def _fetch_meta(url: str, video_id: str) -> dict:
         title, ch = _oembed_meta(video_id)
         if ch:
             channel = ch
+    # 공식 API 가 되면 그쪽이 정확하다 — 원래 언어의 제목(러너에서는 영어 번역이 온다)과 영상 길이.
+    # 길이는 '자막을 끝까지 봤는지' 확인하는 데 쓰인다(generate_report.transcript_seen).
+    import yt_meta
+    m = yt_meta.fetch([video_id]).get(video_id) or {}
     return {
         "video_id": video_id,
-        "title": title or f"영상 {video_id}",
-        "description": desc[:2000],
+        "title": m.get("title") or title or f"영상 {video_id}",
+        "description": (m.get("description") or desc)[:2000],
         "channel": channel,
-        "published": published,
+        "published": m.get("published") or published,
+        "duration": m.get("duration"),
         "link": url,
     }
 
