@@ -914,6 +914,42 @@ def check_trade_watch() -> list[str]:
     return out
 
 
+# 통상현황 비교표의 숫자(2026-12-23) — 한국산은 '합계 12.5%', 중국산은 '기존 301조 몫 25%'만 적혀 있어
+# 서로 다른 기준을 나란히 비교하고 있었다(중국산 셀의 실제 합계는 3.4 + 25 + 12.5 = 40.9%).
+# 관세율을 고칠 때 금액·격차·그림이 따로 놀지 않게 표를 다시 계산해 본다.
+def check_trade_page_numbers() -> list[str]:
+    import re
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "site/trade/index.html").read_text(encoding="utf-8")
+    out = []
+    pack, credit = 6000, 2700                       # 60kWh × 100달러 가정 · 45X 셀 35 + 모듈 10달러/kWh
+    for name, row in (("중국", "① 중국 → 미국"), ("한국", "② 한국 → 미국")):
+        m = re.search(re.escape(f'<tr><td class="k">{row}</td>') + r"<td>−\$([\d,]+)<br>[^%]*?합계 ([\d.]+)%.*?"
+                      r"<strong>\$([\d,]+)</strong> 불리", html, re.S)
+        if not m:
+            out.append(f"  [비교표] {row} 줄에서 금액·'합계 %'·격차를 읽지 못했습니다 — 관세는 합계로 적어야 비교가 됩니다")
+            continue
+        won, pct, gap = int(m[1].replace(",", "")), float(m[2]), int(m[3].replace(",", ""))
+        if won != round(pack * pct / 100):
+            out.append(f"  [비교표] {name}: 합계 {pct}% 면 {round(pack * pct / 100):,}달러인데 {won:,}달러로 적혀 있습니다")
+        if gap != won + credit:
+            out.append(f"  [비교표] {name}: 격차가 {won + credit:,}달러여야 하는데 {gap:,}달러입니다")
+        if f">−${won:,}</text>" not in html or f"관세 합계 {m[2]}%</text>" not in html:
+            out.append(f"  [그림] {name}: 막대 그림의 금액·관세율이 표와 다릅니다")
+    parts = re.search(r"합계 ([\d.]+)%</strong><br><span class=\"en\">기본 ([\d.]+) \+ 기존 301조 ([\d.]+) \+ 강제노동 301조 ([\d.]+)", html)
+    if not parts or abs(float(parts[1]) - sum(float(x) for x in parts.groups()[1:])) > 0.01:
+        out.append("  [중국산 관세] 합계와 항목별 관세의 합이 맞지 않습니다")
+    # 카드와 머리글의 '그림 n · 표 n' 은 실제 개수와 같아야 한다
+    for m in re.finditer(r'<details class="sec-card[^"]*" id="([^"]+)">(.*?)</details>', html, re.S):
+        figs, tabs = m[2].count("<svg"), m[2].count("<table")
+        want = (f"그림 {figs} · " if figs else "") + f"표 {tabs}"
+        card = re.search(rf'<a class="gcard" href="#{m[1]}">.*?class="gc-meta">([^<]*)<', html, re.S)
+        head = re.search(r'class="sec-meta">([^<]*)<', m[2])
+        if not card or not head or card[1] != want or head[1] != want:
+            out.append(f"  [개수] {m[1]}: 실제는 '{want}' 인데 카드 '{card and card[1]}', 머리글 '{head and head[1]}' 입니다")
+    return out
+
+
 # 휴대폰 가독성(2026-12-08 사용자 제보: 그림 속 글씨가 겹치고, 표가 옆으로 넘쳐 깨져 보임)
 def check_mobile_readability() -> list[str]:
     import re
