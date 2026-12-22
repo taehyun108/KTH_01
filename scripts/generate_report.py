@@ -1123,8 +1123,11 @@ TRANSCRIPT_RULES = """
 
 
 def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str = "battery",
-                         layer: str = "av", note: str = "") -> dict[str, Any]:
-    """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성). note: 다시 물을 때 덧붙일 말."""
+                         layer: str = "av", note: str = "", model: str = "") -> dict[str, Any]:
+    """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성).
+
+    note: 다시 물을 때 덧붙일 말. model: 이 모델로 본다(비우면 알아서 고른다).
+    """
     global _video_used
     from google.genai import types
 
@@ -1132,7 +1135,7 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
     # 그대로 넘기면 일반 웹페이지로 가져가 "Unsupported MIME type: text/html" 로 실패한다.
     url = f"https://www.youtube.com/watch?v={meta['video_id']}"
     client = _get_client()
-    model = _transcript_model(client) if layer == "transcript" else _resolve_model(client)
+    model = model or (_transcript_model(client) if layer == "transcript" else _resolve_model(client))
 
     sys_p, spec = ((SYSTEM_PROMPT_GENERAL, JSON_SPEC_GENERAL) if scope == "general"
                    else (SYSTEM_PROMPT, JSON_SPEC))

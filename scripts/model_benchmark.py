@@ -144,7 +144,40 @@ def quote_figures(ids: list[str]) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
+# 하루 한도가 따로 있는 다른 모델들 — 주력 모델의 하루 500회가 끝났을 때 이어받을 만한지 본다.
+SPARES = ("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-hydrogen",
+          "gemini-4-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-4-argon", "gemini-2.5-flash")
+
+
+def probe_spares(video: str, models: list[str]) -> None:
+    """모델마다 같은 영상을 자막 레이어로 한 번씩 — 열리는가·하루 한도는 몇 회인가·자막을 끝까지 보는가(BENCH_ONLY=probe:영상아이디[:모델,모델])."""
+    from concurrent.futures import ThreadPoolExecutor
+    import yt_meta
+    meta = {"video_id": video, "channel": "", **yt_meta.fetch([video]).get(video, {})}
+    print(f"[예비 모델] {video} {(meta.get('duration') or 0) / 60:.0f}분 {meta.get('title', '')[:60]}")
+
+    def one(m: str) -> str:
+        t = time.time()
+        try:
+            d = g.analyze_video_direct(dict(meta), layer="transcript", model=m)
+        except Exception as exc:  # noqa: BLE001
+            msg = str(exc)
+            why = g.quota_detail(msg) if "429" in msg else ""
+            return f"■ {m:22} 실패 {time.time() - t:4.0f}s {why} | {_safe(msg)[:150]}"
+        ov = d.get("overview") if isinstance(d.get("overview"), dict) else {}
+        return (f"■ {m:22} {'확인됨' if g.transcript_seen(d, meta.get('duration')) else '✗ 확인 안 됨'} {time.time() - t:4.0f}s"
+                f" 시각 {g.evidence_times(d)} | {str(d.get('title'))[:44]} | {_safe(ov.get('key_figures'))[:150]}")
+    with ThreadPoolExecutor(3) as ex:
+        for line in ex.map(one, models):
+            print(line, flush=True)
+    print("토큰:", g.usage_line())
+
+
 def main() -> None:
+    if os.getenv("BENCH_ONLY", "").startswith("probe:"):
+        _, video, *names = os.environ["BENCH_ONLY"].split(":")
+        probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
+        return
     if os.getenv("BENCH_ONLY", "").startswith("quote:"):
         quote_figures([x for x in re.split(r"[,\s]+", os.environ["BENCH_ONLY"][6:]) if x])
         return
