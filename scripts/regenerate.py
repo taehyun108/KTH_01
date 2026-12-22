@@ -146,6 +146,10 @@ def regenerate() -> int:
 
     if updated:
         merge(updated)  # id 기준 덮어쓰기 (나머지 리포트는 그대로 유지)
+    # 여기서 쓴 요청도 하루 한도에 넣는다 — 빠뜨리면 다음 실행이 남은 횟수를 넉넉한 줄 안다
+    import video_budget
+    from generate_report import day_budget
+    video_budget.save(day_budget())
     remaining = len(todo) - len(updated)
     print(f"완료 — {len(updated)}건 새 말투로 교체, 남은 {remaining}건은 다음 실행에서 처리")
     return 0
