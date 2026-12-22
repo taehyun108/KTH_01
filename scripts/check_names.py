@@ -4,7 +4,7 @@
 새는 곳이 생기므로, 발행물 전체를 기계적으로 다시 훑는 장치를 따로 둔다.
 
   실행: python scripts/check_names.py          (검사만)
-        python scripts/check_names.py --fix    (옛 이름을 '옛이름(현 새이름)' 으로 교체)
+        python scripts/check_names.py --fix    (옛 이름을 '옛이름(현 새이름)' 으로, 잘못 들은 이름을 바른 표기로 교체)
 
 CI 에서 검사 모드로 돌려, 옛 명칭이 발견되면 실패시킨다.
 """
@@ -16,7 +16,7 @@ import re
 import sys
 
 from config import NEWS_DIR, REPORTS_JSON
-from org_names import RENAMED, find_outdated, is_still_outdated
+from org_names import RENAMED, find_outdated, fix_misheard, is_still_outdated
 
 
 def _text_of(path) -> str:
@@ -44,6 +44,17 @@ def scan() -> list[tuple[str, str, str]]:
     return out
 
 
+def fix_text_only(page: str) -> str:
+    """잘못 들은 이름을 고치되 화면에 보이는 글자(본문·제목·설명)만 바꾼다 — 주소에 든 이름을 바꾸면 링크가 끊긴다."""
+    parts = re.split(r"(<(?:script|style)\b[\s\S]*?</(?:script|style)>|<[^>]+>)", page)
+    for i, part in enumerate(parts):
+        if not part.startswith("<"):
+            parts[i] = fix_misheard(part)
+        elif re.match(r"<meta\b[^>]*(?:description|title)", part):
+            parts[i] = fix_misheard(part)
+    return "".join(parts)
+
+
 def fix() -> int:
     """옛 이름을 '옛이름(현 새이름)' 으로 바꾼다. 원문 인용을 지우지 않는 방식."""
     n = 0
@@ -58,10 +69,16 @@ def fix() -> int:
             if not is_still_outdated(h, old, new):
                 continue
             h = re.sub(rf"{re.escape(old)}(?!\s*\(현)", f"{old}(현 {new})", h)
+        h = fix_text_only(h)
         if h != orig:
             f.write_text(h, encoding="utf-8")
             n += 1
-    print(f"[명칭] {n}개 파일 교정")
+    import report_archive
+    reports = report_archive.load()
+    fixed = [{**r, "title": fix_misheard(r.get("title", "")), "summary": fix_misheard(r.get("summary", ""))} for r in reports]
+    if fixed != reports:
+        report_archive.save(fixed)
+    print(f"[명칭] {n}개 파일 · 목록 {sum(a != b for a, b in zip(fixed, reports))}건 교정")
     return n
 
 

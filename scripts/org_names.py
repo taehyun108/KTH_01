@@ -16,6 +16,8 @@
 """
 from __future__ import annotations
 
+import re
+
 # (옛 이름, 현재 이름, 시행일, 확인 근거)
 # 시행일이 불확실하면 "" 로 두고 근거에 그 사실을 적는다.
 RENAMED: list[tuple[str, str, str, str]] = [
@@ -60,6 +62,30 @@ _SAFE_CONTEXT: dict[str, tuple[str, ...]] = {
     "환경부": ("기후에너지환경부",),
     "통계청": ("국가통계청",),
 }
+
+
+# 자동 자막이 소리대로 잘못 적는 이름 → 바른 표기. <뜻이 하나뿐인 것>만 넣는다.
+#   2026-12-22: 자막으로 만든 글 72건의 회사 이름 121개 중 4개가 이랬고, 예전 글에도 '엔트로픽'이 35건 있었다.
+MISHEARD: tuple[tuple[str, str], ...] = (
+    (r"하나\s?(에어로스페이스|오션|솔루션|시스템|비전|엔진|모멘텀)", r"한화\1"),
+    (r"엔트로픽|엔스로픽|앤스로픽|안트로픽", "앤트로픽"),
+    (r"엔캠", "엔켐"),
+    (r"에스케이\s?하이닉스", "SK하이닉스"),
+    (r"오픈\s?에이아이", "오픈AI"),
+    (r"삼성\s?에스디아이", "삼성SDI"),
+    (r"엘지\s?(에너지\s?솔루션|화학|전자)", r"LG\1"),
+)
+
+
+def fix_misheard(obj):
+    """잘못 들은 이름을 바로잡은 새 값(문자열·목록·사전 모두)."""
+    if isinstance(obj, str):
+        for wrong, right in MISHEARD:
+            obj = re.sub(wrong, right, obj)
+        return obj
+    if isinstance(obj, dict):
+        return {k: fix_misheard(v) for k, v in obj.items()}
+    return [fix_misheard(v) for v in obj] if isinstance(obj, list) else obj
 
 
 def outdated_names() -> list[tuple[str, str]]:

@@ -28,7 +28,8 @@ import transcript_cache
 import gh_models
 from config import (GEMINI_MODEL, GEMINI_MODEL_PIN, NEWS_DIR, DRAFTS_DIR,
                     CATEGORIES, normalize_category, normalize_relation)
-from org_names import prompt_block
+import figures
+from org_names import fix_misheard, prompt_block
 
 # 리포트 말투/프롬프트 버전. 이 값이 바뀌면 regenerate.py 가 옛 버전 리포트를 새로 만든다.
 #   1 = 초기 문어체, 2 = 친근한 ~해요체, 3 = 성인 대상 설명체
@@ -991,8 +992,8 @@ def media_tokens(resp: Any) -> int | None:
 def _clocks(text: Any) -> set[int]:
     """시각 표기를 초로. 자막 레이어의 시각은 '058:12.4'(분 3자리)처럼 적혀 있다.
 
-    모델이 옮겨 적으며 '010:45.1' 을 '01:04:51' 로 다시 묶는 일이 있어(2026-12-22 실측), 숫자만 이어
-    <분 3자리 + 초 2자리>로도 읽어 본다. 읽을 수 없으면 빈 집합.
+    모델이 옮겨 적으며 '010:45.1' 을 '01:04:51' 로, '254:50' 을 '02:54:50' 으로 다시 묶는 일이 있어(2026-12-22
+    실측), 숫자만 이어 <분 3자리 + 초 2자리>로도 읽어 본다. 읽을 수 없으면 빈 집합.
     """
     t = str(text or "")
     out: set[int] = set()
@@ -1001,8 +1002,9 @@ def _clocks(text: Any) -> set[int]:
         h, mi, sec = (int(x or 0) for x in m.groups())
         out.add(h * 3600 + mi * 60 + sec)
     digits = re.sub(r"\D", "", t)
-    if len(digits) >= 5 and int(digits[3:5]) < 60:
-        out.add(int(digits[:3]) * 60 + int(digits[3:5]))
+    for d in (digits, digits.removeprefix("0")):
+        if len(d) >= 5 and int(d[3:5]) < 60:
+            out.add(int(d[:3]) * 60 + int(d[3:5]))
     return out - {0}
 
 
@@ -1030,7 +1032,11 @@ def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
     except (TypeError, ValueError):
         return max(ats) >= 60   # 길이를 모르면 시각이 실제로 있다는 것까지만 확인한다
     # 끝인사 뒤 음악·화면이 1분 안팎 이어지는 영상이 많다.
-    return any(abs(dur - at) <= max(75.0, dur * 0.1) for at in ats)
+    if any(abs(dur - at) <= max(75.0, dur * 0.1) for at in ats):
+        return True
+    # 두 시간 넘는 방송은 자막이 끝까지 실리지 않기도 한다(6시간 방송에서 83%까지). 길이를 모르는 모델이
+    # 네 시간, 다섯 시간대를 짚었다면 자막을 본 것이다.
+    return dur >= 7200 and any(dur * 0.75 <= at <= dur for at in ats)
 
 
 def video_usage() -> tuple[int, int]:
@@ -1109,16 +1115,16 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
 # 자막 레이어로 볼 때만 붙는 지시. '영상 길이'는 일부러 적지 않는다 — transcript_seen 이 그것으로 확인한다.
 TRANSCRIPT_RULES = """
 [자막으로 본다] 위 영상은 <시각이 붙은 자막>으로 주어진다. 처음부터 끝까지 읽고 자막에 있는 말만 근거로 쓴다.
-· 자동 생성 자막이라 사람·회사 이름이 틀리게 적힐 수 있다. 제목·설명에 적힌 표기를 우선하고, 확신이 없는 이름은 쓰지 않는다.
+· 자동 생성 자막이라 소리가 비슷한 말로 잘못 적힌 곳이 있다(하나에어로스페이스 → 한화에어로스페이스, 해안 → 혜안). 뜻에 맞게 바로잡고, 사람·회사 이름은 제목·설명에 적힌 표기를 우선한다. 확신이 없는 이름은 쓰지 않는다.
+· 수치는 이렇게 읽는다. 자막은 000 을 자주 빠뜨린다 — '5,억 달러'는 5,000억 달러, '2,억'은 2,000억이다. 말하다 고치면('1억 달러… 1천억 달러라 그러면 136조 원') 고친 쪽이 맞다. 그래도 앞뒤가 맞지 않는 수치는 쓰지 않는다. 영상에서 말하지 않은 환산은 하지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
   "evidence": {"last_times": ["자막 맨 끝 세 줄에 붙은 시각을 <적힌 그대로>(형식을 바꾸지 말 것)", "…", "…"], "last_words": "맨 마지막 줄에서 한 말 그대로 15자 안팎"}
-· 인식이 깨진 수치(예: '1조 5,억')는 쓰지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_times 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다."""
 
 
-def analyze_video_direct(meta: dict[str, Any], force: bool = False,
-                         scope: str = "battery", layer: str = "av") -> dict[str, Any]:
-    """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성)."""
+def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str = "battery",
+                         layer: str = "av", note: str = "") -> dict[str, Any]:
+    """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성). note: 다시 물을 때 덧붙일 말."""
     global _video_used
     from google.genai import types
 
@@ -1140,7 +1146,7 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False,
         + _background(scope)
         + ("\n\n[사용자 직접 요청] 사용자가 URL 로 직접 요약을 요청한 영상이다. "
            "영상의 실제 주제를 그대로 요약하라(특정 산업에 끼워 맞추지 말 것)." if force else "")
-        + (TRANSCRIPT_RULES if layer == "transcript" else "")
+        + (TRANSCRIPT_RULES if layer == "transcript" else "") + note
     )
     import video_budget
     cost = video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES)
@@ -1353,6 +1359,10 @@ def verify_relevance(data: dict[str, Any], meta: dict[str, Any], transcript: str
         | _tokens(meta.get("description", "")[:2000])
     if not _tokens(data.get("title", "")) | _tokens(data.get("meta_description", "")):
         raise InsufficientContext("생성 결과가 비어 있음")
+    # 자막 레이어의 결과는 끝까지 본 것이 확인된 것만 여기까지 온다(transcript_seen). 그쪽이 훨씬 강한 근거이고,
+    # '답답하던 삼전닉스…'처럼 제목이 별명·구어뿐이면 멀쩡한 글도 겹치는 단어가 0개로 나온다(2026-12-22).
+    if data.get("_transcript_source") == "gemini-transcript":
+        return
     # 제목을 새로 지어 붙이면 겹치는 말이 요지·소제목에만 남기도 한다. 다만 본문 전체와 비교하면
     # '시장' 같은 흔한 말 하나로 다 통과하므로, 주제가 드러나는 자리까지만 본다.
     out = _tokens(" ".join([_as_text(data.get(k)) for k in ("title", "meta_description", "summary")]
@@ -1370,7 +1380,7 @@ def verify_relevance(data: dict[str, Any], meta: dict[str, Any], transcript: str
     # Gemini 가 영상을 직접 본 경우, 근거는 영상 자체이고 대조할 원본 텍스트는 제목뿐이다.
     # 제목이 "[LIVE] 1월 5일 방송"처럼 내용어가 거의 없으면 겹침 0 이 정상이므로,
     # 비교할 만한 단어가 충분할 때만 겹침을 요구한다.
-    if data.get("_transcript_source") in ("gemini-video", "gemini-transcript") and len(src) < 3:
+    if data.get("_transcript_source") == "gemini-video" and len(src) < 3:
         return
 
     overlap = len(src & out)
@@ -1691,21 +1701,36 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
 """
 
 
+def _is_denied(msg: str) -> bool:
+    return "PERMISSION_DENIED" in msg or "does not have permission" in msg
+
+
 def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str, Any] | None:
     """자막 레이어로 본 결과. 자막을 봤다고 확인되지 않으면 한 번 더 묻고, 그래도 아니면 None(→ 화면·음성)."""
     vid = meta["video_id"]
+    note: dict[str, str] = {}
     for n in (1, 2):
         try:
-            data = analyze_video_direct(meta, force=force, scope=scope, layer="transcript")
+            data = analyze_video_direct(meta, force=force, scope=scope, layer="transcript", **note)
         except (NotAttempted, VideoQuotaExhausted, ValueError):
             raise
         except Exception as exc:  # noqa: BLE001
-            if _is_transient(str(exc)):
+            # 권한 오류(회원 전용·비공개)는 화면·음성으로도 열리지 않는다
+            if _is_transient(str(exc)) or _is_denied(str(exc)):
                 raise
             print(f"  [자막 레이어] {vid}: 열 수 없음 — {' '.join(str(exc).split())[:140]}", file=sys.stderr)
             return None
         if transcript_seen(data, meta.get("duration")):
-            return data
+            bad = figures.mismatched({k: v for k, v in data.items() if k != "evidence"})
+            if not bad:
+                return data
+            print(f"  [수치] {vid}: 환산이 맞지 않습니다 — {' / '.join(bad[:3])}"
+                  + (" — 자막에서 다시 확인합니다" if n == 1 else ""), file=sys.stderr)
+            if n == 2:          # 어느 쪽이 틀렸는지 알 수 없다 — 틀린 수치를 올리느니 다음에 다시 본다
+                raise TryAgain(f"환산이 맞지 않는 금액: {bad[0]}")
+            note = {"note": f"\n\n[다시 확인] 앞서 '{bad[0]}' 라고 썼는데 두 금액이 서로 맞지 않는다. 자막에서 그 대목을 다시 찾아 "
+                            "바로잡아라. 확실하지 않으면 그 금액은 빼라."}
+            continue
         times = evidence_times(data)
         print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다"
               f"(적어 낸 시각 {', '.join(times) or '없음'} · 영상 {meta.get('duration') or '?'}초)"
@@ -1798,6 +1823,10 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         return None
 
     normalize_fields(data)
+    data = fix_misheard(data)
+    if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
+        print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
+        data = figures.drop_conversion(data, bad)
 
     # 생성된 요약이 원본과 실제로 겹치는지 확인 — 무관한 요약이 배포되는 것을 막는 2차 방어선
     verify_relevance(data, meta, transcript)

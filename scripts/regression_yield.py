@@ -67,8 +67,13 @@ def check_overlap_guard() -> list[str]:
     if rejects("삼성전자 실적 발표와 반도체 업황 점검", {"title": "메모리 가격이 되살아난 배경", "meta_description": "수요가 돌아왔습니다",
                "sections": [{"heading": "삼성전자 이익이 늘어난 까닭", "body": "…"}], "_transcript_source": "gemini-video"}):
         out.append("  [소제목에만 겹치는 말] 정상 요약을 버렸습니다")
-    if not rejects("아무 제목", {"title": "", "meta_description": ""}):
-        out.append("  [빈 결과] 통과시키면 안 됩니다")
+    for src in ("", "gemini-transcript"):
+        if not rejects("아무 제목", {"title": "", "meta_description": "", "_transcript_source": src}):
+            out.append("  [빈 결과] 통과시키면 안 됩니다")
+    if rejects('답답하던 삼전닉스 "연말에 강한 상승할 이유" | 문서진 시너지인사이트랩',
+               {"title": "반도체 두 종목, 저평가를 벗어날까", "meta_description": "실적 전망에 비해 주가가 낮다는 분석입니다",
+                "_transcript_source": "gemini-transcript"}):
+        out.append("  [자막으로 확인된 글] 제목이 별명뿐이라 겹치는 말이 없을 수 있습니다 — 버리면 안 됩니다")
     return out
 
 
@@ -276,7 +281,11 @@ def check_transcript_evidence() -> list[str]:
                           ({"last_time": "037:00"}, 2225, True), ({"last_time": "01:04:51"}, 651, True),
                           ({"last_time": "12:00"}, 300, False),
                           ({"last_times": ["05:49", "05:50", "015:51"]}, 955, True), ({"last_times": []}, 955, False),
-                          ({"last_times": ["3:19", "3:20", "3:21"]}, 2080, False)):
+                          ({"last_times": ["3:19", "3:20", "3:21"]}, 2080, False),
+                          # 254:50 을 02:54:50 으로 묶어 적은 네 시간 방송, 자막이 83%까지만 실린 여섯 시간 방송
+                          ({"last_times": ["02:54:31", "02:54:40", "02:54:50"]}, 15362, True),
+                          ({"last_times": ["311:00", "311:11", "311:21"]}, 22351, True),
+                          ({"last_times": ["1:12:30"]}, 22351, False), ({"last_times": ["55:00"]}, 4400, False)):
         if g.transcript_seen({"evidence": ev}, dur) is not want:
             out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
     if "길이" in g.TRANSCRIPT_RULES:
@@ -293,16 +302,21 @@ def check_look_at_video_flow() -> list[str]:
     names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_video_used", "_video_fails", "_video_tried", "_day_budget")
     saved = {n: getattr(g, n) for n in names}
     calls: list[str] = []
+    notes: list = []
 
     def run(answers, **m):
         calls.clear()
+        notes.clear()
         g._video_used = g._video_fails = g._video_tried = 0
         g._day_budget = {"date": vb._today(), "minutes": m.pop("minutes", 0.0), "count": 0, "transcripts": 0,
                          "exhausted": False}
 
-        def fake(meta_, force=False, scope="battery", layer="av"):
+        def fake(meta_, force=False, scope="battery", layer="av", note=""):
             calls.append(layer)
+            notes.append(note)
             a = answers[layer]
+            if isinstance(a, list):         # 물을 때마다 다른 답
+                a = a[min(calls.count(layer), len(a)) - 1]
             if isinstance(a, Exception):
                 raise a
             return dict(a, _transcript_source="gemini-transcript" if layer == "transcript" else "gemini-video")
@@ -340,6 +354,16 @@ def check_look_at_video_flow() -> list[str]:
         r = run({"transcript": RuntimeError("400 transcript not available"), "av": good})
         if calls != ["transcript", "av"] or not isinstance(r, dict):
             out.append(f"  [자막 레이어만 안 되는 영상] 화면·음성으로 봐야 합니다: {calls}")
+        r = run({"transcript": RuntimeError("403 PERMISSION_DENIED. The caller does not have permission"), "av": good})
+        if r != "근거부족" or "av" in calls:
+            out.append(f"  [회원 전용 영상] 화면·음성으로도 안 열립니다 — 매 실행 두드리지 말고 근거부족이어야 합니다: {r} {calls}")
+        off = {**good, "summary": "삼성전자가 텍사스에 100억 달러(약 136조 원)를 투자합니다"}
+        fixed = {**good, "summary": "삼성전자가 텍사스에 1,000억 달러(약 136조 원)를 투자합니다"}
+        r = run({"transcript": [off, fixed], "av": good})
+        if not isinstance(r, dict) or "1,000억" not in r["summary"] or notes[0] or "100억 달러(약 136조 원)" not in notes[-1]:
+            out.append(f"  [환산이 안 맞는 금액] 무엇이 이상한지 알려 주고 다시 물어야 합니다: {r} {notes}")
+        if run({"transcript": off, "av": good}) != "보류" or calls != ["transcript", "transcript"]:
+            out.append(f"  [환산이 끝내 안 맞음] 틀린 수치를 올리면 안 됩니다: {calls}")
         bad = RuntimeError("400 no supported video format")
         if run({"transcript": bad, "av": bad}) != "근거부족":
             out.append("  [열 수 없는 영상] 근거부족이어야 합니다")
@@ -353,6 +377,30 @@ def check_look_at_video_flow() -> list[str]:
     finally:
         for n, v in saved.items():
             setattr(g, n, v)
+    return out
+
+
+def check_figures() -> list[str]:
+    """환산이 맞지 않는 금액과 잘못 들은 이름 — 맞는 것은 건드리지 않고 틀린 것만 집어낸다."""
+    import figures as F
+    import org_names as O
+    out = []
+    for text, want in (("11조 5천억", 11.5e12), ("1,330억", 1.33e11), ("7,600만", 7.6e7), ("1천억", 1e11), ("2.5조", 2.5e12)):
+        if abs(F.amount(text) - want) > 1:
+            out.append(f"  [금액 읽기] {text} → {F.amount(text)}")
+    fine = ("애플이 85억 달러(약 11조 5천억 원)를 쓴다", "1,330억 달러(약 180조5000억원)", "매출 168억 달러(약 2,800조 원 기업가치 기대)",
+            "수출 100억 달러, 매출 5조 원", "5,000억 달러(약 600조~700조 원)", "45억 달러(약 6~7조 원)", "3,000억 엔(약 2조 8천억 원)", "10억 유로(약 1조 6천억 원)")
+    for text in fine:
+        if F.mismatched({"a": [text]}):
+            out.append(f"  [맞는 환산] 틀렸다고 했습니다: {text}")
+    for text, cut in (("투자 100억 달러(약 136조 원) 발표", "투자 100억 달러 발표"), ("500억 달러(약 600조~700조 원)", "500억 달러"),
+                      ("3,500억 달러, 약 48조 원 규모", "3,500억 달러 규모"), ("500억 달러, 원화로 600조 원이 넘는", "500억 달러가 넘는")):
+        bad = F.mismatched(text)
+        if len(bad) != 1 or F.drop_conversion([text], bad) != [cut]:
+            out.append(f"  [틀린 환산] {text} → {bad} → {F.drop_conversion([text], bad)}")
+    heard = {"t": "하나에어로스페이스와 엔캠, 엔트로픽 · 하나금융지주", "l": ["에스케이하이닉스"]}
+    if O.fix_misheard(heard) != {"t": "한화에어로스페이스와 엔켐, 앤트로픽 · 하나금융지주", "l": ["SK하이닉스"]}:
+        out.append(f"  [잘못 들은 이름] {O.fix_misheard(heard)}")
     return out
 
 
