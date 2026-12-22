@@ -22,7 +22,11 @@
 자막 레이어는 이 예산을 쓰지 않는다 (2026-12-22)
   영상은 이제 자막 레이어로 먼저 본다(generate_report.VIDEO_LAYER). 화면·음성처럼 분당 토큰이 들지 않아
   분 예산으로 막을 이유가 없다. 여기 남은 분 예산은 <자막이 없는 영상>을 화면·음성으로 볼 때만 쓴다.
-  대신 구글이 실제로 "오늘 한도 끝"이라고 답한 날은 exhausted 로 적어, 다음 실행들이 헛걸음을 줄인다.
+
+자막 레이어의 진짜 한도는 <요청 수>다 (2026-12-22 밤에 닿아 보고 알았다)
+  무료 등급은 모델마다 하루 요청 수를 센다. 주력 모델은 500회다. 과부하(503)로 실패한 요청도 여기서 빠진다 —
+  그날 500회 중 절반 넘게 재시도로 사라졌고, 밤 11시에 한도가 끝나 다음 날 오후 5시까지 새 글을 못 만들 뻔했다.
+  그래서 모델마다 보낸 요청 수를 하루 단위로 이어 세고, 실행마다 남은 것의 3분의 1까지만 쓴다(share).
 """
 from __future__ import annotations
 
@@ -38,6 +42,12 @@ BUDGET_JSON = DATA_DIR / "video_budget.json"
 DAILY_MINUTES = int(os.getenv("VIDEO_MINUTES_PER_DAY", "420"))
 # 길이를 끝내 모를 때 잡아 둘 값. 모르면 <크게> 잡는 편이 안전하다.
 UNKNOWN_MINUTES = 40
+
+# 모델마다 하루에 보낼 수 있는 요청 수(무료 등급) — 한도에 걸렸을 때 구글이 알려 준 값.
+DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500}
+OTHER_DAILY = 20            # 그 밖의 flash 모델
+# 남겨 두는 몫 — 사용자가 직접 넣은 URL 요약과 투자 거장이 같은 한도를 쓴다.
+RESERVED = {"gemini-3.5-flash-lite": 60}
 
 
 def _today(now: datetime | None = None) -> str:
@@ -58,14 +68,14 @@ def load() -> dict:
         data = json.loads(BUDGET_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         data = {}
-    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "exhausted": False}
+    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}}
     if data.get("date") != fresh["date"]:
         return fresh
     return {"date": data["date"],
             "minutes": float(data.get("minutes") or 0.0),
             "count": int(data.get("count") or 0),
             "transcripts": int(data.get("transcripts") or 0),
-            "exhausted": bool(data.get("exhausted"))}
+            "requests": {str(k): int(v) for k, v in (data.get("requests") or {}).items()}}
 
 
 def save(state: dict) -> None:
@@ -75,7 +85,7 @@ def save(state: dict) -> None:
                     "minutes": round(state["minutes"], 1),
                     "count": state["count"],
                     "transcripts": state.get("transcripts", 0),
-                    "exhausted": bool(state.get("exhausted"))}, ensure_ascii=False, indent=1),
+                    "requests": state.get("requests") or {}}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
 
@@ -114,15 +124,29 @@ def charge(state: dict, minutes: float, layer: str = "av") -> None:
     state["count"] += 1
 
 
-def mark_exhausted(state: dict) -> None:
-    state["exhausted"] = True
+def count_request(state: dict, model: str) -> None:
+    """요청 하나를 보냈다 — 성공이든 과부하로 실패했든 하루 한도에서 빠진다."""
+    sent = state.setdefault("requests", {})
+    sent[model] = sent.get(model, 0) + 1
 
 
-def exhausted(state: dict) -> bool:
-    return bool(state.get("exhausted"))
+def share(state: dict, model: str) -> int:
+    """이번 실행이 이 모델로 보낼 수 있는 요청 수 — 오늘 남은 것의 3분의 1.
+
+    밀린 영상이 많은 날에도 뒤따르는 실행(아침 방송)과 사용자 요청이 쓸 몫이 남는다. 너무 잘게 나뉘지 않게 바닥을 둔다.
+    """
+    daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
+    left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
+    return max(0, min(left, max(daily // 10, left // 3)))
+
+
+def mark_spent(state: dict, model: str) -> None:
+    """구글이 '오늘 한도 끝'이라고 답했다 — 우리가 센 수가 적었더라도 다 쓴 것으로 맞춘다."""
+    sent = state.setdefault("requests", {})
+    sent[model] = max(sent.get(model, 0), DAILY_REQUESTS.get(model, OTHER_DAILY))
 
 
 def summary(state: dict) -> str:
+    sent = " · ".join(f"{m} {n}/{DAILY_REQUESTS.get(m, OTHER_DAILY)}회" for m, n in (state.get("requests") or {}).items())
     return (f"오늘(태평양 시각) 자막 레이어 {state.get('transcripts', 0)}건 · 화면·음성 {state['count']}건 "
-            f"{state['minutes']:.0f}분 사용 / {DAILY_MINUTES}분 (남음 {left(state):.0f}분)"
-            + (" · 구글 하루 한도에 닿음" if exhausted(state) else ""))
+            f"{state['minutes']:.0f}분 사용 / {DAILY_MINUTES}분 (남음 {left(state):.0f}분)" + (f" · 요청 {sent}" if sent else ""))

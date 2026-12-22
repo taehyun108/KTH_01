@@ -293,23 +293,50 @@ def check_transcript_evidence() -> list[str]:
     return out
 
 
+def _limits(g, requests: dict | None = None, minutes: float = 0.0) -> None:
+    """요청 한도·과부하 상태를 새 실행처럼 비운다 — 저장소에 있는 오늘 사용량에 검사가 흔들리지 않게."""
+    import video_budget as vb
+    g._video_used = g._video_fails = g._pauses = 0
+    g._window = 10
+    for box in (g._sent, g._share, g._recent, g._MODEL_SPENT):
+        box.clear()
+    g._day_budget = {"date": vb._today(), "minutes": minutes, "count": 0, "transcripts": 0, "requests": dict(requests or {})}
+
+
+def _keep_limits(g):
+    """지금 상태를 떠 두고, 되돌리는 함수를 준다."""
+    names = ("_video_used", "_video_fails", "_pauses", "_window", "_day_budget", "DEADLINE", "PAUSE_SEC", "_usage", "_MODEL",
+             "_CLIENT", "_last_call_at")
+    kept = {n: getattr(g, n) for n in names}
+    boxes = [(b, b.copy()) for b in (g._sent, g._share, g._recent, g._MODEL_SPENT, g._MODEL_BLOCKED)]
+    g._usage = dict(g._usage)
+
+    def back() -> None:
+        for n, v in kept.items():
+            setattr(g, n, v)
+        for box, old in boxes:
+            box.clear()
+            (box.extend if hasattr(box, "extend") else box.update)(old)
+    return back
+
+
 def check_look_at_video_flow() -> list[str]:
     """영상을 여는 순서와, 못 본 것을 '무관'·'근거부족'으로 남기지 않는 것."""
     import generate_report as g
     import video_budget as vb
     out: list[str] = []
     meta = {"video_id": "V", "title": "t", "channel": "c", "description": "", "duration": 1000}
-    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_video_used", "_video_fails", "_video_tried", "_day_budget")
+    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER")
     saved = {n: getattr(g, n) for n in names}
+    back = _keep_limits(g)
     calls: list[str] = []
     notes: list = []
 
     def run(answers, **m):
         calls.clear()
         notes.clear()
-        g._video_used = g._video_fails = g._video_tried = 0
-        g._day_budget = {"date": vb._today(), "minutes": m.pop("minutes", 0.0), "count": 0, "transcripts": 0,
-                         "exhausted": False}
+        force = m.pop("force", False)
+        _limits(g, m.pop("requests", None), m.pop("minutes", 0.0))
 
         def fake(meta_, force=False, scope="battery", layer="av", note=""):
             calls.append(layer)
@@ -322,7 +349,7 @@ def check_look_at_video_flow() -> list[str]:
             return dict(a, _transcript_source="gemini-transcript" if layer == "transcript" else "gemini-video")
         g.analyze_video_direct = fake
         try:
-            return g.look_at_video({**meta, **m})
+            return g.look_at_video({**meta, **m}, force=force)
         except g.NotAttempted:
             return "보류"
         except g.InsufficientContext:
@@ -349,8 +376,14 @@ def check_look_at_video_flow() -> list[str]:
             out.append("  [서버 과부하] 근거부족으로 남기면 7일 동안 묻힙니다 — 보류여야 합니다")
         if run({"transcript": ValueError("Expecting ',' delimiter"), "av": good}) != "보류":
             out.append("  [응답 형식 깨짐] 영상 탓이 아닌데 근거부족으로 남겼습니다")
-        if run({"transcript": g.VideoQuotaExhausted("x"), "av": good}) != "보류" or not vb.exhausted(g._day_budget):
-            out.append("  [하루 한도] 보류하고 '한도에 닿음'을 적어야 합니다")
+        if run({"transcript": g.VideoQuotaExhausted("x"), "av": good}) != "보류" or calls != ["transcript"]:
+            out.append(f"  [하루 한도] 판정을 남기지 말고 보류여야 합니다: {calls}")
+        r = run({"transcript": g.VideoQuotaExhausted("x"), "av": good}, force=True)
+        if calls != ["transcript", "av"] or not isinstance(r, dict):
+            out.append(f"  [직접 넣은 URL] 자막 한도가 끝나도 화면·음성으로라도 봐야 합니다: {calls}")
+        spent = {m: 9999 for m in g.TRANSCRIPT_MODELS}
+        if run({"transcript": good, "av": good}, requests=spent) != "보류" or calls:
+            out.append(f"  [오늘 요청 소진] 열지 않고 다음 실행으로 넘겨야 합니다: {calls}")
         r = run({"transcript": RuntimeError("400 transcript not available"), "av": good})
         if calls != ["transcript", "av"] or not isinstance(r, dict):
             out.append(f"  [자막 레이어만 안 되는 영상] 화면·음성으로 봐야 합니다: {calls}")
@@ -377,6 +410,7 @@ def check_look_at_video_flow() -> list[str]:
     finally:
         for n, v in saved.items():
             setattr(g, n, v)
+        back()
     return out
 
 
@@ -430,19 +464,17 @@ def check_quota_day_is_pacific() -> list[str]:
 def check_model_fallback() -> list[str]:
     """한도는 모델마다 따로다 — 주력 Lite 가 끝나면 다음 Lite 로, 둘 다 끝나면 None."""
     import generate_report as g
-    saved = (set(g._MODEL_SPENT), g._MODEL)
+    back = _keep_limits(g)
     out = []
     try:
-        g._MODEL_SPENT.clear()
+        _limits(g)
         a, b = g.LITE_MODELS[:2]
         if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b:
             out.append("  [모델 예비] 다음 Lite 모델로 넘어가지 않습니다")
         if g._spend_model(b, "시험") is not None:
             out.append("  [모델 예비] 둘 다 끝났는데 또 고릅니다")
     finally:
-        g._MODEL_SPENT.clear()
-        g._MODEL_SPENT.update(saved[0])
-        g._MODEL = saved[1]
+        back()
     return out
 
 
@@ -494,7 +526,7 @@ def check_push_merges() -> list[str]:
         for f in ("scripts/merge_site_json.py", "scripts/push_site.sh", ".gitattributes"):
             shutil.copy(root / f, seed / f)
         old = [rep("옛글", "V0", "2026-12-20"), rep("지울글", "V9", "2026-12-20"), rep("고칠글", "V8", "2026-12-19")]
-        day = {"date": "2026-12-22", "minutes": 10.0, "count": 1, "transcripts": 2, "exhausted": False}
+        day = {"date": "2026-12-22", "minutes": 10.0, "count": 1, "transcripts": 2, "requests": {"m": 5}}
         write(seed / "site", old, {"S0": {"reason": "무관"}}, {**day, "at": "1"})
         sh(seed, "git", "init", "-q", "-b", "main")
         sh(seed, "git", "add", "-A")
@@ -506,12 +538,12 @@ def check_push_merges() -> list[str]:
         # 사용자: 글 하나를 지우고, URL 두 개를 요약했다
         (user / "site/news/지울글.html").unlink()
         write(user / "site", [rep("사용자글", "V3"), rep("같은영상-먼저", "V2"), old[0], old[2]],
-              {"S0": {"reason": "무관"}, "V9": {"reason": "삭제"}}, {**day, "count": 2, "minutes": 15.0, "at": "2"})
+              {"S0": {"reason": "무관"}, "V9": {"reason": "삭제"}}, {**day, "count": 2, "minutes": 15.0, "requests": {"m": 6, "n": 1}, "at": "2"})
         # 아카이브: 새 글 셋(하나는 사용자와 같은 영상), 옛 글 재생성(주소가 바뀐다), 한 글 수정, 중간에 끊긴 찌꺼기
         (arch / "site/news/옛글.html").unlink()
         write(arch / "site", [rep("새글", "V1"), rep("같은영상-나중", "V2"), rep("옛글-새제목", "V0", "2026-12-20"), old[1],
                               {**old[2], "pv": 9}],
-              {"S0": {"reason": "무관"}, "S1": {"reason": "근거부족"}}, {**day, "transcripts": 32, "count": 3, "minutes": 40.0, "at": "3"})
+              {"S0": {"reason": "무관"}, "S1": {"reason": "근거부족"}}, {**day, "transcripts": 32, "count": 3, "minutes": 40.0, "requests": {"m": 45}, "at": "3"})
         (arch / "site/news/찌꺼기.html").write_text("x", encoding="utf-8")
         for who, work in (("사용자", user), ("아카이브", arch)):
             got, log = push(work)
@@ -535,7 +567,7 @@ def check_push_merges() -> list[str]:
         if set(skipped) != {"S0", "S1", "V9"}:
             out.append(f"  [판정 기록] {sorted(skipped)}")
         b = json.loads((end / "site/data/video_budget.json").read_text(encoding="utf-8"))
-        if (b["minutes"], b["count"], b["transcripts"]) != (45.0, 4, 32):
+        if (b["minutes"], b["count"], b["transcripts"], b["requests"]) != (45.0, 4, 32, {"m": 46, "n": 1}):
             out.append(f"  [하루 사용량] 양쪽이 쓴 만큼 더해야 합니다: {b}")
     # 합친 파일의 형식이 원래 쓰는 쪽과 같아야 한다 — 다르면 커밋마다 파일 전체가 바뀐 것으로 잡힌다
     import merge_site_json as M
@@ -590,25 +622,30 @@ def check_parallel_safety() -> list[str]:
     import gemini_keys
     import generate_report as g
     out = []
-    names = ("_CLIENT", "_MODEL", "DEADLINE", "_video_tried", "_last_call_at", "_usage")
-    saved = {n: getattr(g, n) for n in names}
-    blocked, spent, retired, rotate = set(g._MODEL_BLOCKED), set(g._MODEL_SPENT), list(g._RETIRED), gemini_keys.spend_and_rotate
+    back = _keep_limits(g)
+    retired, rotate, pin = list(g._RETIRED), gemini_keys.spend_and_rotate, g.GEMINI_MODEL_PIN
     turns: list = []
     try:
-        g._usage = dict(saved["_usage"])
+        _limits(g)
+        g.GEMINI_MODEL_PIN = ""
         gemini_keys.spend_and_rotate = lambda: turns.append(1) or True
         old = object()
         if not (g.rotate_key("시험", old) and g.rotate_key("시험", old)) or len(turns) != 1:
             out.append(f"  [키 교체] 같은 키로 나간 요청 둘이 한도에 걸리면 한 번만 바꿔야 하는데 {len(turns)}번 바꿨습니다")
-        main, spare = g.LITE_MODELS[:2]
+        _limits(g)                      # 키를 바꾸면 모델 상태도 새로 시작한다
+        main, spare = g.TRANSCRIPT_MODELS[:2]
         g._MODEL_BLOCKED.discard(main)
-        g._MODEL = spare
-        if g._transcript_model(None) != main:
+        g._MODEL = g.LITE_MODELS[1]
+        if g._transcript_model(None) != main or g.LITE_MODELS[1] in g.TRANSCRIPT_MODELS:
             out.append("  [자막 모델] 다른 단계가 예비 모델로 옮겨도 자막은 주력 모델이어야 합니다")
-        g._MODEL_BLOCKED.add(main)
-        if g._transcript_model(None) != spare:
-            out.append("  [자막 모델] 주력 모델이 없어졌으면 고른 모델을 써야 합니다")
-        g._MODEL_BLOCKED.discard(main)
+        g._share[main] = 0
+        if g._transcript_model(None) != spare or g._transcript_model(None, force=True) != main:
+            out.append("  [자막 모델] 이번 실행 몫을 다 쓰면 다음 모델로 — 직접 넣은 URL 은 몫을 따지지 않습니다")
+        g._share.clear()
+        g._MODEL_SPENT.add(main)
+        if g._transcript_model(None, force=True) != spare:
+            out.append("  [자막 모델] 하루 한도가 끝난 모델은 건너뛰어야 합니다")
+        g._MODEL_SPENT.clear()
 
         def box(**k):
             return NS(**k)
@@ -629,11 +666,8 @@ def check_parallel_safety() -> list[str]:
             pass
     finally:
         gemini_keys.spend_and_rotate = rotate
-        for n, v in saved.items():
-            setattr(g, n, v)
-        for live, old_set in ((g._MODEL_BLOCKED, blocked), (g._MODEL_SPENT, spent)):
-            live.clear()
-            live.update(old_set)
+        back()
+        g.GEMINI_MODEL_PIN = pin
         g._RETIRED[:] = retired
     return out
 
@@ -685,6 +719,7 @@ def check_pipeline_end_to_end() -> list[str]:
             (R, "process_video"): process, (R, "look_at_video"): look,
             (R, "merge"): lambda rs: batches.append(([r["video_id"] for r in rs], len(opened))),
             (R, "WORKERS"): 1, (R, "SAVE_EVERY"): 1, (R, "wait_out_overload"): lambda: False,
+            (R, "why_stopped"): lambda: "실행당 영상 60편 상한",
             (R, "write_state"): lambda **k: state.update(k), (R, "video_left"): lambda: len(opened) < limit,
         }
         saved = {k: getattr(*k) for k in patches}
@@ -758,38 +793,105 @@ def check_url_request_retries() -> list[str]:
     return out
 
 
+def check_request_budget() -> list[str]:
+    """하루 요청 수 — 실패한 요청도 세고, 실행마다 나눠 쓰고, 한도가 끝나면 다음 모델로 넘어간다."""
+    import contextlib
+    import io
+    import time
+    from types import SimpleNamespace as NS
+    import generate_report as g
+    import video_budget as vb
+    out = []
+    main, spare = g.TRANSCRIPT_MODELS[:2]
+    st: dict = {"requests": {}}
+    shares = []
+    for _ in range(12):                 # 밀린 영상이 많아 실행마다 몫을 다 쓰는 날
+        n = vb.share(st, main)
+        shares.append(n)
+        st["requests"][main] = st["requests"].get(main, 0) + n
+    if sum(shares) != 440 or shares[0] > 200 or min(shares[:5]) < 30:
+        out.append(f"  [나눠 쓰기] 하루 500회 중 60회를 남기고 여러 실행이 나눠 써야 합니다: {shares}")
+    if vb.share({"requests": {}}, spare) > 10:
+        out.append("  [나눠 쓰기] 하루 20회짜리 모델을 한 실행이 다 쓰면 안 됩니다")
+    back = _keep_limits(g)
+    pace, gap = g._retry_delay, g.MIN_CALL_GAP_SEC
+
+    def box(**k):
+        return NS(**k)
+    types = NS(VideoMetadata=box, FileData=box, Part=box, Content=box, GenerateContentConfig=box, HttpOptions=box,
+               MediaResolution=NS(MEDIA_RESOLUTION_LOW="low"))
+    sent: list = []
+
+    def ask(answer, layer="transcript", force=False):
+        sent.clear()
+
+        def call(**k):
+            sent.append(k["model"])
+            a = answer(k["model"]) if callable(answer) else answer
+            if isinstance(a, Exception):
+                raise a
+            return NS(text="{}", usage_metadata=None)
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                g._generate_from_video(NS(models=NS(generate_content=call)), g._transcript_model(None, force), types, "p", "u",
+                                       layer=layer, force=force)
+            return "성공"
+        except Exception as exc:  # noqa: BLE001
+            return type(exc).__name__
+    try:
+        g._retry_delay, g.MIN_CALL_GAP_SEC, g.DEADLINE = (lambda m, d: 0.0), 0.0, 0.0
+        _limits(g)
+        busy = RuntimeError("503 UNAVAILABLE")
+        if ask(busy) != "RuntimeError" or len(sent) != 3 or g._day_budget["requests"] != {main: 3}:
+            out.append(f"  [실패한 요청] 세 번까지만 하고, 실패도 하루 요청 수에 넣어야 합니다: {len(sent)}번 {g._day_budget['requests']}")
+        for _ in range(3):
+            ask(busy)
+        if not g._busy() or g.video_left() or g._day_budget["requests"][main] > 11:
+            out.append(f"  [과부하] 열 번쯤 실패하면 멈춰야 하는데 {g._day_budget['requests']}번 두드렸습니다")
+        _limits(g)
+        over = RuntimeError("429 RESOURCE_EXHAUSTED quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier, limit: 500")
+        if ask(lambda m: over if m == main else None) != "성공" or sent != [main, spare] or vb.share(g._day_budget, main):
+            out.append(f"  [하루 한도] 다음 모델로 이어 가고, 이 모델은 다 쓴 것으로 적어야 합니다: {sent} {g._day_budget['requests']}")
+        _limits(g)
+        if ask(lambda m: over) != "VideoQuotaExhausted" or sent != list(g.TRANSCRIPT_MODELS) or "한도" not in g.why_stopped():
+            out.append(f"  [모두 소진] 모델을 한 번씩만 두드리고 멈춰야 합니다: {sent} · {g.why_stopped()}")
+    finally:
+        g._retry_delay, g.MIN_CALL_GAP_SEC = pace, gap
+        back()
+    return out
+
+
 def check_overload_pause() -> list[str]:
-    """구글 서버가 잇달아 막히면 접지 않고 쉬었다가 이어 간다 — 다만 한도 소진·상한·시간 부족이면 쉬지 않는다."""
+    """요청 대부분이 과부하로 실패하면 쉬었다가 이어 간다 — 한도 소진·상한·시간 부족이면 쉬지 않는다."""
     import contextlib
     import io
     import time
     import generate_report as g
-    import video_budget as vb
     out = []
-    names = ("_video_used", "_video_fails", "_video_tried", "_pauses", "_day_budget", "DEADLINE", "PAUSE_SEC")
-    saved = {n: getattr(g, n) for n in names}
+    back = _keep_limits(g)
     try:
-        def ask(fails: int, used: int = 0, spent: bool = False, pauses: int = 0, left: float = 0.0):
-            g._video_fails, g._video_used, g._video_tried, g._pauses = fails, used, 1, pauses
-            g._day_budget = {"date": vb._today(), "minutes": 0.0, "count": 0, "transcripts": 0, "exhausted": spent}
+        def ask(fails: int, oks: int = 0, used: int = 0, spent: bool = False, pauses: int = 0, left: float = 0.0):
+            _limits(g, {m: 9999 for m in g.TRANSCRIPT_MODELS} if spent else None)
+            g._recent.extend([False] * oks + [True] * fails)
+            g._video_used, g._pauses = used, pauses
             g.DEADLINE = time.monotonic() + left if left else 0.0
             with contextlib.redirect_stderr(io.StringIO()):
                 return g.wait_out_overload()
         g.PAUSE_SEC = 0
-        full = g.VIDEO_FAIL_LIMIT
-        if not ask(full) or not g.video_left():
+        if not ask(8, 2) or not g.video_left():
             out.append("  [과부하] 쉰 뒤에는 다시 열 수 있어야 합니다")
+        g._recent.extend([True] * 4 + [False])
+        if not g._busy():
+            out.append("  [쉰 뒤] 다섯 번만 두드려 보고 다시 판단해야 합니다")
         g.PAUSE_SEC = 0.01
-        for what, kw in (("아직 막히지 않음", {"fails": 0}), ("하루 한도 소진", {"fails": full, "spent": True}),
-                         ("실행당 상한", {"fails": full, "used": g.VIDEO_ANALYSIS_MAX}),
-                         ("쉴 만큼 쉼", {"fails": full, "pauses": g.MAX_PAUSES}),
-                         ("시간 부족", {"fails": full, "left": 0.001})):
+        for what, kw in (("평소처럼 가끔 실패", {"fails": 3, "oks": 7}), ("아직 몇 번 안 보냄", {"fails": 5}),
+                         ("하루 한도 소진", {"fails": 10, "spent": True}), ("실행당 상한", {"fails": 10, "used": g.VIDEO_ANALYSIS_MAX}),
+                         ("쉴 만큼 쉼", {"fails": 10, "pauses": g.MAX_PAUSES}), ("시간 부족", {"fails": 10, "left": 0.001})):
             if ask(**kw):
                 out.append(f"  [{what}] 쉬면 안 됩니다")
-        ask(full, pauses=g.MAX_PAUSES)
+        ask(10, pauses=g.MAX_PAUSES)
         if "과부하" not in g.why_stopped():
             out.append(f"  [멈춘 까닭] 과부하라고 적어야 합니다: {g.why_stopped()}")
     finally:
-        for n, v in saved.items():
-            setattr(g, n, v)
+        back()
     return out

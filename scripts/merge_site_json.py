@@ -56,9 +56,13 @@ def merge_budget(base: dict, up: dict, mine: dict) -> dict:
         return max(up, mine, key=lambda d: d.get("date") or "")
     same = base if base.get("date") == mine.get("date") else {}
     out = dict(up)
+
+    def both(a, b, o):
+        return round((a or 0) + (b or 0) - (o or 0), 1)
     for k in ("minutes", "count", "transcripts"):
-        out[k] = round((up.get(k) or 0) + (mine.get(k) or 0) - (same.get(k) or 0), 1)
-    out["exhausted"] = bool(up.get("exhausted") or mine.get("exhausted"))
+        out[k] = both(up.get(k), mine.get(k), same.get(k))
+    a, b, o = (d.get("requests") or {} for d in (up, mine, same))
+    out["requests"] = {m: both(a.get(m), b.get(m), o.get(m)) for m in {**a, **b}}
     return out
 
 
