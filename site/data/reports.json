@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T16:00:38",
+  "generated_at": "2026-12-22T22:11:28",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -557,6 +557,22 @@
       "url": "2026-12-21-사람처럼-화면-보고-일하는-자비스-현실화-남은-과제는.html",
       "video": "https://www.youtube.com/watch?v=SjX4VE1KLWw",
       "video_id": "SjX4VE1KLWw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript"
+    },
+    {
+      "id": "2026-12-21-코스피-5-500선-돌파-여부와-1월-연준-스탠스가-가를-연초-증시",
+      "date": "2026-12-21",
+      "channel": "삼프로TV",
+      "title": "코스피 5,500선 돌파 여부와 1월 연준 스탠스가 가를 연초 증시",
+      "summary": "코스피 5,500선 돌파와 1월 미 연준의 금리 스탠스가 연초 증시 반등의 열쇠로 지목됐습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-21-코스피-5-500선-돌파-여부와-1월-연준-스탠스가-가를-연초-증시.html",
+      "video": "https://www.youtube.com/watch?v=LHqrw3WkD_w",
+      "video_id": "LHqrw3WkD_w",
       "pv": 6,
       "av": 1,
       "scope": "battery",
