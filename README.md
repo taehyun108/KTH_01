@@ -307,6 +307,10 @@ Actions 탭에서 각각 수동 실행해 보세요 — 리포트를 만들지 �
 
 ## ⚙️ 실제 채널 연동
 
+> **채널을 더 넣기 전에 먼저 재 보세요** — Actions → **Scout channels** 를 실행하면(발행 없음) 후보 채널의 최근 업로드로
+> 월 편수·길이·조회수·배터리 비율·종목 추천성 제목 비율을 셉니다. 2026-12-23 측정에서 배터리 영상을 많이 올리는 국내 채널의
+> 상당수가 "무조건 사세요" 같은 종목 추천 채널이었습니다. 이런 곳은 넣지 않습니다.
+
 1. `scripts/config.py` 의 `CHANNELS[].channel_id` 를 실제 유튜브 채널 ID 로 채웁니다.
    - 채널 페이지 → "정보" 탭 또는 페이지 소스에서 `channel_id` 확인
 2. 저장소 **Settings → Secrets and variables → Actions** 에 `KTH_01_GEMINI_API_KEY` 등록.
