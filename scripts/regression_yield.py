@@ -469,7 +469,7 @@ def check_model_fallback() -> list[str]:
     try:
         _limits(g)
         a, b = g.LITE_MODELS[:2]
-        if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b:
+        if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b or g._day_budget["requests"].get(a) != 500:
             out.append("  [모델 예비] 다음 Lite 모델로 넘어가지 않습니다")
         if g._spend_model(b, "시험") is not None:
             out.append("  [모델 예비] 둘 다 끝났는데 또 고릅니다")

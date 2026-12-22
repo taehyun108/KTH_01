@@ -479,7 +479,9 @@ def _other_lite(model: str) -> str | None:
 def _spend_model(model: str, why: str) -> str | None:
     """이 모델의 하루 한도가 끝났다. 다른 Lite 모델이 남아 있으면 그리로 옮긴다."""
     global _MODEL
+    import video_budget
     _MODEL_SPENT.add(model)
+    video_budget.mark_spent(day_budget(), model)        # 다음 실행들도 이 모델을 건너뛴다
     nxt = _other_lite(model)
     if nxt:
         _MODEL = nxt
@@ -1130,8 +1132,6 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
             # 남은 키가 있으면 갈아타고, 다 썼을 때만 영상 분석을 접는다.
             if is_429 and _is_daily_quota(msg):
                 print(f"  [쿼터] {quota_detail(msg)}", file=sys.stderr)
-                import video_budget
-                video_budget.mark_spent(day_budget(), model)
                 lite = _spend_model(model, "영상 하루 한도 소진")
                 if (nxt := _transcript_model(client, force) if layer == "transcript" else lite):
                     model = nxt
