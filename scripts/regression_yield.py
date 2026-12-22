@@ -90,6 +90,8 @@ def check_index_guard_context() -> list[str]:
         out.append("  [과거 비교] 본문에서 현재 수준과 함께 언급한 옛 지수 때문에 버렸습니다")
     if not rejects({"title": "코스피 2,500선 위태", "sections": [{"body": "코스피 5,000선이 무너졌습니다."}]}):
         out.append("  [제목의 엉뚱한 지수] 막지 못했습니다")
+    if rejects({"title": "2027년 유망 섹터 점검", "overview": {"key_figures": "코스피 사상 최고치 9,115포인트 기록 후 큰 변동성"}}):
+        out.append("  [지난 고점] '사상 최고치'라고 밝힌 값 때문에 버렸습니다")
     if not rejects({"title": "증시 점검", "sections": [{"body": "코스피 2,500선에서 마감했습니다."}]}):
         out.append("  [본문에 엉뚱한 지수만 있음] 막지 못했습니다")
     return out
@@ -200,3 +202,114 @@ def check_alert_recency() -> list[str]:
     rows = [{"id": "new", "date": "2026-12-21"}, {"id": "old", "date": "2026-11-30"}, {"id": "nodate"}]
     got = [r["id"] for r in tg.recent_only(rows, today=date(2026, 12, 22))]
     return [] if got == ["new", "nodate"] else [f"  [알림 기한] 오래된 영상이 알림에 섞였습니다: {got}"]
+
+
+def check_transcript_evidence() -> list[str]:
+    """자막 레이어 — 마지막 시각이 영상 길이와 맞아야만 '봤다'고 친다(제목만 보고 지어낸 결과 차단)."""
+    import generate_report as g
+    out = []
+    for ev, dur, want in (({"last_time": "0:58:12"}, 3500, True), ({"last_time": "58:12"}, 3500, True),
+                          ({"last_time": "10:00"}, 3500, False), ({"last_time": ""}, 3500, False), (None, 3500, False),
+                          ({"last_time": "1:23:10"}, 5000, True), ({"last_time": "02:10"}, None, True),
+                          ({"last_time": "없음"}, None, False), ("17:01", 1034, True),
+                          # 분 3자리 표기와, 그것을 시:분:초로 잘못 묶은 표기(2026-12-22 실측)
+                          ({"last_time": "037:00"}, 2225, True), ({"last_time": "01:04:51"}, 651, True),
+                          ({"last_time": "12:00"}, 300, False)):
+        if g.transcript_seen({"evidence": ev}, dur) is not want:
+            out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
+    if "길이" in g.TRANSCRIPT_RULES:
+        out.append("  [자막 확인] 프롬프트에 영상 길이를 적으면 확인이 무의미해집니다")
+    return out
+
+
+def check_look_at_video_flow() -> list[str]:
+    """영상을 여는 순서와, 못 본 것을 '무관'·'근거부족'으로 남기지 않는 것."""
+    import generate_report as g
+    import video_budget as vb
+    out: list[str] = []
+    meta = {"video_id": "V", "title": "t", "channel": "c", "description": "", "duration": 1000}
+    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_video_used", "_video_fails", "_video_tried", "_day_budget")
+    saved = {n: getattr(g, n) for n in names}
+    calls: list[str] = []
+
+    def run(answers, **m):
+        calls.clear()
+        g._video_used = g._video_fails = g._video_tried = 0
+        g._day_budget = {"date": vb._today(), "minutes": m.pop("minutes", 0.0), "count": 0, "transcripts": 0,
+                         "exhausted": False}
+
+        def fake(meta_, force=False, scope="battery", layer="av"):
+            calls.append(layer)
+            a = answers[layer]
+            if isinstance(a, Exception):
+                raise a
+            return dict(a, _transcript_source="gemini-transcript" if layer == "transcript" else "gemini-video")
+        g.analyze_video_direct = fake
+        try:
+            return g.look_at_video({**meta, **m})
+        except g.NotAttempted:
+            return "보류"
+        except g.InsufficientContext:
+            return "근거부족"
+
+    good = {"relevant": True, "evidence": {"last_time": "16:35"}}
+    blind = {"relevant": True, "evidence": {"last_time": ""}}
+    try:
+        g.VIDEO_LAYER = "transcript"
+        g.analyze = lambda *a, **k: calls.append("desc") or {"relevant": False}
+        r = run({"transcript": good, "av": good})
+        if calls != ["transcript"] or not isinstance(r, dict) or "evidence" in r:
+            out.append(f"  [자막 확인됨] 자막 한 번으로 끝나고 확인용 필드는 지워져야 합니다: {calls} {r}")
+        r = run({"transcript": blind, "av": good})
+        if calls != ["transcript", "av"] or r.get("_transcript_source") != "gemini-video":
+            out.append(f"  [자막 없음] 지어낸 결과를 버리고 화면·음성으로 넘어가야 합니다: {calls}")
+        if run({"transcript": blind, "av": good}, minutes=9999.0) != "보류" or calls != ["transcript"]:
+            out.append(f"  [자막 없음 + 예산 없음] 판정을 남기지 말고 보류여야 합니다: {calls}")
+        if run({"transcript": RuntimeError("503 UNAVAILABLE"), "av": good}) != "보류":
+            out.append("  [서버 과부하] 근거부족으로 남기면 7일 동안 묻힙니다 — 보류여야 합니다")
+        if run({"transcript": g.VideoQuotaExhausted("x"), "av": good}) != "보류" or not vb.exhausted(g._day_budget):
+            out.append("  [하루 한도] 보류하고 '한도에 닿음'을 적어야 합니다")
+        if run({"transcript": RuntimeError("400 no supported video format"), "av": good}) != "근거부족":
+            out.append("  [열 수 없는 영상] 근거부족이어야 합니다")
+        if "desc" in calls:
+            out.append("  [열 수 없는 영상] 설명글이 빈약하면 글을 쓰게 하지 않아야 합니다")
+        # 자막 레이어는 분 예산을 쓰지 않는다
+        st = {"date": vb._today(), "minutes": 0.0, "count": 0}
+        vb.charge(st, 58.0, layer="transcript")
+        if st["minutes"] or st.get("transcripts") != 1:
+            out.append(f"  [예산] 자막 레이어가 분 예산을 깎습니다: {st}")
+    finally:
+        for n, v in saved.items():
+            setattr(g, n, v)
+    return out
+
+
+def check_quota_day_is_pacific() -> list[str]:
+    """구글 하루 한도는 태평양 시각 자정(한국 17시)에 풀린다."""
+    from datetime import datetime, timezone
+    import video_budget as vb
+    out = []
+    for utc, want in ((datetime(2026, 12, 22, 7, 30, tzinfo=timezone.utc), "2026-12-21"),
+                      (datetime(2026, 12, 22, 8, 30, tzinfo=timezone.utc), "2026-12-22")):
+        if vb._today(utc) != want:
+            out.append(f"  [한도 날짜] {utc:%H:%M}Z 는 {want} 여야 하는데 {vb._today(utc)}")
+    return out
+
+
+def check_model_fallback() -> list[str]:
+    """한도는 모델마다 따로다 — 주력 Lite 가 끝나면 다음 Lite 로, 둘 다 끝나면 None."""
+    import generate_report as g
+    saved = (set(g._MODEL_SPENT), g._MODEL)
+    out = []
+    try:
+        g._MODEL_SPENT.clear()
+        a, b = g.LITE_MODELS[:2]
+        if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b:
+            out.append("  [모델 예비] 다음 Lite 모델로 넘어가지 않습니다")
+        if g._spend_model(b, "시험") is not None:
+            out.append("  [모델 예비] 둘 다 끝났는데 또 고릅니다")
+    finally:
+        g._MODEL_SPENT.clear()
+        g._MODEL_SPENT.update(saved[0])
+        g._MODEL = saved[1]
+    return out

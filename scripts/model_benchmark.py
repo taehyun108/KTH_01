@@ -95,7 +95,9 @@ def video_check() -> None:
     from concurrent.futures import ThreadPoolExecutor
     import triage
     import yt_meta
-    ids = [x for x in os.getenv("BENCH_IDS", "").replace(",", " ").split() if x] or [*VIDEO_IDS, *VIDEO_SILENT]
+    # 'video:아이디,아이디' 로 골라 볼 수 있다. 비우면 위 목록 전부.
+    picked = os.getenv("BENCH_ONLY", "").partition(":")[2]
+    ids = [x for x in re.split(r"[,\s]+", picked) if x] or [*VIDEO_IDS, *VIDEO_SILENT]
     info = yt_meta.fetch(ids)
     metas = [{"video_id": v, "channel": "", **info.get(v, {})} for v in ids if v in info]
     print(f"[자막 레이어 검증] 메타 {len(metas)}/{len(ids)}건")

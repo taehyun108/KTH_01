@@ -825,7 +825,7 @@ def _is_transient(msg: str) -> bool:
 #               처음부터 끝까지 보면서도 잃는 것이 적다. 정말 자막을 봤는지는 transcript_seen 이 확인한다.
 #   av          화면+음성. 자막이 아직 없는 영상의 예비로만 쓴다.
 # 되돌리려면 환경변수 VIDEO_LAYER=av 만 주면 된다.
-VIDEO_LAYER = (os.getenv("VIDEO_LAYER") or "av").strip().lower()
+VIDEO_LAYER = (os.getenv("VIDEO_LAYER") or "transcript").strip().lower()
 # 화면은 20초에 1장이면 자료 화면을 잡는 데 충분하다(17분 영상 실측: 0.2 → 0.05 로 입력 39.5천 → 29.3천 토큰).
 VIDEO_FPS = 0.05
 # 영상을 어디까지 볼지(분). 0 이면 <끝까지> 본다.
@@ -906,13 +906,22 @@ def media_tokens(resp: Any) -> int | None:
                if str(getattr(d.modality, "value", d.modality)).upper() != "TEXT")
 
 
-def _clock(text: Any) -> int | None:
-    """'1:02:03'·'58:12'·'[00:58:12.4]' → 초. 못 읽으면 None."""
-    m = re.search(r"(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)", str(text or ""))
-    if not m:
-        return None
-    h, mi, sec = (int(x or 0) for x in m.groups())
-    return h * 3600 + mi * 60 + sec
+def _clocks(text: Any) -> set[int]:
+    """시각 표기를 초로. 자막 레이어의 시각은 '058:12.4'(분 3자리)처럼 적혀 있다.
+
+    모델이 옮겨 적으며 '010:45.1' 을 '01:04:51' 로 다시 묶는 일이 있어(2026-12-22 실측), 숫자만 이어
+    <분 3자리 + 초 2자리>로도 읽어 본다. 읽을 수 없으면 빈 집합.
+    """
+    t = str(text or "")
+    out: set[int] = set()
+    m = re.search(r"(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)", t)
+    if m:
+        h, mi, sec = (int(x or 0) for x in m.groups())
+        out.add(h * 3600 + mi * 60 + sec)
+    digits = re.sub(r"\D", "", t)
+    if len(digits) >= 5 and int(digits[3:5]) < 60:
+        out.add(int(digits[:3]) * 60 + int(digits[3:5]))
+    return out - {0}
 
 
 def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
@@ -924,14 +933,15 @@ def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
       알고 있지만 프롬프트에는 적지 않으므로, 자막을 보지 않고는 맞힐 수 없다.
     """
     ev = data.get("evidence")
-    at = _clock(ev.get("last_time") if isinstance(ev, dict) else ev)
-    if not at:
+    ats = _clocks(ev.get("last_time") if isinstance(ev, dict) else ev)
+    if not ats:
         return False
     try:
         dur = float(duration)
     except (TypeError, ValueError):
-        return at >= 60         # 길이를 모르면 시각이 실제로 있다는 것까지만 확인한다
-    return abs(dur - at) <= max(150.0, dur * 0.1)
+        return max(ats) >= 60   # 길이를 모르면 시각이 실제로 있다는 것까지만 확인한다
+    # 끝인사 뒤 음악·화면이 1분 안팎 이어지는 영상이 많다.
+    return any(abs(dur - at) <= max(75.0, dur * 0.1) for at in ats)
 
 
 def video_usage() -> tuple[int, int]:
@@ -1003,7 +1013,8 @@ TRANSCRIPT_RULES = """
 [자막으로 본다] 위 영상은 <시각이 붙은 자막>으로 주어진다. 처음부터 끝까지 읽고 자막에 있는 말만 근거로 쓴다.
 · 자동 생성 자막이라 사람·회사 이름이 틀리게 적힐 수 있다. 제목·설명에 적힌 표기를 우선하고, 확신이 없는 이름은 쓰지 않는다.
 · JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
-  "evidence": {"last_time": "자막 맨 마지막 줄의 시각(H:MM:SS)", "last_words": "그 줄에서 한 말 그대로 15자 안팎"}
+  "evidence": {"last_time": "자막 맨 마지막 줄에 붙은 시각을 <적힌 그대로>(형식을 바꾸지 말 것)", "last_words": "그 줄에서 한 말 그대로 15자 안팎"}
+· 인식이 깨진 수치(예: '1조 5,억')는 쓰지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_time 을 "" 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다."""
 
 
@@ -1177,14 +1188,25 @@ def kospi_levels(text: str) -> list[int]:
             if int(_norm_num(m)) >= 1000]
 
 
+# 현재 지수가 아니라 옛 기록·전망을 말하는 문장의 표지
+_KOSPI_CTX = re.compile(r"전망|목표|예상|예측|고점|최고|저점|최저|과거|당시|시절|작년|지난해|올해 초|기록한 (?:뒤|후)|기록 후")
+
+
+def _kospi_suspects(texts: list[str], med: int) -> list[int]:
+    """중앙값에서 30% 넘게 벗어났는데 옛 기록·전망이라는 말도 없는 코스피 수준."""
+    return [lv for t in texts for sent in re.split(r"(?<=[.!?])\s+", t or "")
+            if not _KOSPI_CTX.search(sent) for lv in kospi_levels(sent) if abs(lv - med) / med > 0.30]
+
+
 def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str,
                      reference: list[dict[str, Any]] | None = None,
                      force: bool = False) -> None:
     """환각 수치 방어선. 어긋나면 InsufficientContext — 발행하지 않고 다음에 재시도한다.
 
     ① 근거 약한 출처(자막 없음)인데 입력에 없는 수치가 나오면 기각.
-    ② 코스피 지수가 최근 리포트들의 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 제목·요약이 아니라
-       본문에서 현재 수준과 <함께> 언급한 값은 과거 비교나 전망일 수 있으므로 통과시킨다.
+    ② 코스피 지수가 최근 리포트들의 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 '사상 최고치 9,115 기록 후'
+       처럼 옛 기록·전망이라고 밝힌 값, 본문에서 현재 수준과 <함께> 언급한 값은 통과시킨다. 자막을 끝까지 본 것이
+       확인된 리포트(gemini-transcript)는 제목·요약만 본다 — 본문 수치는 자막에 적힌 말이다.
     ③ 근거 약한 출처 + 배터리와 거리가 먼(context) 시황은 억지로 쓰지 않는다.
     """
     src = data.get("_transcript_source", "")
@@ -1197,18 +1219,19 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
         if data.get("relation") == "context" and not force:
             raise InsufficientContext("자막 없이 거시 시황(context)만 쓸 근거가 없음")
 
-    levels = kospi_levels(" ".join(_all_strings(
-        {k: v for k, v in data.items() if not k.startswith("_")})))
+    texts = _all_strings({k: v for k, v in data.items() if not k.startswith("_")})
+    levels = kospi_levels(" ".join(texts))
     if levels and reference:
         ref = sorted(x for r in reference
                      for x in kospi_levels(f"{r.get('title','')} {r.get('summary','')}"))
         if len(ref) >= 3:
             med = ref[len(ref) // 2]
-            off = [lv for lv in levels if abs(lv - med) / med > 0.30]
-            head = kospi_levels(f"{data.get('title','')} {data.get('meta_description','')} {data.get('summary','')}")
-            if off and (len(off) == len(levels) or any(lv in off for lv in head)):
+            bad = _kospi_suspects([_as_text(data.get(k)) for k in ("title", "meta_description", "summary")], med)
+            if not bad and src != "gemini-transcript" and all(abs(lv - med) / med > 0.30 for lv in levels):
+                bad = _kospi_suspects(texts, med)
+            if bad:
                 raise InsufficientContext(
-                    f"코스피 {off[0]:,} — 최근 리포트 중앙값 {med:,} 에서 30% 넘게 벗어남")
+                    f"코스피 {bad[0]:,} — 최근 리포트 중앙값 {med:,} 에서 30% 넘게 벗어남")
 
 
 # 요약이 영상 제목과 전혀 무관한지 검사 (환각 사후 탐지)
