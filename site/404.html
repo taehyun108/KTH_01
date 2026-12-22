@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>글을 찾을 수 없습니다 — 이차전지 리포트 아카이브</title>
+  <meta name="robots" content="noindex" />
+  <!-- 없는 주소 어디서나 이 페이지가 뜨므로 경로를 사이트 뿌리에 고정한다 -->
+  <base href="/KTH_01/" />
+  <link rel="stylesheet" href="assets/style.css?v=52" />
+  <style>
+    .lost { max-width: 640px; margin: 0 auto; padding: 28px 0 48px; }
+    .lost p { line-height: 1.7; }
+    .lost ul { list-style: none; padding: 0; margin: 14px 0 26px; display: grid; gap: 10px; }
+    .lost li a { display: block; padding: 14px 16px; }
+    .lost small { display: block; margin-top: 4px; opacity: .7; }
+    .lost .go { display: inline-block; padding: 10px 18px; border-radius: 999px; background: var(--accent-strong); color: #fff; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap"><div class="header-top"><h1>🔋 이차전지 리포트 아카이브</h1></div></div>
+  </header>
+  <main class="wrap">
+    <div class="lost">
+      <h2>글을 찾을 수 없습니다</h2>
+      <p>글을 다시 쓰면서 제목과 주소가 바뀌었거나, 지워진 글입니다.</p>
+      <div id="near" hidden>
+        <p><b id="near-title"></b></p>
+        <ul id="near-list"></ul>
+      </div>
+      <p><a class="go" href="news/">전체 목록 보기</a></p>
+    </div>
+  </main>
+  <script>
+  // 주소에 적힌 날짜와 제목으로 가장 비슷한 글을 찾아 준다.
+  (async () => {
+    try {
+      const name = decodeURIComponent(location.pathname.split('/').pop()).replace(/\.html$/, '');
+      const day = (name.match(/^\d{4}-\d{2}-\d{2}/) || [])[0];
+      if (!day) return;
+      const pairs = (s) => { const t = s.replace(/[^0-9a-z가-힣]/gi, ''); return new Set([...t].slice(1).map((c, i) => t[i] + c)); };
+      const want = pairs(name.slice(10));
+      const score = (r) => { const p = pairs(r.id.slice(10)); let n = 0; for (const x of p) if (want.has(x)) n++; return n / Math.max(1, Math.min(p.size, want.size)); };
+      const { reports } = await (await fetch('data/reports.json')).json();
+      const ranked = reports.filter(r => r.date === day).map(r => [score(r), r]).sort((a, b) => b[0] - a[0]);
+      if (!ranked.length) return;
+      const close = ranked.filter(([s]) => s >= 0.2);
+      document.getElementById('near-title').textContent = close.length ? '이 글을 찾으셨나요?' : `${day}에 올라온 글`;
+      const list = document.getElementById('near-list');
+      for (const [, r] of (close.length ? close : ranked).slice(0, 3)) {
+        const a = document.createElement('a');
+        a.className = 'card';
+        a.href = `news/${encodeURIComponent(r.url)}`;
+        a.append(r.title, Object.assign(document.createElement('small'), { textContent: `${r.channel} · ${r.date}` }));
+        list.appendChild(document.createElement('li')).appendChild(a);
+      }
+      document.getElementById('near').hidden = false;
+    } catch { /* 추천은 덤이다 — 실패해도 목록으로 가는 버튼은 남는다 */ }
+  })();
+  </script>
+</body>
+</html>
