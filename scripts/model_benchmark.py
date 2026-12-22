@@ -126,7 +126,28 @@ def video_check() -> None:
     print("토큰:", g.usage_line())
 
 
+def quote_figures(ids: list[str]) -> None:
+    """글의 수치가 틀렸을 때 원인을 가른다 — 자막에 그렇게 적혀 있었나, 모델이 잘못 옮겼나(BENCH_ONLY=quote:아이디,아이디)."""
+    from google.genai import types
+    ask = ("위 영상은 시각이 붙은 자막으로 주어진다. 금액(달러·원)이나 지수·주가의 등락률을 말하는 줄만 골라, 시각과 함께 "
+           "자막에 <적힌 그대로> 옮겨라. 고치거나 환산하거나 요약하지 마라. 금액이 큰 것부터 최대 14줄.\n"
+           'JSON 하나만 출력: {"lines": [{"at": "시각", "text": "자막 그대로"}]}')
+    client = g._get_client()
+    for v in ids:
+        print(f"■ {v}")
+        try:
+            resp = g._generate_from_video(client, g._transcript_model(client), types, ask,
+                                          f"https://www.youtube.com/watch?v={v}", layer="transcript")
+            for ln in g.parse_json(resp.text).get("lines", [])[:14]:
+                print(f"    {ln.get('at')}  {_safe(ln.get('text'))[:110]}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"    실패 — {_safe(exc)[:200]}")
+
+
 def main() -> None:
+    if os.getenv("BENCH_ONLY", "").startswith("quote:"):
+        quote_figures([x for x in re.split(r"[,\s]+", os.environ["BENCH_ONLY"][6:]) if x])
+        return
     if os.getenv("BENCH_ONLY", "").lower().startswith("video"):
         if not (os.getenv("GEMINI_API_KEY") and os.getenv("YOUTUBE_API_KEY")):
             sys.exit("GEMINI_API_KEY·YOUTUBE_API_KEY 가 필요합니다")
