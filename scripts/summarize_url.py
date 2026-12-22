@@ -13,9 +13,10 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 
 from build_index import merge, load_existing
-from generate_report import process_video, QuotaExhausted, InsufficientContext
+from generate_report import process_video, QuotaExhausted, InsufficientContext, TryAgain
 from run_pipeline import _extract_video_id
 
 _YT_URL = re.compile(r"https?://(?:www\.)?(?:youtube\.com/\S+|youtu\.be/\S+)")
@@ -97,6 +98,19 @@ def _emit(status: str, message: str, report_url: str = "") -> None:
             f.write(f"report_url={report_url}\n")
 
 
+def _make(meta: dict, tries: int = 3, rest: int = 60) -> dict | None:
+    """직접 부탁받은 영상이라, 구글 서버가 붐벼 못 봤으면 1분씩 쉬며 세 번까지 해 본다."""
+    for n in range(1, tries + 1):
+        try:
+            return process_video(meta, force=True, scope="general")
+        except TryAgain as exc:
+            if n == tries:
+                raise
+            print(f"  {exc} — {rest}초 뒤 다시 해 봅니다 ({n}/{tries})", file=sys.stderr)
+            time.sleep(rest)
+    return None
+
+
 def main() -> int:
     if not os.getenv("GEMINI_API_KEY"):
         _emit("error", "GEMINI_API_KEY 미설정 — 요약을 실행할 수 없습니다.")
@@ -123,10 +137,13 @@ def main() -> int:
     meta = _fetch_meta(url, video_id)
     print(f"요약 시작 — [{meta['channel']}] {meta['title']} ({video_id})")
     try:
-        result = process_video(meta, force=True, scope="general")
+        result = _make(meta)
     except QuotaExhausted:
         _emit("quota", "오늘 Gemini 일일 할당량이 소진되어 지금은 요약할 수 없습니다. "
                        "할당량 리셋 후 다시 시도해 주세요.")
+        return 0
+    except TryAgain:
+        _emit("quota", "구글 서버가 붐벼 지금은 요약하지 못했습니다. 잠시 뒤 다시 요청해 주세요.")
         return 0
     except InsufficientContext as exc:
         _emit("error", f"이 영상은 내용을 확인하지 못해 요약하지 않았습니다({exc}). "

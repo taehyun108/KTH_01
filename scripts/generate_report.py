@@ -838,6 +838,10 @@ class NotAttempted(InsufficientContext):
     """
 
 
+class TryAgain(NotAttempted):
+    """서버 과부하·깨진 응답처럼 <잠시 뒤 다시 하면 될 만한> 실패. 같은 실행 안에서 한 번 더 본다."""
+
+
 def _is_transient(msg: str) -> bool:
     """다음 실행에서 저절로 풀릴 만한 오류인가 (영상 자체의 문제가 아니라)."""
     m = (msg or "").lower()
@@ -920,6 +924,35 @@ def video_left() -> bool:
     # 오늘 한도를 다 쓴 것으로 기록돼 있어도 실행마다 한 번은 두드려 본다 — 한도가 풀렸을 수 있다.
     spent = video_budget.exhausted(day_budget()) and _video_tried > 0
     return _video_used < VIDEO_ANALYSIS_MAX and _video_fails < VIDEO_FAIL_LIMIT and not spent
+
+
+def why_stopped() -> str:
+    """video_left() 가 False 인 까닭 — 실행 결산에 그대로 적는다."""
+    import video_budget
+    if video_budget.exhausted(day_budget()):
+        return "구글 하루 한도 소진"
+    if _video_fails >= VIDEO_FAIL_LIMIT:
+        return "구글 서버 과부하"
+    return f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한"
+
+
+# 서버가 잇달아 막히면 접지 않고 이만큼 쉬었다가 이어 간다. 저녁(한국 21~22시)에 503 이 몰리는데, 거기서 접으면
+# 실행 시간이 남아 있어도 다음 실행까지 세 시간을 논다(2026-12-22).
+PAUSE_SEC, MAX_PAUSES = 150, 4
+_pauses = 0
+
+
+def wait_out_overload() -> bool:
+    """과부하로 멈춘 것이면 쉬고 True. 다른 까닭으로 멈췄거나 쉴 만큼 쉬었으면 False."""
+    global _video_fails, _pauses
+    if (video_left() or why_stopped() != "구글 서버 과부하" or _video_used >= VIDEO_ANALYSIS_MAX
+            or _pauses >= MAX_PAUSES or _remaining() < PAUSE_SEC * 3):
+        return False
+    _pauses += 1
+    print(f"  [영상분석] 구글 서버가 붐빕니다 — {PAUSE_SEC}초 쉬었다가 이어 갑니다 ({_pauses}/{MAX_PAUSES})", file=sys.stderr)
+    time.sleep(PAUSE_SEC)
+    _video_fails = 0
+    return True
 
 
 def _video_budget_left() -> bool:
@@ -1714,7 +1747,7 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
         print("  [영상분석] 오늘 한도를 다 썼습니다 — 남은 후보는 다음 실행으로 넘깁니다.", file=sys.stderr)
         raise NotAttempted("영상 분석 한도 소진 — 다음 실행에서 재시도") from exc
     except ValueError as exc:       # 응답 JSON 이 깨졌다 — 영상 탓이 아니므로 판정으로 남기지 않는다
-        raise NotAttempted(f"응답 형식이 깨짐({' '.join(str(exc).split())[:60]}) — 다음 실행에서 재시도") from exc
+        raise TryAgain(f"응답 형식이 깨짐({' '.join(str(exc).split())[:60]})") from exc
     except Exception as exc:  # noqa: BLE001
         brief = " ".join(str(exc).split())[:120]
         # 모델 404·429·5xx 처럼 다음에 풀릴 오류와, 이 영상 자체의 문제(비공개·연령제한 등)를 가른다.
@@ -1722,10 +1755,7 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
         if _is_transient(str(exc)):
             with _count_lock:
                 _video_fails += 1
-            if _video_fails == VIDEO_FAIL_LIMIT:
-                print(f"  [영상분석] 서버 오류가 {VIDEO_FAIL_LIMIT}번 잇달아 — 이 실행에서는 그만 엽니다.",
-                      file=sys.stderr)
-            raise NotAttempted(f"영상 분석 일시 오류: {brief}") from exc
+            raise TryAgain(f"영상 분석 일시 오류: {brief}") from exc
         # 영상을 열 수 없다. 설명글이 넉넉하면 그것으로라도 써 본다(수치·겹침 검사는 그대로 거친다).
         if _context_len("", meta) >= RICH_CONTEXT_CHARS:
             data = analyze(meta, "", "unavailable", force=force, scope=scope)

@@ -199,6 +199,7 @@ def check_open_ahead() -> list[str]:
     """여러 편을 함께 열기 — 동시 수를 지키고, 예외를 그 영상 자리로 돌려주고, 상한·시간에 멈춘다."""
     import threading
     import time
+    from collections import deque
     import run_pipeline as R
     out = []
     lock, now, peak = threading.Lock(), [0], [0]
@@ -219,7 +220,7 @@ def check_open_ahead() -> list[str]:
         stop: dict = {}
         args = dict(can_open=lambda: True, has_text=lambda v: v == "V5", time_left=lambda: True, workers=3)
         got = {}
-        for meta, looked in R.open_ahead(metas, look, stop=stop, **{**args, **kw}):
+        for meta, looked in R.open_ahead(deque(metas), look, stop=stop, **{**args, **kw}):
             try:
                 got[meta["video_id"]] = looked() if looked else "자막"
             except ValueError:
@@ -238,6 +239,16 @@ def check_open_ahead() -> list[str]:
     got, why = run(can_open=two)
     if why != "cap" or set(got) != {"V0", "V1", "V5"}:
         out.append(f"  [상한] 두 편만 열고 집 PC 자막은 이어 가야 합니다: {sorted(got)} {why}")
+    # 과부하로 막혔다가 쉬고 나면 끝까지 간다
+    busy, rests = [True], []
+
+    def rest():
+        rests.append(1)
+        busy[0] = False
+        return True
+    got, why = run(can_open=lambda: not busy[0], rest=rest)
+    if len(got) != 9 or why or len(rests) != 1:
+        out.append(f"  [쉬었다 이어 가기] 한 번 쉬고 끝까지 가야 합니다: {len(got)}건 {why} 쉼 {len(rests)}번")
     got, why = run(time_left=lambda: False)
     if why != "time" or got:
         out.append(f"  [시간] 더 열지 않아야 합니다: {got} {why}")
@@ -569,7 +580,7 @@ def check_parallel_safety() -> list[str]:
 
 
 def check_pipeline_end_to_end() -> list[str]:
-    """main() 을 가짜 입력으로 처음부터 끝까지 — 발행·선별 제외·보류·상한 도달이 각각 제대로 기록되는가."""
+    """main() 을 가짜 입력으로 처음부터 끝까지 — 발행·선별 제외·보류·다시 보기·상한이 각각 제대로 기록되는가."""
     import contextlib
     import io
     import os
@@ -581,68 +592,145 @@ def check_pipeline_end_to_end() -> list[str]:
     import yt_meta
     out: list[str] = []
     day = __import__("datetime").date.today().isoformat()
-    vids = ["DONE", "BAT", "ECO", "DEFER", "COOK", "NOPE", "OVER"]
-    cand = [{"video_id": v, "title": f"관세 {v}", "channel": "C", "description": "", "published": day,
-             "matched_keywords": ["관세"]} for v in vids]
-    store: dict = {}
-    seen_calls: list[str] = []
-    merged: list = []
-    batches: list = []
-    state: dict = {}
 
-    def look(meta):                 # 스레드에서 돈다 — 여기서 난 예외가 process_video 자리로 그대로 와야 한다
-        v = meta["video_id"]
-        seen_calls.append(v)
-        if v == "DEFER":
-            raise R.NotAttempted("과부하")
-        return {"relevant": v != "NOPE"}
+    def run(vids: list[str], limit: int):
+        """limit 번까지만 열 수 있는 실행 한 번. (연 순서, 발행 묶음, 판정 기록, 다음 단계 쪽지, 멈춘 이유)"""
+        opened: list = []
+        batches: list = []
+        store: dict = {}
+        state: dict = {}
 
-    def process(meta, looked=None):
-        data = looked()
-        if not data["relevant"]:
-            meta["_evidence"] = "gemini-transcript"
-            return None
-        return {"id": f"r-{meta['video_id']}", "video_id": meta["video_id"], "date": day}
-    patches = {
-        (R, "collect_candidates"): lambda: [dict(c) for c in cand],
-        (fetch_history, "collect_history"): lambda *a, **k: [],
-        (yt_meta, "enrich"): lambda *a, **k: (0, 0),
-        (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
-        (ss, "load"): lambda: store, (ss, "save"): lambda s: None,
-        (triage, "rank"): lambda c: {"BAT": 3, "ECO": 2, "DEFER": 2, "COOK": 0, "NOPE": 2},
-        (R, "process_video"): process, (R, "look_at_video"): look,
-        (R, "merge"): lambda rs: (merged.extend(rs), batches.append((len(rs), len(seen_calls)))),
-        (R, "WORKERS"): 1, (R, "SAVE_EVERY"): 1,
-        (R, "write_state"): lambda **k: state.update(k), (vb, "save"): lambda s: None,
-        (R, "video_left"): lambda: len(seen_calls) < 4,
-    }
-    saved = {k: getattr(*k) for k in patches}
-    env = os.environ.get("GEMINI_API_KEY")
-    buf = io.StringIO()
-    try:
-        os.environ["GEMINI_API_KEY"] = "k"
-        for (mod, name), fn in patches.items():
-            setattr(mod, name, fn)
-        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-            R.main()
-    finally:
-        for (mod, name), fn in saved.items():
-            setattr(mod, name, fn)
-        os.environ.pop("GEMINI_API_KEY", None)
-        if env is not None:
-            os.environ["GEMINI_API_KEY"] = env
-    log = buf.getvalue()
-    if seen_calls[:1] != ["BAT"] or "DONE" in seen_calls or "COOK" in seen_calls:
-        out.append(f"  [처리 순서] 배터리 먼저, 발행된 것·무관한 것은 열지 않아야 합니다: {seen_calls}")
-    if [r["video_id"] for r in merged] != ["BAT", "ECO"]:
-        out.append(f"  [발행] {[r.get('video_id') for r in merged]}")
-    if len(batches) != 2 or batches[0][1] >= len(seen_calls):
-        out.append(f"  [중간 저장] 끝까지 기다리지 않고 그때그때 목록에 넣어야 합니다: {batches}")
-    got = {k: v["reason"] for k, v in store.items()}
-    if got != {"COOK": ss.REASON_OFFTOPIC, "NOPE": ss.REASON_IRRELEVANT}:
-        out.append(f"  [판정 기록] 보류(DEFER)·상한 밖(OVER)은 기록하면 안 됩니다: {got}")
+        def look(meta):             # 스레드에서 돈다 — 여기서 난 예외가 process_video 자리로 그대로 와야 한다
+            v = meta["video_id"]
+            opened.append(v)
+            if v == "DEFER":
+                raise R.NotAttempted("예산 없음")
+            if v == "BUSY" and opened.count(v) == 1:
+                raise R.TryAgain("503")
+            return {"relevant": v != "NOPE"}
+
+        def process(meta, looked=None):
+            if not looked()["relevant"]:
+                meta["_evidence"] = "gemini-transcript"
+                return None
+            return {"id": f"r-{meta['video_id']}", "video_id": meta["video_id"], "date": day}
+        cand = [{"video_id": v, "title": f"관세 {v}", "channel": "C", "description": "", "published": day,
+                 "matched_keywords": ["관세"]} for v in vids]
+        patches = {
+            (R, "collect_candidates"): lambda: [dict(c) for c in cand],
+            (fetch_history, "collect_history"): lambda *a, **k: [],
+            (yt_meta, "enrich"): lambda *a, **k: (0, 0),
+            (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
+            (ss, "load"): lambda: store, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
+            (triage, "rank"): lambda c: {v: {"BAT": 3, "COOK": 0}.get(v, 2) for v in vids},
+            (R, "process_video"): process, (R, "look_at_video"): look,
+            (R, "merge"): lambda rs: batches.append(([r["video_id"] for r in rs], len(opened))),
+            (R, "WORKERS"): 1, (R, "SAVE_EVERY"): 1, (R, "wait_out_overload"): lambda: False,
+            (R, "write_state"): lambda **k: state.update(k), (R, "video_left"): lambda: len(opened) < limit,
+        }
+        saved = {k: getattr(*k) for k in patches}
+        env = os.environ.get("GEMINI_API_KEY")
+        buf = io.StringIO()
+        try:
+            os.environ["GEMINI_API_KEY"] = "k"
+            for (mod, name), fn in patches.items():
+                setattr(mod, name, fn)
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                R.main()
+        finally:
+            for (mod, name), fn in saved.items():
+                setattr(mod, name, fn)
+            os.environ.pop("GEMINI_API_KEY", None)
+            if env is not None:
+                os.environ["GEMINI_API_KEY"] = env
+        why = buf.getvalue().split("멈춘 이유:")[-1].split("\n")[0]
+        return opened, batches, {k: v["reason"] for k, v in store.items()}, state, why
+
+    # 1) 네 편까지만 열 수 있는 실행 — 상한 밖(OVER)은 남기고, 판정은 본 것만 적는다
+    opened, batches, store, state, why = run(["DONE", "BAT", "ECO", "DEFER", "COOK", "NOPE", "OVER"], 4)
+    if opened != ["BAT", "ECO", "DEFER", "NOPE"]:
+        out.append(f"  [처리 순서] 배터리 먼저, 발행된 것·무관한 것은 열지 않아야 합니다: {opened}")
+    if [b for b, _ in batches] != [["BAT"], ["ECO"]] or batches[0][1] >= len(opened):
+        out.append(f"  [발행] 끝까지 기다리지 않고 그때그때 목록에 넣어야 합니다: {batches}")
+    if store != {"COOK": ss.REASON_OFFTOPIC, "NOPE": ss.REASON_IRRELEVANT}:
+        out.append(f"  [판정 기록] 보류(DEFER)·상한 밖(OVER)은 기록하면 안 됩니다: {store}")
     if state.get("left") != 2 or state.get("new") != 2:
         out.append(f"  [다음 단계 쪽지] 남은 2건(보류 1 + 상한 밖 1)·신규 2건이어야 합니다: {state}")
-    if "상한" not in log.split("멈춘 이유:")[-1].split("\n")[0]:
-        out.append("  [멈춘 이유] 상한 때문에 멈췄다고 적어야 합니다")
+    if "상한" not in why:
+        out.append(f"  [멈춘 이유] 상한 때문에 멈췄다고 적어야 합니다: {why}")
+    # 2) 붐벼서 못 본 영상은 맨 뒤로 보내 같은 실행에서 한 번 더 본다
+    opened, batches, store, state, why = run(["BUSY", "ECO"], 9)
+    if opened != ["BUSY", "ECO", "BUSY"] or [b for b, _ in batches] != [["ECO"], ["BUSY"]] or state.get("left") or store:
+        out.append(f"  [다시 보기] 과부하로 못 본 영상을 같은 실행에서 다시 봐야 합니다: {opened} {batches} {state} {store}")
+    if "없음" not in why:
+        out.append(f"  [멈춘 이유] 끝까지 처리했습니다: {why}")
+    return out
+
+
+def check_url_request_retries() -> list[str]:
+    """사용자가 직접 넣은 URL 은 서버가 잠깐 붐벼도 바로 포기하지 않는다."""
+    import contextlib
+    import io
+    import summarize_url as U
+    out = []
+    saved = U.process_video
+    n = [0]
+
+    def flaky(meta, **kw):
+        n[0] += 1
+        if n[0] <= fail:
+            raise U.TryAgain("503")
+        return {"id": "x"}
+    try:
+        U.process_video = flaky
+        with contextlib.redirect_stderr(io.StringIO()):
+            fail = 2
+            if U._make({}, rest=0) != {"id": "x"} or n[0] != 3:
+                out.append(f"  [URL 요약] 두 번 막혀도 세 번째에 성공해야 합니다: {n[0]}번")
+            n[0], fail = 0, 9
+            try:
+                U._make({}, rest=0)
+                out.append("  [URL 요약] 계속 막히면 실패를 알려야 합니다")
+            except U.TryAgain:
+                if n[0] != 3:
+                    out.append(f"  [URL 요약] 세 번까지만 해야 합니다: {n[0]}번")
+    finally:
+        U.process_video = saved
+    return out
+
+
+def check_overload_pause() -> list[str]:
+    """구글 서버가 잇달아 막히면 접지 않고 쉬었다가 이어 간다 — 다만 한도 소진·상한·시간 부족이면 쉬지 않는다."""
+    import contextlib
+    import io
+    import time
+    import generate_report as g
+    import video_budget as vb
+    out = []
+    names = ("_video_used", "_video_fails", "_video_tried", "_pauses", "_day_budget", "DEADLINE", "PAUSE_SEC")
+    saved = {n: getattr(g, n) for n in names}
+    try:
+        def ask(fails: int, used: int = 0, spent: bool = False, pauses: int = 0, left: float = 0.0):
+            g._video_fails, g._video_used, g._video_tried, g._pauses = fails, used, 1, pauses
+            g._day_budget = {"date": vb._today(), "minutes": 0.0, "count": 0, "transcripts": 0, "exhausted": spent}
+            g.DEADLINE = time.monotonic() + left if left else 0.0
+            with contextlib.redirect_stderr(io.StringIO()):
+                return g.wait_out_overload()
+        g.PAUSE_SEC = 0
+        full = g.VIDEO_FAIL_LIMIT
+        if not ask(full) or not g.video_left():
+            out.append("  [과부하] 쉰 뒤에는 다시 열 수 있어야 합니다")
+        g.PAUSE_SEC = 0.01
+        for what, kw in (("아직 막히지 않음", {"fails": 0}), ("하루 한도 소진", {"fails": full, "spent": True}),
+                         ("실행당 상한", {"fails": full, "used": g.VIDEO_ANALYSIS_MAX}),
+                         ("쉴 만큼 쉼", {"fails": full, "pauses": g.MAX_PAUSES}),
+                         ("시간 부족", {"fails": full, "left": 0.001})):
+            if ask(**kw):
+                out.append(f"  [{what}] 쉬면 안 됩니다")
+        ask(full, pauses=g.MAX_PAUSES)
+        if "과부하" not in g.why_stopped():
+            out.append(f"  [멈춘 까닭] 과부하라고 적어야 합니다: {g.why_stopped()}")
+    finally:
+        for n, v in saved.items():
+            setattr(g, n, v)
     return out

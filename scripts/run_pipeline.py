@@ -21,8 +21,8 @@ from fetch_rss import collect_candidates
 import generate_report
 import seen_store
 from generate_report import (look_at_video, process_video, QuotaExhausted, InsufficientContext,
-                             NotAttempted, Throttled, MIN_CONTEXT_CHARS,
-                             VIDEO_ANALYSIS_MAX, video_left, video_usage)
+                             NotAttempted, TryAgain, Throttled, MIN_CONTEXT_CHARS,
+                             VIDEO_ANALYSIS_MAX, video_left, video_usage, wait_out_overload, why_stopped)
 from build_index import merge, load_existing
 from config import MAX_CANDIDATES_PER_RUN, ROOT
 
@@ -170,14 +170,15 @@ def _round_robin(items: list, cap: float) -> list:
     return out
 
 
-def open_ahead(metas: list, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0):
+def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None):
     """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
 
     여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
     집 PC 자막이 있는 영상(has_text)은 열 필요가 없어 함수 자리에 None 을 준다.
-    더 열지 않게 된 까닭은 stop["why"] 에 남긴다: "cap"(실행당 상한·한도) · "time"(시간 상한).
+    받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
+    더 열지 않게 된 까닭은 stop["why"] 에 남긴다: "cap"(실행당 상한·한도·과부하) · "time"(시간 상한).
     """
-    queue, running = deque(metas), {}
+    running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
         while queue or running:
             while queue and len(running) < (workers or WORKERS):
@@ -188,10 +189,10 @@ def open_ahead(metas: list, look, *, can_open, has_text, time_left, stop: dict, 
                 meta = queue.popleft()
                 if has_text(meta["video_id"]):
                     yield meta, None
-                elif can_open():
+                elif not stop.get("why") and (can_open() or (rest and rest())):
                     running[pool.submit(look, meta)] = meta
                 else:
-                    stop["why"] = stop.get("why") or "cap"      # 뒤에 집 PC 자막이 있는 것만 이어 간다
+                    stop["why"] = "cap"         # 뒤에 집 PC 자막이 있는 것만 이어 간다
             if running:
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for f in done:
@@ -454,8 +455,9 @@ def main() -> int:
         # 판정도 함께 남긴다 — 다음 실행이 같은 영상을 처음부터 다시 물어보지 않게 한다.
         seen_store.save(skip_store)
 
-    opened = open_ahead(fresh, look_at_video, can_open=video_left, has_text=transcript_cache.has,
-                        time_left=lambda: time.monotonic() - started <= budget, stop=stop)
+    queue, again = deque(fresh), set()
+    opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
+                        time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload)
     for meta, looked in opened:
         handled += 1
         try:
@@ -475,6 +477,13 @@ def main() -> int:
                 weak = "" if reason == seen_store.REASON_IRRELEVANT else " (나중에 재확인)"
                 print(f"  – drafts(무관 판정){weak}: {meta['title'][:40]}")
         except NotAttempted as exc:
+            # 붐벼서 못 본 것은 이번 실행 안에서 한 번 더 본다 — 맨 뒤로 보낸다.
+            if isinstance(exc, TryAgain) and meta["video_id"] not in again and not stop.get("why"):
+                again.add(meta["video_id"])
+                queue.append(meta)
+                handled -= 1
+                print(f"  – 뒤로 미룸(이번 실행에서 다시): {meta['title'][:38]} — {exc}", file=sys.stderr)
+                continue
             # 오늘 못 본 것뿐이다 — 판정으로 남기지 않는다.
             # 남기면 7일짜리 차단이 걸려, 원인이 사라진 뒤에도 계속 묻힌다.
             n_defer += 1
@@ -516,8 +525,7 @@ def main() -> int:
     #   ※ 사유를 정확히 적는 것도 중요하다. 예전에는 쿼터로 멈춘 실행도 '시간 상한'
     #     이라고 찍어서, 76초 만에 끝난 실행이 '35분 상한에 걸렸다'고 말하고 있었다.
     if n_left:
-        local = (f"시간 상한({TIME_BUDGET_MIN}분)" if stop.get("why") == "time"
-                 else f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한 또는 오늘 영상 한도")
+        local = f"시간 상한({TIME_BUDGET_MIN}분)" if stop.get("why") == "time" else why_stopped()
         why = "일일 쿼터 소진" if quota_hit else local
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:
