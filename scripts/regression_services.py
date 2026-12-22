@@ -914,6 +914,52 @@ def check_trade_watch() -> list[str]:
     return out
 
 
+# 새 채널을 넣기 전에 실제 업로드로 재는 도구(2026-12-23) — 세는 법·유닛 상한·키가 새지 않는지.
+def check_channel_scout() -> list[str]:
+    import contextlib
+    import io
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace as NS
+    import requests
+    import scout_channels as sc
+    out = []
+    now = datetime(2026, 12, 23, tzinfo=timezone.utc)
+
+    def v(day, title, sec=900, live="none", desc=""):
+        return {"title": title, "description": desc, "published": now - timedelta(days=day), "duration": sec, "live": live, "views": 100 * (day + 1)}
+    r = sc.summarize([v(0, "LG에너지솔루션 수주, 배터리 반등 신호"), v(1, "테슬라와 전기차 시장의 변화"), v(2, "오늘의 요리"), v(3, "리튬 가격 급등"),
+                      v(4, "배터리 쇼츠", 40), v(5, "배터리 생방송", 0, "live"), v(10, "환율과 금리"), v(40, "지난달 배터리 이야기")], now)
+    if r["count"] != 5 or abs(r["direct"] - 0.4) > 1e-6 or abs(r["related"] - 0.6) > 1e-6 or abs(r["shorts"] - 1 / 6) > 1e-6:
+        out.append(f"  [세기] 30일 안의 4분 이상 영상 5편 중 배터리 2편·관련 3편이어야 합니다: {r}")
+    if abs(r["per_day"] - 5 / 30) > 1e-6:
+        out.append(f"  [하루 편수] {r['per_day']:.3f} (기대 {5 / 30:.3f}) — 목록이 걸친 기간으로 나눠야 합니다")
+    busy = sc.summarize([v(i / 100, "증시 속보") for i in range(50)], now)
+    if not 90 <= busy["per_day"] <= 101:
+        out.append(f"  [하루 편수] 반나절에 50편 올리는 곳은 하루 약 100편으로 세야 합니다: {busy['per_day']:.0f}")
+    if sc.summarize([], now)["count"] or sc.summarize([v(0, "쇼츠", 30)], now)["per_day"]:
+        out.append("  [빈 채널] 볼 영상이 없는 곳에서 0 이 나오지 않습니다")
+    keep, err = (requests.get, sc.api_key, sc.UNITS, sc._used), io.StringIO()
+    asked = []
+    try:
+        sc.api_key, sc.UNITS, sc._used = (lambda: "KEY-123"), 250, 0
+
+        def get(url, timeout, params):
+            asked.append(url)
+            if len(asked) == 1:
+                raise requests.ConnectionError(f"{url}?key={params['key']}")
+            return NS(status_code=403, text="bad key KEY-123", json=dict)
+        requests.get = get
+        with contextlib.redirect_stderr(err):
+            got = [sc.call("search", 100, q="x") for _ in range(4)]
+        if len(asked) != 2 or any(got):
+            out.append(f"  [유닛 상한] 250유닛이면 100유닛짜리는 두 번까지만 불러야 합니다: {len(asked)}번")
+        if "KEY-123" in err.getvalue():
+            out.append("  [키 노출] 오류 메시지에 API 키가 찍힙니다")
+    finally:
+        requests.get, sc.api_key, sc.UNITS, sc._used = keep
+    return out
+
+
 # 통상현황 비교표의 숫자(2026-12-23) — 한국산은 '합계 12.5%', 중국산은 '기존 301조 몫 25%'만 적혀 있어
 # 서로 다른 기준을 나란히 비교하고 있었다(중국산 셀의 실제 합계는 3.4 + 25 + 12.5 = 40.9%).
 # 관세율을 고칠 때 금액·격차·그림이 따로 놀지 않게 표를 다시 계산해 본다.

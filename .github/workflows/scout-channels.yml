@@ -1,0 +1,48 @@
+name: Scout channels
+
+# 새로 넣을 채널을 실제 업로드로 잰다(수동). 발행·커밋·모델 호출 없음 — 결과는 로그에만 남는다.
+on:
+  workflow_dispatch:
+    inputs:
+      queries:
+        description: "검색어(쉼표 구분). 비우면 기본 배터리 검색어, '-' 하나면 검색을 건너뛴다"
+        required: false
+        default: ""
+      names:
+        description: "채널 이름(쉼표 구분) — 이름마다 100유닛"
+        required: false
+        default: ""
+      handles:
+        description: "채널 핸들(@이름, 쉼표 구분) — 1유닛"
+        required: false
+        default: ""
+      units:
+        description: "쓸 수 있는 유튜브 API 유닛 상한"
+        required: false
+        default: "5000"
+
+permissions:
+  contents: read
+
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      # 입력값은 env 로만 넘긴다(명령줄에 직접 끼우면 셸 주입 통로가 된다)
+      - name: Scout
+        env:
+          PYTHONUNBUFFERED: "1"
+          SCOUT_QUERIES: ${{ github.event.inputs.queries }}
+          SCOUT_NAMES: ${{ github.event.inputs.names }}
+          SCOUT_HANDLES: ${{ github.event.inputs.handles }}
+          SCOUT_UNITS: ${{ github.event.inputs.units }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: PYTHONPATH=scripts python scripts/scout_channels.py
