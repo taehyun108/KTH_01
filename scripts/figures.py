@@ -3,23 +3,28 @@
 왜 필요한가 (2026-12-22)
   자막에 "1억 달러… 1천억 달러라 그러면 136조 원"이라고 고쳐 말한 대목을 모델이 '100억 달러(약 136조 원)'로 옮겼다.
   사람은 읽자마자 이상한 줄 알지만 다른 검사는 다 통과했다. 환율은 대략 알고 있으니 이런 짝은 기계로 가려낼 수 있다.
-  예전 글 1,325건을 훑으니 환산 49쌍 가운데 5곳(글 4건)이 실제로 틀려 있었다.
+  영어 영상의 63 billion 을 '63억'으로 옮긴 것도 있었다. 발행된 글 1,325건을 훑어 다섯 편을 찾아 자막으로 확인해 고쳤다.
 """
 from __future__ import annotations
 
 import re
 from typing import Any
 
-# 외화 1단위가 몇 원인가 — 여러 해를 덮도록 넉넉히. 열 배·백 배 어긋난 것만 잡으면 된다.
-WON_PER = {"달러": (900, 2200), "유로": (1000, 2600), "위안": (130, 300), "엔": (6, 15)}
+# 1단위가 몇 원인가 — 여러 해를 덮도록 넉넉히. 열 배·백 배 어긋난 것만 잡으면 된다.
+WON_PER = {"원": (1, 1), "달러": (900, 2200), "유로": (1000, 2600), "위안": (130, 300), "엔": (6, 15)}
 _UNIT = r"(?:[십백천]?[만억조]|천|백)"
 _AMOUNT = rf"\d[\d,.]*\s*{_UNIT}?(?:\s*\d[\d,.]*\s*{_UNIT})*"
-# '…달러(약 …원)' 또는 '…달러, 약 …원'. 쉼표로 이은 것은 '약·우리 돈' 이 있어야 환산으로 본다(나란히 적은 다른 금액일 수 있다).
+_CUR = "달러|유로|위안|엔|원"
+_TAIL = r"(?:\s*(?:규모|가량|정도|안팎|수준))?"
+_LEAD = r"(?:(?:우리|한국)\s*돈(?:으로)?|한화(?:로)?|원화(?:로)?|엔화(?:로)?|달러화(?:로)?)"
+# '…달러(약 …원)' · '…달러(5조 엔 규모)' 또는 '…달러, 약 …원'. 쉼표로 이은 것은 '약·우리 돈' 이 있어야 환산으로 본다
+# (나란히 적은 다른 금액일 수 있다).
 _PAIR = re.compile(
-    rf"(?P<fx>{_AMOUNT})\s*(?:여\s*)?(?P<cur>달러|유로|위안|엔)"
-    rf"(?:\s*\(\s*(?:우리\s*돈(?:으로)?|한국\s*돈(?:으로)?|한화(?:로)?|원화(?:로)?)?\s*(?:약\s*)?(?P<won>{_AMOUNT})"
-    rf"(?:\s*[~∼-]\s*(?P<upto>{_AMOUNT}))?\s*(?:여\s*)?원(?:\s*(?:규모|가량|정도|안팎|수준))?\s*\)"
-    rf"|\s*,\s*(?:(?:우리\s*돈(?:으로)?|한화(?:로)?|원화(?:로)?)\s*(?:약\s*)?|약\s*)(?P<won2>{_AMOUNT})\s*(?:여\s*)?원)")
+    rf"(?P<fx>{_AMOUNT})\s*(?:여\s*)?(?P<cur>{_CUR})"
+    rf"(?:\s*\(\s*{_LEAD}?\s*(?:약\s*)?(?P<won>{_AMOUNT})(?:\s*[~∼-]\s*(?P<upto>{_AMOUNT}))?\s*(?:여\s*)?(?P<to>{_CUR}){_TAIL}\s*\)"
+    rf"|\s*,\s*(?:{_LEAD}\s*(?:약\s*)?|약\s*)(?P<won2>{_AMOUNT})\s*(?:여\s*)?원)")
+# 통화가 바로 붙을 때만 — '3빌리언'(쓰리빌리언)은 상장사 이름이다
+_ENGLISH = re.compile(rf"(\d[\d,.]*)\s*(밀리언|빌리언|트릴리언)(?=\s*(?:{_CUR}))")
 _BIG = (("조", 1e12), ("억", 1e8), ("만", 1e4))
 
 
@@ -41,6 +46,26 @@ def amount(text: str) -> float:
     return total + small(rest)
 
 
+def spell(value: float) -> str:
+    """6.3e10 → '630억' · 1.5e12 → '1조 5,000억'."""
+    parts, rest = [], round(value)
+    for unit, size in _BIG:
+        n, rest = divmod(rest, int(size))
+        if n:
+            parts.append(f"{n:,}{unit}")
+    return " ".join(parts) or f"{rest:,}"
+
+
+def korean_units(obj: Any) -> Any:
+    """영어 단위를 그대로 옮긴 금액을 우리 단위로: '63빌리언 달러' → '630억 달러'."""
+    if isinstance(obj, str):
+        size = {"밀리언": 1e6, "빌리언": 1e9, "트릴리언": 1e12}
+        return _ENGLISH.sub(lambda m: spell(float(m[1].replace(",", "").rstrip(".")) * size[m[2]]), obj)
+    if isinstance(obj, dict):
+        return {k: korean_units(v) for k, v in obj.items()}
+    return [korean_units(v) for v in obj] if isinstance(obj, list) else obj
+
+
 def _strings(obj: Any) -> list[str]:
     if isinstance(obj, str):
         return [obj]
@@ -54,11 +79,13 @@ def mismatched(obj: Any) -> list[str]:
     for text in _strings(obj):
         for m in _PAIR.finditer(text):
             try:
-                fx, won = amount(m["fx"]), amount(m["upto"] or m["won"] or m["won2"])     # '6~7조' 는 뒤쪽에 단위가 있다
+                a, b = amount(m["fx"]), amount(m["upto"] or m["won"] or m["won2"])     # '6~7조' 는 뒤쪽에 단위가 있다
             except ValueError:
                 continue
-            lo, hi = WON_PER[m["cur"]]
-            if fx > 0 and not lo <= won / fx <= hi and m.group(0) not in out:
+            (lo_a, hi_a), (lo_b, hi_b) = WON_PER[m["cur"]], WON_PER[m["to"] or "원"]
+            if m["cur"] == m["to"] or a <= 0 or b <= 0:
+                continue
+            if (a * hi_a < b * lo_b or b * hi_b < a * lo_a) and m.group(0) not in out:      # 원으로 고친 범위가 겹치지 않는다
                 out.append(m.group(0))
     return out
 

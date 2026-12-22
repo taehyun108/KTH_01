@@ -1116,7 +1116,7 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
 TRANSCRIPT_RULES = """
 [자막으로 본다] 위 영상은 <시각이 붙은 자막>으로 주어진다. 처음부터 끝까지 읽고 자막에 있는 말만 근거로 쓴다.
 · 자동 생성 자막이라 소리가 비슷한 말로 잘못 적힌 곳이 있다(하나에어로스페이스 → 한화에어로스페이스, 해안 → 혜안). 뜻에 맞게 바로잡고, 사람·회사 이름은 제목·설명에 적힌 표기를 우선한다. 확신이 없는 이름은 쓰지 않는다.
-· 수치는 이렇게 읽는다. 자막은 000 을 자주 빠뜨린다 — '5,억 달러'는 5,000억 달러, '2,억'은 2,000억이다. 말하다 고치면('1억 달러… 1천억 달러라 그러면 136조 원') 고친 쪽이 맞다. 그래도 앞뒤가 맞지 않는 수치는 쓰지 않는다. 영상에서 말하지 않은 환산은 하지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
+· 수치는 이렇게 읽는다. 자막은 000 을 자주 빠뜨린다 — '5,억 달러'는 5,000억 달러, '2,억'은 2,000억이다. 영어 billion 은 10억, trillion 은 1조다 — 63 billion dollars 는 630억 달러. 말하다 고치면('1억 달러… 1천억 달러라 그러면 136조 원') 고친 쪽이 맞다. 같은 금액을 두 통화로 적을 때는 서로 맞는지 확인한다. 그래도 앞뒤가 맞지 않는 수치는 쓰지 않는다. 영상에서 말하지 않은 환산은 하지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
   "evidence": {"last_times": ["자막 맨 끝 세 줄에 붙은 시각을 <적힌 그대로>(형식을 바꾸지 말 것)", "…", "…"], "last_words": "맨 마지막 줄에서 한 말 그대로 15자 안팎"}
 · 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_times 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다."""
@@ -1823,7 +1823,7 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         return None
 
     normalize_fields(data)
-    data = fix_misheard(data)
+    data = figures.korean_units(fix_misheard(data))
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
         data = figures.drop_conversion(data, bad)

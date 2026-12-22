@@ -389,12 +389,12 @@ def check_figures() -> list[str]:
         if abs(F.amount(text) - want) > 1:
             out.append(f"  [금액 읽기] {text} → {F.amount(text)}")
     fine = ("애플이 85억 달러(약 11조 5천억 원)를 쓴다", "1,330억 달러(약 180조5000억원)", "매출 168억 달러(약 2,800조 원 기업가치 기대)",
-            "수출 100억 달러, 매출 5조 원", "5,000억 달러(약 600조~700조 원)", "45억 달러(약 6~7조 원)", "3,000억 엔(약 2조 8천억 원)", "10억 유로(약 1조 6천억 원)")
+            "수출 100억 달러, 매출 5조 원", "5,000억 달러(약 600조~700조 원)", "45억 달러(약 6~7조 원)", "10조 엔(약 630억 달러)", "약 9억 원(1억 천만 엔)", "3,000억 엔(약 2조 8천억 원)", "10억 유로(약 1조 6천억 원)")
     for text in fine:
         if F.mismatched({"a": [text]}):
             out.append(f"  [맞는 환산] 틀렸다고 했습니다: {text}")
     for text, cut in (("투자 100억 달러(약 136조 원) 발표", "투자 100억 달러 발표"), ("500억 달러(약 600조~700조 원)", "500억 달러"),
-                      ("3,500억 달러, 약 48조 원 규모", "3,500억 달러 규모"), ("500억 달러, 원화로 600조 원이 넘는", "500억 달러가 넘는")):
+                      ("약 63억 달러(5조 엔 규모)의 재정", "약 63억 달러의 재정"), ("3,500억 달러, 약 48조 원 규모", "3,500억 달러 규모"), ("500억 달러, 원화로 600조 원이 넘는", "500억 달러가 넘는")):
         bad = F.mismatched(text)
         if len(bad) != 1 or F.drop_conversion([text], bad) != [cut]:
             out.append(f"  [틀린 환산] {text} → {bad} → {F.drop_conversion([text], bad)}")
@@ -406,6 +406,9 @@ def check_figures() -> list[str]:
         body = re.sub(r"<(script|style)[\s\S]*?</\1>", "", f.read_text(encoding="utf-8"))
         for bad in F.mismatched(html.unescape(re.sub(r"<[^>]+>", "\n", body))):
             print(f"  [수치 확인 필요] {f.name}: {bad}")
+    words = ["63빌리언 달러", "1.5 트릴리언 달러", "500밀리언 달러", "3빌리언은 신약 개발사다"]     # 끝은 회사 이름
+    if F.korean_units(words) != ["630억 달러", "1조 5,000억 달러", "5억 달러", words[3]]:
+        out.append(f"  [영어 단위] {F.korean_units(words)}")
     heard = {"t": "하나에어로스페이스와 엔캠, 엔트로픽 · 하나금융지주", "l": ["에스케이하이닉스"]}
     if O.fix_misheard(heard) != {"t": "한화에어로스페이스와 엔켐, 앤트로픽 · 하나금융지주", "l": ["SK하이닉스"]}:
         out.append(f"  [잘못 들은 이름] {O.fix_misheard(heard)}")
