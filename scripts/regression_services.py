@@ -950,6 +950,18 @@ def check_trade_page_numbers() -> list[str]:
     return out
 
 
+# 손으로 쓴 페이지의 말투(2026-12-23) — 어미 검사는 CI 에서만 따로 돌아, 고친 글을 올린 뒤에야 실패를 알았다.
+def check_handwritten_tone() -> list[str]:
+    from pathlib import Path
+    import check_tone as ct
+    root = Path(__file__).resolve().parent.parent / "site"
+    out = []
+    for folder in ("glossary", "trade"):
+        for bad in ct.verdict(ct.measure(ct._prose(root / folder / "index.html"))):
+            out.append(f"  [말투] {folder}/index.html: {bad}")
+    return out
+
+
 # 휴대폰 가독성(2026-12-08 사용자 제보: 그림 속 글씨가 겹치고, 표가 옆으로 넘쳐 깨져 보임)
 def check_mobile_readability() -> list[str]:
     import re
