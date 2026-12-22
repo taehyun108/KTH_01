@@ -18,12 +18,17 @@
   site/data 에 두고 커밋한다 — skipped.json 과 같은 이유다.
 
 날짜가 바뀌면 저절로 0 부터 시작한다.
+
+자막 레이어는 이 예산을 쓰지 않는다 (2026-12-22)
+  영상은 이제 자막 레이어로 먼저 본다(generate_report.VIDEO_LAYER). 화면·음성처럼 분당 토큰이 들지 않아
+  분 예산으로 막을 이유가 없다. 여기 남은 분 예산은 <자막이 없는 영상>을 화면·음성으로 볼 때만 쓴다.
+  대신 구글이 실제로 "오늘 한도 끝"이라고 답한 날은 exhausted 로 적어, 다음 실행들이 헛걸음을 줄인다.
 """
 from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from config import DATA_DIR
 
@@ -35,9 +40,17 @@ DAILY_MINUTES = int(os.getenv("VIDEO_MINUTES_PER_DAY", "420"))
 UNKNOWN_MINUTES = 40
 
 
-def _today() -> str:
-    # 쿼터는 UTC 기준으로 초기화된다고 보고 맞춘다.
-    return datetime.now(timezone.utc).date().isoformat()
+def _today(now: datetime | None = None) -> str:
+    """한도가 매겨지는 날짜. 구글은 <태평양 시각 자정>(한국 시각 17시, 서머타임 16시)에 초기화한다.
+
+    2026-12-22 까지는 UTC 로 셌다. 그래서 한국 시각 9시~17시 실행은 아직 어제 한도 안인데 새 날로 여겼다.
+    """
+    now = now or datetime.now(timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return now.astimezone(ZoneInfo("America/Los_Angeles")).date().isoformat()
+    except Exception:  # noqa: BLE001 — 시간대 자료가 없는 환경
+        return (now - timedelta(hours=8)).date().isoformat()
 
 
 def load() -> dict:
@@ -45,11 +58,14 @@ def load() -> dict:
         data = json.loads(BUDGET_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         data = {}
-    if data.get("date") != _today():
-        return {"date": _today(), "minutes": 0.0, "count": 0}
+    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "exhausted": False}
+    if data.get("date") != fresh["date"]:
+        return fresh
     return {"date": data["date"],
             "minutes": float(data.get("minutes") or 0.0),
-            "count": int(data.get("count") or 0)}
+            "count": int(data.get("count") or 0),
+            "transcripts": int(data.get("transcripts") or 0),
+            "exhausted": bool(data.get("exhausted"))}
 
 
 def save(state: dict) -> None:
@@ -57,7 +73,9 @@ def save(state: dict) -> None:
     BUDGET_JSON.write_text(
         json.dumps({"date": state["date"],
                     "minutes": round(state["minutes"], 1),
-                    "count": state["count"]}, ensure_ascii=False, indent=1),
+                    "count": state["count"],
+                    "transcripts": state.get("transcripts", 0),
+                    "exhausted": bool(state.get("exhausted"))}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
 
@@ -87,12 +105,24 @@ def can_afford(state: dict, minutes: float) -> bool:
     return left(state) > 0
 
 
-def charge(state: dict, minutes: float) -> None:
+def charge(state: dict, minutes: float, layer: str = "av") -> None:
+    """성공한 분석을 센다. 자막 레이어는 건수만 세고 분 예산은 깎지 않는다."""
+    if layer == "transcript":
+        state["transcripts"] = state.get("transcripts", 0) + 1
+        return
     state["minutes"] += minutes
     state["count"] += 1
 
 
+def mark_exhausted(state: dict) -> None:
+    state["exhausted"] = True
+
+
+def exhausted(state: dict) -> bool:
+    return bool(state.get("exhausted"))
+
+
 def summary(state: dict) -> str:
-    return (f"오늘 영상 분석 {state['count']}건 · "
-            f"{state['minutes']:.0f}분 사용 / {DAILY_MINUTES}분 "
-            f"(남음 {left(state):.0f}분)")
+    return (f"오늘(태평양 시각) 자막 레이어 {state.get('transcripts', 0)}건 · 화면·음성 {state['count']}건 "
+            f"{state['minutes']:.0f}분 사용 / {DAILY_MINUTES}분 (남음 {left(state):.0f}분)"
+            + (" · 구글 하루 한도에 닿음" if exhausted(state) else ""))

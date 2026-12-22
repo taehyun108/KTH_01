@@ -43,15 +43,19 @@ DAILY_FLOOR_WINDOW = int(os.getenv("DAILY_FLOOR_WINDOW", "5"))
 KEYWORD_GATE_STRICT = os.getenv("KEYWORD_GATE_STRICT", "").lower() in ("1", "true")
 # 키워드 미매치 후보를 한 실행에 몇 건까지 볼지. 쿼터 방파제다.
 #   이 채널들은 전부 손으로 고른 경제 채널이라 '키워드가 없다'가 곧
-#   '산업과 무관하다'는 뜻은 아니다. 다만 전부 열면 쿼터가 감당이 안 되므로
-#   최신 것부터 이만큼만 본다.
-NO_KEYWORD_PER_RUN = int(os.getenv("NO_KEYWORD_PER_RUN", "10"))
+#   '산업과 무관하다'는 뜻은 아니다. 최신 것부터 이만큼을 선별기(triage)에 넘긴다.
+#   선별은 한 번의 호출로 수십 건을 보므로 넉넉히 잡아도 된다(예전 값 10 은 한 건마다 부르던 시절 값).
+NO_KEYWORD_PER_RUN = int(os.getenv("NO_KEYWORD_PER_RUN", "60"))
 # 마지막 재판정 결과 한 줄 — 실행 끝 요약에 실어 보낸다(로그 앞부분은 잘 안 읽힌다).
 REGATE_LAST = "미실행"
 
 
-def _regate(candidates: list[dict], cutoff: str) -> list[dict]:
+def _regate(candidates: list[dict], cutoff: str, skip: set[str] | None = None) -> list[dict]:
     """설명글·게시일을 확보한 뒤 날짜 창과 키워드를 다시 적용한다.
+
+    skip 은 이미 발행했거나 판정이 끝난 영상이다. 상한을 세기 <전에> 빼야 한다 —
+    2026-12-22 까지는 나중에 빼서, 최신 10건이 전부 '이미 본 영상'이면 그 뒤의 389건은
+    매 실행 "이번엔 못 봄"으로만 남고 영영 차례가 오지 않았다.
 
     열거 단계에서는 둘 다 없어서 제대로 판정할 수 없었다.
       · 게시일이 비어 있어 '최근 N일' 창이 동작하지 않았다
@@ -59,6 +63,8 @@ def _regate(candidates: list[dict], cutoff: str) -> list[dict]:
     """
     from fetch_rss import match_candidate
 
+    if skip:
+        candidates = [c for c in candidates if c["video_id"] not in skip]
     n_in = len(candidates)
     # ① 날짜 창 — 게시일을 끝내 모르는 건 버리지 않는다(모르는 것과 오래된 것은 다르다).
     dated = [c for c in candidates
@@ -181,8 +187,11 @@ def _short_first(items: list, cap: float) -> list:
 
 
 def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
-                     empty_dates: set[str] | None = None):
+                     empty_dates: set[str] | None = None, scores: dict[str, int] | None = None):
     """근거가 좋은 후보부터 오도록 정렬한다.
+
+    scores(triage.rank)가 있으면 3점(배터리·전력·통상 직접) → 2점(경제 일반) → 1점(모름) 묶음 순으로 세우고,
+    각 묶음 안에서 아래 순서를 따른다.
 
     하루 쿼터가 빠듯해 뒤쪽 후보는 손도 못 대고 실행이 끝난다.
     즉 <어느 것을 먼저 두느냐>가 곧 그날의 발행량이다.
@@ -201,6 +210,16 @@ def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
     """
     def _has_desc(c) -> bool:
         return len((c.get("description") or "").strip()) >= MIN_CONTEXT_CHARS
+
+    if scores:
+        out, counts = [], [0, 0, 0, 0]
+        for k in (3, 2, 1):
+            tier = [c for c in fresh if max(1, scores.get(c["video_id"], 1)) == k]
+            got, n = order_candidates(tier, max(0, cap - len(out)), has_cache, report=True,
+                                      empty_dates=empty_dates)
+            out += got
+            counts = [a + b for a, b in zip(counts, n)]
+        return (out, tuple(counts)) if report else out
 
     # 통째로 빈 날이 있으면 <그날 올라온 영상>을 맨 앞에 세운다.
     #   리포트 날짜는 영상 게시일을 따르므로, 빈 칸을 실제로 채우는 것은 그날 영상뿐이다.
@@ -293,10 +312,6 @@ def main() -> int:
         # 키가 없으면 아무 일도 하지 않고 지금까지처럼 진행한다.
         import yt_meta
         yt_meta.enrich(candidates, MIN_CONTEXT_CHARS)
-
-        # 이제야 설명글과 게시일이 손에 있다. 열거 단계에서 <제목만> 보고 내린
-        # 판정을 여기서 다시 한다 — 순서가 거꾸로였던 것을 바로잡는 자리다.
-        candidates = _regate(candidates, cutoff)
     # 아카이브를 여기서 한 번만 읽는다 — _seen_video_ids·_empty_dates 둘 다 이
     # 리스트가 필요한데, 예전에는 각자 호출해 같은 reports.json
     # (지금 580KB대)을 실행마다 두 번 읽고 파싱했다.
@@ -333,24 +348,38 @@ def main() -> int:
     print(f"  {seen_store.summary(skip_store)} → 이번 실행 제외 {len(blocked)}건"
           + (f" · 자막이 새로 생겨 {len(freed)}건 해제" if freed else "")
           + (f" · 빈 날이 있어 기한 전 {len(thawed)}건 해제" if thawed else ""))
+    # 이제야 설명글·원제목·게시일이 손에 있다. 열거 단계에서 <제목만> 보고 내린 판정을 여기서 다시 한다.
+    #   이미 본 영상을 먼저 빼야 '미매치 상한'이 처음 보는 영상에 돌아간다(_regate 주석 참고).
+    n_pool = len(candidates)
+    if not since:
+        candidates = _regate(candidates, cutoff, skip=seen | blocked)
     fresh = [c for c in candidates
              if c["video_id"] not in seen and c["video_id"] not in blocked]
+
+    # 볼 순서를 한 번의 호출로 정한다. 명백히 무관한 것만 뒤로 미루고, 애매하면 영상을 열어 본다.
+    import triage
+    scores = triage.rank(fresh) if fresh else {}
+    off = [c for c in fresh if scores.get(c["video_id"]) == 0]
+    for c in off:
+        seen_store.record(skip_store, c["video_id"], seen_store.REASON_OFFTOPIC, c.get("title", ""))
+        print(f"    · 제목으로 선별 제외: [{c.get('channel','')}] {(c.get('title') or '')[:50]}")
+    fresh = [c for c in fresh if scores.get(c["video_id"]) != 0]
     # 신규 0건일 때 원인(수집 실패인지 / 이미 처리된 것인지)을 즉시 알 수 있게 남긴다
     if not fresh:
-        if not candidates:
+        if not n_pool:
             print("  [진단] 1차 후보 0건 — RSS 수집 실패 또는 키워드 미매치 (위 [rss] 줄 확인)",
                   file=sys.stderr)
         else:
-            print(f"  [진단] 후보 {len(candidates)}건이 모두 처리 완료된 영상 — 신규 없음",
+            print(f"  [진단] 후보 {n_pool}건이 모두 처리 완료된 영상 — 신규 없음",
                   file=sys.stderr)
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
-                                    empty_dates=empty)
-    print("  처리 순서: "
-          + (f"빈 날 메우기 {tiers[3]}건 → " if tiers[3] else "")
-          + f"자막 확보 {tiers[0]}건 → 설명글 충분 {tiers[1]}건 "
-            f"→ 영상 분석 필요 {tiers[2]}건")
+                                    empty_dates=empty, scores=scores)
+    n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
+    print(f"  처리 순서: 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
+          + (f" (빈 날 영상 {tiers[3]}건은 각 묶음의 맨 앞)" if tiers[3] else "")
+          + (f" · 집 PC 자막 {tiers[0]}건" if tiers[0] else ""))
 
     # 근거(자막·설명) 게이트에 전부 걸려 '신규 0건'이 나올 때 원인을 바로 알 수 있게,
     # 처리 전에 후보들이 들고 있는 설명글 길이 분포를 남긴다.
@@ -360,13 +389,13 @@ def main() -> int:
     n_ok = len(fresh) - n_none - n_thin
     print(f"  후보 설명글: 충분({MIN_CONTEXT_CHARS}자+) {n_ok}건 · 부족 {n_thin}건 · 없음 {n_none}건")
     if fresh and n_ok == 0:
-        print("  [진단] 설명글이 충분한 후보가 0건 — 자막까지 막히면 전부 '근거부족'으로 건너뜁니다. "
-              "RSS 수집(media:description)이 정상인지 위 [rss]/[hist] 줄을 확인하세요.", file=sys.stderr)
+        print("  [진단] 설명글이 충분한 후보가 0건 — 공식 API(YOUTUBE_API_KEY)와 "
+              "위 [rss]/[hist] 줄이 정상인지 확인하세요.", file=sys.stderr)
 
     dist = ", ".join(f"{k} {sum(1 for c in fresh if c['channel'] == k)}"
                      for k in dict.fromkeys(c["channel"] for c in fresh))
     cap_label = "무제한" if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
-    print(f"1차 후보 {len(candidates)}건 · 신규 {len(fresh)}건 처리 (상한 {cap_label})")
+    print(f"후보 풀 {n_pool}건 · 신규 {len(fresh)}건 처리 (상한 {cap_label})")
     print(f"  처리 분배: {dist or '없음'}")
 
     new_reports = []
@@ -428,7 +457,7 @@ def main() -> int:
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()
     print(f"완료 — 신규 {len(new_reports)}건 · 무관판정 {n_drafts}건 · 근거부족 건너뜀 {n_skip}건 · "
-          f"오류 {n_error}건 · 보류 {n_defer}건 (후보 {len(candidates)} → 신규후보 {len(fresh)})")
+          f"오류 {n_error}건 · 보류 {n_defer}건 · 제목 선별 {len(off)}건 (후보 {n_pool} → 신규후보 {len(fresh)})")
     # <왜 멈췄는가>는 이 요약 안에 있어야 한다.
     #   예전에는 이 줄이 '완료' 위에 있었는데, 로그가 길어 도구가 끝에서부터만 읽히다
     #   보니 정작 원인 줄에 닿지 못하는 일이 반복됐다(2026-08-18, 여덟 번).
@@ -447,6 +476,10 @@ def main() -> int:
         from generate_report import day_budget
         video_budget.save(day_budget())
         print(f"  영상 예산: {video_budget.summary(day_budget())}")
+        from generate_report import usage_line
+        print(f"  토큰: {usage_line()}")
+        import triage as _tr
+        print(f"  선별: {_tr.LAST}")
     except Exception as exc:  # noqa: BLE001
         print(f"  영상 예산 저장 실패 — {exc.__class__.__name__}", file=sys.stderr)
     # 로그 앞부분까지 거슬러 올라가지 않고도 이번 실행의 상태를 알 수 있게,

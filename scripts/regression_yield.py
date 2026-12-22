@@ -1,0 +1,202 @@
+"""발행량 누수 방지 검사 — 멀쩡히 분석한 영상이 버려지거나, 볼 영상이 묻히는 일을 막는다.
+
+2026-12-14~22 실행 로그를 집계해 찾은 것들이다. 영상 분석 116건 중 리포트가 된 것은 47건뿐이었다.
+"""
+from __future__ import annotations
+
+
+def check_original_title_used() -> list[str]:
+    """공식 API 의 원제목이 러너가 받아 온 번역 제목을 덮어써야 한다(44건이 이 때문에 버려졌다)."""
+    import fetch_history
+    import yt_meta
+    out = []
+    saved = (yt_meta.available, yt_meta.fetch, yt_meta.announce, set(fetch_history.SHORT_IDS))
+    try:
+        yt_meta.available = lambda: True
+        yt_meta.announce = lambda: None
+        asked: list[str] = []
+
+        def fake(ids):
+            asked.extend(ids)
+            base = {"description": "설명", "published": "2026-12-20", "duration": 1200, "live": "none"}
+            return {"KO": {**base, "title": "산타랠리 대신 설날랠리"}, "LIVE": {**base, "title": "라이브", "live": "live"},
+                    "SHORT": {**base, "title": "짧은 것", "duration": 50}}
+        yt_meta.fetch = fake
+        cands = [{"video_id": "KO", "title": "New Year rally instead of Santa", "description": "x" * 400,
+                  "published": "2026-12-20", "duration": 1200},
+                 {"video_id": "LIVE", "title": "Live", "description": "", "published": ""},
+                 {"video_id": "SHORT", "title": "s", "description": "", "published": ""},
+                 {"video_id": "NOMETA", "title": "그대로", "description": "", "published": ""}]
+        yt_meta.enrich(cands, 200)
+        got = {c["video_id"]: c["title"] for c in cands}
+        if "KO" not in asked:
+            out.append("  [원제목] 설명글·길이가 다 있어도 제목 확인을 위해 조회해야 합니다")
+        if got.get("KO") != "산타랠리 대신 설날랠리":
+            out.append(f"  [원제목] 번역된 제목이 그대로 남았습니다: {got.get('KO')!r}")
+        if "LIVE" in got:
+            out.append("  [라이브] 방송 중인 영상은 열 수 없으므로 후보에서 빼야 합니다")
+        if "SHORT" in got or "NOMETA" not in got:
+            out.append(f"  [쇼츠·조회 실패] 쇼츠만 빠지고 나머지는 남아야 합니다: {sorted(got)}")
+    finally:
+        yt_meta.available, yt_meta.fetch, yt_meta.announce = saved[:3]
+        fetch_history.SHORT_IDS.clear()
+        fetch_history.SHORT_IDS.update(saved[3])
+        yt_meta.LAST = "미실행"
+    return out
+
+
+def check_overlap_guard() -> list[str]:
+    """겹침 검사 — 언어가 다르면 비교하지 않되, 같은 언어에서 엉뚱한 요약은 여전히 막는다."""
+    import generate_report as g
+    out = []
+
+    def rejects(title, data, desc=""):
+        try:
+            g.verify_relevance(data, {"title": title, "description": desc}, "")
+        except g.InsufficientContext:
+            return True
+        return False
+
+    ko = {"title": "중국 공급과잉이 세계 무역을 흔드는 이유", "meta_description": "중국이 만들고 사지 않는 구조를 짚었습니다",
+          "_transcript_source": "gemini-video"}
+    if rejects("China Makes Everything and Buys Nothing", ko):
+        out.append("  [영어 제목 → 한국어 요약] 겹치는 낱말이 없는 게 정상인데 버렸습니다")
+    if not rejects("삼성전자 실적 발표와 반도체 업황 점검", {"title": "김치찌개 끓이는 법",
+                   "meta_description": "묵은지로 맛을 냅니다", "_transcript_source": "video-description"}):
+        out.append("  [한국어 제목과 무관한 요약] 막지 못했습니다")
+    if rejects("삼성전자 실적 발표와 반도체 업황 점검", {"title": "메모리 가격이 되살아난 배경", "meta_description": "수요가 돌아왔습니다",
+               "sections": [{"heading": "삼성전자 이익이 늘어난 까닭", "body": "…"}], "_transcript_source": "gemini-video"}):
+        out.append("  [소제목에만 겹치는 말] 정상 요약을 버렸습니다")
+    if not rejects("아무 제목", {"title": "", "meta_description": ""}):
+        out.append("  [빈 결과] 통과시키면 안 됩니다")
+    return out
+
+
+def check_index_guard_context() -> list[str]:
+    """코스피 검사 — 과거 비교·전망치를 함께 말한 정상 리포트까지 버리지 않는다."""
+    import generate_report as g
+    ref = [{"title": f"코스피 {v}선", "summary": ""} for v in (4900, 5000, 5100)]
+    base = {"_transcript_source": "gemini-video", "relation": "indirect"}
+
+    def rejects(data):
+        try:
+            g.verify_grounding({**base, **data}, {"title": "", "description": ""}, "", reference=ref)
+        except g.InsufficientContext:
+            return True
+        return False
+
+    out = []
+    if rejects({"title": "코스피 5,000선 공방", "sections": [{"body": "코스피 2,000 시절과 비교하면 두 배가 넘죠."}]}):
+        out.append("  [과거 비교] 본문에서 현재 수준과 함께 언급한 옛 지수 때문에 버렸습니다")
+    if not rejects({"title": "코스피 2,500선 위태", "sections": [{"body": "코스피 5,000선이 무너졌습니다."}]}):
+        out.append("  [제목의 엉뚱한 지수] 막지 못했습니다")
+    if not rejects({"title": "증시 점검", "sections": [{"body": "코스피 2,500선에서 마감했습니다."}]}):
+        out.append("  [본문에 엉뚱한 지수만 있음] 막지 못했습니다")
+    return out
+
+
+def check_json_salvage() -> list[str]:
+    """영상을 다 보고 만든 JSON 을 군더더기 글자 하나 때문에 버리지 않는다."""
+    import generate_report as g
+    out = []
+    for name, raw in (("뒤에 군말", '{"title": "가"}\n}'), ("코드펜스", '```json\n{"title": "가"}\n```'),
+                      ("앞말", '결과입니다: {"title": "가"}'), ("남은 쉼표", '{"title": "가", "x": [1, 2,],}'),
+                      ("목록으로 감쌈", '[{"title": "가"}]')):
+        try:
+            if g.parse_json(raw).get("title") != "가":
+                out.append(f"  [{name}] 값을 잘못 읽었습니다")
+        except Exception as exc:  # noqa: BLE001
+            out.append(f"  [{name}] {exc.__class__.__name__} — 살릴 수 있는 응답을 버렸습니다")
+    try:
+        g.parse_json("죄송합니다")
+        out.append("  [JSON 아님] 조용히 통과했습니다")
+    except ValueError:
+        pass
+    return out
+
+
+def check_judge_version() -> list[str]:
+    """판정 규칙을 고치면 옛 규칙의 '재시도 가능' 기록은 기한을 기다리지 않고 풀리고, 영구 판정은 그대로다."""
+    from datetime import date
+    import seen_store as ss
+    out = []
+    today = date.today().isoformat()
+    store = {"OLDWEAK": {"reason": ss.REASON_IRRELEVANT_WEAK, "date": today},
+             "OLDCTX": {"reason": ss.REASON_NO_CONTEXT, "date": today},
+             "PERM": {"reason": ss.REASON_IRRELEVANT, "date": "2026-08-01"},
+             "SHORT": {"reason": ss.REASON_SHORTS, "date": "2026-08-01"}}
+    ss.record(store, "NEW", ss.REASON_NO_CONTEXT, "t")
+    if ss.blocked_ids(store) != {"PERM", "SHORT", "NEW"}:
+        out.append(f"  [규칙 버전] 막힌 목록이 다릅니다: {sorted(ss.blocked_ids(store))}")
+    # 같은 이유로 거듭 실패하면 빈 날 메우기에서도 그만 두드린다
+    for _ in range(ss.MAX_EARLY_TRIES):
+        ss.record(store, "NEW", ss.REASON_NO_CONTEXT, "t")
+    if ss.thaw_oldest(store, {"NEW"}, 9):
+        out.append("  [거듭 실패] 열리지 않는 영상을 매 실행 다시 두드립니다")
+    ss.record(store, "OFF", ss.REASON_OFFTOPIC, "김치찌개")
+    if ss.thaw_oldest(store, {"OFF"}, 9):
+        out.append("  [제목 선별] 명백히 무관한 영상으로 빈 날을 메우려 합니다")
+    return out
+
+
+def check_triage() -> list[str]:
+    """선별기 — 한 번에 묶어 묻고, 응답이 조금 어긋나도 건지며, 실패하면 점수 없이 진행한다."""
+    import generate_report as g
+    import triage as t
+    out = []
+    if t.parse('```json\n{"1": 2, "2": 0, 3: "3", "9": 1, "4": 7}\n```', 4) != {1: 2, 2: 0, 3: 3}:
+        out.append(f"  [선별 응답] 잘못 읽었습니다: {t.parse('{}', 1)}")
+    cands = [{"video_id": f"v{i}", "channel": "삼프로TV", "title": f"제목{i}",
+              "description": "구독과 좋아요 부탁드립니다"} for i in range(t.CHUNK + 3)]
+    saved = (g._generate, g._get_client, g._resolve_model, t.LAST)
+    calls = []
+    try:
+        g._get_client = lambda: None
+        g._resolve_model = lambda c: "m"
+        g._generate = lambda c, m, ty, p, max_retries=6: calls.append(p) or g._TextResp('{"1": 3, "2": 0}')
+        got = t.rank(cands)
+        if len(calls) != 2 or got.get("v0") != 3 or got.get("v1") != 0 or got.get(f"v{t.CHUNK}") != 3:
+            out.append(f"  [선별] {t.CHUNK}건씩 묶어 불러야 합니다: 호출 {len(calls)}회 {got}")
+        if "구독" in calls[0].split("--- 목록 ---")[1]:
+            out.append("  [선별] 홍보 문구까지 보내 토큰을 씁니다")
+
+        def boom(*a, **k):
+            raise RuntimeError("x")
+        g._generate = boom
+        if t.rank(cands[:3]) != {}:
+            out.append("  [선별 실패] 빈 결과를 돌려줘야 합니다")
+    finally:
+        g._generate, g._get_client, g._resolve_model, t.LAST = saved
+    return out
+
+
+def check_candidate_selection() -> list[str]:
+    """이미 본 영상이 '미매치 상한' 자리를 차지하지 않고, 점수가 높은 묶음부터 처리한다."""
+    import run_pipeline as R
+    out = []
+    cap = R.NO_KEYWORD_PER_RUN
+    many = [{"video_id": f"M{i:03}", "channel": "A", "title": f"잡담 {i}", "description": "",
+             "published": f"2026-08-{28 - i // 10:02}"} for i in range(cap + 30)]
+    seen = {f"M{i:03}" for i in range(cap)}          # 가장 최신 것들은 전부 이미 봤다
+    got = R._regate(list(many), "2026-08-01", skip=seen)
+    if len(got) != 30 or any(c["video_id"] in seen for c in got):
+        out.append(f"  [미매치 상한] 처음 보는 30건이 나와야 하는데 {len(got)}건입니다")
+    fresh = [{"video_id": v, "channel": "A", "description": "", "published": d}
+             for v, d in (("unk", "2026-12-20"), ("eco", "2026-12-19"), ("bat", "2026-12-18"), ("gap", "2026-12-17"))]
+    order = [c["video_id"] for c in R.order_candidates(
+        fresh, float("inf"), lambda v: False, empty_dates={"2026-12-17"}, scores={"eco": 2, "bat": 3, "gap": 2})]
+    if order != ["bat", "gap", "eco", "unk"]:
+        out.append(f"  [점수 순서] 배터리 → 빈 날 경제 → 경제 → 모름 순이어야 합니다: {order}")
+    capped, n = R.order_candidates(fresh, 2, lambda v: v == "eco", report=True, scores={"eco": 2, "bat": 3})
+    if [c["video_id"] for c in capped] != ["bat", "eco"] or n[0] != 1:
+        out.append(f"  [점수 순서·상한] {[c['video_id'] for c in capped]} {n}")
+    return out
+
+
+def check_alert_recency() -> list[str]:
+    """밀린 영상을 정리한 글은 텔레그램에 '새 소식'으로 울리지 않는다."""
+    from datetime import date
+    import telegram_notify as tg
+    rows = [{"id": "new", "date": "2026-12-21"}, {"id": "old", "date": "2026-11-30"}, {"id": "nodate"}]
+    got = [r["id"] for r in tg.recent_only(rows, today=date(2026, 12, 22))]
+    return [] if got == ["new", "nodate"] else [f"  [알림 기한] 오래된 영상이 알림에 섞였습니다: {got}"]

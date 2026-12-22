@@ -1125,7 +1125,7 @@ def main() -> int:
 
     # 검사는 check_* 이름으로 자동 수집한다 — 새 검사는 함수만 추가하면 돌고 집계에도 들어간다.
     checks = th.collect(globals(), __name__)
-    for modname in ("regression_services", "regression_data"):
+    for modname in ("regression_services", "regression_data", "regression_yield"):
         mod = importlib.import_module(modname)
         checks += th.collect(vars(mod), modname)
     more, n_checks, n_bad = th.run(checks)

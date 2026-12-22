@@ -76,93 +76,59 @@ def run(label: str, fn, text: str, model: str) -> None:
     print(f"  {label:42} {time.time() - t:5.1f}s in{tin:>5} out{tout:>5}  {judge(raw, text)}")
 
 
-# ── 영상 입력 방식 비교(BENCH_ONLY=video) ─────────────────────────────────
-# 같은 영상을 여러 방식으로 넘겨 토큰·시간을 재고, <정말 봤는지>를 확인한다.
-#   ※ 1차 시험(2026-12-22)에서 generateContent 의 TRANSCRIPT 레이어는 오류 없이 답이 왔지만 입력 토큰이
-#     프롬프트 글자 수와 똑같았다 — 자막이 비어 있었고, 모델은 제목만 보고 리포트를 지어냈다.
-#     그래서 결과 문장보다 <영상에서 온 토큰>을 먼저 본다.
-PROBE = ("이 영상에서 실제로 들리는 말만 근거로 JSON 하나만 출력하라. 추측 금지. 내용을 들을 수 없으면 "
-         '{"seen": false} 만 출력하라.\n'
-         '{"seen": true, "opening": "맨 처음 말한 문장(그대로)", "numbers": ["말에 나온 수치와 맥락 6개"], '
-         '"closing": "맨 끝부분에서 말한 내용 한 문장"}')
-V58, V17 = "6SgzwJZfbMs", "uREkIhVVSZ4"       # 58분 · 17분 한국어 방송
-LITE = "gemini-3.5-flash-lite"
-_WIN = [("0s", "300s"), ("1500s", "1800s"), ("3100s", "3400s")]
-VIDEO_CASES = [   # (이름, 경로, 모델, 영상, 처리 옵션 목록 — 여러 개면 같은 영상을 여러 구간으로)
-    ("화면+음성 전체 fps0.2", "gc", LITE, V17, [{"fps": 0.2}]),
-    ("화면+음성 전체 fps0.05", "gc", LITE, V17, [{"fps": 0.05}]),
-    ("음성만 전체", "gc", LITE, V17, [{"content_layers": ["AUDIO"]}]),
-    ("앞 10분만", "gc", LITE, V58, [{"fps": 0.05, "start_offset": "0s", "end_offset": "600s"}]),
-    ("앞·중간·끝 5분씩", "gc", LITE, V58, [{"fps": 0.05, "start_offset": a, "end_offset": b} for a, b in _WIN]),
-    ("자막(3.1 lite)", "gc", "gemini-3.1-flash-lite", V17, [{"content_layers": ["TRANSCRIPT"]}]),
-    ("IX 자막 17분", "ix", LITE, V17, [{"type": "static", "content_layers": ["transcript"]}]),
-    ("IX 자막 58분", "ix", LITE, V58, [{"type": "static", "content_layers": ["transcript"]}]),
-    ("IX agentic 17분", "ix", LITE, V17, ["agentic"]),
-    ("IX agentic 58분", "ix", LITE, V58, ["agentic"]),
-    ("IX 음성 앞·중간·끝", "ix", LITE, V58, [{"type": "static", "content_layers": ["audio"], "start_offset": a,
-                                       "end_offset": b} for a, b in _WIN]),
-]
+# ── 자막 레이어 검증(BENCH_ONLY=video) ────────────────────────────────────
+# 제작 코드(analyze_video_direct·transcript_seen·triage)를 그대로 불러, 실제 영상에서
+#   ① 자막을 끝까지 봤는지(마지막 시각 vs 영상 길이) ② 대사 없는 영상을 걸러 내는지 ③ 토큰·시간을 본다. 발행은 하지 않는다.
+#   2026-12-22 비교: 58분 방송 화면+음성 132,035토큰 → 자막 레이어는 프롬프트 글자(4,511)만 집계. 첫 문장·수치가
+#   음성을 직접 들은 결과와 일치했다. 자막은 집계에 안 잡히므로 토큰이 아니라 시각으로 확인한다.
+VIDEO_IDS = ("uREkIhVVSZ4", "6SgzwJZfbMs", "RRn7ow_21-0", "2rocAWYXcWA", "6c8jHj2DKCM", "1LNMj18szMU",
+             "B3AwHHuJQJU", "obBCXRlD8H8", "PXyGknur4tc", "lWMK10yBxRw",
+             "jwArGSpUHZk", "WTF-5kgcHC4", "minKP7pAnW8", "iXBTmTh0kkM")
+VIDEO_SILENT = ("aqz-KE-bpKQ", "LXb3EKWsInQ")      # 대사 없는 애니메이션·풍경 영상 — 자막이 없어야 정상
 
 
 def _safe(msg: object) -> str:
     return re.sub(r"AIza[\w-]+", "(키)", " ".join(str(msg).split()))
 
 
-def _video_call(client, types, kind: str, model: str, vid: str, opts: list) -> tuple[str, str]:
-    url = f"https://www.youtube.com/watch?v={vid}"
-    if kind == "gc":
-        parts = [types.Part(file_data=types.FileData(file_uri=url),
-                            video_metadata=types.VideoMetadata(**o)) for o in opts]
-        r = client.models.generate_content(
-            model=model, contents=[types.Content(role="user", parts=[*parts, types.Part(text=PROBE)])],
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.2,
-                                               max_output_tokens=2048,
-                                               media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW))
-        u = r.usage_metadata
-        by = {str(getattr(d.modality, "value", d.modality)): d.token_count
-              for d in (getattr(u, "prompt_tokens_details", None) or [])}
-        return r.text or "", f"입력 {u.prompt_token_count:>7,} {by}"
-    r = client.interactions.create(
-        model=model, store=False, generation_config={"temperature": 0.2, "max_output_tokens": 2048},
-        input=[*({"type": "video", "uri": url, "processing": o} for o in opts), {"type": "text", "text": PROBE}])
-    u = r.usage
-    by = {str(d.modality): d.tokens for d in (u.input_tokens_by_modality or [])}
-    tool = {str(d.modality): d.tokens for d in (u.tool_use_tokens_by_modality or [])}
-    return r.output_text or "", (f"입력 {u.total_input_tokens or 0:>7,} {by} 도구 {tool} "
-                                 f"생각 {u.total_thought_tokens or 0:,}")
-
-
-def video_modes(key: str) -> None:
+def video_check() -> None:
     from concurrent.futures import ThreadPoolExecutor
-    from google import genai
-    from google.genai import types
-    client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=150_000))
+    import triage
+    import yt_meta
+    ids = [x for x in os.getenv("BENCH_IDS", "").replace(",", " ").split() if x] or [*VIDEO_IDS, *VIDEO_SILENT]
+    info = yt_meta.fetch(ids)
+    metas = [{"video_id": v, "channel": "", **info.get(v, {})} for v in ids if v in info]
+    print(f"[자막 레이어 검증] 메타 {len(metas)}/{len(ids)}건")
+    scores = triage.rank(metas)
 
-    def one(case):
-        name, kind, model, vid, opts = case
-        for n in range(5):
-            t = time.time()
-            try:
-                text, use = _video_call(client, types, kind, model, vid, opts)
-                return f"■ {name} [{vid}] {time.time() - t:.1f}s {use}\n    {_safe(text)[:620]}"
-            except Exception as exc:  # noqa: BLE001
-                msg = _safe(exc)
-                if not re.search(r"503|429|UNAVAILABLE|overloaded", msg) or n == 4:
-                    return f"■ {name} [{vid}] {time.time() - t:.1f}s 실패({n + 1}회째) — {msg[:300]}"
-                time.sleep(12 + 6 * n)
+    def one(m: dict) -> str:
+        t = time.time()
+        head = f"■ {m['video_id']} {(m.get('duration') or 0) / 60:.0f}분 선별 {scores.get(m['video_id'], '-')}점 {m['title'][:46]}"
+        try:
+            d = g.analyze_video_direct(m, layer="transcript")
+        except Exception as exc:  # noqa: BLE001
+            return f"{head}\n    실패 {time.time() - t:.0f}s — {_safe(exc)[:260]}"
+        ev = d.get("evidence") if isinstance(d.get("evidence"), dict) else {}
+        ok = g.transcript_seen(d, m.get("duration"))
+        flat = " ".join(g._all_strings({k: v for k, v in d.items() if k != "evidence"}))
+        ends = re.findall(r"([가-힣]{2})[.?!]", flat)
+        nida = sum(e == "니다" for e in ends) / max(1, len(ends))
+        ov = d.get("overview") if isinstance(d.get("overview"), dict) else {}
+        return (f"{head}\n    {'확인됨' if ok else '✗ 자막 흔적 없음'} {time.time() - t:.0f}s 마지막 시각 {ev.get('last_time')!r}"
+                f" 말 {str(ev.get('last_words'))[:30]!r} · relevant={d.get('relevant')} {d.get('category')}/{d.get('relation')}"
+                f" · 본문 {len(flat):,}자 · 니다 {nida:.0%}\n    제목: {str(d.get('title'))[:70]}\n    수치: {_safe(ov.get('key_figures'))[:170]}")
 
-    print("[영상 입력 방식 비교]")
     with ThreadPoolExecutor(3) as ex:
-        for line in ex.map(one, VIDEO_CASES):
+        for line in ex.map(one, metas):
             print(line, flush=True)
+    print("토큰:", g.usage_line())
 
 
 def main() -> None:
     if os.getenv("BENCH_ONLY", "").lower().startswith("video"):
-        k = os.getenv("GEMINI_API_KEY", "")
-        if not k:
-            sys.exit("GEMINI_API_KEY 가 없습니다")
-        video_modes(k)
+        if not (os.getenv("GEMINI_API_KEY") and os.getenv("YOUTUBE_API_KEY")):
+            sys.exit("GEMINI_API_KEY·YOUTUBE_API_KEY 가 필요합니다")
+        video_check()
         return
     cached = transcript_cache.get("fryDxgcKcxQ")
     if not cached:

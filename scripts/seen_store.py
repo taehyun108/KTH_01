@@ -30,6 +30,15 @@ REASON_IRRELEVANT = "무관"
 REASON_SHORTS = "쇼츠"
 REASON_IRRELEVANT_WEAK = "무관(설명글만 보고 판단)"
 REASON_NO_CONTEXT = "근거부족"
+# 제목만 봐도 산업·경제와 무관한 것(요리·종교·연예…). 영상을 열지 않고 뒤로 미룬 것뿐이라 다시 볼 수 있다.
+REASON_OFFTOPIC = "무관(제목 선별)"
+
+# 판정 규칙 버전 — 규칙의 결함을 고치면 올린다. 옛 규칙이 남긴 '재시도 가능' 기록은 기한을 기다리지 않고 풀린다.
+#   2 (2026-12-22): 번역된 영어 제목 때문에 멀쩡한 요약을 '무관한 요약'으로 버리고(근거부족),
+#      설명글만 보고 '무관'으로 남기던 결함을 고쳤다. 영상까지 본 재확인 57건 중 56건이 실제로는 관련 영상이었다.
+JUDGE_VERSION = 2
+# 빈 날을 메우려고 기한 전에 다시 집어 드는 것도 이만큼까지만 — 열리지 않는 영상을 매 실행 두드리지 않는다.
+MAX_EARLY_TRIES = 3
 
 # 이 기간이 지나면 다시 본다.
 RETRY_AFTER_DAYS = 7
@@ -39,10 +48,11 @@ RETRY_AFTER_DAYS = 7
 #   · 무관(설명글만) — 200자짜리 설명글만 보고 내린 '무관' 판정은 근거가 약하다.
 #     자막이 열리면 같은 영상이 관련 있다고 판정될 수 있으므로 영구 배제하면 안 된다.
 #     자막을 확보한 상태에서 내린 '무관' 만 영구로 본다.
-RETRYABLE = (REASON_NO_CONTEXT, REASON_IRRELEVANT_WEAK)
+RETRYABLE = (REASON_NO_CONTEXT, REASON_IRRELEVANT_WEAK, REASON_OFFTOPIC)
 
 # 근거가 충분하다고 보는 자막 출처 (이때의 '무관'은 영구)
-STRONG_SOURCES = ("youtube-transcript-api", "yt-dlp-captions", "gemini-video", "local-cache")
+STRONG_SOURCES = ("youtube-transcript-api", "yt-dlp-captions", "gemini-video", "gemini-transcript",
+                  "local-cache")
 
 
 def irrelevant_reason(evidence_source: str) -> str:
@@ -72,12 +82,17 @@ def record(store: dict[str, dict[str, Any]], video_id: str, reason: str,
            title: str = "") -> None:
     if not video_id:
         return
+    prev = store.get(video_id) or {}
+    same = prev.get("v") == JUDGE_VERSION and prev.get("reason") == reason
     store[video_id] = {"reason": reason, "date": date.today().isoformat(),
-                       "title": (title or "")[:80]}
+                       "title": (title or "")[:80], "v": JUDGE_VERSION,
+                       "tries": (int(prev.get("tries") or 1) + 1) if same else 1}
 
 
 def _stale(entry: dict[str, Any]) -> bool:
-    """근거부족 기록이 재시도할 만큼 오래됐는가."""
+    """재시도할 때가 됐는가 — 기한이 지났거나, 옛 규칙으로 내린 판정이거나."""
+    if int(entry.get("v") or 1) < JUDGE_VERSION:
+        return True
     try:
         when = datetime.fromisoformat(entry.get("date", "")).date()
     except ValueError:
@@ -138,7 +153,9 @@ def thaw_oldest(store: dict[str, dict[str, Any]], blocked: set[str],
     prefer = prefer_dates or set()
     pool = [(0 if _fills(e.get("date", ""), prefer) else 1, e.get("date", ""), vid)
             for vid, e in store.items()
-            if vid in blocked and e.get("reason") in RETRYABLE]
+            if vid in blocked and e.get("reason") in RETRYABLE
+            and e.get("reason") != REASON_OFFTOPIC
+            and int(e.get("tries") or 1) < MAX_EARLY_TRIES]
     pool.sort()
     return [vid for _, _, vid in pool[:limit]]
 
@@ -147,8 +164,9 @@ def summary(store: dict[str, dict[str, Any]]) -> str:
     n_irr = sum(1 for e in store.values() if e.get("reason") == REASON_IRRELEVANT)
     n_weak = sum(1 for e in store.values() if e.get("reason") == REASON_IRRELEVANT_WEAK)
     n_ctx = sum(1 for e in store.values() if e.get("reason") == REASON_NO_CONTEXT)
+    n_off = sum(1 for e in store.values() if e.get("reason") == REASON_OFFTOPIC)
     retry = sum(1 for e in store.values()
                 if e.get("reason") in RETRYABLE and _stale(e))
     return (f"판정 기록 {len(store)}건 "
-            f"(무관 {n_irr} · 무관(약한근거) {n_weak} · 근거부족 {n_ctx}"
+            f"(무관 {n_irr} · 무관(약한근거) {n_weak} · 근거부족 {n_ctx} · 제목 선별 {n_off}"
             + (f", 그중 {retry}건은 재시도 시점 도달" if retry else "") + ")")

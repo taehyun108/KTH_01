@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import time
+from datetime import date, timedelta
 from urllib.parse import quote
 
 import requests
@@ -36,6 +37,8 @@ RELATIONS = [r.strip() for r in
 # 한 실행에서 보낼 최대 건수. 백필처럼 수십 건이 한꺼번에 나온 날 대화방이
 # 도배되는 것을 막는다.
 MAX_PER_RUN = int(os.getenv("TELEGRAM_MAX_PER_RUN", "10"))
+# 영상 게시일이 이보다 오래된 글은 알리지 않는다 — 밀린 영상을 한꺼번에 정리할 때 지난 소식이 쏟아지는 것을 막는다.
+ALERT_DAYS = int(os.getenv("TELEGRAM_ALERT_DAYS", "3"))
 
 CATEGORY_LABELS = {
     "macro": "📈 거시경제",
@@ -248,6 +251,16 @@ def _test() -> int:
     return 0
 
 
+def recent_only(reports: list[dict], today: date | None = None) -> list[dict]:
+    """영상 게시일이 ALERT_DAYS 안인 것만 — 밀린 영상을 정리한 글이 '새 소식'으로 울리지 않게 한다."""
+    cutoff = ((today or date.today()) - timedelta(days=ALERT_DAYS)).isoformat()
+    keep = [r for r in reports if (r.get("date") or "9999")[:10] >= cutoff]
+    if len(keep) < len(reports):
+        print(f"  텔레그램: {ALERT_DAYS}일보다 오래된 영상 {len(reports) - len(keep)}건은 "
+              "알리지 않습니다(사이트에는 올라갑니다)")
+    return keep
+
+
 def _from_state() -> int:
     """run_pipeline 이 이번 실행에서 새로 만든 리포트를 골라 보낸다."""
     if not enabled():
@@ -267,7 +280,7 @@ def _from_state() -> int:
     from build_index import load_existing
     # reports.json 은 최신순이다. 여기서 순서를 뒤집어 <오래된 것부터> 보내야
     # 대화방에서 시간 순서대로 읽힌다.
-    fresh = [r for r in load_existing() if r.get("id") in new_ids]
+    fresh = recent_only([r for r in load_existing() if r.get("id") in new_ids])
     send_reports(list(reversed(fresh)))
     return 0
 

@@ -88,8 +88,8 @@ def fetch(video_ids: list[str]) -> dict[str, dict]:
                 "part": "snippet,contentDetails",
                 "id": ",".join(batch),
                 "key": api_key(),
-                "fields": ("items(id,snippet(title,description,publishedAt),"
-                           "contentDetails(duration))"),
+                "fields": ("items(id,snippet(title,description,publishedAt,"
+                           "liveBroadcastContent),contentDetails(duration))"),
             })
         except Exception as exc:  # noqa: BLE001
             _fails += 1
@@ -114,6 +114,8 @@ def fetch(video_ids: list[str]) -> dict[str, dict]:
                 "description": (sn.get("description") or "").strip(),
                 # '2026-08-16T09:12:33Z' → '2026-08-16'
                 "published": (sn.get("publishedAt") or "")[:10],
+                # none=일반 영상 · live=방송 중 · upcoming=예약 — 끝나기 전에는 Gemini 도 열지 못한다
+                "live": sn.get("liveBroadcastContent") or "none",
                 "duration": _iso8601_seconds(
                     (it.get("contentDetails") or {}).get("duration", "")),
             }
@@ -140,10 +142,10 @@ def announce() -> None:
 
 
 def enrich(candidates: list[dict], min_chars: int) -> tuple[int, int]:
-    """설명이 부족한 후보를 골라 채우고, 길이로 쇼츠를 걸러 낸다.
+    """설명·원제목·길이를 채우고, 쇼츠와 아직 끝나지 않은 라이브를 걸러 낸다.
 
     반환: (설명을 채운 건수, 쇼츠로 걸러 낸 건수)
-    ※ candidates 는 <제자리에서> 수정되고, 쇼츠는 목록에서 제거됩니다.
+    ※ candidates 는 <제자리에서> 수정되고, 쇼츠·진행 중 라이브는 목록에서 제거됩니다.
     """
     global LAST
     announce()
@@ -173,27 +175,37 @@ def enrich(candidates: list[dict], min_chars: int) -> tuple[int, int]:
     #   /shorts 탭에 있어서 SHORT_IDS 에 애초에 안 들어오기 때문이다.
     #   조회 비용은 50건당 1유닛이라 전부 넣어도 하루 한도의 0.5% 도 안 쓴다.
     #   아끼려다 쇼츠를 내보내는 것이 훨씬 비싸다.
-    need = [c["video_id"] for c in candidates
-            if len((c.get("description") or "").strip()) < min_chars
-            or not (c.get("published") or "").strip()
-            or c.get("duration") is None]
+    # ※ 원제목도 여기서 바로잡는다 (2026-12-22)
+    #   미국에 있는 러너에서 yt-dlp 로 채널을 열거하면 유튜브가 한국어 제목을 <영어로 번역해> 준다
+    #   ("산타랠리 대신…" → "Instead of a Santa rally…"). 그 제목이 그대로 흘러가 두 군데가 망가졌다.
+    #     · 한국어 키워드가 제목에 걸리지 않는다
+    #     · 한국어 요약과 겹치는 낱말이 0개라 '무관한 요약'으로 버려진다 — 8일 동안 영상 분석에
+    #       성공한 44건(1,515분, 예산의 32%)이 이렇게 사라졌다. 영어 채널은 8월부터 거의 전멸이었다.
+    #   공식 API 의 snippet.title 은 언제나 원래 언어다. 그래서 전부 조회한다(50건당 1유닛).
+    need = [c["video_id"] for c in candidates]
     if not need:
         return (0, 0)
 
-    print(f"  [yt-api] 설명글이 부족한 후보 {len(need)}건을 공식 API 로 조회합니다 "
+    print(f"  [yt-api] 후보 {len(need)}건의 원제목·설명글·길이를 공식 API 로 조회합니다 "
           f"(약 {(len(need) + BATCH - 1) // BATCH}유닛)")
     meta = fetch(need)
     if not meta:
         LAST = f"조회 실패 (대상 {len(need)}건)"
         return (0, 0)
 
-    filled = 0
-    dated = 0
+    filled = dated = titled = 0
     shorts: list[dict] = []
+    live: list[dict] = []
     for c in candidates:
         m = meta.get(c["video_id"])
         if not m:
             continue
+        if m.get("live", "none") != "none":
+            live.append(c)      # 판정으로 남기지 않는다 — 방송이 끝나면 다음 실행이 다시 집어 든다
+            continue
+        if m["title"] and m["title"] != c.get("title"):
+            c["title"] = m["title"]
+            titled += 1
         # 길이를 알게 됐으니 쇼츠 판정을 다시 한다 — 이번엔 표식이 아니라 <길이>로.
         if is_short(m["duration"], c.get("title", ""), m["description"]):
             SHORT_IDS.add(c["video_id"])
@@ -209,10 +221,10 @@ def enrich(candidates: list[dict], min_chars: int) -> tuple[int, int]:
         if m["duration"] and not c.get("duration"):
             c["duration"] = m["duration"]
 
-    for c in shorts:
-        candidates.remove(c)
+    gone = {id(c) for c in shorts + live}
+    candidates[:] = [c for c in candidates if id(c) not in gone]
 
-    LAST = (f"설명글 {filled}건 확보 · 게시일 {dated}건 확보 · "
-            f"쇼츠 {len(shorts)}건 제외 (조회 {len(need)}건)")
+    LAST = (f"원제목 {titled}건 교정 · 설명글 {filled}건 확보 · 게시일 {dated}건 확보 · "
+            f"쇼츠 {len(shorts)}건 · 진행 중 라이브 {len(live)}건 제외 (조회 {len(need)}건)")
     print(f"  [yt-api] {LAST}")
     return (filled, len(shorts))

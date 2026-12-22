@@ -297,6 +297,8 @@ JSON_SPEC_GENERAL = _must_replace(
 
 # 근거(자막·설명)가 이만큼도 없으면 리포트를 만들지 않는다 — 환각 방지의 핵심 장치
 MIN_CONTEXT_CHARS = 200
+# 영상을 끝내 열 수 없을 때 설명글만으로 써 볼 만한 분량(홍보 문구를 걷어 낸 뒤).
+RICH_CONTEXT_CHARS = 500
 
 # 한 번에 Gemini 로 보낼 자막 길이 상한.
 #
@@ -357,10 +359,36 @@ def _strip_fences(text: str) -> str:
     return t.strip()
 
 
+def parse_json(text: str) -> dict[str, Any]:
+    """모델 응답 → dict. 객체 뒤에 군말이 붙거나 쉼표가 남아도 첫 객체를 살린다.
+
+    ※ 2026-12-21: 59분짜리 영상을 다 보고 만든 JSON 뒤에 글자 하나가 더 붙었다는 이유로
+      ("Extra data: line 1 column 2777") 결과를 통째로 버렸다. 영상 예산은 이미 쓴 뒤였다.
+    """
+    t = _strip_fences(text)
+    i = t.find("{")
+    if i > 0:
+        t = t[i:]
+    try:
+        data = json.loads(t)
+    except json.JSONDecodeError:
+        fixed = re.sub(r",(\s*[}\]])", r"\1", t)
+        data, _ = json.JSONDecoder().raw_decode(fixed)
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        data = data[0]
+    if not isinstance(data, dict):
+        raise ValueError("JSON 객체가 아님")
+    return data
+
+
 _CLIENT = None
 _MODEL = None
 # 호출해 보니 404(이 키로는 못 쓰는 모델)였던 것들 — 다시 고르지 않는다.
 _MODEL_BLOCKED: set[str] = set()
+# 하루 한도를 다 쓴 모델 — 구글은 한도를 <모델마다> 따로 센다. 이 실행에서는 다음 모델로 넘어간다.
+_MODEL_SPENT: set[str] = set()
+# 같은 일을 맡길 수 있는 무료 한도 넉넉한 모델들(앞이 우선). 과부하(503)일 때도 이 안에서 돌려 쓴다.
+LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -421,6 +449,22 @@ def _note_model_gone(model: str) -> str | None:
     return None if nxt in _MODEL_BLOCKED else nxt
 
 
+def _other_lite(model: str) -> str | None:
+    """과부하·한도 소진 때 대신 쓸 Lite 모델. 없으면 None."""
+    return next((m for m in LITE_MODELS if m != model and m not in _MODEL_BLOCKED and m not in _MODEL_SPENT), None)
+
+
+def _spend_model(model: str, why: str) -> str | None:
+    """이 모델의 하루 한도가 끝났다. 다른 Lite 모델이 남아 있으면 그리로 옮긴다."""
+    global _MODEL
+    _MODEL_SPENT.add(model)
+    nxt = _other_lite(model)
+    if nxt:
+        _MODEL = nxt
+        print(f"  [model] {why} — {nxt} 로 이어 갑니다(한도는 모델마다 따로입니다)", file=sys.stderr)
+    return nxt
+
+
 # 한 번의 API 요청이 응답 없이 매달릴 수 있는 최대 시간(초).
 # 영상 직접 분석은 오래 걸리므로 넉넉히 잡되, 무한 대기는 반드시 막는다.
 #   ※ 이 값이 없어서 2026-08-05 저녁 실행이 한 요청에 5시간 54분을 매달렸고,
@@ -458,6 +502,7 @@ def rotate_key(why: str) -> bool:
     # 클라이언트와 모델 선택을 모두 버린다. 모델 가용성은 키마다 다를 수 있다.
     _CLIENT = None
     _MODEL = ""
+    _MODEL_SPENT.clear()
     print(f"  [키] {why} — {gemini_keys.label()} 로 갈아탑니다", file=sys.stderr)
     return True
 
@@ -489,7 +534,7 @@ def _resolve_model(client) -> str:
                                     "live", "thinking", "exp", "learnlm"))
 
     # 호출해 보니 404 였던 모델은 목록에 남아 있어도 후보에서 뺀다
-    cands = [n for n in avail if not bad(n) and n not in _MODEL_BLOCKED]
+    cands = [n for n in avail if not bad(n) and n not in _MODEL_BLOCKED and n not in _MODEL_SPENT]
     # 1) 이름이 정확히 같은 것을 먼저 찾는다.
     #    부분 일치만 쓰면 'gemini-2.5-flash' 를 원했는데 'gemini-2.5-flash-lite'
     #    같은 다른 모델이 잡힐 수 있다.
@@ -678,6 +723,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
             _pace()
             resp = client.models.generate_content(model=model, contents=prompt, config=cfg)
             _throttle_fails = 0     # 한 번이라도 성공하면 연속 실패를 지운다
+            note_usage(resp)
             return resp
         except Exception as exc:  # noqa: BLE001
             msg = str(exc)
@@ -698,11 +744,16 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
                 print(f"  [503] 모델 과부하 — {wait:.0f}s 후 재시도 ({attempt + 1})", file=sys.stderr)
                 time.sleep(wait)
                 delay *= 1.4
+                if attempt >= 1 and (alt_model := _other_lite(model)):
+                    model = alt_model       # 두 번 연속 과부하면 덜 붐비는 모델로 — 이 요청에만
                 continue
             # 일일 쿼터 소진: 이 키로는 더 못 간다. 남은 키가 있으면 갈아타고,
             # 다 썼을 때만 예비 경로로 넘긴다.
             if is_429 and _is_daily_quota(msg):
                 print(f"  [쿼터] {quota_detail(msg)}", file=sys.stderr)
+                if (nxt := _spend_model(model, "텍스트 하루 한도 소진")):
+                    model = nxt
+                    continue
                 if rotate_key("텍스트 하루 한도 소진"):
                     client = _get_client()
                     model = _resolve_model(client)
@@ -767,7 +818,16 @@ def _is_transient(msg: str) -> bool:
 # 러너(GitHub Actions) IP 는 유튜브에 차단되어 자막·설명을 못 가져온다. 하지만 Gemini 에
 # 유튜브 URL 을 넘기면 <구글 서버가> 영상을 가져와 처리하므로 이 차단을 우회할 수 있다.
 # 영상 토큰이 비싸므로 저해상도·저프레임으로 제한한다.
-VIDEO_FPS = 0.2                 # 5초에 1프레임
+#
+# 무엇을 받아 볼지 (2026-12-22)
+#   transcript  구글이 가진 <시각이 붙은 자막>만 받는다. 58분 방송이 화면+음성으로는 입력 13만 토큰인데
+#               자막으로는 프롬프트 글자(약 4천 토큰)만 집계됐다. 경제 방송은 내용이 거의 다 말에 있어
+#               처음부터 끝까지 보면서도 잃는 것이 적다. 정말 자막을 봤는지는 transcript_seen 이 확인한다.
+#   av          화면+음성. 자막이 아직 없는 영상의 예비로만 쓴다.
+# 되돌리려면 환경변수 VIDEO_LAYER=av 만 주면 된다.
+VIDEO_LAYER = (os.getenv("VIDEO_LAYER") or "av").strip().lower()
+# 화면은 20초에 1장이면 자료 화면을 잡는 데 충분하다(17분 영상 실측: 0.2 → 0.05 로 입력 39.5천 → 29.3천 토큰).
+VIDEO_FPS = 0.05
 # 영상을 어디까지 볼지(분). 0 이면 <끝까지> 본다.
 #   예전에는 40 이 박혀 있어서, 두 시간짜리 방송의 뒤 80분을 아예 안 보고
 #   요약했다. 리포트의 59%가 이 경로로 만들어지므로(2026-10-28 집계 445/756),
@@ -784,12 +844,15 @@ VIDEO_MAX_MINUTES = int(os.getenv("VIDEO_MAX_MINUTES", "0"))
 #     막은 것이다. 게다가 40분×5건×2회로 계산한 값인데 지금은 하루 4회를 돈다.
 #   진짜 한도는 video_budget 이 <분> 단위로 하루치를 이어 세며 지킨다.
 #   여기 숫자는 '한 실행이 하루치를 다 쓰지 못하게' 하는 역할만 남았다.
-VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "15"))
+# 2026-12-22: 자막 레이어로 바꾸면서 한 건이 가벼워져 15 → 40. 실행 시간(PIPELINE_BUDGET_MIN)이 다음 방파제다.
+VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "40"))
 # 영상 분석이 연달아 실패하면(쿼터 소진·정책 차단 등) 남은 후보에 계속 시도해봐야
 # 시간과 쿼터만 태운다. yt-dlp 폴백과 같은 방식으로 이번 실행에서는 접는다.
-VIDEO_FAIL_LIMIT = 2
+#   ※ 영상 하나의 문제(비공개·형식)는 세지 않는다. 서버 쪽 오류가 잇달을 때만 접는다.
+VIDEO_FAIL_LIMIT = 4
 _video_used = 0
 _video_fails = 0
+_video_tried = 0
 
 
 _day_budget = None      # video_budget 상태 (하루치, 실행 사이에 파일로 이어진다)
@@ -803,11 +866,72 @@ def day_budget() -> dict:
     return _day_budget
 
 
-def _video_budget_left() -> bool:
+def _video_left() -> bool:
+    """이번 실행에서 영상을 더 열어 볼 수 있는가(자막 레이어·화면 공통)."""
     import video_budget
-    return (_video_used < VIDEO_ANALYSIS_MAX
-            and _video_fails < VIDEO_FAIL_LIMIT
-            and video_budget.can_afford(day_budget(), 0))
+    # 오늘 한도를 다 쓴 것으로 기록돼 있어도 실행마다 한 번은 두드려 본다 — 한도가 풀렸을 수 있다.
+    spent = video_budget.exhausted(day_budget()) and _video_tried > 0
+    return _video_used < VIDEO_ANALYSIS_MAX and _video_fails < VIDEO_FAIL_LIMIT and not spent
+
+
+def _video_budget_left() -> bool:
+    """화면·음성으로 볼 <분> 예산이 남았는가. 자막 레이어는 이 예산을 쓰지 않는다."""
+    import video_budget
+    return _video_left() and video_budget.can_afford(day_budget(), 0)
+
+
+# 이번 실행에서 실제로 쓴 토큰 — '토큰을 줄였다'는 말을 로그의 숫자로 확인하기 위한 집계.
+_usage = {"calls": 0, "in": 0, "out": 0}
+
+
+def note_usage(resp: Any) -> None:
+    u = getattr(resp, "usage_metadata", None)
+    _usage["calls"] += 1
+    _usage["in"] += int(getattr(u, "prompt_token_count", 0) or 0)
+    _usage["out"] += int(getattr(u, "candidates_token_count", 0) or 0)
+
+
+def usage_line() -> str:
+    n = max(1, _usage["calls"])
+    return (f"호출 {_usage['calls']}회 · 입력 {_usage['in']:,} · 출력 {_usage['out']:,}토큰 "
+            f"(호출당 입력 {_usage['in'] // n:,})")
+
+
+def media_tokens(resp: Any) -> int | None:
+    """입력 토큰 중 화면·음성에서 온 몫. 집계가 없으면 None."""
+    rows = getattr(getattr(resp, "usage_metadata", None), "prompt_tokens_details", None)
+    if not rows:
+        return None
+    return sum(int(d.token_count or 0) for d in rows
+               if str(getattr(d.modality, "value", d.modality)).upper() != "TEXT")
+
+
+def _clock(text: Any) -> int | None:
+    """'1:02:03'·'58:12'·'[00:58:12.4]' → 초. 못 읽으면 None."""
+    m = re.search(r"(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?!\d)", str(text or ""))
+    if not m:
+        return None
+    h, mi, sec = (int(x or 0) for x in m.groups())
+    return h * 3600 + mi * 60 + sec
+
+
+def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
+    """모델이 자막을 <정말 끝까지> 봤는가 — 자막 마지막 줄의 시각을 실제 영상 길이와 맞춰 본다.
+
+    ※ 왜 이렇게 확인하는가 (2026-12-22)
+      자막 레이어는 사용량 집계에 잡히지 않아(토큰 0) 토큰으로는 비었는지 알 수 없다. 그런데 자막이 없는
+      영상에서 모델이 제목만 보고 그럴듯한 리포트를 쓰면 막을 방법이 없다. 영상 길이는 우리가 공식 API 로
+      알고 있지만 프롬프트에는 적지 않으므로, 자막을 보지 않고는 맞힐 수 없다.
+    """
+    ev = data.get("evidence")
+    at = _clock(ev.get("last_time") if isinstance(ev, dict) else ev)
+    if not at:
+        return False
+    try:
+        dur = float(duration)
+    except (TypeError, ValueError):
+        return at >= 60         # 길이를 모르면 시각이 실제로 있다는 것까지만 확인한다
+    return abs(dur - at) <= max(150.0, dur * 0.1)
 
 
 def video_usage() -> tuple[int, int]:
@@ -816,16 +940,19 @@ def video_usage() -> tuple[int, int]:
 
 
 def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
-                         max_retries: int = 3):
-    """유튜브 URL 을 그대로 Gemini 에 넘겨 영상·음성 자체를 근거로 분석한다."""
-    part = types.Part(
-        file_data=types.FileData(file_uri=video_url),
-        # end_offset 을 주지 않으면 끝까지 본다. 값이 있을 때만 잘라서 넘긴다.
-        video_metadata=(
-            types.VideoMetadata(fps=VIDEO_FPS,
-                                end_offset=f"{VIDEO_MAX_MINUTES * 60}s")
-            if VIDEO_MAX_MINUTES > 0 else types.VideoMetadata(fps=VIDEO_FPS)),
-    )
+                         max_retries: int = 4, layer: str = "av"):
+    """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다."""
+    global _video_tried
+    _video_tried += 1
+    # 자막 레이어에는 구간(end_offset)을 붙이지 않는다 — 함께 주면 300초 매달린 끝에 500 을 돌려줬다(2026-12-22).
+    if layer == "transcript":
+        vm = types.VideoMetadata(content_layers=["TRANSCRIPT"])
+    # end_offset 을 주지 않으면 끝까지 본다. 값이 있을 때만 잘라서 넘긴다.
+    elif VIDEO_MAX_MINUTES > 0:
+        vm = types.VideoMetadata(fps=VIDEO_FPS, end_offset=f"{VIDEO_MAX_MINUTES * 60}s")
+    else:
+        vm = types.VideoMetadata(fps=VIDEO_FPS)
+    part = types.Part(file_data=types.FileData(file_uri=video_url), video_metadata=vm)
     contents = [types.Content(role="user", parts=[part, types.Part(text=prompt)])]
     cfg = types.GenerateContentConfig(
         response_mime_type="application/json", temperature=0.4, max_output_tokens=8192,
@@ -834,7 +961,9 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
     for attempt in range(max_retries):
         try:
             _pace()
-            return client.models.generate_content(model=model, contents=contents, config=cfg)
+            resp = client.models.generate_content(model=model, contents=contents, config=cfg)
+            note_usage(resp)
+            return resp
         except Exception as exc:  # noqa: BLE001
             msg = str(exc)
             if _is_model_gone(msg):
@@ -847,6 +976,10 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
             # 영상 입력은 하루 한도가 따로 있고 텍스트보다 훨씬 빨리 바닥난다.
             # 남은 키가 있으면 갈아타고, 다 썼을 때만 영상 분석을 접는다.
             if is_429 and _is_daily_quota(msg):
+                print(f"  [쿼터] {quota_detail(msg)}", file=sys.stderr)
+                if (nxt := _spend_model(model, "영상 하루 한도 소진")):
+                    model = nxt
+                    continue
                 if rotate_key("영상 하루 한도 소진"):
                     client = _get_client()
                     model = _resolve_model(client)
@@ -859,13 +992,24 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
                       file=sys.stderr)
                 time.sleep(wait)
                 delay *= 1.4
+                if not is_429 and attempt >= 1 and (alt_model := _other_lite(model)):
+                    model = alt_model       # 두 번 연속 과부하면 덜 붐비는 모델로 — 이 요청에만
                 continue
             raise
 
 
+# 자막 레이어로 볼 때만 붙는 지시. '영상 길이'는 일부러 적지 않는다 — transcript_seen 이 그것으로 확인한다.
+TRANSCRIPT_RULES = """
+[자막으로 본다] 위 영상은 <시각이 붙은 자막>으로 주어진다. 처음부터 끝까지 읽고 자막에 있는 말만 근거로 쓴다.
+· 자동 생성 자막이라 사람·회사 이름이 틀리게 적힐 수 있다. 제목·설명에 적힌 표기를 우선하고, 확신이 없는 이름은 쓰지 않는다.
+· JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
+  "evidence": {"last_time": "자막 맨 마지막 줄의 시각(H:MM:SS)", "last_words": "그 줄에서 한 말 그대로 15자 안팎"}
+· 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_time 을 "" 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다."""
+
+
 def analyze_video_direct(meta: dict[str, Any], force: bool = False,
-                         scope: str = "battery") -> dict[str, Any]:
-    """자막·설명이 전혀 없을 때 Gemini 에게 영상 자체를 보게 해서 리포트를 만든다."""
+                         scope: str = "battery", layer: str = "av") -> dict[str, Any]:
+    """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성)."""
     global _video_used
     from google.genai import types
 
@@ -879,24 +1023,28 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False,
                    else (SYSTEM_PROMPT, JSON_SPEC))
     prompt = (
         f"{sys_p}\n\n{spec}\n\n"
-        f"--- 분석 대상 ---\n채널: {meta.get('channel', '')}\n제목: {meta.get('title', '')}\n\n"
+        f"--- 분석 대상 ---\n채널: {meta.get('channel', '')}\n제목: {meta.get('title', '')}\n"
+        f"설명(이름·용어 표기 참고용): {_meaningful(meta.get('description'))[:500]}\n\n"
         "위 유튜브 영상을 직접 보고 들은 내용만을 근거로 작성하라. "
         "영상에서 실제로 말한 내용만 쓰고, 화면·음성으로 확인되지 않은 사실은 절대 추가하지 마라. "
         "영상을 열 수 없거나 내용을 파악할 수 없으면 relevant 를 false 로 두어라."
         + _background(scope)
         + ("\n\n[사용자 직접 요청] 사용자가 URL 로 직접 요약을 요청한 영상이다. "
            "영상의 실제 주제를 그대로 요약하라(특정 산업에 끼워 맞추지 말 것)." if force else "")
+        + (TRANSCRIPT_RULES if layer == "transcript" else "")
     )
     import video_budget
     cost = video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES)
-    print(f"  [영상분석] Gemini 가 영상을 직접 확인합니다 ({cost:.0f}분) — {url}",
-          file=sys.stderr)
-    resp = _generate_from_video(client, model, types, prompt, url)
+    how = "자막" if layer == "transcript" else "화면·음성"
+    print(f"  [영상분석] {how}으로 확인합니다 ({cost:.0f}분) — {url}", file=sys.stderr)
+    resp = _generate_from_video(client, model, types, prompt, url, layer=layer)
     _video_used += 1
     # 성공한 것만 예산에서 뺀다. 실패는 영상을 실제로 처리하지 않은 것이다.
-    video_budget.charge(day_budget(), cost)
-    data = json.loads(_strip_fences(resp.text))
-    data["_transcript_source"] = "gemini-video"
+    video_budget.charge(day_budget(), cost, layer=layer)
+    if layer == "av" and media_tokens(resp) == 0:
+        raise InsufficientContext("화면·음성이 전달되지 않았습니다(영상 토큰 0)")
+    data = parse_json(resp.text)
+    data["_transcript_source"] = "gemini-transcript" if layer == "transcript" else "gemini-video"
     data["_scope"] = scope
     return data
 
@@ -989,7 +1137,7 @@ def analyze(meta: dict[str, Any], transcript: str, transcript_source: str,
     print(f"  [요청] {meta.get('video_id','')}: 프롬프트 {len(prompt):,}자"
           f" (자막 원본 {len(transcript):,}자)")
     resp = _generate(client, model, types, prompt)
-    data = json.loads(_strip_fences(resp.text))
+    data = parse_json(resp.text)
     data["_transcript_source"] = transcript_source
     data["_scope"] = scope
     return data
@@ -1035,7 +1183,8 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
     """환각 수치 방어선. 어긋나면 InsufficientContext — 발행하지 않고 다음에 재시도한다.
 
     ① 근거 약한 출처(자막 없음)인데 입력에 없는 수치가 나오면 기각.
-    ② 코스피 지수가 최근 리포트들의 중앙값에서 30% 넘게 벗어나면 기각(출처 무관).
+    ② 코스피 지수가 최근 리포트들의 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 제목·요약이 아니라
+       본문에서 현재 수준과 <함께> 언급한 값은 과거 비교나 전망일 수 있으므로 통과시킨다.
     ③ 근거 약한 출처 + 배터리와 거리가 먼(context) 시황은 억지로 쓰지 않는다.
     """
     src = data.get("_transcript_source", "")
@@ -1055,10 +1204,11 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
                      for x in kospi_levels(f"{r.get('title','')} {r.get('summary','')}"))
         if len(ref) >= 3:
             med = ref[len(ref) // 2]
-            for lv in levels:
-                if abs(lv - med) / med > 0.30:
-                    raise InsufficientContext(
-                        f"코스피 {lv:,} — 최근 리포트 중앙값 {med:,} 에서 30% 넘게 벗어남")
+            off = [lv for lv in levels if abs(lv - med) / med > 0.30]
+            head = kospi_levels(f"{data.get('title','')} {data.get('meta_description','')} {data.get('summary','')}")
+            if off and (len(off) == len(levels) or any(lv in off for lv in head)):
+                raise InsufficientContext(
+                    f"코스피 {off[0]:,} — 최근 리포트 중앙값 {med:,} 에서 30% 넘게 벗어남")
 
 
 # 요약이 영상 제목과 전혀 무관한지 검사 (환각 사후 탐지)
@@ -1071,18 +1221,34 @@ def _tokens(text: str) -> set[str]:
             if w not in _STOP}
 
 
+def _hangul(tokens: set[str]) -> set[str]:
+    return {t for t in tokens if re.search(r"[가-힣]", t)}
+
+
 def verify_relevance(data: dict[str, Any], meta: dict[str, Any], transcript: str) -> None:
     """생성된 리포트가 원본(제목·자막)과 실제로 겹치는지 확인. 어긋나면 예외."""
     src = _tokens(meta.get("title", "")) | _tokens(transcript[:4000]) \
         | _tokens(meta.get("description", "")[:2000])
-    out = _tokens(data.get("title", "")) | _tokens(data.get("meta_description", ""))
-    if not out:
+    if not _tokens(data.get("title", "")) | _tokens(data.get("meta_description", "")):
         raise InsufficientContext("생성 결과가 비어 있음")
+    # 제목을 새로 지어 붙이면 겹치는 말이 요지·소제목에만 남기도 한다. 다만 본문 전체와 비교하면
+    # '시장' 같은 흔한 말 하나로 다 통과하므로, 주제가 드러나는 자리까지만 본다.
+    out = _tokens(" ".join([_as_text(data.get(k)) for k in ("title", "meta_description", "summary")]
+                           + [_as_text((data.get("overview") or {}).get("topic"))
+                              if isinstance(data.get("overview"), dict) else ""]
+                           + [_as_text(x.get("heading")) for x in _as_list(data.get("sections"))
+                              if isinstance(x, dict)]))
+
+    # 원본이 영어인데 리포트는 한국어면 겹치는 낱말이 <없는 것이 정상>이다.
+    #   2026-12-22: 이 경우를 걸러 내지 않아 영어 채널은 8월부터 거의 전멸했고, 러너가 영어로 번역된
+    #   제목을 받아 오면서 한국 채널까지 8일간 44건이 분석을 마치고도 버려졌다.
+    if len(_hangul(src)) < 3 and _hangul(out):
+        return
 
     # Gemini 가 영상을 직접 본 경우, 근거는 영상 자체이고 대조할 원본 텍스트는 제목뿐이다.
     # 제목이 "[LIVE] 1월 5일 방송"처럼 내용어가 거의 없으면 겹침 0 이 정상이므로,
     # 비교할 만한 단어가 충분할 때만 겹침을 요구한다.
-    if data.get("_transcript_source") == "gemini-video" and len(src) < 3:
+    if data.get("_transcript_source") in ("gemini-video", "gemini-transcript") and len(src) < 3:
         return
 
     overlap = len(src & out)
@@ -1126,7 +1292,7 @@ def rewrite_tone(existing: dict[str, Any], body_text: str,
         f"relation 은 \"{existing.get('relation','indirect')}\", relevant 는 true 로 두어라."
     )
     resp = _generate(client, model, types, prompt)
-    data = json.loads(_strip_fences(resp.text))
+    data = parse_json(resp.text)
     # 분류는 기존 값을 신뢰한다(말투만 바꾸는 작업이므로)
     data["category"] = existing.get("category") or data.get("category")
     data["relation"] = existing.get("relation") or data.get("relation")
@@ -1339,6 +1505,7 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
     # 무엇을 근거로 썼는지 헤더에 밝힌다 (자막 / 설명글 / 영상 직접 시청)
     src_label = {
         "gemini-video": "🎥 영상 직접 분석",
+        "gemini-transcript": "📄 영상 자막 분석",
         "video-description": "📝 영상 설명글 기반",
     }.get(data.get("_transcript_source", ""), "🎬 영상")
     # 이 아카이브는 유튜브 영상 요약 전용이다. 기사·보고서를 리포트로 넣지 않는다.
@@ -1402,6 +1569,63 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
 """
 
 
+def look_at_video(meta: dict[str, Any], force: bool = False,
+                  scope: str = "battery") -> dict[str, Any]:
+    """유튜브 영상을 열어 본다 — 자막 레이어 → 화면·음성 → (둘 다 못 여는 영상이면) 설명글.
+
+    러너 IP 는 유튜브에 막혀 있어 자막을 직접 받지 못한다. 구글 서버가 대신 가져오게 한다.
+
+    ※ 예전에는 설명글 200자로 먼저 리포트를 써 보게 하고, 안 되면 영상을 봤다(2026-12-22 까지).
+      8일 동안 그 호출 255번에서 나온 리포트는 11건이고, 나머지는 '무관'으로 끝났는데 영상까지 본 57건
+      중 56건이 뒤집혔다. 게다가 영상 확인이 오류로 끝나면 설명글 판정이 조용히 7일짜리 차단으로 남았다.
+      그래서 처음부터 영상을 본다. 못 본 것은 NotAttempted 로 올려 <판정을 남기지 않는다>.
+    """
+    global _video_fails
+    if not (force or _video_left()):
+        raise NotAttempted("이번 실행에서 열어 볼 영상 수(또는 오늘 한도)를 다 썼습니다 — 다음 실행에서 이어서")
+    try:
+        data = None
+        if VIDEO_LAYER == "transcript":
+            data = analyze_video_direct(meta, force=force, scope=scope, layer="transcript")
+            if not transcript_seen(data, meta.get("duration")):
+                got = (data.get("evidence") or {}) if isinstance(data.get("evidence"), dict) else {}
+                print(f"  [자막 레이어] {meta['video_id']}: 자막을 끝까지 본 흔적이 없습니다"
+                      f"(마지막 시각 {got.get('last_time') or '없음'} · 영상 {meta.get('duration') or '?'}초)"
+                      " — 이 결과는 쓰지 않습니다", file=sys.stderr)
+                data = None
+        if data is None:
+            if not (force or _video_budget_left()):
+                raise NotAttempted("자막이 아직 없고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도")
+            data = analyze_video_direct(meta, force=force, scope=scope, layer="av")
+        _video_fails = 0        # 한 번이라도 성공하면 연속 실패 카운터 초기화
+        data.pop("evidence", None)
+        return data
+    except NotAttempted:
+        raise
+    except VideoQuotaExhausted as exc:
+        import video_budget
+        video_budget.mark_exhausted(day_budget())
+        _video_fails = VIDEO_FAIL_LIMIT
+        print("  [영상분석] 오늘 한도를 다 썼습니다 — 남은 후보는 다음 실행으로 넘깁니다.", file=sys.stderr)
+        raise NotAttempted("영상 분석 한도 소진 — 다음 실행에서 재시도") from exc
+    except Exception as exc:  # noqa: BLE001
+        brief = " ".join(str(exc).split())[:120]
+        # 모델 404·429·5xx 처럼 다음에 풀릴 오류와, 이 영상 자체의 문제(비공개·연령제한 등)를 가른다.
+        # 앞엣것을 '근거부족'으로 남기면 멀쩡한 영상이 일주일간 묻힌다.
+        if _is_transient(str(exc)):
+            _video_fails += 1
+            if _video_fails == VIDEO_FAIL_LIMIT:
+                print(f"  [영상분석] 서버 오류가 {VIDEO_FAIL_LIMIT}번 잇달아 — 이 실행에서는 그만 엽니다.",
+                      file=sys.stderr)
+            raise NotAttempted(f"영상 분석 일시 오류: {brief}") from exc
+        # 영상을 열 수 없다. 설명글이 넉넉하면 그것으로라도 써 본다(수치·겹침 검사는 그대로 거친다).
+        if _context_len("", meta) >= RICH_CONTEXT_CHARS:
+            data = analyze(meta, "", "unavailable", force=force, scope=scope)
+            if data.get("relevant"):
+                return data
+        raise InsufficientContext(f"영상을 열 수 없음: {brief}") from exc
+
+
 def process_video(meta: dict[str, Any], force: bool = False,
                   scope: str = "battery") -> dict[str, Any] | None:
     """단일 영상 처리. 관련 있으면 HTML 생성 후 리포트 메타 반환, 무관하면 drafts 로.
@@ -1411,75 +1635,21 @@ def process_video(meta: dict[str, Any], force: bool = False,
     근거가 부족하거나(InsufficientContext) 원본과 무관하면 예외를 던져 생성을 막는다.
     """
     transcript, source = acquire(meta["video_id"])
-    try:
-        data = analyze(meta, transcript, source, force=force, scope=scope)
-    except InsufficientContext:
-        # 자막도 설명도 못 구했다(러너 IP 차단). 포기하기 전에 Gemini 에게 영상을
-        # 직접 보게 한다 — 구글 서버가 영상을 가져오므로 IP 차단의 영향을 받지 않는다.
-        if not (force or _video_budget_left()):
-            # 이 영상에 근거가 없는 게 아니라, 이번 실행의 영상 예산을 다 쓴 것이다.
-            # 판정으로 남기면 안 된다 — 다음 실행이 곧바로 다시 집어 들어야 한다.
-            raise NotAttempted("이번 실행의 영상 분석 예산 소진 — 다음 실행에서 재시도")
-        global _video_fails
-        try:
-            data = analyze_video_direct(meta, force=force, scope=scope)
-        except VideoQuotaExhausted as exc:
-            # 영상 쿼터만 소진됐다. 이 후보는 포기하되 실행은 계속한다 —
-            # 설명글이 충분한 남은 후보들은 텍스트만으로 얼마든지 만들 수 있다.
-            if _video_fails < VIDEO_FAIL_LIMIT:
-                _video_fails = VIDEO_FAIL_LIMIT
-                print("  [영상분석] 오늘 영상 분석 쿼터를 다 썼습니다 — "
-                      "이번 실행에서는 영상 분석만 중단하고 나머지는 계속 처리합니다.",
-                      file=sys.stderr)
-            raise NotAttempted("영상 분석 쿼터 소진 — 다음 실행에서 재시도") from exc
-        except Exception as exc:  # noqa: BLE001
-            _video_fails += 1
-            if _video_fails == VIDEO_FAIL_LIMIT:
-                print(f"  [영상분석] {VIDEO_FAIL_LIMIT}회 연속 실패 — "
-                      "이 실행에서는 영상 직접 분석을 중단합니다.", file=sys.stderr)
-            brief = " ".join(str(exc).split())[:120]
-            # 모델 404·429·5xx 처럼 내일이면 풀릴 오류와, 이 영상 자체의 문제
-            # (비공개·연령제한 등)를 가른다. 앞엣것을 '근거부족'으로 남기면
-            # 멀쩡한 영상이 일주일간 묻힌다.
-            if _is_transient(str(exc)):
-                raise NotAttempted(f"영상 분석 일시 오류: {brief}") from exc
-            raise InsufficientContext(f"영상 직접 분석도 실패: {brief}") from exc
-        _video_fails = 0        # 한 번이라도 성공하면 연속 실패 카운터 초기화
-        source = "gemini-video"
+    if transcript and source not in WEAK_SOURCES:
+        data = analyze(meta, transcript, source, force=force, scope=scope)     # 자막 전문이 손에 있다
+    else:
+        data = look_at_video(meta, force=force, scope=scope)
+        source = data["_transcript_source"]
 
     # 무엇을 근거로 판단했는지 호출자에게 알린다.
-    # '무관' 판정을 영구로 기록할지(자막을 보고 내린 판단) 나중에 다시 볼지
-    # (설명글만 보고 내린 판단) 가르는 데 쓰인다 — seen_store.irrelevant_reason 참고.
+    # '무관' 판정을 영구로 기록할지(자막·영상을 보고 내린 판단) 나중에 다시 볼지 가르는 데 쓰인다
+    # — seen_store.irrelevant_reason 참고.
     meta["_evidence"] = source
-
-    # 설명글만 보고 내린 '무관'은 <무관하다>가 아니라 <무슨 내용인지 모르겠다>에 가깝다.
-    #
-    # ※ 2026-08-13~14 실측: 이렇게 걸러진 것들이 이런 제목이었다.
-    #     "코스닥부터 화장품·조선·배터리까지 하반기 투자전략은?"
-    #     "현대차, 1차 협력업체들과 로봇 공급망 구축…테슬라는 중국 의존"
-    #   배터리를 제목에 쓴 영상까지 무관으로 떨어졌다. 설명글이 홍보 문구는 아니지만
-    #   출연자·코너 안내여서, 모델이 내용을 알 수 없다고 판단한 것이다.
-    #   그 판정이 기록으로 남으면 <영상 직접 분석 기회까지> 사라진다.
-    #   실제로 이 시기 나온 리포트의 다수가 영상 분석 경로에서 나왔다.
-    #   그러니 포기하기 전에 영상을 한 번 보여 준다.
-    if (not data.get("relevant") and not force
-            and source in ("video-description", "unavailable")
-            and _video_budget_left()):
-        print(f"  [재확인] {meta.get('video_id','')}: 설명글로는 무관이지만 "
-              "영상을 직접 보고 다시 판단합니다.")
-        try:
-            data = analyze_video_direct(meta, force=force, scope=scope)
-            source = "gemini-video"
-            meta["_evidence"] = source
-        except VideoQuotaExhausted:
-            pass          # 영상 쿼터 소진 — 설명글 판정을 그대로 쓴다
-        except Exception:  # noqa: BLE001
-            pass          # 영상도 실패 — 설명글 판정을 그대로 쓴다
 
     if not data.get("relevant"):
         # 영상을 직접 요청받았는데 무관 판정이면, 모델이 영상을 열지 못했다는 뜻이다
         # (프롬프트에서 '파악 불가 시 relevant=false' 로 지시). 조용히 넘기지 않는다.
-        if force and source == "gemini-video":
+        if force and source in ("gemini-video", "gemini-transcript"):
             raise InsufficientContext("Gemini 가 영상 내용을 파악하지 못했습니다"
                                       "(비공개·연령제한·진행 중인 라이브일 수 있음)")
         DRAFTS_DIR.mkdir(exist_ok=True)
