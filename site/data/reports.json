@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T02:46:36",
+  "generated_at": "2026-12-22T02:28:06",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,22 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-22-연말연초-증시-매도-압력은-줄어들고-상승-흐름은-이어질까요",
+      "date": "2026-12-22",
+      "channel": "삼프로TV",
+      "title": "연말연초 증시, 매도 압력은 줄어들고 상승 흐름은 이어질까요?",
+      "summary": "연말연초 증시는 매도 압력이 줄어들며 완만한 상승 흐름을 이어갈 것으로 보입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-22-연말연초-증시-매도-압력은-줄어들고-상승-흐름은-이어질까요.html",
+      "video": "https://www.youtube.com/watch?v=D2Pkq7vRVOg",
+      "video_id": "D2Pkq7vRVOg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
     {
       "id": "2026-12-21-모든-ai-기업은-바이오가-된다-ai-신약-개발주의-최근-흐름과-투자-포인트",
       "date": "2026-12-21",
@@ -419,6 +435,38 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-12-16-어설픈-계좌-가지치기-지금-하면-독-됩니다",
+      "date": "2026-12-16",
+      "channel": "삼프로TV",
+      "title": "어설픈 계좌 가지치기, 지금 하면 독 됩니다!",
+      "summary": "지금 계좌를 정리하기보다 반도체와 이차전지 흐름을 차분히 지켜봐야 할 때입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-16-어설픈-계좌-가지치기-지금-하면-독-됩니다.html",
+      "video": "https://www.youtube.com/watch?v=08GTkpaEkM0",
+      "video_id": "08GTkpaEkM0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-16-증시-반등의-숨은-명암-진짜-바닥을-다진-것일까요",
+      "date": "2026-12-16",
+      "channel": "삼프로TV",
+      "title": "증시 반등의 숨은 명암, 진짜 바닥을 다진 것일까요?",
+      "summary": "미국 선물과 반도체 훈풍에 국내 증시가 올랐지만, 수급의 실체를 두고 신중한 시각이 이어지고 있습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-16-증시-반등의-숨은-명암-진짜-바닥을-다진-것일까요.html",
+      "video": "https://www.youtube.com/watch?v=GABniOs01EU",
+      "video_id": "GABniOs01EU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
       "id": "2026-12-15-저점의-신호가-보이기-시작했다-연말-연초-증시-반전-가능성은",
       "date": "2026-12-15",
       "channel": "삼프로TV",
@@ -525,6 +573,22 @@
       "url": "2026-12-15-eu-메이드-인-유럽-기준에-한국산-자동차-부품-포함-확정적-세제-혜택-지원.html",
       "video": "https://www.youtube.com/watch?v=ZQ81U_zjbr8",
       "video_id": "ZQ81U_zjbr8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-15-금리-역전과-외국인-매도에-흔들린-코스피-연말-수급과-내년-ai-수요-점검",
+      "date": "2026-12-15",
+      "channel": "삼프로TV",
+      "title": "금리 역전과 외국인 매도에 흔들린 코스피, 연말 수급과 내년 AI 수요 점검",
+      "summary": "외국인 매도와 금리 역전에 코스피가 약세를 보였는데요, 연말 수급과 환율 흐름을 함께 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-15-금리-역전과-외국인-매도에-흔들린-코스피-연말-수급과-내년-ai-수요-점검.html",
+      "video": "https://www.youtube.com/watch?v=yZtl4cn2Q5o",
+      "video_id": "yZtl4cn2Q5o",
       "pv": 6,
       "av": 1,
       "scope": "battery",
@@ -2511,6 +2575,22 @@
       "av": 1,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-12-01-중국-전기차의-변신-샤오펑이-ai와-로보택시에-거는-기대",
+      "date": "2026-12-01",
+      "channel": "CNBC International",
+      "title": "중국 전기차의 변신, 샤오펑이 AI와 로보택시에 거는 기대",
+      "summary": "중국 전기차 기업 샤오펑이 AI 기업으로 진화하고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-12-01-중국-전기차의-변신-샤오펑이-ai와-로보택시에-거는-기대.html",
+      "video": "https://www.youtube.com/watch?v=zXwDIKyZloA",
+      "video_id": "zXwDIKyZloA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "unavailable"
     },
     {
       "id": "2026-11-30-국내외-증시-반등과-주요-섹터별-수급-점검",
