@@ -1780,15 +1780,18 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
             print(f"  [자막 레이어] {vid}: 열 수 없음 — {' '.join(str(exc).split())[:140]}", file=sys.stderr)
             return None
         if transcript_seen(data, meta.get("duration")):
-            bad = figures.mismatched({k: v for k, v in data.items() if k != "evidence"})
-            if not bad:
+            text = {k: v for k, v in data.items() if k != "evidence"}
+            bad, odd = figures.mismatched(text), figures.jumps(text)
+            if not bad and (n == 2 or not odd):     # 백 배 뛴 금액은 다시 봐도 같으면 정말 그런 것이다
                 return data
-            print(f"  [수치] {vid}: 환산이 맞지 않습니다 — {' / '.join(bad[:3])}"
+            print(f"  [수치] {vid}: 금액이 이상합니다 — {' / '.join((bad + odd)[:3])}"
                   + (" — 자막에서 다시 확인합니다" if n == 1 else ""), file=sys.stderr)
-            if n == 2:          # 어느 쪽이 틀렸는지 알 수 없다 — 틀린 수치를 올리느니 다음에 다시 본다
+            if n == 2:          # 환산은 어느 쪽이 틀렸는지 알 수 없다 — 틀린 수치를 올리느니 다음에 다시 본다
                 raise TryAgain(f"환산이 맞지 않는 금액: {bad[0]}")
-            note = {"note": f"\n\n[다시 확인] 앞서 '{bad[0]}' 라고 썼는데 두 금액이 서로 맞지 않는다. 자막에서 그 대목을 다시 찾아 "
-                            "바로잡아라. 확실하지 않으면 그 금액은 빼라."}
+            why = ("두 금액이 서로 맞지 않는다" if bad else
+                   "두 금액이 백 배 넘게 벌어진다. 자막이 000 을 빠뜨린 것('1,억' = 1,000억)이 아닌지 본다")
+            note = {"note": f"\n\n[다시 확인] 앞서 '{(bad or odd)[0]}' 라고 썼는데 {why}. 자막에서 그 대목을 다시 찾아 "
+                            "틀렸으면 바로잡고 맞으면 그대로 두어라. 확실하지 않으면 그 금액은 빼라."}
             continue
         times = evidence_times(data)
         print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다"

@@ -412,6 +412,13 @@ def check_look_at_video_flow() -> list[str]:
             out.append(f"  [환산이 안 맞는 금액] 무엇이 이상한지 알려 주고 다시 물어야 합니다: {r} {notes}")
         if run({"transcript": off, "av": good}) != "보류" or calls != ["transcript", "transcript"]:
             out.append(f"  [환산이 끝내 안 맞음] 틀린 수치를 올리면 안 됩니다: {calls}")
+        leap = {**good, "summary": "매출액이 1억 원에서 1,500억 원으로 늘었습니다"}
+        r = run({"transcript": [leap, {**good, "summary": "매출액이 1,000억 원에서 1,500억 원으로 늘었습니다"}], "av": good})
+        if not isinstance(r, dict) or "1,000억 원에서" not in r["summary"] or "1억 원에서 1,500억 원" not in notes[-1]:
+            out.append(f"  [백 배 뛴 금액] 000 이 빠진 것인지 다시 물어야 합니다: {r} {notes}")
+        r = run({"transcript": leap, "av": good})
+        if not isinstance(r, dict) or calls != ["transcript", "transcript"]:
+            out.append(f"  [정말 백 배 뛴 금액] 다시 봐도 같으면 받아들여야 합니다: {r} {calls}")
         bad = RuntimeError("400 no supported video format")
         if run({"transcript": bad, "av": bad}) != "근거부족":
             out.append("  [열 수 없는 영상] 근거부족이어야 합니다")
@@ -455,6 +462,10 @@ def check_figures() -> list[str]:
         body = re.sub(r"<(script|style)[\s\S]*?</\1>", "", f.read_text(encoding="utf-8"))
         for bad in F.mismatched(html.unescape(re.sub(r"<[^>]+>", "\n", body))):
             print(f"  [수치 확인 필요] {f.name}: {bad}")
+    for text, want in (("매출액 1억 원에서 1,500억 원으로", 1), ("1,000억 원에서 1,500억 원으로", 0), ("과거 5~10조 원에서 현재 60조 원으로", 0),
+                       ("300만 원에서 400만 원", 0), ("3억 달러에서 5,000억 달러로", 1)):
+        if len(F.jumps([text])) != want:
+            out.append(f"  [뛴 금액] {text} → {F.jumps([text])}")
     words = ["63빌리언 달러", "1.5 트릴리언 달러", "500밀리언 달러", "3빌리언은 신약 개발사다"]     # 끝은 회사 이름
     if F.korean_units(words) != ["630억 달러", "1조 5,000억 달러", "5억 달러", words[3]]:
         out.append(f"  [영어 단위] {F.korean_units(words)}")

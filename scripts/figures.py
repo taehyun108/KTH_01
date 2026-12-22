@@ -25,6 +25,9 @@ _PAIR = re.compile(
     rf"|\s*,\s*(?:{_LEAD}\s*(?:약\s*)?|약\s*)(?P<won2>{_AMOUNT})\s*(?:여\s*)?원)")
 # 통화가 바로 붙을 때만 — '3빌리언'(쓰리빌리언)은 상장사 이름이다
 _ENGLISH = re.compile(rf"(\d[\d,.]*)\s*(밀리언|빌리언|트릴리언)(?=\s*(?:{_CUR}))")
+# '1억 원에서 1,500억 원으로' — 앞쪽에도 제 단위가 붙은 것만 본다('5~10조 원'의 5 는 5조다)
+_JUMP = re.compile(rf"(?P<a>\d[\d,.]*\s*{_UNIT}(?:\s*\d[\d,.]*\s*{_UNIT})*)\s*(?P<ca>{_CUR})?{_TAIL}\s*에서\s*"
+                   rf"(?:약\s*|최대\s*|무려\s*)?(?P<b>{_AMOUNT})\s*(?P<cb>{_CUR})")
 _BIG = (("조", 1e12), ("억", 1e8), ("만", 1e4))
 
 
@@ -86,6 +89,20 @@ def mismatched(obj: Any) -> list[str]:
             if m["cur"] == m["to"] or a <= 0 or b <= 0:
                 continue
             if (a * hi_a < b * lo_b or b * hi_b < a * lo_a) and m.group(0) not in out:      # 원으로 고친 범위가 겹치지 않는다
+                out.append(m.group(0))
+    return out
+
+
+def jumps(obj: Any, times: float = 100) -> list[str]:
+    """같은 것이 백 배 넘게 뛰었다는 표현 — 자막이 000 을 빠뜨린 자리일 때가 많다('1,억' = 1,000억). 정말 그럴 수도 있다."""
+    out: list[str] = []
+    for text in _strings(obj):
+        for m in _JUMP.finditer(text):
+            try:
+                a, b = amount(m["a"]), amount(m["b"])
+            except ValueError:
+                continue
+            if a > 0 and b > 0 and m["ca"] in (None, m["cb"]) and max(a / b, b / a) >= times and m.group(0) not in out:
                 out.append(m.group(0))
     return out
 
