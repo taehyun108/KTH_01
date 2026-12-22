@@ -408,8 +408,9 @@ _MODEL_SPENT: set[str] = set()
 LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 # 영상 자막을 볼 모델 — 앞에서부터 쓰고, 하루 한도가 끝나면 다음 것으로 넘어간다(한도는 모델마다 따로다).
 #   3.1 Lite 는 넣지 않는다. 자막은 보면서도 시각을 제대로 옮기지 못해 결과가 확인을 통과하지 못한다(2026-12-22 11건).
-#   flash 네 가지는 하루 20회씩이라 주력(500회)이 끝난 뒤의 예비다. 넷 다 71분 방송을 끝까지 읽고 지수를 맞게 옮겼다.
-TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash")
+#   flash 는 하루 20회라 주력(500회)이 끝난 뒤의 예비다. 71분 방송을 끝까지 읽고 지수를 맞게 옮기는 것을 확인했다.
+#   3.7·3.5 flash 도 되지만 한도를 각각 3.8·3.6 과 함께 쓴다(3.7 을 부르면 '3.8 한도 20회 초과'라고 답한다) — 넣어도 늘지 않는다.
+TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash")
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1149,7 +1150,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
                 or "timed out" in msg.lower() or "timeout" in msg.lower()
             if transient:
                 _note_result(True)
-            if transient and attempt < max_retries - 1 and not _busy():
+            # 하루 20회짜리 예비 모델은 재시도도 아낀다
+            if transient and attempt < (max_retries if model in LITE_MODELS else 2) - 1 and not _busy():
                 wait = min(_retry_delay(msg, delay), max(0.0, _remaining()))
                 print(f"  [영상분석] 일시 오류 — {wait:.0f}s 후 재시도 ({attempt + 1})",
                       file=sys.stderr)

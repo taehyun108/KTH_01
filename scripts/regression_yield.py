@@ -870,7 +870,12 @@ def check_request_budget() -> list[str]:
         busy = RuntimeError("503 UNAVAILABLE")
         if ask(busy) != "RuntimeError" or len(sent) != 3 or g._day_budget["requests"] != {main: 3}:
             out.append(f"  [실패한 요청] 세 번까지만 하고, 실패도 하루 요청 수에 넣어야 합니다: {len(sent)}번 {g._day_budget['requests']}")
-        for _ in range(3):
+        _limits(g)
+        g._MODEL_SPENT.add(main)
+        if ask(busy) != "RuntimeError" or sent != [spare] * 2:
+            out.append(f"  [예비 모델] 하루 20회뿐이라 두 번까지만 해야 합니다: {sent}")
+        _limits(g)
+        for _ in range(4):
             ask(busy)
         if not g._busy() or g.video_left() or g._day_budget["requests"][main] > 11:
             out.append(f"  [과부하] 열 번쯤 실패하면 멈춰야 하는데 {g._day_budget['requests']}번 두드렸습니다")
