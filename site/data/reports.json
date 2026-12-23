@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T03:19:26",
+  "generated_at": "2026-12-24T05:03:05",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -4485,6 +4485,40 @@
       "src": "unavailable"
     },
     {
+      "id": "2026-12-03-주도주-공백기-지금-공부해야-할-섹터는-ai-에이전트-전쟁과-사이버-보안의-부상",
+      "date": "2026-12-03",
+      "channel": "삼프로TV",
+      "title": "주도주 공백기, 지금 공부해야 할 섹터는? AI 에이전트 전쟁과 사이버 보안의 부상",
+      "summary": "주도주 공백기를 맞은 현재 시장 흐름과 사이버 보안·테마 장세의 특징을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-03-주도주-공백기-지금-공부해야-할-섹터는-ai-에이전트-전쟁과-사이버-보안의-부상.html",
+      "video": "https://www.youtube.com/watch?v=jpIUrOoqCR0",
+      "video_id": "jpIUrOoqCR0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
+    },
+    {
+      "id": "2026-12-03-코스피-5500선-회복과-반도체-추세-전환-12월-마이크론-실적이-핵심인-이유",
+      "date": "2026-12-03",
+      "channel": "삼프로TV",
+      "title": "코스피 5500선 회복과 반도체 추세 전환, 12월 마이크론 실적이 핵심인 이유",
+      "summary": "코스피가 5500선을 회복하며 강세를 보인 가운데, 12월 마이크론 실적이 향후 시장 흐름을 가를 핵심 열쇠로 꼽혔습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-03-코스피-5500선-회복과-반도체-추세-전환-12월-마이크론-실적이-핵심인-이유.html",
+      "video": "https://www.youtube.com/watch?v=IaW_er5qTUE",
+      "video_id": "IaW_er5qTUE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
+    },
+    {
       "id": "2026-12-02-가상자산-거래소들이-주식시장으로-향하는-이유",
       "date": "2026-12-02",
       "channel": "삼프로TV",
@@ -4655,6 +4689,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-12-02-주가는-먼저-회복할-수-있다-내년-반도체-2차-랠리-가능성은",
+      "date": "2026-12-02",
+      "channel": "삼프로TV",
+      "title": "주가는 먼저 회복할 수 있다…내년 반도체 2차 랠리 가능성은?",
+      "summary": "주가는 주초 급락 뒤 완만한 반등 국면이지만, 내년 상반기 미국 정치 노이즈와 AI 인프라 투자 속도 조절을 지켜봐야 한다는 분석입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-02-주가는-먼저-회복할-수-있다-내년-반도체-2차-랠리-가능성은.html",
+      "video": "https://www.youtube.com/watch?v=CFF9fAGTS5Q",
+      "video_id": "CFF9fAGTS5Q",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
+    },
+    {
       "id": "2026-12-01-코스피-저점-확인과-반도체-변압기-섹터의-수급-흐름-점검",
       "date": "2026-12-01",
       "channel": "삼프로TV",
@@ -4807,6 +4858,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-23T17:18"
+    },
+    {
+      "id": "2026-12-01-엔비디아-독점-시대의-변화와-반도체-수출-데이터의-진실",
+      "date": "2026-12-01",
+      "channel": "삼프로TV",
+      "title": "엔비디아 독점 시대의 변화와 반도체 수출 데이터의 진실",
+      "summary": "엔비디아 중심의 독점적 가속기 시대가 변하고 있으며, 반도체 공급은 당분간 탄탄할 것이라는 전망이 나왔습니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-01-엔비디아-독점-시대의-변화와-반도체-수출-데이터의-진실.html",
+      "video": "https://www.youtube.com/watch?v=pFWimbfhBic",
+      "video_id": "pFWimbfhBic",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
+    },
+    {
+      "id": "2026-12-01-트럼프가-쏘아-올린-전력-전쟁-조-단위-계약-터진-국내-핵심-수혜주-총정리",
+      "date": "2026-12-01",
+      "channel": "삼프로TV",
+      "title": "트럼프가 쏘아 올린 전력 전쟁, 조 단위 계약 터진 국내 핵심 수혜주 총정리",
+      "summary": "메리츠증권 이화진 차장과 함께 시장 흐름과 주요 수혜 섹터를 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-01-트럼프가-쏘아-올린-전력-전쟁-조-단위-계약-터진-국내-핵심-수혜주-총정리.html",
+      "video": "https://www.youtube.com/watch?v=rLbflquNQto",
+      "video_id": "rLbflquNQto",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
     },
     {
       "id": "2026-11-30-국내외-증시-반등과-주요-섹터별-수급-점검",
@@ -5571,6 +5656,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-23T17:21"
+    },
+    {
+      "id": "2026-11-26-스페이스x가-불붙인-우주-테마-통신-부품주-속-실속을-챙길-종목은",
+      "date": "2026-11-26",
+      "channel": "삼프로TV",
+      "title": "스페이스X가 불붙인 우주 테마…통신 부품주 속 실속을 챙길 종목은?",
+      "summary": "스페이스X 호재로 우주 항공과 통신 부품주가 주목받는 가운데, 기관 수급이 쏠린 RFHC와 RF머티리얼즈의 흐름을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-11-26-스페이스x가-불붙인-우주-테마-통신-부품주-속-실속을-챙길-종목은.html",
+      "video": "https://www.youtube.com/watch?v=7WFDTIPC4X0",
+      "video_id": "7WFDTIPC4X0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
     },
     {
       "id": "2026-11-25-증시를-흔드는-금리와-환율-남은-한-해-어떻게-읽어야-할까요",
@@ -18414,6 +18516,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-08-20-미국-lng-수출-세계-1위-도약의-비밀-그리고-실패를-용인하는-문화",
+      "date": "2026-08-20",
+      "channel": "언더스탠딩",
+      "title": "미국 LNG 수출 세계 1위 도약의 비밀, 그리고 실패를 용인하는 문화",
+      "summary": "미국이 불과 10년 만에 세계 1위 LNG 수출국이 된 과정과 민간 주도 혁신이 주는 시사점을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-08-20-미국-lng-수출-세계-1위-도약의-비밀-그리고-실패를-용인하는-문화.html",
+      "video": "https://www.youtube.com/watch?v=2eU_-U_rXvw",
+      "video_id": "2eU_-U_rXvw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:00"
+    },
+    {
       "id": "2026-08-19-금리와-유가가-흔드는-증시-배터리-산업이-마주한-기회와-우려",
       "date": "2026-08-19",
       "channel": "삼프로TV",
@@ -18911,6 +19030,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-08-17-로또-줍줍-대신-lh-매입-그리고-gpu-선물-시장이-여는-새-풍속도",
+      "date": "2026-08-17",
+      "channel": "손에 잡히는 경제",
+      "title": "로또 줍줍 대신 LH 매입, 그리고 GPU 선물 시장이 여는 새 풍속도",
+      "summary": "LH가 수도권 규제 지역 민간 분양의 무순위 청약 물량을 먼저 사들여 공공임대로 활용합니다. GPU 임대료 선물 시장도 열립니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-08-17-로또-줍줍-대신-lh-매입-그리고-gpu-선물-시장이-여는-새-풍속도.html",
+      "video": "https://www.youtube.com/watch?v=YGxvvPdClDo",
+      "video_id": "YGxvvPdClDo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
+    },
+    {
       "id": "2026-08-16-ai-데이터-센터-붐이-남긴-그늘-전력망과-지역-경제의-명암",
       "date": "2026-08-16",
       "channel": "Economics Explained",
@@ -18924,6 +19060,23 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-08-16-로봇-산업의-승부처-피지컬-ai와-액추에이터의-비밀",
+      "date": "2026-08-16",
+      "channel": "손에 잡히는 경제",
+      "title": "로봇 산업의 승부처, 피지컬 AI와 액추에이터의 비밀",
+      "summary": "피지컬 AI 시대, 한국 로봇 산업이 나아갈 방향을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-08-16-로봇-산업의-승부처-피지컬-ai와-액추에이터의-비밀.html",
+      "video": "https://www.youtube.com/watch?v=1QttsyV9Siw",
+      "video_id": "1QttsyV9Siw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
     },
     {
       "id": "2026-08-15-7월-최악의-폭락장-8월-증시-전망과-반드시-확인할-지표",
@@ -19680,6 +19833,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-08-05-ai-생태계의-숨은-엔진-순환금융은-과연-거품일까요",
+      "date": "2026-08-05",
+      "channel": "손에 잡히는 경제",
+      "title": "AI 생태계의 숨은 엔진, 순환금융은 과연 거품일까요?",
+      "summary": "빅테크 AI 생태계의 순환금융 논란과 한국 기업의 참여",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-05-ai-생태계의-숨은-엔진-순환금융은-과연-거품일까요.html",
+      "video": "https://www.youtube.com/watch?v=-ykl5_JMFfo",
+      "video_id": "-ykl5_JMFfo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
+    },
+    {
       "id": "2026-08-04-금리가-높은-지금-채권-투자-진짜-괜찮을까",
       "date": "2026-08-04",
       "channel": "손에 잡히는 경제",
@@ -19941,6 +20111,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-08-03-ai-모델-싸움에서-활용과-성과-경쟁으로",
+      "date": "2026-08-03",
+      "channel": "손에 잡히는 경제",
+      "title": "AI 모델 싸움에서 활용과 성과 경쟁으로",
+      "summary": "AI 시대, 이제는 모델 자체보다 기업이 현장에서 성과를 내도록 돕는 활용 능력과 컨설팅이 핵심 경쟁력으로 떠오르고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-03-ai-모델-싸움에서-활용과-성과-경쟁으로.html",
+      "video": "https://www.youtube.com/watch?v=-YPPJvoMKTE",
+      "video_id": "-YPPJvoMKTE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
+    },
+    {
       "id": "2026-08-01-연준의-금리-결정과-시장-파장-배터리-산업에는-어떤-의미일까요",
       "date": "2026-08-01",
       "channel": "삼프로TV",
@@ -20019,6 +20206,23 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-07-31-사우디의-원자력-농축-허용과-미국-중국-사이의-밀당",
+      "date": "2026-07-31",
+      "channel": "언더스탠딩",
+      "title": "사우디의 원자력 농축 허용과 미국·중국 사이의 밀당",
+      "summary": "사우디아라비아가 미국과 원자력 협정을 맺고 우라늄 농축의 길을 열었는데요, 그 배경과 우리에게 던지는 시사점을 정리했습니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-07-31-사우디의-원자력-농축-허용과-미국-중국-사이의-밀당.html",
+      "video": "https://www.youtube.com/watch?v=FHBaz22nnis",
+      "video_id": "FHBaz22nnis",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
     },
     {
       "id": "2026-07-30-금리-전쟁-수급-3중고-꼬여버린-증시에서-배터리-산업은-괜찮을까요",
@@ -21112,6 +21316,23 @@
       "at": "2026-12-24T03:15"
     },
     {
+      "id": "2026-07-25-아부다비의-에너지-ai-도전-글로벌-시장-통할까",
+      "date": "2026-07-25",
+      "channel": "CNBC International",
+      "title": "아부다비의 에너지 AI 도전, 글로벌 시장 통할까",
+      "summary": "아부다비 에너지 AI 기업 AIQ가 실제 운영 데이터와 현장 경험을 바탕으로 글로벌 시장 확장에 나섭니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-25-아부다비의-에너지-ai-도전-글로벌-시장-통할까.html",
+      "video": "https://www.youtube.com/watch?v=1hlTXyWnfVc",
+      "video_id": "1hlTXyWnfVc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
+    },
+    {
       "id": "2026-07-24-미국-301조-관세-확정과-빅테크-테슬라-capex-향방이-이차전지-산업에-미치는-영향",
       "date": "2026-07-24",
       "channel": "삼프로TV",
@@ -21504,6 +21725,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-07-22-홍해-봉쇄가-호르무즈보다-더-무서운-이유",
+      "date": "2026-07-22",
+      "channel": "언더스탠딩",
+      "title": "홍해 봉쇄가 호르무즈보다 더 무서운 이유",
+      "summary": "홍해 입구의 바벨만데브 해협마저 막힐 위기에 놓이면서 원유 수급과 글로벌 물류에 비상이 걸렸습니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-07-22-홍해-봉쇄가-호르무즈보다-더-무서운-이유.html",
+      "video": "https://www.youtube.com/watch?v=7kDzR3BE3mI",
+      "video_id": "7kDzR3BE3mI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
+    },
+    {
       "id": "2026-07-13-이란-확전-위기-재점화-코스피-흔드는-진짜-이유",
       "date": "2026-07-13",
       "channel": "박종훈의 지식한방",
@@ -21517,6 +21755,57 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-07-08-450조-중동-재건-사업-한국-기업에-다시-기회가-될까요",
+      "date": "2026-07-08",
+      "channel": "손에 잡히는 경제",
+      "title": "450조 중동 재건 사업, 한국 기업에 다시 기회가 될까요",
+      "summary": "중동 재건 사업이 다시 열릴 경우, 플랜트와 에너지 설비 분야에서 한국 기업이 누릴 기회와 과제를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-07-08-450조-중동-재건-사업-한국-기업에-다시-기회가-될까요.html",
+      "video": "https://www.youtube.com/watch?v=k96xx_iMTSs",
+      "video_id": "k96xx_iMTSs",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:02"
+    },
+    {
+      "id": "2026-07-06-에어컨-설치비-1천만-원-폭염에-쪄-죽는-유럽",
+      "date": "2026-07-06",
+      "channel": "언더스탠딩",
+      "title": "에어컨 설치비 1천만 원? 폭염에 쪄 죽는 유럽",
+      "summary": "기록적인 폭염을 맞은 유럽에서 에어컨 보급률이 20%를 밑도는 이유와 배경을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-06-에어컨-설치비-1천만-원-폭염에-쪄-죽는-유럽.html",
+      "video": "https://www.youtube.com/watch?v=qyPBGVFHIrI",
+      "video_id": "qyPBGVFHIrI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:03"
+    },
+    {
+      "id": "2026-07-04-유럽-자동차-산업의-위기-중국산-전기차가-몰고-온-구조적-충격",
+      "date": "2026-07-04",
+      "channel": "Patrick Boyle",
+      "title": "유럽 자동차 산업의 위기, 중국산 전기차가 몰고 온 구조적 충격",
+      "summary": "유럽 자동차 산업이 중국산 전기차 공세로 최대 위기를 맞았습니다. 독일 완성차 업체들의 구조조정 배경과 무역 불균형을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-07-04-유럽-자동차-산업의-위기-중국산-전기차가-몰고-온-구조적-충격.html",
+      "video": "https://www.youtube.com/watch?v=Q0rBGfn-LyU",
+      "video_id": "Q0rBGfn-LyU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T05:01"
     }
   ]
 }
