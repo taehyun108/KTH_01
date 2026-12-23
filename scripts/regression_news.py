@@ -358,6 +358,54 @@ def check_news_schedule() -> list[str]:
     return out
 
 
+def check_refresh_ends_in_time() -> list[str]:
+    """과부하가 이어져도 작업 제한에 걸리기 전에 묻기를 멈춘다 — 페이지는 맨 끝에 저장하므로, 걸리면 받아 둔 지표까지 사라진다(2026-12-23)."""
+    import inspect
+    import os
+    import re
+    import types
+    from pathlib import Path
+    import generate_report as G
+    import investors as I
+    out, now, asked = [], [1000.0], []
+
+    def busy(**_k):
+        asked.append(now[0])
+        raise RuntimeError("503 UNAVAILABLE. The model is overloaded.")
+    client = types.SimpleNamespace(models=types.SimpleNamespace(generate_content=busy))
+    kinds = types.SimpleNamespace(GenerateContentConfig=lambda **_k: None)
+    clock = types.SimpleNamespace(time=lambda: now[0], monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s))
+    saved, env = {k: getattr(G, k) for k in ("time", "note_request", "TEXT_BACKEND", "_last_call_at")}, os.environ.get("TEXT_UNTIL")
+    try:
+        G.time, G.note_request, G.TEXT_BACKEND = clock, (lambda _m: None), "gemini"
+        for what, until, most, why in (("정한 시각 없음", None, 6, "503"), ("20초 남음", 1020.0, 3, "시간이 다"), ("이미 지남", 999.0, 0, "시간이 다")):
+            now[0], G._last_call_at = 1000.0, 0.0
+            asked.clear()
+            os.environ.pop("TEXT_UNTIL", None)
+            if until:
+                os.environ["TEXT_UNTIL"] = str(until)
+            try:
+                G._generate(client, "m", kinds, "물음")
+                got = "답을 받음"
+            except Exception as exc:  # noqa: BLE001
+                got = str(exc)
+            if why not in got or len(asked) > most or (until is None and len(asked) != most) or (until and now[0] > max(until, 1000.0)):
+                out.append(f"  [{what}] {len(asked)}번 묻고 {now[0] - 1000:.0f}초 뒤 끝남 — {got[:60]}")
+    finally:
+        for k, v in saved.items():
+            setattr(G, k, v)
+        os.environ.pop("TEXT_UNTIL", None)
+        if env is not None:
+            os.environ["TEXT_UNTIL"] = env
+    if "TEXT_UNTIL" not in inspect.getsource(I.main):
+        out.append("  [투자 거장] main 이 묻기를 멈출 시각을 정하지 않습니다")
+    wf = (Path(__file__).resolve().parent.parent / ".github/workflows/investors.yml").read_text(encoding="utf-8")
+    limit = int(re.search(r"\n  build:[\s\S]*?timeout-minutes: (\d+)", wf)[1])
+    if limit < I.TEXT_MIN + G.REQUEST_TIMEOUT_SEC / 60 + 10:      # 마지막 물음의 응답 대기 + 저장·커밋
+        out.append(f"  [작업 제한] {limit}분 — 묻기를 멈추는 {I.TEXT_MIN}분 뒤에 저장할 시간이 모자랍니다")
+    return out
+
+
 def check_news_model_choice() -> list[str]:
     """경제 뉴스는 꼼꼼한 모델에게 먼저 — 오늘 한도가 끝났으면 평소 모델로. 영상 분석이 그 몫까지 쓰지 않게 떼어 둔다."""
     import types

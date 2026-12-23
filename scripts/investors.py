@@ -43,6 +43,9 @@ KR_TOP = int(os.getenv("INV_KR_TOP", "150"))
 US_MAX = int(os.getenv("INV_US_MAX", "520"))
 BS_TTL_DAYS = 7
 STOP_AFTER_FAILS = 15        # 연속 실패가 이만큼이면 야후가 막은 것으로 보고 그 시장은 접는다
+# 시작하고 이만큼 지나면 모델에게 더 묻지 않는다. 페이지는 맨 끝에 한 번 저장하므로, 구글이 붐벼 다시 묻기를 되풀이하다
+# 작업 제한(investors.yml 의 timeout-minutes)에 걸리면 받아 둔 지표까지 사라진다 — 못 물은 칸은 규칙으로 만든 문장이나 저장된 글로 나간다
+TEXT_MIN = 24
 INDICES = {"코스피": "^KS11", "코스닥": "^KQ11", "S&P500": "^GSPC", "나스닥": "^IXIC",
            "원/달러": "KRW=X", "VIX": "^VIX", "미 10년물": "^TNX"}
 
@@ -2122,6 +2125,7 @@ def refresh_news() -> int:
 
 
 def main() -> int:
+    os.environ.setdefault("TEXT_UNTIL", str(time.time() + TEXT_MIN * 60))
     if "--news" in sys.argv[1:]:
         return refresh_news()
     today = dt.date.fromisoformat(os.getenv("INV_TODAY", "") or dt.date.today().isoformat())

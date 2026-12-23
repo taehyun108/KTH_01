@@ -763,6 +763,17 @@ def _fallback(prompt: str, why: str):
 TEXT_BACKEND = (os.getenv("TEXT_BACKEND") or "gh").strip().lower()
 
 
+class TimeUp(RuntimeError):
+    """정해 둔 시각(TEXT_UNTIL)이 지나 더 묻지 않는다."""
+
+
+def _in_time(wait: float = 0.0) -> None:
+    """기다렸다 다시 물으면 정해 둔 시각을 넘기는가 — 넘기면 TimeUp. 시각을 안 정했으면(TEXT_UNTIL 없음) 언제나 통과."""
+    until = float(os.getenv("TEXT_UNTIL") or 0)
+    if until and time.time() + wait > until:
+        raise TimeUp("정해 둔 시간이 다 되어 더 묻지 않습니다")
+
+
 def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192):
     """429 는 서버 제안 대기 후 재시도. <하루> 한도 소진일 때만 실행을 접는다.
 
@@ -787,6 +798,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
         response_mime_type="application/json", temperature=0.4, max_output_tokens=max_tokens)
     delay = 8.0
     for attempt in range(max_retries):
+        _in_time()
         try:
             _pace()
             note_request(model)
@@ -810,6 +822,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
             is_503 = "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower()
             if is_503 and attempt < max_retries - 1:
                 wait = _retry_delay(msg, delay)
+                _in_time(wait)
                 print(f"  [503] 모델 과부하 — {wait:.0f}s 후 재시도 ({attempt + 1})", file=sys.stderr)
                 time.sleep(wait)
                 delay *= 1.4
@@ -832,6 +845,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
                 raise QuotaExhausted(msg)
             if is_429 and attempt < max_retries - 1:
                 wait = _retry_delay(msg, delay)
+                _in_time(wait)
                 print(f"  [429] 쿼터 대기 {wait:.0f}s 후 재시도 ({attempt + 1})", file=sys.stderr)
                 time.sleep(wait)
                 delay *= 1.4
