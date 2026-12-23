@@ -16,6 +16,8 @@ import time
 from collections import defaultdict, deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import date, timedelta
+from functools import partial
+from itertools import islice
 
 from fetch_rss import collect_candidates
 import generate_report
@@ -40,6 +42,8 @@ WORKERS = max(1, int(os.getenv("PIPELINE_WORKERS", "4")))
 FINISH_SEC = 300
 # 새 글이 이만큼 쌓일 때마다 목록에 넣는다. 끝에 한 번만 넣으면 실행이 중간에 끊겼을 때 다 잃는다.
 SAVE_EVERY = 5
+# 지난 영상을 한 요청에 묶을 때 함께 볼 영상을 줄 앞쪽 이만큼에서만 찾는다 — 뒤로 갈수록 덜 급한 영상이다.
+TEAM_WITHIN = 40
 
 # 빈 날이 있으면 재시도 기한을 무시하고 이만큼 다시 집어 든다.
 # 하루 한 건이라도 반드시 올라오게 하기 위한 바닥선이다.
@@ -170,8 +174,36 @@ def _round_robin(items: list, cap: float) -> list:
     return out
 
 
+def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict], str] | None:
+    """지난 영상 meta 와 한 요청에 담을 영상을 줄 앞쪽에서 꺼낸다. (영상들, 맡길 모델) — 함께 볼 것이 없으면 ([meta], "").
+
+    held: 주력 모델로는 더 열지 않는 때. 그때 예비 모델이 다른 묶음을 보고 있으면 None — 끝나기를 기다렸다 이어서 맡긴다.
+    """
+    g = generate_report
+    for model in g.together_models(held):
+        team, at = [meta], []
+        for i, m in enumerate(islice(queue, TEAM_WITHIN)):
+            if len(team) < g.TOGETHER and not has_text(m["video_id"]) and g.goes_with(team, m, model):
+                team.append(m)
+                at.append(i)
+        if at:
+            for i in reversed(at):
+                del queue[i]
+            g.lend(model)
+            return team, model
+    return None if held and g.spare_soon() else ([meta], "")
+
+
+def _one_of(done, i: int):
+    """여러 편을 함께 연 결과에서 i 번째 — 그 편만 실패했으면 그 예외를 던진다."""
+    got = done.result()[i]
+    if isinstance(got, Exception):
+        raise got
+    return got
+
+
 def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None,
-               why=lambda: "더 열 수 없음", late_hold=lambda: ""):
+               why=lambda: "더 열 수 없음", late_hold=lambda: "", team_up=None, together=None):
     """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
 
     여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
@@ -179,6 +211,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
     더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
     late 표시가 있는 지난 영상은 late_hold() 가 비었을 때만 연다. 까닭이 있으면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
+    team_up·together: 지난 영상을 한 요청에 묶는 함수와 묶은 것을 여는 함수. 주력 모델이 쉬는 때에도 예비 모델 몫으로는 이어서 본다.
     """
     running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
@@ -192,16 +225,31 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                 if has_text(meta["video_id"]):
                     yield meta, None
                 elif not stop.get("why") and (can_open() or (rest and rest())):
-                    if meta.get("late") and (hold := late_hold()):
-                        stop["late"] = hold
-                        continue
+                    if meta.get("late"):
+                        hold = late_hold()
+                        got = team_up(queue, meta, bool(hold), has_text) if team_up else ([meta], "")
+                        if got is None and running:
+                            queue.appendleft(meta)
+                            break
+                        team, model = got or ([meta], "")
+                        if model:
+                            running[pool.submit(together, team, model)] = team
+                            continue
+                        if hold:
+                            stop["late"] = hold
+                            continue
                     running[pool.submit(look, meta)] = meta
                 else:
                     stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것만 이어 간다
             if running:
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for f in done:
-                    yield running.pop(f), f.result
+                    seen = running.pop(f)
+                    if isinstance(seen, dict):
+                        yield seen, f.result
+                    else:
+                        for i, m in enumerate(seen):
+                            yield m, partial(_one_of, f, i)
 
 
 # 영상 직접 분석은 길이만큼 하루 예산(분)을 깎는다. 50분짜리 하나가 10분짜리 다섯 건 값이므로
@@ -445,7 +493,7 @@ def main() -> int:
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
         more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
-                            generate_report.past_room(), _round_robin)
+                            generate_report.past_room(), _round_robin, generate_report.past_capacity())
     except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
         print(f"  [지난 영상] 고르지 못했습니다 — {exc.__class__.__name__}: {str(exc)[:80]}", file=sys.stderr)
         more = []
@@ -510,7 +558,8 @@ def main() -> int:
 
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
                         time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped,
-                        late_hold=generate_report.past_hold)
+                        late_hold=generate_report.past_hold,
+                        team_up=_team_up, together=generate_report.look_together)
     for meta, looked in opened:
         waiting.pop(meta["video_id"], None)
         try:

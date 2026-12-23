@@ -452,6 +452,7 @@ LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 #   flash 는 하루 20회라 주력(500회)이 끝난 뒤의 예비다. 71분 방송을 끝까지 읽고 지수를 맞게 옮기는 것을 확인했다.
 #   3.7·3.5 flash 도 되지만 한도를 각각 3.8·3.6 과 함께 쓴다(3.7 을 부르면 '3.8 한도 20회 초과'라고 답한다) — 넣어도 늘지 않는다.
 TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash")
+SPARE_MODELS = TRANSCRIPT_MODELS[1:]
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1050,7 +1051,9 @@ CROWD_UNTIL_H = 5.5             # 초기화까지 이보다 덜 남았으면 붐
 _crowd: deque = deque(maxlen=CROWD_OF)
 
 
-def _note_result(failed: bool) -> None:
+def _note_result(failed: bool, model: str = "") -> None:
+    if model in SPARE_MODELS:       # 하루 20회짜리 예비 모델은 따로 붐빈다 — 주력 모델이 쉴지 정하는 데 섞지 않는다
+        return
     with _count_lock:
         _recent.append(failed)
         _crowd.append(failed)
@@ -1084,8 +1087,42 @@ def crowded() -> bool:
     return len(last) == CROWD_OF and sum(last) >= CROWD_BAD and video_budget.hours_to_reset() > CROWD_UNTIL_H
 
 
+# 지난 영상은 예비 모델의 남는 한도부터 쓴다. 주력 모델이 끝날 때만 꺼내 쓰던 것이라 날마다 거의 그대로 사라지고 있었다.
+#   하루 20회뿐이라 요청 하나에 여러 편을 담는다(look_together).
+_resting: set[str] = set()      # 이번 실행에서 과부하로 묶음을 놓친 예비 모델 — 얼마 안 되는 한도를 두드려 없애지 않는다
+_lent: set[str] = set()         # 지금 묶음을 보고 있는 예비 모델 — 한 번에 하나씩만 맡긴다. 여러 개를 함께 걸면 붐빌 때 한꺼번에 잃는다
+
+
+def _spares() -> list[str]:
+    """이번 실행에서 지난 영상에 더 쓸 수 있는 예비 모델(지금 일하는 것까지)."""
+    if GEMINI_MODEL_PIN or VIDEO_LAYER != "transcript":
+        return []
+    return [m for m in SPARE_MODELS if m not in _MODEL_BLOCKED and m not in _MODEL_SPENT and m not in _resting and requests_left(m) > 0]
+
+
+def spare_model() -> str:
+    """지금 지난 영상을 맡길 예비 모델. 없으면 빈 문자열."""
+    return next((m for m in _spares() if m not in _lent), "")
+
+
+def spare_soon() -> bool:
+    """지금은 다른 묶음을 보고 있지만, 끝나면 이어서 맡길 수 있는 예비 모델이 있는가."""
+    return any(m in _lent for m in _spares())
+
+
+def lend(model: str) -> None:
+    """예비 모델에게 묶음 하나를 맡긴다 — look_together 가 끝나면 풀린다."""
+    if model in SPARE_MODELS:
+        _lent.add(model)
+
+
+def past_capacity() -> int:
+    """이번 실행에서 지난 영상을 많아야 몇 편 볼 수 있는가 — 줄 세울 편수."""
+    return TOGETHER * (past_room() + sum(requests_left(m) for m in _spares()))
+
+
 def past_hold() -> str:
-    """이번 실행에서 지난 영상을 더 열지 않는 까닭 — 실행 결산에 그대로 적는다. 열어도 되면 빈 문자열."""
+    """이번 실행에서 지난 영상을 <주력 모델로> 더 열지 않는 까닭 — 실행 결산에 그대로 적는다. 열어도 되면 빈 문자열."""
     if crowded():
         return "구글이 붐비는 시간이라 한산할 때로 미룸"
     if past_room() > 0:
@@ -1238,7 +1275,7 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
         max_output_tokens=8192 if isinstance(video_url, str) else 24576,
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
     # 자막은 보통 10초 안팎이면 끝난다. 매달린 요청을 5분씩 기다리지 않고 다시 건다.
-    patience = TRANSCRIPT_TIMEOUT_SEC if layer == "transcript" else REQUEST_TIMEOUT_SEC
+    patience = REQUEST_TIMEOUT_SEC if layer != "transcript" else TRANSCRIPT_TIMEOUT_SEC * (1 if isinstance(video_url, str) else 2)
     delay, attempt = 10.0, 0
     while True:
         if _remaining() < MIN_REQUEST_SEC:
@@ -1249,7 +1286,7 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
                 timeout=int(max(MIN_REQUEST_SEC, min(patience, _remaining())) * 1000))
             note_request(model)
             resp = client.models.generate_content(model=model, contents=contents, config=cfg)
-            _note_result(False)
+            _note_result(False, model)
             note_usage(resp)
             return resp
         except Exception as exc:  # noqa: BLE001
@@ -1279,7 +1316,7 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
             transient = is_429 or "503" in msg or "UNAVAILABLE" in msg or "500" in msg or "504" in msg \
                 or "timed out" in msg.lower() or "timeout" in msg.lower()
             if transient:
-                _note_result(True)
+                _note_result(True, model)
             # 하루 20회짜리 예비 모델은 재시도도 아낀다
             if transient and attempt < (max_retries if model in LITE_MODELS else 2) - 1 and not _busy():
                 wait = min(_retry_delay(msg, delay), max(0.0, _remaining()))
@@ -1349,6 +1386,7 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
     data = parse_json(resp.text)
     data["_transcript_source"] = "gemini-transcript" if layer == "transcript" else "gemini-video"
     data["_scope"] = scope
+    data["_by"] = getattr(resp, "model_version", None) or model
     return data
 
 
@@ -1359,6 +1397,8 @@ SEVERAL_RULES = """
 · 그다음 "notes" 에 그 영상의 자막에서 뽑은 사실을 시각 순으로 10~14줄 적는다. 한 줄에 하나씩 '시각 사실' 꼴로(예: "12:30 코스피 0.48% 내린 6,838선 마감"), 수치·기업·인물·사례를 말한 그대로 담고, 자막의 처음부터 끝까지 고르게 뽑는다. notes 는 화면에 나오지 않는 메모다.
 · 리포트는 <그 영상의 notes 에 적은 사실로만> 쓴다. 한 영상에서 나온 수치·이름·주장을 다른 영상의 리포트에 옮기지 않는다. 같은 주제를 다룬 영상이라도 다른 영상을 언급하거나 서로 비교하지 않는다.
 · 뒤에 오는 영상이라고 짧게 쓰지 않는다. 영상마다 소제목 3~4개, 본문은 소제목마다 4~6문장으로 쓰고, notes 의 수치와 이름을 되도록 모두 담는다.
+· 영상 제목이 말하는 사실과 어긋나게 쓰지 않는다 — 끝낸 것인지 줄인 것인지, 오른 것인지 내린 것인지, 확정인지 검토인지를 바꾸지 않는다.
+· '[공급 측]', '[EV 수요]' 같은 대괄호 이름표는 글에 쓰지 않고 말로 풀어 쓴다.
 · evidence 도 영상마다 <그 영상의> 자막에서 적는다."""
 
 
@@ -1419,7 +1459,119 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
                 video_budget.charge(day_budget(), cost, layer="transcript")
     for data in out:
         if data is not None:
-            data.update(_transcript_source="gemini-transcript", _scope=scope)
+            data.update(_transcript_source="gemini-transcript", _scope=scope, _by=getattr(resp, "model_version", None) or model)
+    return out
+
+
+# ── 지난 영상 여러 편을 요청 하나로 ────────────────────────────────────────
+# 무료 한도는 요청 수로 센다. 이미 한 편씩 보고 올린 영상으로 견줘 정한 값이다(2026-12-24, 다섯 번).
+#   · 예비 모델(flash)은 두세 편을 함께 봐도 주력 모델(Lite)이 한 편씩 본 글보다 수치와 사례가 많았다.
+#   · 주력 모델은 40분 안팎 두 편을 함께 보면 담아내는 수치가 절반으로 줄었다. 30분 안쪽 영상끼리는 비슷했다.
+#   · 길이를 다 합쳐 두 시간이 넘으면 뒤쪽을 끝까지 읽었는지 확인되지 않는 일이 생겼다.
+TOGETHER = 3                        # 한 요청에 많아야 세 편
+SPARE_SUM_MIN = 110                 # 예비 모델에게 한 번에 맡기는 길이 합(분)
+SHORT_MIN, SHORT_SUM_MIN = 30, 60   # 주력 모델은 이보다 짧은 영상끼리, 다 합쳐 이만큼까지만
+SAME_SHOW_DAYS = 3                  # 같은 채널의 며칠 안 방송은 이야기가 닮아 섞일 수 있어 함께 담지 않는다
+
+
+def together_models(held: bool) -> list[str]:
+    """지금 지난 영상 여러 편을 맡길 수 있는 모델 — 예비 모델 먼저. held: 주력 모델로는 더 열지 않는 때인가(past_hold)."""
+    return [m for m in (spare_model(), "" if held or GEMINI_MODEL_PIN else TRANSCRIPT_MODELS[0]) if m]
+
+
+def goes_with(team: list[dict[str, Any]], m: dict[str, Any], model: str) -> bool:
+    """영상 m 을 team 과 한 요청에 담아 model 에게 맡겨도 되는가."""
+    import video_budget
+    every = [*team, m]
+    for x in every:
+        if not x.get("late") or x.get("alone") or not x.get("duration") or video_budget.no_text(day_budget(), x["video_id"]):
+            return False
+    mins = [x["duration"] / 60 for x in every]
+    if sum(mins) > (SPARE_SUM_MIN if model in SPARE_MODELS else SHORT_SUM_MIN) or (model not in SPARE_MODELS and max(mins) > SHORT_MIN):
+        return False
+    for x in team:
+        if x.get("channel") == m.get("channel"):
+            try:
+                gap = date.fromisoformat((x.get("published") or "")[:10]) - date.fromisoformat((m.get("published") or "")[:10])
+            except ValueError:
+                return False
+            if abs(gap.days) < SAME_SHOW_DAYS:
+                return False
+    return True
+
+
+_FIGURE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([%가-힣A-Za-z]?)")
+
+
+def _figures_in(text: str) -> set[tuple[str, str]]:
+    """글에 나온 (숫자, 바로 뒤 한 글자) — '20킬로미터'와 '20%'를 다른 것으로 본다. 한 자리 숫자와 연도는 뺀다."""
+    found = {(n.replace(",", ""), unit) for n, unit in _FIGURE.findall(text)}
+    return {(n, unit) for n, unit in found if len(n.replace(".", "")) >= 2 and not re.fullmatch(r"20\d\d", n)}
+
+
+def _memo(data: dict[str, Any] | None) -> str:
+    """영상마다 먼저 적어 둔 사실들 — 줄머리의 시각은 숫자로 세지 않게 떼어 낸다."""
+    return "\n".join(re.sub(r"^\W*\d[\d:]*\W", " ", _as_text(x)) for x in (data or {}).get("notes") or [])
+
+
+def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str]) -> str:
+    """함께 본 글을 그대로 올려도 되는가. 미심쩍으면 그 까닭, 괜찮으면 빈 문자열. others: 함께 본 다른 영상의 메모."""
+    if data is None:
+        return "답에 없음"
+    if not transcript_seen(data, meta.get("duration")):
+        return f"자막을 끝까지 본 것이 확인되지 않음(적어 낸 시각 {', '.join(evidence_times(data)) or '없음'} · 영상 {meta.get('duration')}초)"
+    if not data.get("relevant"):        # 영영 보지 않게 되는 판정이라 한 편만 놓고 다시 묻는다
+        return "관련 없다고 함"
+    body = {k: v for k, v in data.items() if k not in ("notes", "evidence") and not k.startswith("_")}
+    if (odd := figures.mismatched(body) or figures.jumps(body)):
+        return f"금액이 이상함({odd[0]})"
+    secs = [x for x in data.get("sections") or [] if isinstance(x, dict)]
+    if len(secs) < 3 or sum(len(_as_text(x.get("body"))) for x in secs) < 350:
+        return "글이 너무 짧음"
+    known = {n for n, _ in _figures_in(" ".join([_memo(data), *(meta.get(k) or "" for k in ("title", "description", "channel"))]))}
+    lone = {x for x in _figures_in(" ".join(_all_strings(body))) if x[0] not in known}
+    if (mixed := sorted("".join(x) for x in lone if any(x in _figures_in(o) for o in others))):
+        return f"다른 영상의 수치가 섞임({', '.join(mixed[:3])})"
+    return ""
+
+
+def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery") -> list[dict[str, Any] | Exception]:
+    """지난 영상 여러 편을 model 에게 한 요청으로 맡긴다. 준 순서대로 편마다 결과 또는 예외를 돌려준다.
+
+    미심쩍은 편은 버리고 <한 편씩 다시> 보게 표시한다(meta["alone"]) — 요청을 더 쓰는 편이 틀린 글을 올리는 것보다 낫다.
+    """
+    global _video_fails
+    try:
+        if _video_used >= VIDEO_ANALYSIS_MAX or requests_left(model) <= 0:
+            raise TryAgain("함께 볼 모델의 이번 몫을 다 썼습니다")
+        got = analyze_several(metas, scope, model)
+    except NotAttempted:
+        raise
+    except VideoQuotaExhausted as exc:
+        raise TryAgain("함께 볼 모델의 하루 한도를 다 썼습니다") from exc
+    except Exception as exc:  # noqa: BLE001
+        brief = " ".join(str(exc).split())[:100]
+        if _is_transient(str(exc)):
+            with _count_lock:
+                _video_fails += 1
+                if model in SPARE_MODELS:
+                    _resting.add(model)
+            raise TryAgain(f"{model} 일시 오류: {brief}") from exc
+        for m in metas:                 # 답이 깨졌거나, 그중 하나가 열리지 않는 영상이다 — 어느 것인지 모르니 따로 본다
+            m["alone"] = True
+        raise TryAgain(f"함께 보지 못함: {brief}") from exc
+    finally:
+        _lent.discard(model)
+    memos = [_memo(d) for d in got]
+    out: list[dict[str, Any] | Exception] = []
+    for i, (m, d) in enumerate(zip(metas, got)):
+        if (why := _doubt(d, m, memos[:i] + memos[i + 1:])):
+            m["alone"] = True
+            out.append(TryAgain(f"함께 본 글이 미심쩍음 — {why}"))
+            continue
+        for k in ("notes", "evidence"):
+            d.pop(k, None)
+        out.append({**d, "_with": [x["video_id"] for x in metas if x is not m]})
     return out
 
 
@@ -1813,6 +1965,21 @@ def trim_generic_tail(text: str, has_watch: bool) -> str:
     return text
 
 
+# 지시문에서 축을 가리키던 이름표('[공급 측]')를 글에 그대로 옮겨 오는 일이 있다 — 말로 풀어 쓴다.
+_AXES = {"공급 측": "공급 측", "ESS 수요": "ESS 수요", "EV 수요": "전기차 수요", "AIDC 수요": "AI 데이터센터 수요"}
+_AXIS_TAG = re.compile(r"\[(" + "|".join(_AXES) + r")\](\s*)(측면|관점|쪽|차원|영향|부문)?")
+
+
+def untag(text: str) -> str:
+    """'[EV 수요] 측면에서' → '전기차 수요 측면에서' · '[공급 측] 가동률이' → '공급 측을 보면 가동률이'"""
+    def put(m: re.Match) -> str:
+        name, gap, word = _AXES[m[1]], m[2], m[3]
+        if word or not gap:             # 이름표 뒤에 말이 이어진다 — 괄호만 벗긴다
+            return name + gap + (word or "")
+        return name + ("을" if name.endswith("측") else "를") + " 보면 "
+    return _AXIS_TAG.sub(put, text)
+
+
 def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
     """렌더링이 문자열을 기대하는 자리를 전부 문자열로 고정한다.
 
@@ -1826,7 +1993,7 @@ def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
     data.setdefault("battery_implication", "")
     for k in ("title", "meta_description", "summary", "battery_implication"):
         if k in data:
-            data[k] = _as_text(data[k])
+            data[k] = untag(_as_text(data[k]))
     data["implication"] = normalize_implication(data.get("implication"))
     impl = data["implication"]
     if (data.get("_scope") != "general" and impl.get("chain")
@@ -1842,7 +2009,7 @@ def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
     data["overview"] = {k: _as_text(ov.get(k)) for k in
                         ("topic", "channel", "key_figures", "impact", "tickers")}
     secs = data.get("sections")
-    data["sections"] = [{"heading": _as_text(x.get("heading")), "body": _as_text(x.get("body"))}
+    data["sections"] = [{"heading": _as_text(x.get("heading")), "body": untag(_as_text(x.get("body")))}
                         for x in (secs if isinstance(secs, list) else []) if isinstance(x, dict)]
     gl = data.get("glossary")
     data["glossary"] = [{k: _as_text(x.get(k)) for k in ("term", "desc", "analogy")}
@@ -2190,6 +2357,9 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         "src": data.get("_transcript_source", ""),   # 근거 출처(감사용)
         # 사이트에 올린 때(한국 시각) — 지난 영상은 게시일이 옛날이라, 목록에서 '최근 추가순'으로 찾게 한다
         "at": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%dT%H:%M"),
+        # 주력 모델이 한 편만 보고 쓴 글이 아니면 누가 무엇과 함께 봤는지 적어 둔다(감사용)
+        **({"by": data["_by"]} if not str(data.get("_by") or TRANSCRIPT_MODELS[0]).startswith(TRANSCRIPT_MODELS[0]) else {}),
+        **({"with": data["_with"]} if data.get("_with") else {}),
     }
 
 

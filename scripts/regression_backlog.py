@@ -141,17 +141,18 @@ def check_new_videos_keep_room() -> list[str]:
     import video_budget as vb
     out = []
     model = "gemini-3.5-flash-lite"
+    most = vb.DAILY_REQUESTS[model] - vb.RESERVED[model]
     now = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)             # 한국 시각 18시 — 초기화 한 시간 뒤
     st: dict = {"requests": {}}
     for gap in (0, 3, 3, 3, 3, 3, 3, 3):
         now += timedelta(hours=gap)
-        left = 440 - st["requests"].get(model, 0)
+        left = most - st["requests"].get(model, 0)
         keep = vb.NEW_PER_DAY * vb.hours_to_reset(now) / 24
         if left < keep - 1:
             out.append(f"  [새 영상 몫] {vb.hours_to_reset(now):.0f}시간 남았는데 {left}회뿐입니다 — {keep:.0f}회는 남겨야 합니다")
         st["requests"][model] = st["requests"].get(model, 0) + min(vb.share(st, model), vb.past_room(st, model, now))
-    if not 415 <= st["requests"][model] <= 440:
-        out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/440")
+    if not most - 25 <= st["requests"][model] <= most:
+        out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/{most}")
     if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
         out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
     return out

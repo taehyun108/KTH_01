@@ -200,10 +200,10 @@ def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
     return describe(state, ids)
 
 
-def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread) -> list[dict]:
-    """이번 실행에서 볼 지난 영상. room: 지난 영상에 쓸 수 있는 요청 수 — 0 이면 목록만 챙긴다.
+def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread, most: int = 0) -> list[dict]:
+    """이번 실행에서 볼 지난 영상. room: 지난 영상에 쓸 수 있는 주력 모델 요청 수 · most: 많아야 몇 편까지 줄 세울지(예비 모델 몫까지, 비우면 room).
 
-    known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것).
+    known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것). 둘 다 0 이면 목록만 챙긴다.
     """
     import yt_meta
     if not yt_meta.available():
@@ -212,7 +212,8 @@ def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, sp
         print(f"  [지난 영상] {since} 이후 올라온 영상 {added}편을 목록에 더했습니다 (유튜브 API {units}유닛)")
     skip = skip | known
     n = score(state, skip, min(SCORE_CALLS, room // 15))
-    got = pick(state, skip, room, spread) if room > 0 else []
+    most = max(room, most)
+    got = pick(state, skip, most, spread) if most > 0 else []
     print(f"  [지난 영상] 점수 {n}편 새로 매김 · 이번 실행에서 최대 {len(got)}편까지 이어서 봅니다")
     return got
 
