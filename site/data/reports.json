@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-24T00:57:16",
+  "generated_at": "2026-12-24T03:19:26",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -425,6 +425,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-23T21:44"
+    },
+    {
+      "id": "2026-12-23-중앙은행의-금리-인상-도구는-정말-고장-났을까요",
+      "date": "2026-12-23",
+      "channel": "Economics Explained",
+      "title": "중앙은행의 금리 인상 도구는 정말 고장 났을까요?",
+      "summary": "중앙은행이 금리 인상으로 물가를 잡기 어려운 이유와 구조적 한계를 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-23-중앙은행의-금리-인상-도구는-정말-고장-났을까요.html",
+      "video": "https://www.youtube.com/watch?v=6wO5VvmwlLY",
+      "video_id": "6wO5VvmwlLY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:14"
     },
     {
       "id": "2026-12-22-연말연초-증시-매도-압력은-줄어들고-상승-흐름은-이어질까요",
@@ -3825,6 +3842,23 @@
       "at": "2026-12-23T17:58"
     },
     {
+      "id": "2026-12-07-엔비디아-노이즈와-fomc-앞둔-증시-보안-신약에서-길을-찾다",
+      "date": "2026-12-07",
+      "channel": "삼프로TV",
+      "title": "엔비디아 노이즈와 FOMC 앞둔 증시… 보안·신약에서 길을 찾다",
+      "summary": "엔비디아 노이즈와 FOMC 경계감으로 흔들리는 증시 흐름과, AI 에이전트 시대에 새롭게 부각되는 보안·신약 개발 섹터의 전망을 살펴봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-07-엔비디아-노이즈와-fomc-앞둔-증시-보안-신약에서-길을-찾다.html",
+      "video": "https://www.youtube.com/watch?v=KKbURTfSN_s",
+      "video_id": "KKbURTfSN_s",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:16"
+    },
+    {
       "id": "2026-12-06-때를-기다리는-지혜와-생존-전략-삼국지-영웅들에게-배우다",
       "date": "2026-12-06",
       "channel": "삼프로TV",
@@ -4219,6 +4253,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-23T17:54"
+    },
+    {
+      "id": "2026-12-04-hbm-구매-구조-변화-조짐-삼전-닉스-2028년-이후-업황을-봐야-하는-이유",
+      "date": "2026-12-04",
+      "channel": "삼프로TV",
+      "title": "HBM 구매 구조 변화 조짐…삼전·닉스 2028년 이후 업황을 봐야 하는 이유",
+      "summary": "고대역폭 메모리(HBM) 거래 구조 변화와 인공지능(AI) 생태계 흐름을 짚어봤습니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-04-hbm-구매-구조-변화-조짐-삼전-닉스-2028년-이후-업황을-봐야-하는-이유.html",
+      "video": "https://www.youtube.com/watch?v=p8uFdzfyflc",
+      "video_id": "p8uFdzfyflc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:18"
+    },
+    {
+      "id": "2026-12-04-오픈ai-논란과-미-대선-발언-여파-흔들리는-증시-반등-기회는-언제일까요",
+      "date": "2026-12-04",
+      "channel": "삼프로TV",
+      "title": "오픈AI 논란과 미 대선 발언 여파… 흔들리는 증시, 반등 기회는 언제일까요",
+      "summary": "외신 보도와 미 정치권 발언 여파로 코스피와 코스닥이 급락했는데요, 다음 주 FOMC 결정을 앞두고 흔들리는 시장 흐름을 짚어봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-12-04-오픈ai-논란과-미-대선-발언-여파-흔들리는-증시-반등-기회는-언제일까요.html",
+      "video": "https://www.youtube.com/watch?v=olxFeSqO6rE",
+      "video_id": "olxFeSqO6rE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:19"
     },
     {
       "id": "2026-12-03-825조-원의-슈퍼예산-확정-공공임대-확대와-미래대응-기금의-쟁점들",
@@ -15938,6 +16006,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-09-07-엔비디아가-ai-공용-창고를-품은-이유-생태계의-길목을-잡다",
+      "date": "2026-09-07",
+      "channel": "손에 잡히는 경제",
+      "title": "엔비디아가 AI 공용 창고를 품은 이유… 생태계의 길목을 잡다",
+      "summary": "엔비디아의 허깅 페이스 인수 합의로 AI 생태계의 판도가 어떻게 바뀔지 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-07-엔비디아가-ai-공용-창고를-품은-이유-생태계의-길목을-잡다.html",
+      "video": "https://www.youtube.com/watch?v=si_BGlYfo4s",
+      "video_id": "si_BGlYfo4s",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:15"
+    },
+    {
       "id": "2026-09-06-지속-가능한-수익을-만드는-삼박자-투자법",
       "date": "2026-09-06",
       "channel": "슈퍼개미 이세무사TV",
@@ -17787,6 +17872,23 @@
       "at": "2026-12-23T17:26"
     },
     {
+      "id": "2026-08-24-유닛트리-상장으로-본-중국-로봇-산업의-현재와-두뇌-경쟁",
+      "date": "2026-08-24",
+      "channel": "손에 잡히는 경제",
+      "title": "유닛트리 상장으로 본 중국 로봇 산업의 현재와 두뇌 경쟁",
+      "summary": "중국 로봇기업 유닛트리 상장과 박람회로 본 피지컬 AI의 현재와 과제",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-24-유닛트리-상장으로-본-중국-로봇-산업의-현재와-두뇌-경쟁.html",
+      "video": "https://www.youtube.com/watch?v=_vpjBxAALOE",
+      "video_id": "_vpjBxAALOE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:16"
+    },
+    {
       "id": "2026-08-23-음식과-미식-그-너머의-이야기",
       "date": "2026-08-23",
       "channel": "손석희의 12시",
@@ -18445,6 +18547,23 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-08-19-3배-폭등한-엔진오일-한국-정유사는-돈벼락을-맞았다",
+      "date": "2026-08-19",
+      "channel": "손에 잡히는 경제",
+      "title": "3배 폭등한 엔진오일, 한국 정유사는 돈벼락을 맞았다",
+      "summary": "엔진오일 원료인 고급 기유 가격이 폭등하면서 글로벌 자동차와 정유 업계에 큰 파장이 일고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-19-3배-폭등한-엔진오일-한국-정유사는-돈벼락을-맞았다.html",
+      "video": "https://www.youtube.com/watch?v=45qOYnfDdaY",
+      "video_id": "45qOYnfDdaY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:17"
     },
     {
       "id": "2026-08-18-주식-시장의-변동성-속에서-길을-찾는-투자-전략",
@@ -19167,6 +19286,23 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-08-13-인공지능-인프라의-진짜-병목-그리고-해결을-쥐어든-기업들",
+      "date": "2026-08-13",
+      "channel": "언더스탠딩",
+      "title": "인공지능 인프라의 진짜 병목, 그리고 해결을 쥐어든 기업들",
+      "summary": "인공지능 투자 속도조절 우려 속에서도 전력·물 부족 병목을 해결할 솔루션과 관련 기업을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-13-인공지능-인프라의-진짜-병목-그리고-해결을-쥐어든-기업들.html",
+      "video": "https://www.youtube.com/watch?v=J10-RoNjH8I",
+      "video_id": "J10-RoNjH8I",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:17"
+    },
+    {
       "id": "2026-08-12-자영업자-세제-혜택-줄고-실업급여는-넓어지고-최근-주요-경제-이슈-정리",
       "date": "2026-08-12",
       "channel": "손에 잡히는 경제",
@@ -19360,6 +19496,23 @@
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
+    },
+    {
+      "id": "2026-08-09-연봉-4억-줘도-사람-없다-목수-싹쓸이한-빅테크-데이터-센터",
+      "date": "2026-08-09",
+      "channel": "언더스탠딩",
+      "title": "연봉 4억 줘도 사람 없다, 목수 싹쓸이한 빅테크 데이터 센터",
+      "summary": "인공지능 데이터 센터 건설 붐으로 목수와 전기기사 등 현장 인력이 싹쓸이되면서, 미국 전역에서 인력난과 공사 지연이 벌어지고 있습니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-09-연봉-4억-줘도-사람-없다-목수-싹쓸이한-빅테크-데이터-센터.html",
+      "video": "https://www.youtube.com/watch?v=V5H63JtO0_g",
+      "video_id": "V5H63JtO0_g",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:17"
     },
     {
       "id": "2026-08-08-공급망을-노리는-현대전-글로벌-에너지와-물류-불안을-키우다",
@@ -20678,6 +20831,23 @@
       "pv": 6
     },
     {
+      "id": "2026-07-26-베네수엘라-원유는-어디로-갈까-미국-개입-이후의-에너지-시장-흐름",
+      "date": "2026-07-26",
+      "channel": "Economics Explained",
+      "title": "베네수엘라 원유는 어디로 갈까: 미국 개입 이후의 에너지 시장 흐름",
+      "summary": "미국의 베네수엘라 개입 이후 흘러나오는 원유의 향방과 대규모 투자 전망을 살펴봅니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-07-26-베네수엘라-원유는-어디로-갈까-미국-개입-이후의-에너지-시장-흐름.html",
+      "video": "https://www.youtube.com/watch?v=PRJra_9RLf0",
+      "video_id": "PRJra_9RLf0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:15"
+    },
+    {
       "id": "2026-07-25-유가-상승과-금리-인상-우려-대이란-지정학적-리스크가-이차전지-산업에-미치는-파급효과",
       "date": "2026-07-25",
       "channel": "삼프로TV",
@@ -20923,6 +21093,23 @@
       "video": "https://www.youtube.com/watch?v=sKwdGqi3Liw",
       "video_id": "sKwdGqi3Liw",
       "pv": 6
+    },
+    {
+      "id": "2026-07-25-베네수엘라의-사라진-원유-대금-13억-달러는-어디로-갔을까요",
+      "date": "2026-07-25",
+      "channel": "Patrick Boyle",
+      "title": "베네수엘라의 사라진 원유 대금: 13억 달러는 어디로 갔을까요",
+      "summary": "미국이 압류한 베네수엘라 원유 자금의 향방과 얽힌 법적 갈등을 짚어봅니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-07-25-베네수엘라의-사라진-원유-대금-13억-달러는-어디로-갔을까요.html",
+      "video": "https://www.youtube.com/watch?v=EzvdGKs05Rc",
+      "video_id": "EzvdGKs05Rc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-24T03:15"
     },
     {
       "id": "2026-07-24-미국-301조-관세-확정과-빅테크-테슬라-capex-향방이-이차전지-산업에-미치는-영향",
