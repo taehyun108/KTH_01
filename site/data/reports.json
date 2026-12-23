@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T13:50:12",
+  "generated_at": "2026-12-23T14:11:25",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -11142,21 +11142,6 @@
       "pv": 6,
       "scope": "battery",
       "src": "unavailable"
-    },
-    {
-      "id": "2026-10-07-2026년-국정감사-산자중기위-산업통상부-생중계-중지-안내",
-      "date": "2026-10-07",
-      "channel": "NATV 국회방송",
-      "title": "2026년 국정감사 산자중기위 산업통상부 생중계 중지 안내",
-      "summary": "국정감사 도중 현재 국정감사 중지 중이라는 자막이 송출되고 있습니다.",
-      "category": "korea-policy",
-      "relation": "indirect",
-      "url": "2026-10-07-2026년-국정감사-산자중기위-산업통상부-생중계-중지-안내.html",
-      "video": "https://www.youtube.com/watch?v=Wpyp5v5Crkc",
-      "video_id": "Wpyp5v5Crkc",
-      "pv": 6,
-      "scope": "general",
-      "src": "gemini-video"
     },
     {
       "id": "2026-10-07-외국인-이탈과-환율-부담에-하락한-코스피-증시-격차의-이유",
