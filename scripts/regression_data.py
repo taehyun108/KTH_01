@@ -442,6 +442,28 @@ def check_adopt_unlisted_reports() -> list[str]:
     return out
 
 
+def check_channel_health_verdict() -> list[str]:
+    """채널 점검 — 없는 채널(404)·0건은 실패, 유튜브가 붐빈 것(503·429·끊김)이나 전부 막힌 것은 채널 탓이 아니다."""
+    import contextlib
+    import io
+    import check_channels as C
+    out = []
+    saved = (C._fetch_rss_bytes, C.CHANNELS, sys.argv)
+    feed = b"<?xml version='1.0'?><feed xmlns='http://www.w3.org/2005/Atom'><title>a</title><entry><title>v</title></entry></feed>"
+    try:
+        sys.argv, C.CHANNELS = ["x"], [{"name": n, "channel_id": n} for n in "abc"]
+        for what, answers, want in (("모두 정상", {}, 0), ("없는 채널", {"b": (None, 404)}, 1), ("0건", {"b": (b"<feed/>", 200)}, 1), ("잠깐 붐빔", {"b": (None, 503), "c": (None, 429)}, 0),
+                                    ("연결 끊김", {"a": (None, "err:Timeout")}, 0), ("붐빔과 없는 채널", {"a": (None, 503), "b": (None, 404)}, 1), ("전부 막힘", {k: (None, 404) for k in "abc"}, 0)):
+            C._fetch_rss_bytes = lambda url, answers=answers: answers.get(url[-1], (feed, 200))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                got = C.main()
+            if got != want:
+                out.append(f"  [{what}] {'실패로 알려야' if want else '실패로 치지 않아야'} 합니다")
+    finally:
+        C._fetch_rss_bytes, C.CHANNELS, sys.argv = saved
+    return out
+
+
 def check_implication_structure() -> list[str]:
     """07 구조 필드(implication)가 어떤 모양으로 와도 렌더링이 죽지 않고, 있으면 표로 나온다(2026-12-07)."""
     import generate_report as g
