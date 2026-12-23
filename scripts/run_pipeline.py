@@ -584,7 +584,7 @@ def main() -> int:
     else:
         print("  멈춘 이유: 없음 — 새 영상을 끝까지 처리했습니다")
     print(f"  지난 영상: {backlog.summary(past)}"
-          + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({stop.get('late') or stop.get('why') or '한도'})" if n_late else ""))
+          + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({(stop.get('late') or stop.get('why') or '한도').split('(')[0]})" if n_late else ""))
     print(f"  영상 직접 분석: 성공 {v_ok}건 / 실패 {v_fail}건 (실행당 상한 {VIDEO_ANALYSIS_MAX}건)")
     # 하루치 영상 예산을 다음 실행에 넘긴다 — 컨테이너가 매번 새로 뜨므로 파일로만 이어진다.
     try:
