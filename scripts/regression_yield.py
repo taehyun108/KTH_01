@@ -476,7 +476,7 @@ def check_figures() -> list[str]:
 
 
 def check_quota_day_is_pacific() -> list[str]:
-    """분 예산과 하루 집계는 태평양 시각 자정(한국 17시)에 새로 센다."""
+    """구글 하루 한도는 태평양 시각 자정(한국 17시)에 풀린다."""
     from datetime import datetime, timezone
     import video_budget as vb
     out = []
@@ -490,13 +490,12 @@ def check_quota_day_is_pacific() -> list[str]:
 def check_model_fallback() -> list[str]:
     """한도는 모델마다 따로다 — 주력 Lite 가 끝나면 다음 Lite 로, 둘 다 끝나면 None."""
     import generate_report as g
-    import video_budget as vb
     back = _keep_limits(g)
     out = []
     try:
         _limits(g)
         a, b = g.LITE_MODELS[:2]
-        if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b or vb.share(g._day_budget, a):
+        if g._other_lite(a) != b or g._spend_model(a, "시험") != b or g._MODEL != b or g._day_budget["requests"].get(a) != 500:
             out.append("  [모델 예비] 다음 Lite 모델로 넘어가지 않습니다")
         if g._spend_model(b, "시험") is not None:
             out.append("  [모델 예비] 둘 다 끝났는데 또 고릅니다")
@@ -596,22 +595,6 @@ def check_push_merges() -> list[str]:
         b = json.loads((end / "site/data/video_budget.json").read_text(encoding="utf-8"))
         if (b["minutes"], b["count"], b["transcripts"], b["requests"]) != (45.0, 4, 32, {"m": 46, "n": 1}):
             out.append(f"  [하루 사용량] 양쪽이 쓴 만큼 더해야 합니다: {b}")
-    from datetime import datetime, timedelta, timezone
-    import merge_site_json as MJ
-    import video_budget as vb
-    t = datetime(2026, 12, 23, 0, 0, tzinfo=timezone.utc)
-    main = "gemini-3.5-flash-lite"
-
-    def rec(left: float, hour: float) -> dict:
-        return {"date": "2026-12-22" if hour < 8 else "2026-12-23", "tokens": {main: {"left": left, "at": (t + timedelta(hours=hour)).isoformat(), "cap": vb.capacity(main)}}}
-    # 0시에 100회 남음 → 사용자 요청이 1시에 6회, 아카이브가 9시에 80회를 썼다(하루 440회씩 채워지는 중, 날짜도 바뀌었다)
-    fill = vb.capacity(main) / 24
-    both = MJ.merge_budget(rec(100, 0), rec(100 + fill - 6, 1), rec(100 + 9 * fill - 80, 9))
-    left = both.get("tokens", {}).get(main, {}).get("left", -1)
-    if both.get("date") != "2026-12-23" or abs(left - (100 + 9 * fill - 86)) > 0.1:
-        out.append(f"  [쓸 수 있는 요청] 양쪽이 쓴 86회를 모두 빼야 합니다: {both}")
-    if MJ.merge_budget({}, {"date": "a", "tokens": {main: {"left": 1}}}, {"date": "a", "tokens": {main: {"left": 2}}})["tokens"] != {main: {"left": 2}}:
-        out.append("  [깨진 기록] 형식이 어긋나도 합치기를 멈추면 안 됩니다")
     # 합친 파일의 형식이 원래 쓰는 쪽과 같아야 한다 — 다르면 커밋마다 파일 전체가 바뀐 것으로 잡힌다
     import merge_site_json as M
     for name in M.KINDS:
@@ -840,7 +823,7 @@ def check_url_request_retries() -> list[str]:
 
 
 def check_request_budget() -> list[str]:
-    """요청 수 — 시간이 지난 만큼 채우고, 실패한 요청도 빼고, 구글이 끝이라고 하면 0 으로 맞추고 다음 모델로 넘어간다."""
+    """하루 요청 수 — 실패한 요청도 세고, 실행마다 나눠 쓰고, 한도가 끝나면 다음 모델로 넘어간다."""
     import contextlib
     import io
     import time
@@ -849,20 +832,19 @@ def check_request_budget() -> list[str]:
     import video_budget as vb
     out = []
     main, spare = g.TRANSCRIPT_MODELS[:2]
-    from datetime import datetime, timedelta, timezone
-    t0 = datetime(2026, 12, 22, 14, 24, tzinfo=timezone.utc)
     st: dict = {"requests": {}}
-    vb.mark_spent(st, main, t0)         # 구글이 '하루 500회 끝'이라고 답한 시각
-    got = [vb.share(st, main, t0 + timedelta(minutes=m)) for m in (0, 15, 180, 24 * 60, 99 * 60)]
-    if got[0] != 0 or not 3 <= got[1] <= 6 or not 50 <= got[2] <= 60 or got[3:] != [440, 440]:
-        out.append(f"  [다시 채워짐] 끝난 뒤 15분이면 몇 회, 세 시간이면 55회, 하루면 가득(440회) 차야 합니다: {got}")
-    for _ in range(30):
-        vb.count_request(st, main, t0 + timedelta(hours=3))
-    if vb.share(st, main, t0 + timedelta(hours=3)) != got[2] - 30 or st["requests"][main] != 30:
-        out.append("  [보낸 만큼] 보낸 요청은 지금 쓸 수 있는 양에서 빠져야 합니다")
-    # 건수 상한이 먼저 걸리면, 요청이 남아 있는데도 밀린 영상을 두고 끝난다(2026-12-22 밤 '60편 상한'으로 67건이 밀렸다). 35분에 약 130편이다
-    if g.VIDEO_ANALYSIS_MAX < 150:
-        out.append(f"  [실행당 상한] {g.VIDEO_ANALYSIS_MAX}편은 한 실행이 볼 수 있는 양보다 작습니다 — 요청이 남아도 멈춥니다")
+    shares = []
+    for _ in range(12):                 # 밀린 영상이 많아 실행마다 몫을 다 쓰는 날
+        n = vb.share(st, main)
+        shares.append(n)
+        st["requests"][main] = st["requests"].get(main, 0) + n
+    if sum(shares) != 440 or shares[0] > 200 or min(shares[:5]) < 30:
+        out.append(f"  [나눠 쓰기] 하루 500회 중 60회를 남기고 여러 실행이 나눠 써야 합니다: {shares}")
+    # 건수 상한이 요청 몫보다 먼저 걸리면, 요청이 남아 있는데도 밀린 영상을 두고 끝난다(2026-12-22 밤 '60편 상한'으로 67건이 밀렸다)
+    if g.VIDEO_ANALYSIS_MAX < vb.share({"requests": {}}, main):
+        out.append(f"  [실행당 상한] {g.VIDEO_ANALYSIS_MAX}편이 첫 실행 몫 {vb.share({'requests': {}}, main)}회보다 작습니다 — 요청이 남아도 멈춥니다")
+    if vb.share({"requests": {}}, spare) > 10:
+        out.append("  [나눠 쓰기] 하루 20회짜리 모델을 한 실행이 다 쓰면 안 됩니다")
     back = _keep_limits(g)
     pace, gap = g._retry_delay, g.MIN_CALL_GAP_SEC
 

@@ -12,7 +12,7 @@
 
 비용
   유튜브 API  목록 50편에 1유닛. 처음 한 번만 끝까지 받고(7월부터 약 100유닛), 그 뒤로는 하루 한 번 지난번에 받은 곳까지만 받는다.
-  Gemini      점수는 80편에 요청 한 번, 분석은 한 편에 한두 번. 새 영상을 먼저 보고 남은 것만 쓴다(generate_report.past_room).
+  Gemini      점수는 80편에 요청 한 번, 분석은 한 편에 한두 번. 앞으로 올라올 새 영상의 몫을 뺀 나머지만 쓴다(video_budget.past_room).
 
 실행
     python scripts/backlog.py --count [YYYY-MM-DD]    저장하지 않고 몇 편이 남았는지만 센다

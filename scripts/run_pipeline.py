@@ -193,7 +193,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                     yield meta, None
                 elif not stop.get("why") and (can_open() or (rest and rest())):
                     if meta.get("late") and not late_ok():
-                        stop["late"] = "지금 쓸 수 있는 요청을 다 씀"
+                        stop["late"] = "앞으로 올라올 새 영상 몫을 남김"
                         continue
                     running[pool.submit(look, meta)] = meta
                 else:
@@ -441,7 +441,7 @@ def main() -> int:
             print(f"  [진단] 후보 {n_pool}건이 모두 처리 완료된 영상 — 신규 없음",
                   file=sys.stderr)
 
-    # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 새 영상을 먼저 보고 남은 요청으로만 본다.
+    # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 앞으로 올라올 새 영상의 몫을 빼고 남은 요청으로만 본다.
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
         more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
@@ -455,7 +455,7 @@ def main() -> int:
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
     recent = (date.today() - timedelta(days=1)).isoformat()
-    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다
+    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
         day = (c.get("published") or "")[:10]
         c["late"] = day < recent and day not in empty
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,

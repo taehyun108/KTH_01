@@ -51,10 +51,9 @@ def merge_skipped(base: dict, up: dict, mine: dict) -> dict:
 
 
 def merge_budget(base: dict, up: dict, mine: dict) -> dict:
-    """하루 사용량 — 같은 날이면 양쪽이 쓴 만큼을 더하고, 날이 다르면 새 날 것을 쓴다. 쓸 수 있는 요청 수는 날짜와 상관없이 합친다."""
-    left = merge_tokens(*(d.get("tokens") or {} for d in (base, up, mine)))
+    """하루 사용량 — 같은 날이면 양쪽이 쓴 만큼을 더하고, 날이 다르면 새 날 것을 쓴다."""
     if up.get("date") != mine.get("date"):
-        return {**max(up, mine, key=lambda d: d.get("date") or ""), **({"tokens": left} if left else {})}
+        return max(up, mine, key=lambda d: d.get("date") or "")
     same = base if base.get("date") == mine.get("date") else {}
     out = dict(up)
 
@@ -64,24 +63,6 @@ def merge_budget(base: dict, up: dict, mine: dict) -> dict:
         out[k] = both(up.get(k), mine.get(k), same.get(k))
     a, b, o = (d.get("requests") or {} for d in (up, mine, same))
     out["requests"] = {m: both(a.get(m), b.get(m), o.get(m)) for m in {**a, **b}}
-    return {**out, **({"tokens": left} if left else {})}
-
-
-def merge_tokens(base: dict, up: dict, mine: dict) -> dict:
-    """지금 쓸 수 있는 요청 수(video_budget.tokens) — 늦은 쪽 시각으로 맞춘 뒤, 양쪽이 쓴 것을 모두 뺀다(up + mine - base)."""
-    from datetime import datetime
-    out = {}
-    for m in {**up, **mine}:
-        recs = [d[m] for d in (up, mine) if m in d]
-        try:
-            at, cap = max(datetime.fromisoformat(r["at"]) for r in recs), float(recs[-1]["cap"])
-
-            def now(r: dict) -> float:      # 하루에 cap 만큼, 시간이 지난 만큼 채워진다
-                return min(cap, r["left"] + cap * (at - datetime.fromisoformat(r["at"])).total_seconds() / 86400)
-            left = now(up[m]) + now(mine[m]) - (now(base[m]) if m in base else cap) if len(recs) == 2 else now(recs[0])
-            out[m] = {"left": round(max(0.0, left), 2), "at": at.isoformat(timespec="seconds"), "cap": recs[-1]["cap"]}
-        except (KeyError, TypeError, ValueError):
-            out[m] = recs[-1]               # 형식이 어긋나도 합치기를 멈추지 않는다 — 틀린 수는 구글의 답이 바로잡는다
     return out
 
 

@@ -135,37 +135,25 @@ def check_backlog_choice() -> list[str]:
     return out
 
 
-def check_request_pacing() -> list[str]:
-    """요청을 놀리지도, 구글 한도를 넘기지도 않는다 — 한도가 조금씩 차는 방식이든 하루 한 번 초기화되는 방식이든."""
+def check_new_videos_keep_room() -> list[str]:
+    """지난 영상은 앞으로 올라올 새 영상의 몫을 남긴다 — 하루 여덟 번 실행이 모두 지난 영상으로 꽉 차도."""
     from datetime import datetime, timedelta, timezone
     import video_budget as vb
     out = []
     model = "gemini-3.5-flash-lite"
-
-    def week(refill: bool) -> tuple[list[int], int]:
-        """구글 쪽 진짜 한도를 흉내 내어 일주일(하루 여덟 번) 돌린다. (날마다 응답받은 수, '한도 끝'이라는 답을 들은 수)"""
-        now = datetime(2026, 12, 23, 2, 0, tzinfo=timezone.utc)
-        st: dict = {"requests": {}}
-        vb.mark_spent(st, model, now)
-        real, last, hits, used = 0.0, now, 0, [0] * 7
-        for run in range(56):
-            now += timedelta(hours=3)
-            real = (min(500.0, real + 500 * (now - last).total_seconds() / 86400) if refill
-                    else 500.0 if (now - timedelta(hours=8)).date() != (last - timedelta(hours=8)).date() else real)
-            last = now
-            for _ in range(min(130, vb.share(st, model, now))):         # 35분에 보낼 수 있는 만큼
-                vb.count_request(st, model, now)
-                if real < 1:
-                    vb.mark_spent(st, model, now)
-                    hits += 1
-                    break
-                real -= 1
-                used[run // 8] += 1
-        return used, hits
-    for name, refill in (("조금씩 채워짐", True), ("하루 한 번 초기화", False)):
-        used, hits = week(refill)
-        if min(used[1:]) < 420 or max(used) > 500 or hits > 1:
-            out.append(f"  [{name}] 날마다 420회 넘게 쓰고 한도에는 거의 닿지 않아야 합니다: {used} · 한도 {hits}번")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)             # 한국 시각 18시 — 초기화 한 시간 뒤
+    st: dict = {"requests": {}}
+    for gap in (0, 3, 3, 3, 3, 3, 3, 3):
+        now += timedelta(hours=gap)
+        left = 440 - st["requests"].get(model, 0)
+        keep = vb.NEW_PER_DAY * vb.hours_to_reset(now) / 24
+        if left < keep - 1:
+            out.append(f"  [새 영상 몫] {vb.hours_to_reset(now):.0f}시간 남았는데 {left}회뿐입니다 — {keep:.0f}회는 남겨야 합니다")
+        st["requests"][model] = st["requests"].get(model, 0) + min(vb.share(st, model), vb.past_room(st, model, now))
+    if not 415 <= st["requests"][model] <= 440:
+        out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/440")
+    if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
+        out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
     return out
 
 
@@ -188,7 +176,7 @@ def check_late_videos_in_queue() -> list[str]:
     metas = [{"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True}, {"video_id": "새2"}]
     got = [m["video_id"] for m, _ in R.open_ahead(deque(metas), lambda m: m, can_open=lambda: True, has_text=lambda v: False,
                                                   time_left=lambda: True, stop=stop, workers=1, late_ok=lambda: False)]
-    if got != ["새1", "새2"] or stop.get("why") or not stop.get("late"):
+    if got != ["새1", "새2"] or stop.get("why") or "새 영상" not in stop.get("late", ""):
         out.append(f"  [지나치기] 새 영상만 이어서 봐야 합니다: {got} {stop}")
 
     today = __import__("datetime").date.today()
@@ -248,7 +236,7 @@ def check_late_videos_in_queue() -> list[str]:
     if not settled or not {"BUSY", "L00"} <= settled[-1]:
         out.append(f"  [정리] 발행한 영상을 목록에서 빼야 합니다: {settled}")
     log = buf.getvalue()
-    if "그중 지난 영상 20건" not in log or "편은 못 봄(지금 쓸 수 있는 요청을 다 씀)" not in log:
+    if "그중 지난 영상 20건" not in log or "새 영상 몫을 남김" not in log:
         out.append("  [결산] 지난 영상을 따로 세고, 못 본 까닭을 적어야 합니다: " + " / ".join(l for l in log.split("\n") if "지난 영상" in l or "완료" in l))
     return out
 
