@@ -12,8 +12,11 @@
     (그날도 거래소 저장본에 직전 거래일 종가가 있어 페이지는 정상으로 나온다).
   · 저장된 페이지(site/data/investors.json)의 생성 시각이 그보다 앞이면 → 다시 만든다.
   · 한쪽 시장을 통째로 못 받은 페이지면 → 시각과 상관없이 다시 만든다(다음 깨움에서 재시도).
+  · 전체를 다시 만들 때가 아니어도, 오늘 아침 6시(한국) 뒤에 만든 경제 뉴스가 없으면 → 경제 뉴스만 새로 만든다.
+    주말·공휴일에도 매일 한 번이다(2026-12-23 사용자 요청: '매일 현재 경제 뉴스를 기반으로'). AI 를 못 써서 기본 문장이
+    나간 날은 다음 깨움에서 다시 해 본다.
 
-실행: python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"   → 'run=true' 또는 'run=false'
+실행: python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"   → 'run=true|false' 와 'mode=full|news'
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ from pathlib import Path
 
 KST = dt.timezone(dt.timedelta(hours=9))
 CLOSE = dt.time(15, 40)
+NEWS_FROM = dt.time(6, 0)
 DATA = Path(__file__).resolve().parent.parent / "site/data/investors.json"
 
 
@@ -56,13 +60,36 @@ def due(now: dt.datetime, last: dt.datetime | None, missing: bool = False) -> bo
     return last is None or missing or last < last_close(now)
 
 
+def saved_news(path: Path = DATA) -> dict:
+    try:
+        news = json.loads(path.read_text(encoding="utf-8")).get("news")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return news if isinstance(news, dict) else {}
+
+
+def news_due(now: dt.datetime, news: dict) -> bool:
+    """오늘 아침 6시 뒤에 AI 가 정리한 경제 뉴스가 아직 없나."""
+    now = now.astimezone(KST)
+    start = dt.datetime.combine(now.date(), NEWS_FROM, KST)
+    if now < start:
+        return False
+    try:
+        at = dt.datetime.strptime(str(news.get("at", "")).replace("KST", "").strip(), "%Y-%m-%d %H:%M").replace(tzinfo=KST)
+    except ValueError:
+        return True
+    return at < start or news.get("mode") != "ai"
+
+
 def main() -> int:
     now = dt.datetime.now(KST)
     last, missing = saved_state()
-    run = due(now, last, missing)
-    print(f"run={'true' if run else 'false'}")
-    print(f"마지막 생성 {last} · 마지막 장 마감 {last_close(now)} · 시장 누락 {missing} → "
-          f"{'다시 만듭니다' if run else '이미 최신 — 건너뜁니다'}", file=sys.stderr)
+    news = saved_news()
+    mode = "full" if due(now, last, missing) else "news" if news_due(now, news) else ""
+    print(f"run={'true' if mode else 'false'}")
+    print(f"mode={mode}")
+    print(f"마지막 생성 {last} · 마지막 장 마감 {last_close(now)} · 시장 누락 {missing} · 경제 뉴스 {news.get('at')}({news.get('mode')}) → "
+          + {"full": "전체를 다시 만듭니다", "news": "경제 뉴스만 새로 만듭니다"}.get(mode, "이미 최신 — 건너뜁니다"), file=sys.stderr)
     return 0
 
 

@@ -14,6 +14,7 @@ CI 에서 매번 돌려 회귀를 즉시 잡는다.
   · regression_data.py     — 자막·음성 인식·아카이브·환각 수치 방어 검사
   · regression_yield.py    — 발행량이 새는 곳(번역 제목·선별·요청 한도·동시 열기) 검사
   · regression_backlog.py  — 지난 영상 채우기 검사
+  · regression_news.py     — 투자 거장의 경제 뉴스 토론 검사
   · test_harness.py        — check_* 자동 수집, 검사별 환경 격리, 집계
 
 새 검사는 check_ 로 시작하는 함수만 추가하면 된다(손으로 목록·개수를 올리지 않는다).
@@ -1127,7 +1128,7 @@ def main() -> int:
 
     # 검사는 check_* 이름으로 자동 수집한다 — 새 검사는 함수만 추가하면 돌고 집계에도 들어간다.
     checks = th.collect(globals(), __name__)
-    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog"):
+    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog", "regression_news"):
         mod = importlib.import_module(modname)
         checks += th.collect(vars(mod), modname)
     more, n_checks, n_bad = th.run(checks)

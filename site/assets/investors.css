@@ -129,6 +129,59 @@
   @keyframes say-pop { from { opacity: 0; transform: translateY(6px) scale(0.97); } to { opacity: 1; transform: none; } }
 }
 
+/* ---------- 오늘의 토론 ① 경제 뉴스 — 읽고 견주는 칸이라 만화 칸이 아니라 사이트 카드 결을 따른다 ---------- */
+.talk-nav { display: flex; gap: 8px; margin: 0 0 16px; }
+.talk-nav a {
+  flex: 1; max-width: 260px; padding: 11px 14px; text-align: center; text-decoration: none; font-weight: 700; font-size: 0.95rem;
+  color: var(--accent-deep); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px;
+}
+.talk-nav a:hover { border-color: var(--accent); background: var(--accent-soft); }
+.investors .report .talk-h { margin: 28px 0 8px; font-size: 1.16rem; scroll-margin-top: 14px; }
+.nt { scroll-margin-top: 14px; }
+.nt .comic-note { margin-top: 0; }
+.nt-list {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+}
+.nt-item { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.nt p, .nt li { word-break: keep-all; overflow-wrap: anywhere; }
+.nt-topic {
+  display: inline-block; margin: 0 0 8px; padding: 2px 10px; border-radius: 999px;
+  font-size: 0.76rem; font-weight: 700; color: var(--accent-deep); background: var(--accent-soft);
+}
+.investors .report .nt-item h4 { margin: 0 0 6px; font-size: 1.08rem; line-height: 1.42; letter-spacing: -0.01em; color: var(--text); }
+.nt-what { margin: 0 0 14px; font-size: 0.92rem; line-height: 1.65; color: var(--text-dim); }
+.nt-views { list-style: none; margin: 0; padding: 14px 0 0; display: grid; gap: 14px; border-top: 1px solid var(--border); }
+.nt-views li { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; margin: 0; }
+.nt-views p { margin: 0; font-size: 0.93rem; line-height: 1.62; color: var(--text); }
+.nt-views .nt-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-bottom: 1px; }
+.nt-who b { font-size: 0.88rem; color: var(--c); }
+/* 태도 표시 — 이 페이지에서 빨강·파랑은 등락 색이라 쓰지 않는다 */
+.nt-st { padding: 0 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; line-height: 1.7; white-space: nowrap; }
+.nt-st.good { color: #166534; background: #dcfce7; }
+.nt-st.mid { color: #334155; background: #e2e8f0; }
+.nt-st.bad { color: #9a3412; background: #ffedd5; }
+.nt-split, .nt-easy { margin: 14px 0 0; font-size: 0.88rem; line-height: 1.6; color: var(--text-dim); }
+.nt-split { padding: 9px 12px; border-radius: 10px; background: var(--surface-2); }
+.nt-split b { color: var(--text); }
+.nt-easy b { color: #b45309; }
+.nt-split + .nt-easy { margin-top: 9px; }
+.nt-src { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 12px 0 0; font-size: 0.78rem; color: var(--text-faint); }
+.nt-src b { font-weight: 600; }
+.nt-src a { color: var(--accent-deep); }
+.nt-wrap { margin: 16px 0 0; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.investors .report .nt-wrap h4 { margin: 0 0 12px; font-size: 1.04rem; color: var(--text); }
+.nt-board { display: grid; gap: 14px 20px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.nt-board h5 { margin: 0 0 7px; font-size: 0.84rem; }
+.nt-board .good h5 { color: #166534; } .nt-board .mid h5 { color: #334155; } .nt-board .bad h5 { color: #9a3412; }
+.nt-board ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.nt-board li { margin: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--text); }
+.nt-board .good li { background: #dcfce7; } .nt-board .mid li { background: #e2e8f0; } .nt-board .bad li { background: #ffedd5; }
+.nt-board small { margin-left: 3px; font-size: 0.72rem; font-weight: 400; color: var(--text-dim); }
+.nt-sum { list-style: none; margin: 14px 0 0; padding: 12px 0 0; display: grid; gap: 8px; border-top: 1px solid var(--border); }
+.nt-sum li { margin: 0; font-size: 0.91rem; line-height: 1.6; color: var(--text-dim); }
+.nt-sum b { display: block; font-size: 0.8rem; color: var(--text); }
+
 /* ---------- 테마 ---------- */
 .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .theme-col h3 { margin: 0 0 2px; font-size: 1.05rem; }

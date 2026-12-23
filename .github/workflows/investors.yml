@@ -1,7 +1,8 @@
 name: Investor debate
 
-# 투자 거장 토론 탭(site/investors) — 평일 장 마감 뒤 하루 한 번 갱신한다.
+# 투자 거장 토론 탭(site/investors) — 종목은 평일 장 마감 뒤 하루 한 번, 경제 뉴스 토론은 주말까지 매일 아침에도 갱신한다.
 #   지표: 야후 파이낸스(yfinance)·거래소 목록(FinanceDataReader) — 키 없음
+#   경제 뉴스: 구글 뉴스 머리기사(news_debate.py) — 키 없음
 #   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 규칙 대사로 대신한다
 on:
   schedule:
@@ -13,6 +14,12 @@ on:
     workflows: ["Build report archive"]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      news_only:
+        description: "경제 뉴스 토론만 새로 만든다(종목·지표는 그대로, 1분이면 끝난다)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -25,6 +32,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.check.outputs.run }}
+      mode: ${{ steps.check.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,9 +40,11 @@ jobs:
       - id: check
         env:
           EVENT: ${{ github.event_name }}
+          NEWS_ONLY: ${{ github.event.inputs.news_only }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
+            if [ "$NEWS_ONLY" = "true" ]; then echo "mode=news" >> "$GITHUB_OUTPUT"; else echo "mode=full" >> "$GITHUB_OUTPUT"; fi
           else
             python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"
           fi
@@ -58,9 +68,11 @@ jobs:
       - id: again
         env:
           EVENT: ${{ github.event_name }}
+          NEWS_ONLY: ${{ github.event.inputs.news_only }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
+            if [ "$NEWS_ONLY" = "true" ]; then echo "mode=news" >> "$GITHUB_OUTPUT"; else echo "mode=full" >> "$GITHUB_OUTPUT"; fi
           else
             python3 scripts/investors_due.py >> "$GITHUB_OUTPUT"
           fi
@@ -84,7 +96,13 @@ jobs:
           NVIDIA_API_KEY: ${{ secrets.KTH_01_NVIDIA_API_KEY }}
           NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
           NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
-        run: PYTHONPATH=scripts python scripts/investors.py
+          MODE: ${{ steps.again.outputs.mode }}
+        run: |
+          if [ "$MODE" = "news" ]; then
+            PYTHONPATH=scripts python scripts/investors.py --news
+          else
+            PYTHONPATH=scripts python scripts/investors.py
+          fi
 
       # archive.yml 과 같은 방식 — 원격이 앞서 있으면 받아 붙인 뒤 다시 push 한다.
       - name: Commit investor page

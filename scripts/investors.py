@@ -10,11 +10,14 @@
      후보를 넉넉히 뽑아 사회적 이슈(stock_issues — 뉴스 제목·리포트)를 보고, 거장 원칙대로 보류·주의·참고를 붙인다.
      보류한 자리는 다음 후보가 채운다. 모든 픽에 현재가와 같은 지표 칸(R.METRICS)을 싣는다.
   3. 테마 — 국내 테마 ETF(이름으로 찾음)·미국 섹터/테마 ETF 의 1주·1개월·3개월 수익률 + 최근 7일 리포트 언급 수.
-  4. 토론 — Gemini(한도 소진 시 NVIDIA)가 위 숫자만으로 대사를 쓴다. 데이터 밖 숫자·종목이 든 대사는 버리고,
+  4. 토론 — 두 부분이다. ① 경제 뉴스: 오늘의 경제 뉴스 네 가지를 거장의 원칙으로 읽는다(news_debate).
+     ② 종목: Gemini(한도 소진 시 NVIDIA)가 위 숫자만으로 대사를 쓴다. 데이터 밖 숫자·종목이 든 대사는 버리고,
      남는 게 적으면 규칙으로 만든 대사로 바꾼다. '가상 대화·투자 권유 아님'을 페이지에 밝힌다.
   5. 결과 — site/data/investors.json, site/investors/index.html. 재무상태표 캐시는 cache/fundamentals.json.
 
-실행: PYTHONPATH=scripts python scripts/investors.py   (환경변수 INV_KR_TOP, INV_US_MAX, INV_NO_LLM=1)
+실행: PYTHONPATH=scripts python scripts/investors.py          전체(평일 장 마감 뒤)
+      PYTHONPATH=scripts python scripts/investors.py --news   경제 뉴스만 새로(매일 아침, 주말에도)
+      환경변수 INV_KR_TOP, INV_US_MAX, INV_NO_LLM=1
 """
 from __future__ import annotations
 
@@ -1180,8 +1183,10 @@ def render_market(market: dict, asof: dict | None = None) -> str:
     return f'<ul class="market-strip" aria-label="오늘의 지수">{"".join(cells)}</ul>'
 
 
-def render_debate(lines: list[dict], source: str) -> str:
-    """거장들이 라운드별로 주고받는 말풍선(얼굴은 실물 사진·없으면 이름 첫 글자). 말풍선마다 '쉽게 말하면' 한 줄."""
+def render_debate(lines: list[dict], source: str, news: dict | None = None) -> str:
+    """① 경제 뉴스를 거장의 원칙으로 읽은 정리(news_debate) ② 종목을 두고 라운드별로 주고받는 말풍선.
+    얼굴은 실물 사진·없으면 이름 첫 글자, 말풍선마다 '쉽게 말하면' 한 줄."""
+    import news_debate as N
     out, side, cur = [], 0, None
     for i, ln in enumerate(lines):
         rnd = ln.get("round", 2)
@@ -1204,13 +1209,18 @@ def render_debate(lines: list[dict], source: str) -> str:
                    f'<span class="camp-tag">{E(camp)}</span>{to_html}<p>{E(ln["text"])}</p>{easy}</div></div>')
     note = ("AI가 아래 숫자만으로 쓴 가상 대화입니다." if source == "ai"
             else "오늘은 AI 대사를 쓰지 못해, 각자의 원칙과 아래 숫자로 만든 기본 대본입니다.")
+    news_html = N.render(news, _avatar)
+    nav = ('<nav class="talk-nav" aria-label="토론 안에서 이동"><a href="#talk-news">📰 경제 뉴스</a>'
+           '<a href="#talk-stock">📈 종목</a></nav>' if news_html else "")
     return (f'<section class="comic" aria-labelledby="comic-h"><h2 id="comic-h">오늘의 토론</h2>'
             f'<p class="fiction" role="note">⚠️ 가상 대화 — 실제 인물의 발언이 아닙니다. 각 거장의 알려진 투자 원칙을 '
-            f'오늘 숫자에 대입해 AI가 쓴 글입니다.</p>'
+            f'오늘 {"뉴스와 " if news_html else ""}숫자에 대입해 AI가 쓴 글입니다.</p>'
+            f'{nav}{render_legend()}{news_html}'
+            f'<h3 class="talk-h" id="talk-stock">📈 종목을 두고 벌이는 토론</h3>'
             f'<p class="comic-note">{note} 얼굴은 위키미디어 공용의 자유 이용 사진(출처는 맨 아래)이고, 사진이 없는 분은 '
             f'이름 첫 글자로 표시합니다. 옆의 작은 그림은 투자 방식을 뜻합니다(📘 책 · 🛒 장바구니 · ☂️ 우산 …). '
             f'말풍선 아래 💡 줄만 읽어도 흐름이 잡힙니다.</p>'
-            f'{render_legend()}<div class="panel">{"".join(out)}</div></section>')
+            f'<div class="panel">{"".join(out)}</div></section>')
 
 
 def render_legend() -> str:
@@ -1842,6 +1852,11 @@ def render_cards(res: dict) -> str:
             f'<div class="inv-grid">{"".join(cards)}</div></section>')
 
 
+def _news_stamp(res: dict) -> str:
+    n = res.get("news") or {}
+    return f' · 경제 뉴스 {E(n["at"])} {"AI 정리" if n.get("mode") == "ai" else "기본 문장"}' if n.get("items") else ""
+
+
 def render_page(res: dict) -> str:
     ctxk, ctxu = res["ctx"]["KR"], res["ctx"]["US"]
     kr_d, us_d = _px_date(res, "KR"), _px_date(res, "US")
@@ -1854,18 +1869,18 @@ def render_page(res: dict) -> str:
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>투자 거장 토론 — 이차전지 리포트 아카이브</title>
-  <meta name="description" content="벤저민 그레이엄부터 존 보글까지, 투자 거장 13명의 원칙으로 오늘의 한국·미국 증시 테마와 종목을 현재가·PER·PBR·PEG·ROE·부채비율과 사회적 이슈까지 함께 짚어 봅니다." />
+  <meta name="description" content="벤저민 그레이엄부터 존 보글까지, 투자 거장 13명의 원칙으로 오늘의 경제 뉴스를 읽고, 한국·미국 증시 테마와 종목을 현재가·PER·PBR·PEG·ROE·부채비율과 사회적 이슈까지 함께 짚어 봅니다." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=15" />
+  <link rel="stylesheet" href="../assets/investors.css?v=16" />
 </head>
 <body class="investors">
   <header class="report-hero">
     <div class="wrap">
       <div class="hero-meta">
-        <span class="hero-tag">투자 거장</span><span>·</span><span>매일 장 마감 후 갱신</span>
+        <span class="hero-tag">투자 거장</span><span>·</span><span>경제 뉴스 매일 · 종목 장 마감 후 갱신</span>
         <nav class="top-nav">
           <a class="home-btn" href="../investors/?v=1" aria-current="page" title="지금 보고 있는 페이지">투자 거장</a>
           <a class="home-btn" href="../trade/?v=46" title="나라별 통상정책 현황">통상현황</a>
@@ -1875,7 +1890,7 @@ def render_page(res: dict) -> str:
       </div>
       <h1 class="inv-title">투자 거장 토론</h1>
       <p class="hero-sub">그레이엄의 안전마진부터 보글의 인덱스까지 — 거장 13명의 원칙을 숫자로 옮겨
-        오늘의 한국·미국 증시를 봅니다. 한국 {E(kr_d)} · 미국 {E(us_d)} 장 마감 기준.</p>
+        오늘의 경제 뉴스와 한국·미국 증시를 봅니다. 한국 {E(kr_d)} · 미국 {E(us_d)} 장 마감 기준.</p>
     </div>
   </header>
   <main class="wrap report">
@@ -1883,7 +1898,7 @@ def render_page(res: dict) -> str:
       토론은 가상 대화입니다. 실제 인물이 이 종목을 고른 것이 아닙니다.</p>
     {render_data_alert(res)}
     {render_market(res["market"], {"KR": kr_d, "US": us_d})}
-    {render_debate(res["debate"], res["debate_source"])}
+    {render_debate(res["debate"], res["debate_source"], res.get("news"))}
     {render_macro(res)}
     {render_themes(res["themes"])}
     {render_consensus(res.get("consensus", {}), res["picks"], res)}
@@ -1908,6 +1923,9 @@ def render_page(res: dict) -> str:
         <li>사회적 이슈: 후보 종목마다 최근 14일 뉴스 제목(구글 뉴스)과 이 사이트 리포트에서 소송·수사·경영진·회계·수출통제·사고
           이슈를 찾고, AI가 그 회사 자체의 일인지와 심각도를 판정합니다(AI를 못 쓰면 낱말 규칙). 거장마다 원칙에 따라
           보류·주의·참고로 다루고, 보류한 자리는 다음 후보가 채웁니다.</li>
+        <li>경제 뉴스 토론: 최근 이틀의 국내·해외 경제 머리기사(구글 뉴스)와 이 사이트 리포트에서 주제가 다른 소식을 AI가 고르고,
+          책·서한·인터뷰로 알려진 원칙대로라면 거장마다 어떻게 볼지 적습니다. 근거 기사에 없는 숫자와 회사 이름, 매매 지시, 정치인에 대한
+          평가가 든 문장은 버리고, 빈자리는 그 거장의 원칙을 옮긴 기본 문장으로 채웁니다.</li>
         <li>거시·통상: 미 10년물 금리·VIX·반도체 ETF 추세(시세)와 최근 7일 금리·AI 실적·경기·관세 뉴스(AI 요약)를 봅니다.
           그레이엄은 이익수익률이 국채 금리의 2배, 버핏은 국채 이상, 클라만은 현금흐름 수익률이 국채 이상이어야 하고,
           소로스는 반도체 추세가 꺾이면 반도체를, 드러켄밀러는 금리 상승기에 종목 수를 줄입니다.</li>
@@ -1921,7 +1939,7 @@ def render_page(res: dict) -> str:
         <li>데이터는 늦거나 틀릴 수 있습니다. 중요한 숫자는 공시·증권사 자료로 다시 확인하세요.</li>
       </ul>
       {render_photo_credits()}
-      <p class="stamp">생성 {E(res["generated_at"])} · 토론 {"AI 작성" if res["debate_source"] == "ai" else "기본 대사"}</p>
+      <p class="stamp">생성 {E(res["generated_at"])} · 토론 {"AI 작성" if res["debate_source"] == "ai" else "기본 대사"}{_news_stamp(res)}</p>
     </section>
   </main>
   <footer class="wrap site-foot"><p>이 페이지의 어떤 내용도 특정 종목의 매수·매도를 권하지 않습니다. 투자 판단과 책임은 본인에게 있습니다.</p></footer>
@@ -2065,7 +2083,47 @@ def scan_issues(cands: dict, today: dt.date, n_map: dict | None = None) -> tuple
     return known, stat
 
 
+def _saved() -> dict:
+    try:
+        return json.loads(OUT_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(res: dict) -> None:
+    OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
+    OUT_HTML.write_text(render_page(res), encoding="utf-8")
+
+
+def _company_names(res: dict) -> set[str]:
+    """저장된 페이지에 나오는 상장사 이름 — 경제 뉴스 글이 기사에 없는 회사를 예로 드는지 볼 때 쓴다."""
+    rows = [x for k in ("picks", "holds") for m in (res.get(k) or {}).values() for ps in m.values() for x in ps]
+    rows += [x for k in ("bigcaps", "tech") for m in (res.get(k) or {}).values() for x in m]
+    return {str(x.get("name")) for x in rows if isinstance(x, dict) and x.get("name")}
+
+
+def refresh_news() -> int:
+    """저장된 페이지에서 경제 뉴스 부분만 새로 만든다 — 지표·종목·토론은 그대로 둔다(아침과 주말)."""
+    import news_debate as N
+    res = _saved()
+    if not res.get("debate"):
+        print("::warning::저장된 페이지가 없어 경제 뉴스만 새로 만들 수 없습니다")
+        return 0
+    today = dt.datetime.now(N.KST).date()
+    news = N.build(today, _recent_reports(today, 2), res.get("macro"), res.get("news"), _company_names(res))
+    if not news or news == res.get("news"):
+        print("경제 뉴스 — 새로 만들지 못해 그대로 둡니다")
+        return 0
+    res["news"] = news
+    _write(res)
+    print(f"완료 — 경제 뉴스 {len(news['items'])}개({news['mode']}) · 나머지는 {res.get('generated_at')} 그대로")
+    return 0
+
+
 def main() -> int:
+    if "--news" in sys.argv[1:]:
+        return refresh_news()
     today = dt.date.fromisoformat(os.getenv("INV_TODAY", "") or dt.date.today().isoformat())
     cache = load_cache()
     stats: dict[str, Any] = {}
@@ -2183,12 +2241,13 @@ def main() -> int:
     print(f"기업 소개 {res['profile_stat']}")
     res["tech"] = safe("기술 기업", lambda: tech_section(tech_c, rows, ctx, res, issues, today), {"KR": [], "US": []})
     res["debate"], res["debate_source"] = make_debate(res, names)
-    OUT_JSON.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
-    OUT_HTML.write_text(render_page(res), encoding="utf-8")
+    import news_debate as N
+    kst = dt.datetime.now(N.KST).date()
+    res["news"] = safe("경제 뉴스 토론", lambda: N.build(kst, _recent_reports(kst, 2), mac, _saved().get("news"), names), {})
+    _write(res)
     n = sum(len(v) for m in ("KR", "US") for v in picks[m].values())
     print(f"완료 — 픽 {n}개 · 테마 KR {len(res['themes']['KR'])}/US {len(res['themes']['US'])} · "
-          f"토론 {len(res['debate'])}줄({res['debate_source']})")
+          f"토론 {len(res['debate'])}줄({res['debate_source']}) · 경제 뉴스 {len((res['news'] or {}).get('items', []))}개")
     return 0
 
 
