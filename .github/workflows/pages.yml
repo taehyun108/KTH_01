@@ -45,6 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # 목록 첫 쪽을 HTML 에 넣는다(배포본에만) — 실패해도 목록은 전체 자료로 그대로 나온다
+      - name: 목록 첫 화면 미리 넣기
+        run: python3 scripts/first_look.py site || echo "::warning::목록 첫 화면을 미리 넣지 못했습니다"
       - name: Upload site/ artifact
         uses: actions/upload-pages-artifact@v3
         with:

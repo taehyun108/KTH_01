@@ -337,6 +337,50 @@ def check_same_title_same_day() -> list[str]:
     return [] if got == ("글", "글-2", "새글") else [f"  [같은 제목] {got}"]
 
 
+def check_first_look() -> list[str]:
+    """목록 첫 쪽을 배포본 HTML 에 넣어 전체 목록보다 먼저 그린다 — 순서와 편수가 전체 목록과 같아야 하고, 실패해도 배포는 된다.
+    주소의 ?p= 는 그리기 전에 정한다(2026-12-23: 그린 뒤에 정해서, 3쪽에서 글을 읽고 뒤로 가면 늘 1쪽이었다)."""
+    import contextlib
+    import io
+    import json
+    import re
+    import tempfile
+    from pathlib import Path
+    import first_look as F
+    root = Path(__file__).resolve().parent.parent
+    js, page = (root / "site/assets/app.js").read_text(encoding="utf-8"), (root / "site/news/index.html").read_text(encoding="utf-8")
+    wf = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    out = []
+    rows = [{"id": i, "date": d, "category": c, "channel": "ㄱ", "title": "글 </script><b>", "src": "비공개"} for i, d, c in
+            (("a", "2026-12-22", "macro"), ("b", "2026-12-23", "macro"), ("c", "2026-12-23", "korea-market"), ("d", "2026-12-21", "macro"))]
+    look = F.first_look({"reports": rows, "channels": ["ㄱ", "ㄴ"], "generated_at": "t"}, 3)
+    if [r["id"] for r in look["reports"]] != ["c", "b", "a"] or look["total"] != 4 or look["category"] != {"macro": 3, "korea-market": 1} or "src" in look["reports"][0]:
+        out.append(f"  [첫 쪽 자료] 같은 날은 나중에 올린 글부터, 편수는 전체로 세야 합니다: {look}")
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as said:
+        site = Path(tmp)
+        for name, body in (("news/index.html", page), ("assets/app.js", js), ("data/reports.json", json.dumps({"reports": rows}))):
+            (site / name).parent.mkdir(parents=True, exist_ok=True)
+            (site / name).write_text(body, encoding="utf-8")
+        F.main(site)
+        made = (site / "news/index.html").read_text(encoding="utf-8")
+        got = re.findall(r'<script type="application/json" id="first-look">(.*?)</script>', made, re.S)
+        if len(got) != 1 or json.loads(got[0])["reports"][0]["title"] != rows[0]["title"] or F.MARK in made:
+            out.append("  [첫 쪽 자료] HTML 에 한 번만, 제목에 </script> 가 있어도 깨지지 않게 넣어야 합니다")
+        F.main(site)                                   # 넣을 자리가 없으면 그대로 두고 경고만
+        if (site / "news/index.html").read_text(encoding="utf-8") != made or "::warning::" not in said.getvalue():
+            out.append("  [첫 쪽 자료] 넣을 자리가 없으면 화면을 건드리지 않고 경고만 해야 합니다")
+    if page.count(F.MARK) != 1 or page.index(F.MARK) > page.index("assets/app.js"):
+        out.append("  [첫 쪽 자료] 넣을 자리가 app.js 앞에 하나 있어야 합니다")
+    if not re.search(r"run: python3 scripts/first_look\.py site \|\| echo", wf) or wf.index("first_look.py") > wf.index("upload-pages-artifact"):
+        out.append("  [첫 쪽 자료] 올리기 전에 넣되, 실패해도 배포는 이어져야 합니다")
+    init = js[js.index("async function init()"):]
+    if not init.index("page = Number.isFinite(wanted)") < init.index("firstLook();") < init.index("reload();"):
+        out.append("  [주소의 쪽 번호] 첫 화면을 그리기 전에 ?p= 를 읽어야 합니다")
+    if "j - i : a.date < b.date ? 1 : -1" not in js:
+        out.append("  [순서] 같은 날 글의 순서를 정해 둬야 합니다 — 브라우저마다 첫 쪽이 달라집니다")
+    return out
+
+
 def check_recently_added_sort() -> list[str]:
     """새로 채운 지난 영상 글을 목록 맨 앞에서 볼 수 있다 — 올린 때(at)를 남기고, 화면에서 그 순서로 정렬한다."""
     import inspect

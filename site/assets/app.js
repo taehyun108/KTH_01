@@ -26,6 +26,8 @@ const PER_PAGE = 15;
 let page = 1;
 
 let ALL = [];
+// 전체 목록이 오기 전에 첫 쪽만 먼저 그릴 때 쓰는 자료(배포할 때 HTML 에 넣어 둔다 — scripts/first_look.py). 전체가 오면 비운다.
+let EARLY = null;
 let CHANNEL_ROSTER = [];    // 설정된 전체 채널명(0건 채널도 칩으로 표시)
 // 카테고리는 여러 개를 동시에 켤 수 있는 다중 선택 필터 (비어 있으면 '전체')
 let activeCats = new Set();
@@ -86,10 +88,17 @@ function esc(s) {
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-function renderStats() {
+/* 카테고리·채널마다 몇 편인가(숨긴 글은 빼고). 첫 쪽만 먼저 그리는 동안에는 배포할 때 세어 둔 수를 쓴다. */
+function tally(key) {
+  if (EARLY) return { counts: EARLY[key] || {}, total: EARLY.total };
   const counts = {};
-  for (const r of ALL) if (!hidden.has(r.id)) counts[r.category] = (counts[r.category] || 0) + 1;
-  const total = ALL.filter(r => !hidden.has(r.id)).length;
+  let total = 0;
+  for (const r of ALL) if (!hidden.has(r.id)) { counts[r[key]] = (counts[r[key]] || 0) + 1; total++; }
+  return { counts, total };
+}
+
+function renderStats() {
+  const { counts, total } = tally('category');
   const el = document.getElementById('stats');
   const parts = Object.entries(CATEGORIES).map(([k, m]) =>
     `<div class="stat"><b>${counts[k] || 0}</b><span>${m.short}</span></div>`);
@@ -98,9 +107,7 @@ function renderStats() {
 }
 
 function renderPills() {
-  const counts = {};
-  for (const r of ALL) if (!hidden.has(r.id)) counts[r.category] = (counts[r.category] || 0) + 1;
-  const total = ALL.filter(r => !hidden.has(r.id)).length;
+  const { counts, total } = tally('category');
 
   const items = [['all', `전체`, total]];
   for (const [k, m] of Object.entries(CATEGORIES)) items.push([k, `${m.emoji} ${m.label}`, counts[k] || 0]);
@@ -164,9 +171,7 @@ function currentItems() {
 function renderChannels() {
   const el = document.getElementById('channels');
   if (!el) return;
-  const counts = {};
-  for (const r of ALL) if (!hidden.has(r.id)) counts[r.channel] = (counts[r.channel] || 0) + 1;
-  const total = ALL.filter(r => !hidden.has(r.id)).length;
+  const { counts, total } = tally('channel');
 
   // 설정된 전체 채널(로스터) + 데이터에 존재하는 채널의 합집합 → 0건도 표시
   const names = [];
@@ -270,17 +275,26 @@ function renderPager(totalItems) {
 
 function renderCards() {
   const items = currentItems();
-  const total = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  const head = document.getElementById('section-head');
+  // 첫 쪽만 있는 동안 거르기·다른 쪽을 고르면 잠깐 기다린다 — 전체 목록이 오면 render() 가 고른 대로 다시 그린다
+  if (EARLY && (page > 1 || activeView !== 'all' || activeCats.size || activeChannel !== 'all' || searchTerm || sortBy !== 'date')) {
+    head.innerHTML = `<span>${sectionLabel()}</span>`;
+    document.getElementById('cards').innerHTML = `<div class="empty">${EARLY.failed
+      ? '전체 목록을 받지 못했습니다. 새로고침해 주세요.' : '전체 목록을 불러오는 중입니다…'}</div>`;
+    renderPager(0);
+    return;
+  }
+  const count = EARLY ? EARLY.total : items.length;
+  const total = Math.max(1, Math.ceil(count / PER_PAGE));
   // 필터·숨김으로 항목이 줄어 현재 페이지가 사라졌으면 마지막 페이지로 당겨 온다
   if (page > total) { page = total; syncPageParam(); }
   if (page < 1) page = 1;
 
-  const head = document.getElementById('section-head');
-  const from = items.length ? (page - 1) * PER_PAGE + 1 : 0;
-  const to = Math.min(page * PER_PAGE, items.length);
-  head.innerHTML = `<span>${sectionLabel()}</span><span class="n">${items.length}</span>` +
-    (items.length > PER_PAGE ? `<span class="range">${from}–${to}번째</span>` : '') +
-    (items.length > 1 && ALL.some(r => r.at)
+  const from = count ? (page - 1) * PER_PAGE + 1 : 0;
+  const to = Math.min(page * PER_PAGE, count);
+  head.innerHTML = `<span>${sectionLabel()}</span><span class="n">${count}</span>` +
+    (count > PER_PAGE ? `<span class="range">${from}–${to}번째</span>` : '') +
+    (count > 1 && (EARLY || ALL.some(r => r.at))
       ? `<button type="button" class="sort-btn" title="정렬 바꾸기">⇅ ${sortBy === 'added' ? '최근 추가순' : '영상 날짜순'}</button>` : '');
   const sortBtn = head.querySelector('.sort-btn');
   if (sortBtn) sortBtn.onclick = () => { sortBy = sortBy === 'added' ? 'date' : 'added'; resetPage(); renderCards(); };
@@ -338,7 +352,7 @@ function renderCards() {
     if (delBtn) delBtn.onclick = (e) => { e.preventDefault(); requestDelete(r); };
     list.appendChild(card);
   }
-  renderPager(items.length);
+  renderPager(count);
 }
 
 /* 새로고침·뒤로가기에도 보던 페이지가 유지되도록 주소에 ?p= 로 남긴다.
@@ -660,24 +674,46 @@ async function reload() {
     const data = await res.json();
     // 최신순 정렬은 여기서 한 번만. 예전에는 검색어를 한 글자 칠 때마다
     // 367건을 다시 정렬했는데, 순서가 바뀔 일이 없으니 헛일이었다.
-    ALL = (Array.isArray(data.reports) ? data.reports : [])
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
+    ALL = newestFirst(Array.isArray(data.reports) ? data.reports : []);
+    EARLY = null;
     CHANNEL_ROSTER = Array.isArray(data.channels) ? data.channels : [];
     pruneStaleIds();
     const stamp = document.getElementById('generated');
     if (stamp && data.generated_at) stamp.textContent = '최근 갱신: ' + data.generated_at.replace('T', ' ').slice(0, 16);
   } catch (e) {
     console.error('reports.json 로드 실패', e);
+    if (EARLY) EARLY.failed = true;
   }
   render();
 }
 
-async function init() {
-  await reload();
+/* 영상 날짜순. 같은 날은 자료의 뒤쪽(나중에 올린 글)부터 — 순서를 끝까지 정해 두지 않으면 브라우저마다 다르게 나온다.
+   scripts/first_look.py 의 newest_first 와 같아야 첫 쪽이 전체 목록이 온 뒤에도 바뀌지 않는다. */
+function newestFirst(rows) {
+  return rows.map((r, i) => [r, i])
+    .sort(([a, i], [b, j]) => (a.date === b.date ? j - i : a.date < b.date ? 1 : -1))
+    .map(([r]) => r);
+}
 
-  // 주소에 ?p=3 이 있으면 그 페이지부터 — 새로고침·뒤로가기·링크 공유에 쓰인다
+/* 전체 목록을 기다리지 않고 첫 쪽부터 그린다. HTML 에 넣어 둔 자료가 없으면(저장소를 그대로 열었을 때) 예전처럼 기다린다. */
+function firstLook() {
+  try {
+    const data = JSON.parse(document.getElementById('first-look').textContent);
+    if (!Array.isArray(data.reports) || !data.reports.length) return;
+    EARLY = data;
+    ALL = data.reports;
+    CHANNEL_ROSTER = data.channels || [];
+    render();
+  } catch (e) { EARLY = null; }
+}
+
+async function init() {
+  // 주소에 ?p=3 이 있으면 그 페이지부터 — 새로고침·뒤로가기·링크 공유에 쓰인다.
+  // 그리기 전에 정해야 한다: 그린 뒤에 정하던 동안에는 주소만 3쪽이고 화면은 늘 1쪽이었다(2026-12-23).
   const wanted = parseInt(new URL(window.location.href).searchParams.get('p') || '1', 10);
   page = Number.isFinite(wanted) && wanted > 0 ? wanted : 1;
+  firstLook();
+  const loaded = reload();
 
   const search = document.getElementById('search');
   search.addEventListener('input', () => { searchTerm = search.value.trim(); resetPage(); renderCards(); });
@@ -717,5 +753,6 @@ async function init() {
       else { list.setAttribute('hidden', ''); toggle.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }
     });
   }
+  await loaded;
 }
 document.addEventListener('DOMContentLoaded', init);
