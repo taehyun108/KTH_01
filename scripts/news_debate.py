@@ -4,7 +4,7 @@
 흐름
   1. 모으기 — 구글 뉴스와 언론사 열 곳의 경제 피드(RSS)에서 최근 이틀의 기사를 받아, 같은 일을 다룬 기사를 묶고
      여러 매체가 다룬 순으로 고른다. 이 사이트의 최근 리포트 요약도 더한다. 몇 곳이 막혀도 나머지로 이어진다.
-  2. 정리 — Gemini(한도 소진 시 NVIDIA) 호출 한 번. 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
+  2. 정리 — Gemini(한도 소진 시 NVIDIA) 호출 한 번, 뉴스나 사람이 빠지면 고칠 점을 적어 한 번 더. 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
      '원칙대로라면' 어떻게 볼지를 쓴다. 13명이 모두 한 번은 나온다.
   3. 거르기 — 근거 기사에 없는 숫자, 근거 기사와 겹치는 말이 없는 요약, 매매 지시, 정치인 평가, 따옴표 인용이 든 문장은 버린다.
      모델을 못 쓰거나 남는 것이 적으면 거시 요약(macro.signals)에 거장의 원칙을 적은 기본 문장으로 바꾼다.
@@ -25,6 +25,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any
 
 import investor_rules as R
@@ -120,7 +121,9 @@ FALLBACK: dict[str, tuple[str, str, tuple[tuple[str, str, str], ...]]] = {
         ("buffett", "지켜봄", "관세가 붙어도 손님이 계속 찾는 물건을 파는 회사인지 볼 겁니다."))),
 }
 
-_NUM = re.compile(r"\d[\d,]*\.?\d*")
+# 숫자 하나와 바로 붙은 단위 — '2천억'은 (2, 천, 억), '$8.7bn'은 (8.7, bn). '3년 만기'·'2 조건' 같은 말의 첫 글자는 단위가 아니다
+_NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s?(thousand|million|mn|m|billion|bn|trillion|tn)\b|\s?(?=[백천만억조])(백(?![신화악업])|천(?![안연문장]))?(만(?![기큼])|억(?!제)|조(?![사건각선정치직별례]))?)?", re.I)
+_BIG = {"백": 2, "천": 3, "만": 4, "억": 8, "조": 12, "thousand": 3, "million": 6, "mn": 6, "m": 6, "billion": 9, "bn": 9, "trillion": 12, "tn": 12}
 # 읽는 사람에게 하는 매매 지시·예언. '급하게 팔아야 하는 사람'처럼 상황을 말하는 것은 괜찮다
 _TRADE = re.compile(r"목표\s?주가|목표가|(?:매수|매도)\s?(?:하세요|하십시오|해야|추천|적기|타이밍)|사세요|파세요|사십시오|파십시오|사라[.!]|팔아라|"
                     r"(?:사야|팔아야)\s?(?:합니다|한다|할 때입니다)|무조건|확실히\s?오|추천\s?종목|비중을?\s?(?:늘리|줄이)(?:세요|십시오)")
@@ -130,12 +133,38 @@ _QUOTED = re.compile(r"[\"“”][^\"“”]{6,}[\"“”]|[‘'][^’']{12,}[�
 
 
 def _nums(s: str) -> set[str]:
-    out = set()
-    for n in _NUM.findall(s or ""):
-        n = n.replace(",", "").rstrip(".")
-        if n:
-            out |= {n, n.rstrip("0").rstrip(".") if "." in n else str(int(n))}
-    return out
+    """글에 나온 수를 값으로 — '6천690억'과 '6,690억', '24만3천'과 '24만 3000', '$8.7bn'과 '87억'이 같은 수가 되게 한다."""
+    out: list[Decimal] = []
+    total = part = Decimal(0)
+    end = -9                                    # 앞 토막이 단위로 끝난 자리 — 바로 이어지면('7조 2142억') 한 수다
+    for m in _NUM.finditer(s or ""):
+        n, en, small, big = Decimal(m[1].replace(",", "")), (m[2] or "").lower(), m[3], m[4]
+        if m.start() - end > 1 or s[end:m.start()].strip():
+            total = part = Decimal(0)
+        else:
+            out.pop()
+        n = n.scaleb(_BIG.get(small, 0))
+        if big or en:
+            total, part = total + (part + n).scaleb(_BIG[big or en]), Decimal(0)
+        else:
+            part += n
+        out.append(total + part)
+        end = m.end() if small or big else -9
+    return {format(x.normalize(), "f") for x in out}
+
+
+def _rounded(n: str, nums: set[str]) -> bool:
+    """'7조 2142억'을 '7조 2천억'으로 줄여 적은 것 — 만이 넘는 수를 두 자리 이상 맞게 올리거나 버렸으면 같은 수로 본다."""
+    v = Decimal(n)
+    if v < 10_000:
+        return False
+    digits = max(2, len(v.normalize().as_tuple().digits))
+    for e in map(Decimal, nums):
+        if e >= 10_000 and e.adjusted() - v.adjusted() in (-1, 0):
+            step = Decimal(1).scaleb(e.adjusted() - digits + 1)
+            if v in (e.quantize(step, ROUND_HALF_UP), e.quantize(step, ROUND_DOWN)):
+                return True
+    return False
 
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -155,6 +184,17 @@ def _words(s: str) -> set[str]:
 
 def _clean(s: Any) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()
+
+
+def _polite(s: Any) -> str:
+    """'하락했다. 커진다.' → '하락했습니다. 커집니다.' — 모델이 말투를 섞어 쓴다(2026-12-23 첫 정리에서 '무슨 일' 칸만 반말체였다)."""
+    def end(m: re.Match) -> str:
+        ch = m[1]
+        tail = (ord(ch) - 0xAC00) % 28                  # 받침: 0 없음 · 4 ㄴ · 8 ㄹ
+        if ch == "는":                                  # 받는다 → 받습니다
+            return "습니다"
+        return chr(ord(ch) - tail + 17) + "니다" if tail in (0, 4, 8) else ch + "습니다"
+    return re.sub(r"(?!니다)([가-힣])다(?=[.!?]|$)", end, _clean(s).replace("아니다", "아닙니다"))
 
 
 # ── 1. 모으기 ────────────────────────────────────────────────────────────
@@ -284,26 +324,26 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "너는 경제를 쉽게 풀어 주는 해설가다. 아래 목록(최근 이틀의 경제 뉴스 제목·요약과 이 사이트 리포트 요약)만 근거로, 투자 거장 13명이 "
         "알려진 원칙대로라면 오늘의 경제를 어떻게 볼지 정리해라. 종목 이야기가 아니라 <경제를 보는 눈>을 비교하는 글이다.\n\n"
         f"[뉴스 고르기] 서로 다른 주제 {N_ITEMS}개. 살림살이와 시장 전체에 영향이 큰 것을 고른다(금리·물가·환율·고용·성장·통상·에너지·AI 산업·부동산·재정). "
-        "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 주가·실적, 행사·홍보, 사건·사고, 연예 기사는 고르지 않는다. "
-        "주제가 겹치면 하나로 묶는다.\n"
+        "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 주가·실적, 행사·홍보, 사건·사고, 체납자 명단, 노사 갈등, 정치 공방, 연예 기사는 고르지 않는다.\n"
+        "· 한 뉴스에는 한 가지 일만 다룬다. 따로 일어난 두 가지 일을 '~과'나 '한편'으로 한 뉴스에 묶지 않는다. 같은 일을 다룬 기사가 여럿이면 하나로 합친다.\n"
         "[뉴스마다 쓸 것]\n"
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
         "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
-        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않는다.\n"
-        "- src: 근거가 된 번호 1~4개\n"
+        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않고, 누가 한 일인지(정부·의회·중앙은행·회사)를 바꾸지 않는다.\n"
+        "- src: 근거가 된 번호 1~3개. 모두 바로 그 일을 다룬 기사여야 한다. 분위기만 비슷한 기사는 넣지 않는다.\n"
         "- views: 학파가 다른 거장 3~4명. who(id), stance(기회 / 지켜봄 / 경계), text\n"
         "- split: 이 뉴스에서 의견이 갈리는 지점 한 문장, 80자 이내(누구와 누구가 왜 다른지)\n"
         "- easy: 쉽게 말하면 — 전문 용어 없이 생활 속 비유 한 문장, 60자 이내\n"
         "[views.text 쓰는 법] 화면에는 'OO이라면'이라는 이름표 뒤에 붙는다. 이름을 다시 쓰지 말고 바로 이어지는 문장을 쓴다. 110자 이내.\n"
-        "· 그 거장의 원칙 → 이 뉴스에 대 보면 → 그래서 무엇을 확인하거나 어떻게 움직일지, 셋이 드러나야 한다. 이 뉴스의 구체적인 내용이 들어가야 한다"
-        "(어느 뉴스에나 붙일 수 있는 말은 쓰지 않는다).\n"
+        "· 그 거장의 원칙 → 이 뉴스에 대 보면 → 그래서 무엇을 확인하거나 어떻게 움직일지, 셋이 드러나야 한다. 이 뉴스에만 있는 사정이나 숫자를 하나는 넣는다"
+        "(어느 뉴스에나 붙일 수 있는 말은 쓰지 않는다). stance 는 글의 결론과 맞아야 한다.\n"
         "· 실제로 한 말이 아니다. '~볼 겁니다', '~따져 볼 듯합니다', '~라고 여길 만합니다'처럼 짐작으로 쓰고, 문장 끝을 골고루 섞는다. 따옴표로 인용하지 않는다.\n"
         "· 정치인·정당 이름과 평가는 쓰지 않는다. 정책은 경제에 주는 영향만 말한다.\n"
         "· '사라·팔아라' 같은 매매 지시, 종목 추천, 목표주가는 쓰지 않는다.\n"
         f"[13명 배분] {N_ITEMS}개 뉴스에 걸쳐 13명이 모두 한 번 이상 나온다. 한 사람은 두 번까지.\n"
-        "[wrap] same: 여러 거장의 생각이 모이는 점 한 문장. differ: 크게 갈리는 점 한 문장. ask: 읽는 사람이 스스로 던져 볼 질문 한 문장. 각 80자 이내.\n"
+        "[wrap] same: 여러 거장의 생각이 모이는 점 한 문장. differ: 크게 갈리는 점 한 문장. ask: 읽는 사람이 자기 살림이나 투자에 대고 던져 볼 질문 한 문장('당신'이라고 부르지 않는다). 각 80자 이내.\n"
         "[숫자] 고른 뉴스의 제목·요약(과 아래 지표)에 적힌 숫자만 쓴다. 새 숫자·전망치를 만들지 않고, 달러 금액을 원화나 조·억 단위로 바꾸지 않는다.\n"
-        "모두 합니다체 한국어로 쓴다.\n"
+        "모두 '했습니다·입니다'로 끝나는 합니다체 한국어로 쓴다('했다·이다'로 쓰지 않는다).\n"
         '출력: {"items": [{"topic": "…", "title": "…", "what": "…", "src": [1, 5], "views": [{"who": "buffett", "stance": "지켜봄", "text": "…"}], '
         '"split": "…", "easy": "…"}], "wrap": {"same": "…", "differ": "…", "ask": "…"}} JSON 하나만.\n\n'
         f"거장이 경제 뉴스를 읽는 눈:\n{who}\n\n" + (f"지표: {facts}\n\n" if facts else "") + "목록:\n" + rows)
@@ -333,7 +373,7 @@ def _wrong(text: str, limit: int, nums: set[str], fact: bool = False) -> str:
         return "빈칸"
     if len(text) > limit:
         return "너무 긺"
-    if (extra := _nums(text) - nums):
+    if (extra := {n for n in _nums(text) - nums if not _rounded(n, nums)}):
         return f"근거에 없는 숫자({', '.join(sorted(extra)[:3])})"
     if _TRADE.search(text):
         return "매매 지시"
@@ -378,15 +418,17 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             src = list(dict.fromkeys(int(i) for i in it.get("src") or []))
         except (TypeError, ValueError):
             src = []
-        src = [items[i - 1] for i in src if 1 <= i <= len(items)][:4]
+        title, what, topic = _clean(it.get("title")), _polite(it.get("what")), _clean(it.get("topic"))
+        said = _words(f"{title} {what}")
+        # 한국어 기사는 이 뉴스와 겹치는 말이 있을 때만 근거로 남긴다(영어 기사는 겹치는 말이 없는 것이 정상이다)
+        src = [x for x in (items[i - 1] for i in src if 1 <= i <= len(items)) if not re.search(r"[가-힣]", x["title"]) or said & _words(f"{x['title']} {x['text']}")][:4]
         text, found = _evidence(src)
         nums = base | found
-        title, what, topic = _clean(it.get("title")), _clean(it.get("what")), _clean(it.get("topic"))
         why = ("근거 없음" if not src else "분류 밖" if topic not in TOPICS else "같은 기사를 또 씀" if src[0]["url"] in cited
                else _wrong(title, 60, nums, True) or _wrong(what, 170, nums, True))
         # 영어 기사만 근거면 한국어 요약과 겹치는 낱말이 없는 것이 정상이다 — 숫자 검사만 한다
         if not why and re.search(r"[가-힣]", text):
-            why = ("근거 기사와 겹치지 않음" if len(_words(f"{title} {what}") & _words(text)) < 2
+            why = ("근거 기사와 겹치지 않음" if len(said & _words(text)) < 2
                    else "기사에 없는 회사" if any(c in f"{title} {what}" and not _firm_in(c, text) for c in firms) else "")
         if why:
             toss(f"뉴스 {why}", title)
@@ -396,7 +438,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             if not isinstance(v, dict):
                 continue
             who, stance = v.get("who"), _clean(v.get("stance"))
-            line = _clean(v.get("text"))
+            line = _polite(v.get("text"))
             if who in R.BY_ID:          # 이름표 뒤에 붙으므로 이름으로 시작하면 떼어 낸다
                 line = re.sub(rf"^{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?[,\s]+", "", line)
             why = ("모르는 사람" if who not in R.BY_ID else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] >= 2
@@ -414,12 +456,29 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         used.update(v["who"] for v in views)
         cited.add(src[0]["url"])
         allnums |= found
-        split, easy = _clean(it.get("split")), _clean(it.get("easy"))
+        split, easy = _polite(it.get("split")), _clean(it.get("easy"))
         out.append({"topic": topic, "title": title, "what": what, "src": [_ref(x) for x in src], "views": views,
                     "split": "" if _wrong(split, 120, nums) else split, "easy": "" if _wrong(easy, 100, nums) else easy})
     wrap = raw.get("wrap") if isinstance(raw, dict) and isinstance(raw.get("wrap"), dict) else {}
-    wrap = {k: t for k in ("same", "differ", "ask") if not _wrong(t := _clean(wrap.get(k)), 120, allnums)}
+    wrap = {k: t for k in ("same", "differ", "ask") if not _wrong(t := _polite(wrap.get(k)), 120, allnums)}
     return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": drop}
+
+
+def _full(got: dict[str, Any]) -> tuple[int, int, int]:
+    """얼마나 채워졌나 — (뉴스 수, 나온 거장 수, 의견 수)."""
+    views = [v["who"] for it in got["items"] for v in it["views"]]
+    return len(got["items"]), len(set(views)), len(views)
+
+
+def to_fix(got: dict[str, Any]) -> str:
+    """첫 답에서 고칠 점. 뉴스가 다 차고 13명이 모두 나왔으면 빈 문자열."""
+    have = {v["who"] for it in got["items"] for v in it["views"]}
+    missing = [f"{p['id']}({p['short']})" for p in R.INVESTORS if p["id"] not in have]
+    if len(got["items"]) >= N_ITEMS and not missing:
+        return ""
+    return "\n\n[앞선 답에서 고칠 점] 같은 규칙으로 처음부터 다시 쓴다.\n" + "\n".join(
+        [f"- 쓸 수 있는 뉴스가 {len(got['items'])}개뿐이었다. {N_ITEMS}개를 채운다."] * (len(got["items"]) < N_ITEMS)
+        + ([f"- 빠진 거장: {', '.join(missing)}"] if missing else []) + [f"- 버린 까닭 — {x}" for x in got["dropped"][:8]])
 
 
 def fill_masters(items: list[dict]) -> list[dict]:
@@ -456,11 +515,15 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
                                    f"한국 기준금리 {f['kr']['base']:.2f}%" if (f.get("kr") or {}).get("base") is not None else "") if t)
     if facts and f.get("date"):
         facts += f" ({f['date'][5:].replace('-', '/')} 기준)"
-    got = (validate(ask(prompt_for(items, facts)), items, facts, companies) if stat["news"] >= 5
-           else {"items": [], "wrap": {}, "dropped": []})
+    got: dict[str, Any] = {"items": [], "wrap": {}, "dropped": []}
+    if stat["news"] >= 5 and (raw := ask(prompt := prompt_for(items, facts))) is not None:
+        got = validate(raw, items, facts, companies)
+        if (fix := to_fix(got)) and (raw := ask(prompt + fix)) is not None:        # 빠진 것이 있으면 한 번만 다시 — 더 채워진 쪽을 쓴다
+            print(f"  경제 뉴스 토론 — 첫 답이 덜 차서 다시 물었습니다(뉴스 {len(got['items'])}개 · 거장 {_full(got)[1]}명)")
+            got = max(got, validate(raw, items, facts, companies), key=_full)
     stamp = (now or dt.datetime.now(KST)).astimezone(KST)
     out = {"date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}
-    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · 버린 문장 {len(got['dropped'])}개")
+    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · 거장 {_full(got)[1]}명 · 버린 문장 {len(got['dropped'])}개")
     for line in got["dropped"][:8]:
         print(f"    · {line}")
     if len(got["items"]) >= 2:

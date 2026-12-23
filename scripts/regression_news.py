@@ -14,7 +14,8 @@ def _news(i: int, title: str, **kw) -> dict:
 
 ITEMS = [_news(1, "뉴욕유가 중동 충돌 격화에 급등…WTI 3.27%↑"), _news(2, "한은 가계대출 증가세 다시 확대…수도권 집값 상승 기대 여전"),
          _news(3, "US consumer confidence slumps to 92.2 in December", source="Reuters"), _news(4, "통상본부장, 15% 관세 상한 사수 총력"),
-         _news(5, "대통령, 반도체 수출 대책 발표"), _news(6, "삼성전자 새 공장 착공"), _news(7, "한전 요금 인상에 한국 경제 부담")]
+         _news(5, "대통령, 반도체 수출 대책 발표"), _news(6, "유가 급등에 삼성전자 공장 전기료 걱정"),
+         _news(7, "유가 급등에 한전 요금 인상…한국 경제 부담")]
 
 
 def _v(who: str, text: str = "기름값이 올라도 값을 올려 받을 수 있는 사업인지 물을 겁니다.", stance: str = "지켜봄") -> dict:
@@ -126,7 +127,7 @@ def check_news_validation() -> list[str]:
     def titles(*its):
         return [x["title"] for x in N.validate({"items": list(its)}, ITEMS)["items"]]
     for what, it in (("근거 번호 없음", _item(src=())), ("없는 번호", _item(src=(99,))), ("기사에 없는 숫자", _item(what="유가가 5% 올랐습니다.")),
-                     ("기사와 무관", _item(title="비트코인 폭락", what="가상자산 거래소가 문을 닫았습니다.")), ("분류 밖", _item(topic="연예")),
+                     ("기사와 무관", _item(title="비트코인 폭락", what="가상자산 거래소가 문을 닫았습니다.")), ("한 낱말만 겹침", _item(title="비트코인 급등", what="가상자산 거래소가 문을 닫았습니다.")), ("분류 밖", _item(topic="연예")),
                      ("한 학파뿐", _item(views=[_v("buffett"), _v("graham")])), ("한 명뿐", _item(views=[_v("buffett")]))):
         if titles(it):
             out.append(f"  [뉴스] {what}: 실으면 안 됩니다")
@@ -134,6 +135,12 @@ def check_news_validation() -> list[str]:
         out.append("  [뉴스] 같은 기사를 두 번 다루면 안 됩니다")
     if N.validate({"items": [_item(what="중동 충돌로 유가가 급등해 삼성전자가 공장을 멈췄습니다.")]}, ITEMS, "", {"삼성전자"})["items"]:
         out.append("  [뉴스] 기사에 없는 회사의 일을 사실처럼 적으면 안 됩니다")
+    side = N.validate({"items": [_item((1, 2, 3))]}, ITEMS)["items"][0]["src"]
+    if [x["title"] for x in side] != [ITEMS[0]["title"], ITEMS[2]["title"]]:
+        out.append(f"  [근거] 그 뉴스와 겹치는 말이 없는 한국어 기사는 근거에서 빼야 합니다: {[x['title'] for x in side]}")
+    plain = N.validate({"items": [_item(what="중동 충돌로 유가가 3.27% 급등했다. 물가 걱정이 커진다.", views=[_v("buffett", "값을 올려 받을 수 있는지 본다."), _v("dalio"), _v("soros")])]}, ITEMS)["items"][0]
+    if plain["what"] != "중동 충돌로 유가가 3.27% 급등했습니다. 물가 걱정이 커집니다." or plain["views"][0]["text"] != "값을 올려 받을 수 있는지 봅니다.":
+        out.append(f"  [말투] 섞어 쓴 반말체를 합니다체로 맞춰야 합니다: {plain['what']} / {plain['views'][0]['text']}")
     kept = N.validate({"items": [_item()]}, [_news(1, ITEMS[0]["title"], text="기사 요약문")])["items"][0]["src"][0]
     if set(kept) != {"kind", "title", "url", "source", "date"}:
         out.append(f"  [근거] 남기는 자료에는 기사 요약문 없이 제목·주소만 있어야 합니다: {sorted(kept)}")
@@ -154,6 +161,23 @@ def check_news_validation() -> list[str]:
                 out.append(f"  [깨진 응답] {junk}")
         except Exception as exc:  # noqa: BLE001
             out.append(f"  [깨진 응답] 멈췄습니다 — {type(exc).__name__}: {junk}")
+    return out
+
+
+def check_news_numbers() -> list[str]:
+    """숫자는 적는 법이 아니라 값으로 견준다 — '6천690억'='6,690억', '7조 2142억'→'7조 2천억'은 되고 '7조 3천억'은 안 된다."""
+    import news_debate as N
+    out = []
+    for a, b in (("6천690억달러", "6,690억 달러"), ("24만3천명", "24만 3000명"), ("4조6천943억", "4조 6943억"), ("1.5조", "1조 5천억"), ("$8.7bn", "87억"), ("0.750%", "0.75%p"), ("1천747만", "1747만")):
+        if N._nums(a) != N._nums(b) or len(N._nums(a)) != 1:
+            out.append(f"  [같은 값] {a} {N._nums(a)} ≠ {b} {N._nums(b)}")
+    for text, want in (("2027년 1월 5일", {"2027", "1", "5"}), ("5만∼500만원", {"50000", "5000000"}), ("3년 만기, 2 조건, 7년 만에", {"3", "2", "7"}), ("5만 1천명, 3만명", {"51000", "30000"})):
+        if N._nums(text) != want:
+            out.append(f"  [읽기] {text} → {N._nums(text)}")
+    seen = N._nums("체납액 7조2142억원, 1만1640명, 1만2500원, 2027년")
+    for text, ok in (("7조 2천억 원", True), ("1만 1600여 명", True), ("7조 3천억 원", False), ("12,400원", False), ("2026년", False), ("70조 원", False), ("7조 원", False)):
+        if bool(N._wrong(text, 99, seen, True)) == ok:
+            out.append(f"  [줄여 적기] {text}: {'써도 되는 숫자입니다' if ok else '기사와 다른 숫자입니다'}")
     return out
 
 
@@ -183,9 +207,21 @@ def check_news_build() -> list[str]:
     got = build(two, macro={"facts": {"y10": 5.01, "date": "2026-12-22"}})
     if got.get("mode") != "ai" or {v["who"] for it in got["items"] for v in it["views"]} != everyone or got["at"] != "2026-12-23 09:20 KST":
         out.append(f"  [AI 정리] 13명이 모두 한 번은 나와야 합니다: {got.get('mode')} {[len(i['views']) for i in got.get('items', [])]}")
-    for need in ("정치인·정당 이름과 평가는 쓰지 않는다", "실제로 한 말이 아니다", "13명이 모두 한 번 이상", "미 10년물 금리 5.01% (12/22 기준)", N.LENS["simons"][0]):
+    for need in ("정치인·정당 이름과 평가는 쓰지 않는다", "실제로 한 말이 아니다", "13명이 모두 한 번 이상", "한 가지 일만", "미 10년물 금리 5.01% (12/22 기준)", N.LENS["simons"][0]):
         if need not in asked[0]:
             out.append(f"  [물음] '{need}' 가 빠졌습니다")
+    full = {"items": [dict(_item((i,), t, n, w), views=[_v(p["id"]) for p in R.INVESTORS[k::4]]) for k, (i, t, n, w) in enumerate((
+        (1, "에너지·원자재", "국제유가 급등", "중동 충돌로 뉴욕유가가 급등했습니다."), (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다."),
+        (3, "경기·고용", "미국 소비 심리 하락", "소비자 신뢰지수가 92.2로 내려갔습니다."), (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.")))]}
+    if len(asked) != 2 or "빠진 거장" not in asked[1] or "뉴스가 2개뿐" not in asked[1]:
+        out.append(f"  [다시 묻기] 덜 찬 답이면 고칠 점을 적어 한 번만 다시 물어야 합니다: {len(asked)}번")
+    for answers, want in (([two, full], 4), ([full, two], 4), ([two, None], 2)):
+        asked.clear()
+        left = list(answers)
+        with contextlib.redirect_stdout(io.StringIO()):
+            res = N.build(now.date(), None, None, None, None, now, lambda *a: (ITEMS, {"news": 7, "reports": 0, "fail": 0}), lambda p: asked.append(p) or left.pop(0))
+        if len(res["items"]) != want or len(asked) != (1 if answers[0] is full else 2):
+            out.append(f"  [다시 묻기] 더 채워진 답을 쓰고, 다 찼으면 더 묻지 않아야 합니다: 뉴스 {len(res['items'])}개 · {len(asked)}번")
     rule = build(None, macro={"signals": sig})
     if rule.get("mode") != "rule" or {v["who"] for it in rule["items"] for v in it["views"]} != everyone:
         out.append(f"  [기본 문장] AI 를 못 쓰면 거시 요약에 원칙을 붙여야 합니다: {rule.get('mode')}")
