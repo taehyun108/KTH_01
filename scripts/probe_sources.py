@@ -340,6 +340,24 @@ def ipo() -> None:
     attempt("KRX 상장일(FinanceDataReader KRX-DESC)", krx_desc)
 
 
+def bars() -> None:
+    """미국 일봉이 어디까지 와 있고, 개별 시세로 마지막 장까지 이어지는가(investors.catch_up)."""
+    section("미국 일봉 — 마지막 날짜와 개별 시세로 이은 결과")
+    import investors as I
+    names = ["^GSPC", "^IXIC", "^TNX", "^VIX", "SPY", "SMH", "069500.KS", "^KS11", "KRW=X"]
+
+    def raw():
+        got = I.fetch_prices(names, quote=lambda _t: None)
+        return " · ".join(f"{t} {v.get('date')} {v.get('last')}" for t, v in got.items())
+    attempt("일봉만", raw)
+
+    def joined():
+        got = I.fetch_prices(names)
+        return " · ".join(f"{t} {v.get('date')} {v.get('last')} ({v.get('d1')}%)" for t, v in got.items())
+    attempt("개별 시세로 이음", joined)
+    attempt("개별 시세", lambda: " · ".join(f"{t} {q['date']} {q['Close']}" for t in names[:6] if (q := I._last_quote(t))))
+
+
 def ecos() -> None:
     """한국은행 ECOS(공개 데모 키 sample, 호출당 10행) — 한국 기준금리·국고채 금리를 거장 기준에 쓰려는 확인(2026-12-08)."""
     section("한국은행 ECOS — 기준금리·국고채")
@@ -422,7 +440,7 @@ def links() -> None:
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("ecos", ecos), ("news", news), ("links", links)):
+                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("ecos", ecos), ("news", news), ("links", links)):
         if name in which:
             try:
                 fn()
