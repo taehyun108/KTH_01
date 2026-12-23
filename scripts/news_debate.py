@@ -1,0 +1,337 @@
+"""오늘의 경제 뉴스를 투자 거장 13명의 원칙으로 읽는다 — '오늘의 토론' 첫 부분(2026-12-23 사용자 요청:
+'주식 말고도 매일 현재 경제 뉴스를 기반으로 투자 거장들의 생각도 정리해 달라').
+
+흐름
+  1. 모으기 — 구글 뉴스의 국내·해외 경제 머리기사(여러 매체가 다룬 순)와 거시 검색어, 이 사이트의 최근 리포트 요약.
+  2. 정리 — Gemini(한도 소진 시 NVIDIA) 호출 한 번. 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
+     '원칙대로라면' 어떻게 볼지를 쓴다. 13명이 모두 한 번은 나온다.
+  3. 거르기 — 근거 기사에 없는 숫자, 근거 기사와 겹치는 말이 없는 요약, 매매 지시, 정치인 평가, 따옴표 인용이 든 문장은 버린다.
+     모델을 못 쓰거나 남는 것이 적으면 거시 요약(macro.signals)에 거장의 원칙을 적은 기본 문장으로 바꾼다.
+
+실존 인물이다 — 실제 발언처럼 보이면 안 된다. 그래서 1인칭 대사가 아니라 '버핏이라면 …볼 겁니다'로 쓰고,
+'실제 인물의 의견이 아닙니다'를 뉴스 칸에도 따로 적는다.
+
+실행: python scripts/news_debate.py --probe    모델 없이 어떤 뉴스가 들어오는지만 본다
+"""
+from __future__ import annotations
+
+import datetime as dt
+import html
+import json
+import os
+import re
+import sys
+from collections import Counter
+from typing import Any
+
+import investor_rules as R
+
+KST = dt.timezone(dt.timedelta(hours=9))
+E = html.escape
+N_ITEMS = 4                 # 하루에 다룰 뉴스 수
+FEEDS = (("ko", 24), ("en", 14))        # 경제 머리기사(언어, 몇 건까지)
+QUERIES = (("기준금리 물가 환율", "ko"), ("수출 관세 통상", "ko"), ("고용 소비 경기 지표", "ko"), ("국제유가 원자재 가격", "ko"),
+           ("Federal Reserve inflation jobs economy", "en"), ("China Europe economy trade", "en"))
+PER_QUERY = 4
+MAX_REPORTS = 14
+TOPICS = ("금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
+STANCES = {"기회": "good", "지켜봄": "mid", "경계": "bad"}
+STANCE_LABEL = {"기회": "기회로 볼 사람", "지켜봄": "지켜볼 사람", "경계": "조심할 사람"}
+
+# 거장이 경제 뉴스를 읽는 눈 — 책·서한·인터뷰로 알려진 원칙을 한 줄로. (모델에 줄 설명, 자리가 비었을 때의 기본 문장)
+LENS: dict[str, tuple[str, str]] = {
+    "graham": ("시장은 변덕스러운 동업자(미스터 마켓)일 뿐. 채권 금리와 주식의 이익수익률을 견주고 안전마진부터 본다",
+               "뉴스는 시장의 오늘 기분일 뿐이라며, 채권보다 더 벌어 줄 만큼 싼지부터 다시 계산할 겁니다."),
+    "buffett": ("경기·금리 예측에 돈을 걸지 않는다. 물가가 올라도 값을 올려 받을 수 있는 사업인지, 남들이 겁낼 때 값이 싸졌는지 본다",
+                "경기를 맞히려 하기보다, 어떤 뉴스가 나와도 손님이 계속 찾을 사업인지를 물을 겁니다."),
+    "munger": ("거꾸로 생각한다. 유인(인센티브)이 누구에게 있는지, 어떻게 하면 망하는지부터 따진다",
+               "거꾸로 생각해서, 이 뉴스에 흥분했다가 크게 잃는 길부터 피하려 할 겁니다."),
+    "lynch": ("거시 전망에 시간을 쓰지 않는다. 가게에 손님이 느는지 같은 생활 속 변화와 회사의 이익을 본다",
+              "경제 전망보다 동네 가게에 손님이 느는지, 회사 이익이 크는지를 먼저 살필 겁니다."),
+    "fisher": ("한 분기 뉴스보다 10년 뒤를 본다. 연구개발과 경영진이 성장을 이어 갈지 본다",
+               "당장의 뉴스보다 10년 뒤에도 성장할 준비를 하는 회사인지에 관심을 둘 겁니다."),
+    "klarman": ("잃지 않는 것이 먼저. 급하게 팔리는 자산이 나올 때까지 현금을 들고 기다린다",
+                "서두르지 않고 현금을 든 채, 누군가 급하게 팔아야 하는 순간을 기다릴 겁니다."),
+    "marks": ("시장 심리의 온도와 사이클의 위치를 본다. 모두가 아는 이야기가 가격에 이미 담겼는지 한 번 더 생각한다(2차적 사고)",
+              "한 번 더 생각해서, 이 소식이 가격에 이미 얼마나 담겼는지를 먼저 따질 겁니다."),
+    "templeton": ("비관이 극에 달한 곳을 전 세계에서 찾는다. '이번엔 다르다'는 말을 경계한다",
+                  "모두가 같은 걱정을 하는 곳에서, 지나치게 싸진 것이 있는지 찾아볼 겁니다."),
+    "dalio": ("성장과 물가가 예상보다 오르고 내리는 네 가지 날씨로 본다. 빚의 순환과 나라 사이의 힘을 살피고 나눠 담는다",
+              "성장과 물가가 어느 쪽으로 가도 버티도록 잘 나눠 담았는지부터 점검할 겁니다."),
+    "soros": ("사람들의 믿음이 현실을 바꾸고, 바뀐 현실이 다시 믿음을 바꾼다(재귀성). 정책과 통화의 불균형을 본다",
+              "사람들이 이 소식을 믿고 움직이면 그 움직임이 다시 현실을 바꾼다는 점에 주목할 겁니다."),
+    "druckenmiller": ("중앙은행이 푸는 돈(유동성)이 늘어나는지 줄어드는지, 지금이 아니라 1년 반 뒤를 본다",
+                      "돈이 풀리는 쪽인지 마르는 쪽인지, 그 방향이 바뀌는 순간을 찾으려 할 겁니다."),
+    "simons": ("이야기는 쓰지 않는다. 뉴스가 나온 뒤 가격과 거래에 반복해서 나타나는 규칙만 센다",
+               "제목은 읽지 않고, 비슷한 소식 뒤에 가격이 어떻게 움직였는지 숫자만 셀 겁니다."),
+    "bogle": ("뉴스는 소음이다. 비용을 낮추고 시장 전체를 오래 들고 간다",
+              "뉴스마다 사고팔면 비용만 는다며, 시장 전체를 산 채로 그대로 두자고 할 겁니다."),
+}
+# 모델을 못 쓴 날 — 거시 요약(macro.signals)의 네 분야마다 어울리는 거장의 기본 문장. 13명이 모두 한 번은 나온다
+FALLBACK: dict[str, tuple[str, str, tuple[tuple[str, str, str], ...]]] = {
+    "rates": ("금리·물가", "예금 이자가 오르면 주식은 그보다 더 벌어야 살 만해진다는 이야기예요.", (
+        ("graham", "지켜봄", "국채 금리와 주식의 이익수익률을 견줄 겁니다. 금리가 높을수록 주식은 더 싸야 살 만하다고 봅니다."),
+        ("druckenmiller", "경계", "중앙은행이 푸는 돈이 늘어나는지 줄어드는지부터 보고, 마르는 쪽이면 크게 걸지 않을 겁니다."),
+        ("buffett", "지켜봄", "금리를 예측하는 대신, 물가가 올라도 값을 올려 받을 수 있는 사업인지 물을 겁니다."))),
+    "ai": ("AI·반도체", "기대가 크면 작은 실망에도 크게 흔들릴 수 있다는 이야기예요.", (
+        ("marks", "경계", "모두가 한쪽을 확신할 때 위험이 커진다고 보고, 기대가 가격에 얼마나 담겼는지 따질 겁니다."),
+        ("soros", "지켜봄", "기대가 주가를 올리고 오른 주가가 다시 투자를 부르는 고리가 이어지는지 끊기는지를 볼 겁니다."),
+        ("fisher", "기회", "분기 실적의 출렁임보다 연구개발이 10년 뒤 매출로 이어질 회사인지를 볼 겁니다."),
+        ("simons", "지켜봄", "이야기는 빼고, 가격과 거래에 남은 규칙만 셀 겁니다."))),
+    "growth": ("경기·고용", "경기가 식을 때는 기다릴 여유가 있는 사람이 유리하다는 이야기예요.", (
+        ("templeton", "기회", "비관이 지나쳐 좋은 회사까지 헐값이 된 곳이 있는지 전 세계에서 찾아볼 겁니다."),
+        ("lynch", "지켜봄", "경기 전망에 매달리기보다 가게에 손님이 느는지, 회사 이익이 크는지를 먼저 볼 겁니다."),
+        ("klarman", "경계", "현금을 넉넉히 들고 기다리다가, 남들이 급하게 팔 때만 움직일 겁니다."),
+        ("bogle", "지켜봄", "경기 뉴스마다 사고팔면 비용만 는다며, 시장 전체를 산 채로 그대로 둘 겁니다."))),
+    "trade": ("통상·관세", "나라 사이에 담이 높아지면 물건값과 거래처가 함께 바뀐다는 이야기예요.", (
+        ("munger", "경계", "거꾸로 생각해서, 관세가 더 올라도 망하지 않을 회사인지부터 물을 겁니다."),
+        ("dalio", "지켜봄", "나라 사이의 갈등이 길어질 때를 대비해, 한 나라와 한 통화에 몰려 있지 않은지 볼 겁니다."),
+        ("buffett", "지켜봄", "관세가 붙어도 손님이 계속 찾는 물건을 파는 회사인지 볼 겁니다."))),
+}
+
+_NUM = re.compile(r"\d[\d,]*\.?\d*")
+_TRADE = re.compile(r"목표\s?주가|목표가|매수|매도|사세요|파세요|사라\b|팔아라|팔아야|사야\s?(?:합니다|한다)|무조건|확실히|추천\s?종목|비중을?\s?(?:늘리|줄이)(?:세요|십시오)")
+# 정책이 경제에 주는 영향은 말해도, 실존 인물이 특정 정치인·정당을 평가한 것처럼 보이면 안 된다
+_POLITICS = re.compile(r"대통령|총리|장관|의원|국회|정당|여당|야당|민주당|공화당|국민의힘|트럼프|바이든|밴스|해리스|시진핑|푸틴|김정은|이재명|탄핵|대선|총선|Trump|Biden")
+_QUOTED = re.compile(r"[\"“”][^\"“”]{6,}[\"“”]|[‘'][^’']{12,}[’']")
+
+
+def _nums(s: str) -> set[str]:
+    out = set()
+    for n in _NUM.findall(s or ""):
+        n = n.replace(",", "").rstrip(".")
+        if n:
+            out |= {n, n.rstrip("0").rstrip(".") if "." in n else str(int(n))}
+    return out
+
+
+def _words(s: str) -> set[str]:
+    """겹침 확인용 낱말 — 한글은 앞 두 글자만 본다('금리가'와 '금리는'을 같은 말로)."""
+    return {w[:2] if re.match(r"[가-힣]", w) else w.lower() for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{3,}", s or "")}
+
+
+def _clean(s: Any) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip()
+
+
+# ── 1. 모으기 ────────────────────────────────────────────────────────────
+def _headlines(lang: str) -> list[dict]:
+    """구글 뉴스 경제 머리기사 — 여러 매체가 다룬 것이 앞에 온다."""
+    import requests
+    import stock_issues as S
+    hl = "hl=ko&gl=KR&ceid=KR:ko" if lang == "ko" else "hl=en-US&gl=US&ceid=US:en"
+    r = requests.get(f"https://news.google.com/rss/headlines/section/topic/BUSINESS?{hl}", headers=S.UA, timeout=20)
+    r.raise_for_status()
+    return S.parse_rss(r.content, 60)
+
+
+def _search(query: str, lang: str) -> list[dict]:
+    import stock_issues as S
+    return S._gnews(query, lang)
+
+
+def collect(today: dt.date, reports: list[dict] | None = None, headlines=_headlines, search=_search) -> tuple[list[dict], dict]:
+    """[{kind, title, url, source, date, n, text}] 와 집계. 어제·오늘 것만 — 모자라면 사흘까지."""
+    raw: list[dict] = []
+    fail = 0
+    for lang, cap in FEEDS:
+        try:
+            raw += [dict(x, cap=(lang, cap)) for x in headlines(lang)]
+        except Exception as exc:  # noqa: BLE001
+            fail += 1
+            print(f"  경제 머리기사({lang}) 실패 — {type(exc).__name__}", file=sys.stderr)
+    for q, lang in QUERIES:
+        try:
+            raw += [dict(x, cap=(q, PER_QUERY)) for x in sorted(search(q, lang), key=lambda x: x.get("date", ""), reverse=True)]
+        except Exception:  # noqa: BLE001
+            fail += 1
+    items: list[dict] = []
+    for days in (1, 3):
+        since, seen, used = (today - dt.timedelta(days=days)).isoformat(), set(), Counter()
+        items = []
+        for x in raw:
+            key = re.sub(r"\W+", "", str(x.get("title", "")).lower())[:36]
+            if not key or key in seen or not str(x.get("url", "")).startswith("https://") or str(x.get("date") or "") < since \
+                    or used[x["cap"][0]] >= x["cap"][1]:
+                continue
+            seen.add(key)
+            used[x["cap"][0]] += 1
+            items.append({"kind": "news", "title": _clean(x["title"])[:140], "url": x["url"], "source": _clean(x.get("source")) or "뉴스",
+                          "date": x["date"], "n": x.get("n", 1), "text": ""})
+        if len(items) >= 12:
+            break
+    n_news = len(items)
+    since = (today - dt.timedelta(days=2)).isoformat()
+    for r in sorted((r for r in reports or [] if str(r.get("date", "")) >= since), key=lambda r: str(r.get("date")), reverse=True)[:MAX_REPORTS]:
+        items.append({"kind": "report", "title": _clean(r.get("title")), "url": f"../news/{r.get('url', '')}", "source": "이 사이트 리포트",
+                      "date": str(r.get("date")), "n": 1, "text": _clean(r.get("summary"))[:160]})
+    return items, {"news": n_news, "reports": len(items) - n_news, "fail": fail}
+
+
+# ── 2. 정리(모델 한 번) ──────────────────────────────────────────────────
+def prompt_for(items: list[dict], facts: str = "") -> str:
+    who = "\n".join(f"- {p['id']}({p['short']}, {R.STYLES[p['id']]}): {LENS[p['id']][0]}" for p in R.INVESTORS)
+    rows = "\n".join(f"{i}. [{'리포트' if x['kind'] == 'report' else '뉴스'}] ({x['date'][5:]} · {x['source']}"
+                     + (f" · 매체 {x['n']}곳" if x["n"] > 1 else "") + f") {x['title']}" + (f" — {x['text']}" if x["text"] else "")
+                     for i, x in enumerate(items, 1))
+    return (
+        "너는 경제를 쉽게 풀어 주는 해설가다. 아래 목록(최근 이틀의 경제 뉴스 제목과 이 사이트 리포트 요약)만 근거로, 투자 거장 13명이 "
+        "알려진 원칙대로라면 오늘의 경제를 어떻게 볼지 정리해라. 종목 이야기가 아니라 <경제를 보는 눈>을 비교하는 글이다.\n\n"
+        f"[뉴스 고르기] 서로 다른 주제 {N_ITEMS}개. 살림살이와 시장 전체에 영향이 큰 것을 고른다(금리·물가·환율·고용·성장·통상·에너지·AI 산업·부동산·재정). "
+        "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 주가·실적, 행사·홍보, 사건·사고, 연예 기사는 고르지 않는다. "
+        "주제가 겹치면 하나로 묶는다.\n"
+        "[뉴스마다 쓸 것]\n"
+        f"- topic: {' / '.join(TOPICS)} 중 하나\n"
+        "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
+        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓴다. 이유·결과를 지어내지 않는다.\n"
+        "- src: 근거가 된 번호 1~4개\n"
+        "- views: 학파가 다른 거장 3~4명. who(id), stance(기회 / 지켜봄 / 경계), text\n"
+        "- split: 이 뉴스에서 의견이 갈리는 지점 한 문장, 80자 이내(누구와 누구가 왜 다른지)\n"
+        "- easy: 쉽게 말하면 — 전문 용어 없이 생활 속 비유 한 문장, 60자 이내\n"
+        "[views.text 쓰는 법] 화면에는 'OO이라면'이라는 이름표 뒤에 붙는다. 이름을 다시 쓰지 말고 바로 이어지는 문장을 쓴다. 110자 이내.\n"
+        "· 그 거장의 원칙 → 이 뉴스에 대 보면 → 그래서 무엇을 확인하거나 어떻게 움직일지, 셋이 드러나야 한다. 이 뉴스의 구체적인 내용이 들어가야 한다"
+        "(어느 뉴스에나 붙일 수 있는 말은 쓰지 않는다).\n"
+        "· 실제로 한 말이 아니다. '~볼 겁니다', '~따져 볼 듯합니다', '~라고 여길 만합니다'처럼 짐작으로 쓰고, 문장 끝을 골고루 섞는다. 따옴표로 인용하지 않는다.\n"
+        "· 정치인·정당 이름과 평가는 쓰지 않는다. 정책은 경제에 주는 영향만 말한다.\n"
+        "· '사라·팔아라' 같은 매매 지시, 종목 추천, 목표주가는 쓰지 않는다.\n"
+        f"[13명 배분] {N_ITEMS}개 뉴스에 걸쳐 13명이 모두 한 번 이상 나온다. 한 사람은 두 번까지.\n"
+        "[wrap] same: 여러 거장의 생각이 모이는 점 한 문장. differ: 크게 갈리는 점 한 문장. ask: 읽는 사람이 스스로 던져 볼 질문 한 문장. 각 80자 이내.\n"
+        "[숫자] 고른 뉴스의 제목·요약(과 아래 지표)에 적힌 숫자만 쓴다. 새 숫자·전망치를 만들지 않는다.\n"
+        "모두 합니다체 한국어로 쓴다.\n"
+        '출력: {"items": [{"topic": "…", "title": "…", "what": "…", "src": [1, 5], "views": [{"who": "buffett", "stance": "지켜봄", "text": "…"}], '
+        '"split": "…", "easy": "…"}], "wrap": {"same": "…", "differ": "…", "ask": "…"}} JSON 하나만.\n\n'
+        f"거장이 경제 뉴스를 읽는 눈:\n{who}\n\n" + (f"지표: {facts}\n\n" if facts else "") + "목록:\n" + rows)
+
+
+def ask_model(prompt: str, tries: int = 2) -> Any:
+    if os.getenv("INV_NO_LLM") == "1":
+        return None
+    for n in range(tries):
+        try:
+            import generate_report as g
+            from google.genai import types
+            client = g._get_client()
+            return json.loads(g._strip_fences(g._generate(client, g._resolve_model(client), types, prompt).text))
+        except json.JSONDecodeError:
+            print(f"  경제 뉴스 토론 — 응답 JSON 이 깨졌습니다({n + 1}/{tries})", file=sys.stderr)
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 — 뉴스 칸이 없어도 페이지는 나간다
+            print(f"  경제 뉴스 토론 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+            return None
+    return None
+
+
+# ── 3. 거르기 ────────────────────────────────────────────────────────────
+def _ok(text: str, limit: int, nums: set[str], politics: bool = False) -> bool:
+    return bool(text) and len(text) <= limit and not (_nums(text) - nums) and not _TRADE.search(text) and not _QUOTED.search(text) \
+        and (politics or not _POLITICS.search(text))
+
+
+def validate(raw: Any, items: list[dict], facts: str = "") -> dict[str, Any]:
+    """근거가 확인되는 것만 남긴다. {"items": [...], "wrap": {...}, "dropped": Counter}"""
+    out: list[dict] = []
+    drop: Counter = Counter()
+    base = _nums(facts) | {"1", "2", "3", "10"}         # 지표와, 원칙을 말할 때 쓰는 작은 수(두 배·10년)
+    used, topics, cited = Counter(), set(), set()
+    for it in (raw.get("items") if isinstance(raw, dict) else None) or []:
+        if not isinstance(it, dict):
+            continue
+        try:
+            src = list(dict.fromkeys(int(i) for i in it.get("src") or []))
+        except (TypeError, ValueError):
+            src = []
+        src = [items[i - 1] for i in src if 1 <= i <= len(items)][:4]
+        text = " ".join(f"{x['title']} {x['text']}" for x in src)
+        nums = base | _nums(text)
+        title, what, topic = _clean(it.get("title")), _clean(it.get("what")), _clean(it.get("topic"))
+        if not src or not _ok(title, 60, nums, True) or not _ok(what, 170, nums, True):
+            drop["뉴스(근거·숫자)"] += 1
+            continue
+        # 영어 기사만 근거면 한국어 요약과 겹치는 낱말이 없는 것이 정상이다 — 숫자 검사만 한다
+        if re.search(r"[가-힣]", text) and len(_words(f"{title} {what}") & _words(text)) < 2:
+            drop["뉴스(기사와 겹치지 않음)"] += 1
+            continue
+        if src[0]["url"] in cited or topic not in TOPICS:
+            drop["뉴스(주제 중복·분류 밖)"] += 1
+            continue
+        views, here = [], set()
+        for v in it.get("views") or []:
+            if not isinstance(v, dict):
+                continue
+            who, stance = v.get("who"), _clean(v.get("stance"))
+            line = re.sub(rf"^{re.escape(R.BY_ID.get(who, {}).get('short', '~'))}(?:이라면|라면|은|는|이|가)?[,\s]+", "", _clean(v.get("text")))
+            if who not in R.BY_ID or who in here or used[who] >= 2 or stance not in STANCES:
+                drop["생각(이름·태도)"] += 1
+            elif not _ok(line, 150, nums | _nums(LENS[who][0])):
+                drop["생각(숫자·매매·정치·인용)"] += 1
+            else:
+                here.add(who)
+                views.append({"who": who, "stance": stance, "text": line})
+        if len(views) < 2 or len({R.BY_ID[v["who"]]["camp"] for v in views}) < 2:
+            drop["뉴스(거장 두 명 미만)"] += 1
+            continue
+        views = views[:4]
+        used.update(v["who"] for v in views)
+        cited.add(src[0]["url"])
+        topics.add(topic)
+        split, easy = _clean(it.get("split")), _clean(it.get("easy"))
+        out.append({"topic": topic, "title": title, "what": what, "src": src, "views": views,
+                    "split": split if _ok(split, 120, nums) else "", "easy": easy if _ok(easy, 100, nums) else ""})
+    allnums = base | _nums(" ".join(f"{x['title']} {x['text']}" for it in out for x in it["src"]))
+    wrap = (raw.get("wrap") if isinstance(raw, dict) else None) or {}
+    wrap = {k: t for k in ("same", "differ", "ask") if _ok(t := _clean(wrap.get(k)) if isinstance(wrap, dict) else "", 120, allnums)}
+    return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": dict(drop)}
+
+
+def fill_masters(items: list[dict]) -> list[dict]:
+    """검사에서 빠졌거나 모델이 빠뜨린 거장은 기본 문장으로 — 13명이 모두 한 번은 나온다. 말한 사람이 적은 뉴스부터 채운다."""
+    have = {v["who"] for it in items for v in it["views"]}
+    for p in R.INVESTORS:
+        if p["id"] not in have and items:
+            min(items, key=lambda it: len(it["views"]))["views"].append(
+                {"who": p["id"], "stance": "지켜봄", "text": LENS[p["id"]][1], "basic": True})
+    return items
+
+
+def by_principles(signals: dict[str, dict]) -> list[dict]:
+    """모델 없이 — 거시 요약의 분야마다 거장의 기본 문장."""
+    out = []
+    for key, (topic, easy, views) in FALLBACK.items():
+        s = signals.get(key)
+        if not s or not s.get("src"):
+            continue
+        out.append({"topic": topic, "title": f"{topic} — 최근 뉴스 요약", "what": s["text"],
+                    "src": [{"kind": "news", "title": x.get("title", ""), "url": x.get("url", ""), "source": x.get("source") or "뉴스",
+                             "date": x.get("date", ""), "n": 1, "text": ""} for x in s["src"]],
+                    "views": [{"who": w, "stance": st, "text": t} for w, st, t in views], "split": "", "easy": easy})
+    return out
+
+
+def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None = None, prev: dict | None = None,
+          now: dt.datetime | None = None, collect_fn=collect, ask=ask_model) -> dict[str, Any]:
+    """오늘의 뉴스 칸. 새로 만들지 못하면 오늘 만든 것(prev)을 그대로 두고, 그것도 없으면 원칙으로 만든 기본 문장."""
+    macro = macro or {}
+    items, stat = collect_fn(today, reports)
+    f = macro.get("facts") or {}
+    facts = " · ".join(t for t in (f"미 10년물 금리 {f['y10']:.2f}%" if f.get("y10") is not None else "",
+                                   f"원/달러 {f['usdkrw']:,.0f}원" if f.get("usdkrw") is not None else "",
+                                   f"한국 기준금리 {f['kr']['base']:.2f}%" if (f.get("kr") or {}).get("base") is not None else "") if t)
+    got = validate(ask(prompt_for(items, facts)), items, facts) if stat["news"] >= 5 else {"items": [], "wrap": {}, "dropped": {}}
+    stamp = (now or dt.datetime.now(KST)).astimezone(KST)
+    out = {"date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}
+    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · 버린 것 {got['dropped'] or '없음'}")
+    if len(got["items"]) >= 2:
+        return {**out, "mode": "ai", "items": fill_masters(got["items"]), "wrap": got["wrap"]}
+    if prev and prev.get("mode") == "ai" and prev.get("date") == out["date"]:
+        return prev
+    basic = by_principles(macro.get("signals") or {})
+    return {**out, "mode": "rule", "items": fill_masters(basic), "wrap": {}} if basic else {}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--probe"]:
+        got_items, got_stat = collect(dt.datetime.now(KST).date())
+        print(got_stat)
+        for i, x in enumerate(got_items, 1):
+            print(f"{i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']}")
+    else:
+        print(__doc__)

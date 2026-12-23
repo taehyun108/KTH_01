@@ -360,10 +360,20 @@ def ecos() -> None:
         attempt(f"{name} 일별", series)
 
 
+def news() -> None:
+    """투자 거장 '경제 뉴스' 칸에 들어갈 기사 — 무엇이 어떤 순서로 들어오는지 본다."""
+    section("경제 뉴스 — 구글 뉴스 머리기사·검색")
+    import news_debate as N
+    items, stat = N.collect(dt.datetime.now(N.KST).date())
+    print(f"  {stat}")
+    for i, x in enumerate(items, 1):
+        print(f"  {i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']}")
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("ecos", ecos)):
+                     ("invest", invest), ("ipo", ipo), ("ecos", ecos), ("news", news)):
         if name in which:
             try:
                 fn()

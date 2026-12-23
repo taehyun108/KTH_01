@@ -232,21 +232,27 @@ def about(t: str, name: str, mkt: str, text: str) -> bool:
 
 # ── 1. 모으기 ────────────────────────────────────────────────────────────
 def _gnews(query: str, lang: str) -> list[dict]:
-    import feedparser
     import requests
     hl = "hl=ko&gl=KR&ceid=KR:ko" if lang == "ko" else "hl=en-US&gl=US&ceid=US:en"
     q = urllib.parse.quote(f"{query} when:{DAYS}d")
     r = requests.get(f"https://news.google.com/rss/search?q={q}&{hl}", headers=UA, timeout=20)
     r.raise_for_status()
+    return parse_rss(r.content)
+
+
+def parse_rss(content: bytes, limit: int = 40) -> list[dict]:
+    """구글 뉴스 RSS → [{title, url, source, date, kind, n}]. n 은 같은 일을 다룬 매체 수(머리기사 목록에만 있다)."""
+    import feedparser
     out = []
-    for e in feedparser.parse(r.content).entries[:40]:
+    for e in feedparser.parse(content).entries[:limit]:
         title = e.get("title", "")
         src = (e.get("source") or {}).get("title", "") if isinstance(e.get("source"), dict) else ""
         if src and title.endswith(f" - {src}"):
             title = title[: -len(src) - 3]
         pub = e.get("published_parsed")
         out.append({"title": title.strip(), "url": e.get("link", ""), "source": src or "뉴스",
-                    "date": dt.date(*pub[:3]).isoformat() if pub else "", "kind": "news"})
+                    "date": dt.date(*pub[:3]).isoformat() if pub else "", "kind": "news",
+                    "n": max(1, str(e.get("summary") or "").count("<li>"))})
     return out
 
 
