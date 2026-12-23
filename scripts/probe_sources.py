@@ -289,6 +289,19 @@ def ipo() -> None:
             return f"HTTP {r.status_code} · 상장 {len(rows)}건 · 예 {ex} · 칸 {sorted(rows[0].keys()) if rows else '-'}"
         attempt(f"나스닥 IPO 달력 {d}", nasdaq)
         time.sleep(1)
+
+    # 야후 IPO 달력 — 나스닥이 막히면 대신 쓸 곳(2026-12-18 부터 37개월 모두 실패). 몇 해 전까지, 한 번에 몇 건이 오는지까지 본다
+    import yfinance as yf
+    for back in (30, 200, 400, 1000):
+        lo, hi = today - dt.timedelta(days=back + 30), today - dt.timedelta(days=back)
+
+        def yahoo_ipo(lo=lo, hi=hi):
+            df = yf.Calendars(start=lo.isoformat(), end=hi.isoformat()).get_ipo_info_calendar(limit=100)
+            kinds = df["Deal Type"].value_counts().to_dict() if "Deal Type" in df else "-"
+            ex = df["Exchange"].value_counts().head(6).to_dict() if "Exchange" in df else "-"
+            return f"{len(df)}건 · 종류 {kinds} · 거래소 {ex} · 칸 {list(df.columns)}\n      " + "\n      ".join(str(r) for r in df.reset_index().head(4).astype(str).to_dict("records"))
+        attempt(f"야후 IPO 달력 {lo} ~ {hi}", yahoo_ipo)
+        time.sleep(1)
     sec_hdr = {"User-Agent": "data-source-check/1.0"}
 
     def efts():
@@ -307,7 +320,6 @@ def ipo() -> None:
         j = r.json() if r.status_code == 200 else {}
         return f"HTTP {r.status_code} · 칸 {j.get('fields')} · {len(j.get('data') or [])}종목"
     attempt("SEC 티커·거래소 목록", tickers)
-    import yfinance as yf
     for tk in ("RDDT", "ALAB", "CRWV", "CRCL", "FIG", "ARM"):
         def first(tk=tk):
             i = yf.Ticker(tk).info
