@@ -388,8 +388,8 @@ def ask_model(prompt: str, tries: int = 2) -> Any:
     return None
 
 
-def fact_prompt(news: list[dict], items: list[dict]) -> str:
-    """정리한 글을 근거 기사와 한 문장씩 맞대어 보게 한다."""
+def fact_prompt(news: list[dict], items: list[dict], facts: str = "") -> str:
+    """정리한 글을 근거 기사와 한 문장씩 맞대어 보게 한다. facts: 글을 쓸 때 함께 준 지표 — 알려 주지 않으면 '근거에 없는 숫자'로 오해한다."""
     body = {x["url"]: x["text"] for x in items}
     rows = []
     for n, it in enumerate(news, 1):
@@ -404,7 +404,8 @@ def fact_prompt(news: list[dict], items: list[dict]) -> str:
             "어긋난 뉴스는 ok 를 false 로 하고 why 에 무엇이 어떻게 다른지 한 문장으로 적는다. 줄여 쓴 것과 표현만 다른 것은 어긋난 것이 아니다.\n"
             "거장의 문장(id: 문장)은 의견이므로 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말하거나 근거에 없는 형편을 사실처럼 덧붙인 문장은 bad 에 그 id 를 적는다.\n"
             "easy 는 쉽게 풀어 쓴 말이다. 뉴스와 다른 일을 말하거나(이미 따낸 일을 '첫 관문을 통과했다'고 하는 식) 뉴스와 이어지지 않는 엉뚱한 비유면 bad 에 easy 를 적는다.\n"
-            '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": []}]} JSON 하나만.\n\n' + "\n\n".join(rows))
+            + (f"다음 지표는 확인된 값이라 거장의 문장에 나와도 된다: {facts}\n" if facts else "")
+            + '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": []}]} JSON 하나만.\n\n' + "\n\n".join(rows))
 
 
 # ── 3. 거르기 ────────────────────────────────────────────────────────────
@@ -608,7 +609,7 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
         careful = careful and isinstance(raw, dict) and raw.get("by", MODELS[0]) in MODELS
         new = validate(raw, items, facts, companies, got["items"])
         if new["items"]:                            # 쓴 글을 근거 기사와 한 번 더 맞대어 본다
-            new = drop_wrong(new, ask(fact_prompt(new["items"], items)))
+            new = drop_wrong(new, ask(fact_prompt(new["items"], items, facts)))
         got = {"items": (got["items"] + new["items"])[:N_ITEMS], "wrap": got["wrap"] or new["wrap"], "dropped": got["dropped"] + new["dropped"]}
     stamp = (now or dt.datetime.now(KST)).astimezone(KST)
     out = {"date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}

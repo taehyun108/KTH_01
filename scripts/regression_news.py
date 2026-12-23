@@ -227,6 +227,8 @@ def check_news_build() -> list[str]:
             return N.build(now.date(), None, macro, prev, None, now, lambda *a: (ITEMS, {"news": n, "reports": 0, "fail": 0}), ask)
     two = {"items": [_item(), _item((2,), "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.")], "wrap": {}}
     got = build(two, macro={"facts": {"y10": 5.01, "date": "2026-12-22"}})
+    if "확인된 값이라 거장의 문장에 나와도 된다: 미 10년물 금리 5.01%" not in checked[0]:
+        out.append("  [대조] 글을 쓸 때 준 지표를 대조할 때도 알려 줘야 합니다 — 기준금리를 말한 문장이 '근거에 없다'고 빠졌습니다(12-23)")
     if got.get("mode") != "ai" or {v["who"] for it in got["items"] for v in it["views"]} != everyone or got["at"] != "2026-12-23 09:20 KST":
         out.append(f"  [AI 정리] 13명이 모두 한 번은 나와야 합니다: {got.get('mode')} {[len(i['views']) for i in got.get('items', [])]}")
     for need in ("정치인·정당 이름과 평가는 쓰지 않는다", "실제로 한 말이 아니다", "13명이 모두 한 번 이상", "한 가지 일만", "미 10년물 금리 5.01% (12/22 기준)", N.LENS["simons"][0]):

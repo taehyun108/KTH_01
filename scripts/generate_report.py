@@ -860,6 +860,8 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
                 print(f"  [쿼터] {quota_detail(msg)}", file=sys.stderr)
                 if (nxt := _spend_model(model, "텍스트 하루 한도 소진")):
                     model = _swap(model, prefer) or nxt
+                    if model != nxt:
+                        print(f"  [model] 이 물음은 {model} 에게 먼저 묻습니다", file=sys.stderr)
                     continue
                 if rotate_key("텍스트 하루 한도 소진", client):
                     client = _get_client()
