@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import sys
 import time
 import traceback
@@ -361,9 +362,20 @@ def ecos() -> None:
 
 
 def news() -> None:
-    """투자 거장 '경제 뉴스' 칸에 들어갈 기사 — 무엇이 어떤 순서로 들어오는지 본다."""
-    section("경제 뉴스 — 구글 뉴스 머리기사·검색")
+    """투자 거장 '경제 뉴스' 칸에 들어갈 기사 — 어느 출처가 열리고, 무엇이 어떤 순서로 들어오는지 본다."""
+    section("경제 뉴스 — 출처마다 열리는가")
+    import feedparser
+    import requests
     import news_debate as N
+    for name, url in N.PROBE_FEEDS:
+        def one(url=url):
+            r = requests.get(url, headers=N.UA, timeout=15)
+            es = feedparser.parse(r.content).entries
+            d = [re.sub(r"<[^>]+>|\\s+", " ", str(e.get("summary") or "")).strip() for e in es]
+            return (f"HTTP {r.status_code} · {len(es)}건 · 설명 있음 {sum(len(x) > 40 for x in d)} · 첫 시각 {es[0].get('published', '?')[:25] if es else '-'}"
+                    + "".join(f"\n        - {e.get('title', '')[:70]} | {x[:90]}" for e, x in list(zip(es, d))[:3]))
+        attempt(name, one)
+    section("모은 결과")
     items, stat = N.collect(dt.datetime.now(N.KST).date())
     print(f"  {stat}")
     for i, x in enumerate(items, 1):

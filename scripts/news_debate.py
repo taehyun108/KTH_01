@@ -33,6 +33,17 @@ FEEDS = (("ko", 24), ("en", 14))        # 경제 머리기사(언어, 몇 건까
 QUERIES = (("기준금리 물가 환율", "ko"), ("수출 관세 통상", "ko"), ("고용 소비 경기 지표", "ko"), ("국제유가 원자재 가격", "ko"),
            ("Federal Reserve inflation jobs economy", "en"), ("China Europe economy trade", "en"))
 PER_QUERY = 4
+UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
+PROBE_FEEDS = (
+    ("구글 머리기사(한국)", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko"),
+    ("연합뉴스 경제", "https://www.yna.co.kr/rss/economy.xml"), ("매일경제 경제", "https://www.mk.co.kr/rss/30100041/"),
+    ("한국경제 경제", "https://www.hankyung.com/feed/economy"), ("SBS 경제", "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=02&plink=RSSREADER"),
+    ("경향 경제", "https://www.khan.co.kr/rss/rssdata/economy_news.xml"), ("한겨레 경제", "https://www.hani.co.kr/rss/economy/"),
+    ("동아 경제", "https://rss.donga.com/economy.xml"), ("조선 경제", "https://www.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml"),
+    ("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml"), ("CNBC Economy", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
+    ("NYT Economy", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"), ("Guardian Economics", "https://www.theguardian.com/business/economics/rss"),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
+)
 MAX_REPORTS = 14
 TOPICS = ("금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
 STANCES = {"기회": "good", "지켜봄": "mid", "경계": "bad"}
