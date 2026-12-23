@@ -9,7 +9,7 @@ on:
         required: false
         default: ""
       news_raw:
-        description: "news 를 볼 때 들어온 기사를 모두 찍는다(순위 규칙을 손볼 때만)"
+        description: "news 를 볼 때 들어온 기사를 모두 찍는다(묶기·순위 규칙을 손볼 때만)"
         type: boolean
         default: false
 

@@ -14,7 +14,7 @@ def _news(i: int, title: str, **kw) -> dict:
 
 ITEMS = [_news(1, "뉴욕유가 중동 충돌 격화에 급등…WTI 3.27%↑"), _news(2, "한은 가계대출 증가세 다시 확대…수도권 집값 상승 기대 여전"),
          _news(3, "US consumer confidence slumps to 92.2 in December", source="Reuters"), _news(4, "통상본부장, 15% 관세 상한 사수 총력"),
-         _news(5, "대통령, 반도체 수출 대책 발표"), _news(6, "삼성전자 새 공장 착공")]
+         _news(5, "대통령, 반도체 수출 대책 발표"), _news(6, "삼성전자 새 공장 착공"), _news(7, "한전 요금 인상에 한국 경제 부담")]
 
 
 def _v(who: str, text: str = "기름값이 올라도 값을 올려 받을 수 있는 사업인지 물을 겁니다.", stance: str = "지켜봄") -> dict:
@@ -26,32 +26,73 @@ def _item(src=(1,), topic="에너지·원자재", title="국제유가 급등", w
             "views": views if views is not None else [_v("buffett"), _v("dalio"), _v("soros")], **kw}
 
 
+def _raw(title: str, at: str = "2026-12-23 08:00", source: str = "연합뉴스", lang: str = "ko", n: int = 1, text: str = "", url: str = "") -> dict:
+    return {"title": title, "url": url or f"https://x/{title}{source}", "source": source, "at": at, "lang": lang, "n": n, "text": text}
+
+
 def check_news_collect() -> list[str]:
-    """머리기사 순서를 지키고, 어제·오늘 것만, 겹친 제목은 한 번만, 받지 못한 곳이 있어도 이어 간다."""
+    """몇 곳이 막혀도 이어 가고, 같은 일은 한 번만, 여러 매체가 다룬 것부터, 어제·오늘 것만 쓴다."""
     import contextlib
     import io
     import news_debate as N
     out = []
     today = dt.date(2026, 12, 23)
+    long = "국제유가가 중동 충돌 소식에 하루 만에 3.27% 올라 배럴당 81달러를 넘었다고 밝혔다. 물가 걱정도 커졌다."
+    feeds = {
+        "연합뉴스": [_raw("뉴욕유가 중동 충돌에 급등…WTI 3.27%↑"), _raw("반도체 회사 새 그래픽카드 출시"), _raw("어느 회사의 소식"), _raw("환율 하락 마감", "2026-12-23 23:59", url="javascript:alert(1)"),
+                 _raw("국고채 금리 상승", "2026-12-22 09:00"), _raw("한 달 전 물가 소식", "2026-11-23 09:00")],
+        "매일경제": [_raw("뉴욕유가 급등…중동 충돌에 WTI 3.27% 올라", "2026-12-22 07:00", "매일경제", text=long)],
+        "BBC": [_raw("Oil price jumps", "2026-12-22 23:00", "BBC", "en")]}
 
-    def heads(lang):
-        if lang == "en":
-            raise OSError("막힘")
-        return [_news(1, "유가 급등"), _news(2, "유가  급등!"), _news(3, "오래된 소식", date="2026-12-20"), _news(4, "환율 하락", date="2026-12-23"),
-                _news(5, "주소 이상", url="javascript:alert(1)")]
+    def fetch(src):
+        if src[0] == "":
+            raise OSError("HTTP 429")
+        return feeds.get(src[0], [])
     reports = [{"title": "금리 이야기", "summary": "금리 요약", "url": "a.html", "date": "2026-12-22"}, {"title": "옛 글", "url": "b.html", "date": "2026-12-01"}]
-    with contextlib.redirect_stderr(io.StringIO()):
-        got, stat = N.collect(today, reports, heads, lambda q, lang: [_news(9, f"{q} 소식", date="2026-12-22")])
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        got, stat = N.collect(today, reports, fetch)
+    first = got[0]
+    if (first["source"], first["n"], first["text"], first["date"]) != ("매일경제", 2, long, "2026-12-22"):
+        out.append(f"  [묶기] 같은 일은 하나로 묶고, 요약문이 있는 기사를 그 기사의 주소와 함께 앞에 둬야 합니다: {first}")
     titles = [x["title"] for x in got]
-    # 어제·오늘 것이 모자라 사흘까지 넓힌 날 — 순서는 들어온 그대로, 겹친 제목과 https 가 아닌 것은 뺀다
-    if titles[:3] != ["유가 급등", "오래된 소식", "환율 하락"] or "주소 이상" in titles:
-        out.append(f"  [모으기] 머리기사 순서·중복·https 를 지켜야 합니다: {titles[:4]}")
-    if got[-1]["kind"] != "report" or got[-1]["url"] != "../news/a.html" or stat["reports"] != 1 or stat["fail"] != 1:
-        out.append(f"  [모으기] 최근 리포트만 뒤에 붙이고, 실패한 곳을 세야 합니다: {got[-1]} {stat}")
-    with contextlib.redirect_stderr(io.StringIO()):
-        many, _ = N.collect(today, None, lambda lang: [_news(i, f"소식 {i}{lang}") for i in range(30)] + [_news(99, "사흘 전 소식", date="2026-12-20")], lambda q, lang: [])
-    if len(many) != sum(cap for _, cap in N.FEEDS) or any(x["title"] == "사흘 전 소식" for x in many):
-        out.append(f"  [모으기] 넉넉한 날에는 어제·오늘 것만, 정해 둔 수까지만 써야 합니다: {len(many)}건")
+    if titles[1:] != ["국고채 금리 상승", "Oil price jumps", "금리 이야기"]:
+        out.append(f"  [고르기] 홍보·주제 모를 소식·오래된 것·https 가 아닌 것은 빼고, 최근 리포트를 뒤에 붙여야 합니다: {titles}")
+    if stat != {"news": 3, "reports": 1, "fail": 2} or err.getvalue().count("구글 뉴스") != 2 or "429" not in err.getvalue():
+        out.append(f"  [막힌 곳] 막힌 곳을 세고 까닭을 남겨야 합니다: {stat} {err.getvalue()[:80]}")
+    lots = [_raw(f"금리 {k}번째 이야기 {k * 7919}", f"2026-12-23 0{k % 9}:00") for k in range(30)]
+    if len(N.pick(lots, 28)) != 5:
+        out.append(f"  [고르기] 한 주제가 목록을 다 차지하면 안 됩니다: {len(N.pick(lots, 28))}건")
+    if len(N.same_story([_raw("한은 기준금리 동결 결정"), _raw("한은 기준금리 동결에 환율 하락"), _raw("한은 노조 총파업 투표")])) != 2 \
+            or len(N.same_story([_raw("정부 내년 예산 발표 뒤 반도체 공장 투자 확대 방침"), _raw("정부 내년 예산 줄여 지방 도로 철도 사업 중단 검토")])) != 2:
+        out.append("  [묶기] 낱말 셋 이상, 짧은 제목의 절반 넘게 겹칠 때만 같은 일로 봐야 합니다")
+    return out
+
+
+def check_news_feed_parse() -> list[str]:
+    """피드 읽기 — 한국 시각으로 바꾸고, 기자 이름·잘린 낱말·방문 꼬리표를 뗀다. 날짜 없는 기사는 뺀다."""
+    import news_debate as N
+    out = []
+    for raw, want in (("(서울=연합뉴스) 홍길동 기자 = 금리가 0.75%p 오르면 집값이 11.3% 내린다.", "금리가 0.75%p 오르면 집값이 11.3% 내린다."),
+                      ("벌금은 5만원부터 크게는 50...", "벌금은 5만원부터 크게는"), ("&#9650; 단지 전경은행이 금리를 0.75%포인트 올리면 …", "단지 전경은행이 금리를 0.75%포인트"),
+                      ("<p>미래기금&amp;apos;이 커진다</p>", "미래기금'이 커진다")):
+        if N._summary(raw) != want:
+            out.append(f"  [요약문] {raw[:30]} → {N._summary(raw)!r}")
+    for raw, want in (("https://a.kr/v?id=3&utm_source=rss&utm_medium=rss", "https://a.kr/v?id=3"), ("https://b.uk/x?at_medium=RSS&at_campaign=rss", "https://b.uk/x"),
+                      ("https://s.kr/e.do?news_id=N1&plink=RSSLINK&cooper=RSS", "https://s.kr/e.do?news_id=N1")):
+        if N._plain_url(raw) != want:
+            out.append(f"  [주소] {raw} → {N._plain_url(raw)}")
+    item = "<item><title>{}</title><link>https://a.kr/1</link>{}<description>{}</description>{}</item>"
+    rss = "<?xml version='1.0' encoding='UTF-8'?><rss version='2.0'><channel><title>t</title>{}</channel></rss>".format
+    press = rss(item.format("환율 하락", "<pubDate>Tue, 22 Dec 2026 23:30:00 GMT</pubDate>", "환율이 내렸다.", "") + item.format("날짜 없는 소식", "", "x", ""))
+    google = rss(item.format("유가 급등 - 연합뉴스", "<pubDate>Wed, 23 Dec 2026 01:00:00 GMT</pubDate>", "&lt;ol&gt;&lt;li&gt;a&lt;/li&gt;&lt;li&gt;b&lt;/li&gt;&lt;/ol&gt;",
+                             "<source url='https://y'>연합뉴스</source>"))
+    got = N._parse(press.encode(), "SBS", "ko")
+    if [(x["title"], x["at"], x["source"], x["text"], x["n"]) for x in got] != [("환율 하락", "2026-12-23 08:30", "SBS", "환율이 내렸다.", 1)]:
+        out.append(f"  [언론사 피드] 한국 시각·요약문을 담고 날짜 없는 것은 빼야 합니다: {got}")
+    got = N._parse(google.encode(), "", "ko")
+    if [(x["title"], x["at"], x["source"], x["text"], x["n"]) for x in got] != [("유가 급등", "2026-12-23 10:00", "연합뉴스", "", 2)]:
+        out.append(f"  [구글 뉴스] 제목에서 매체 이름을 떼고 묶인 기사 수를 세야 합니다: {got}")
     return out
 
 
@@ -74,8 +115,11 @@ def check_news_validation() -> list[str]:
             out.append(f"  [생각] {what}: 실으면 안 됩니다 — {text[:30]}")
     if not views("급하게 팔아야 하는 사람이 나올 때까지 기다릴 겁니다."):
         out.append("  [생각] '팔아야 하는 사람'은 매매 지시가 아닙니다")
-    if views("삼성전자 같은 회사를 떠올릴 겁니다.", companies={"삼성전자"}) or not views("삼성전자 공장의 전기료를 볼 겁니다.", src=(1, 6), companies={"삼성전자"}):
+    firms = {"삼성전자", "한국전력", "한국가스공사"}
+    if views("삼성전자 같은 회사를 떠올릴 겁니다.", companies=firms) or not views("삼성전자 공장의 전기료를 볼 겁니다.", src=(1, 6), companies=firms):
         out.append("  [생각] 회사 이름은 근거 기사에 있을 때만 쓸 수 있습니다")
+    if not views("한국전력이 버틸 수 있을지 볼 겁니다.", src=(1, 7), companies=firms) or views("한국가스공사가 버틸 수 있을지 볼 겁니다.", src=(1, 7), companies=firms):
+        out.append("  [생각] 기사가 줄여 쓴 이름(한전)은 같은 회사로, '한국'만 겹치는 회사는 다른 회사로 봐야 합니다")
     if not views("10년물 금리 5.01%와 견줄 겁니다.", facts="미 10년물 금리 5.01%"):
         out.append("  [생각] 함께 넘긴 지표의 숫자는 쓸 수 있어야 합니다")
 
@@ -88,6 +132,11 @@ def check_news_validation() -> list[str]:
             out.append(f"  [뉴스] {what}: 실으면 안 됩니다")
     if titles(_item(), _item()) != ["국제유가 급등"]:
         out.append("  [뉴스] 같은 기사를 두 번 다루면 안 됩니다")
+    if N.validate({"items": [_item(what="중동 충돌로 유가가 급등해 삼성전자가 공장을 멈췄습니다.")]}, ITEMS, "", {"삼성전자"})["items"]:
+        out.append("  [뉴스] 기사에 없는 회사의 일을 사실처럼 적으면 안 됩니다")
+    kept = N.validate({"items": [_item()]}, [_news(1, ITEMS[0]["title"], text="기사 요약문")])["items"][0]["src"][0]
+    if set(kept) != {"kind", "title", "url", "source", "date"}:
+        out.append(f"  [근거] 남기는 자료에는 기사 요약문 없이 제목·주소만 있어야 합니다: {sorted(kept)}")
     if not titles(_item((3,), "경기·고용", "미국 소비자 신뢰 하락", "12월 소비자 신뢰지수가 92.2로 내려갔습니다.")):
         out.append("  [뉴스] 영어 기사만 근거여도 숫자가 맞으면 실어야 합니다")
     if not titles(_item((5,), "정책·재정", "대통령, 반도체 수출 대책 발표", "대통령이 반도체 수출 대책을 발표했습니다.")):

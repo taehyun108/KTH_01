@@ -2,7 +2,7 @@ name: Investor debate
 
 # 투자 거장 토론 탭(site/investors) — 종목은 평일 장 마감 뒤 하루 한 번, 경제 뉴스 토론은 주말까지 매일 아침에도 갱신한다.
 #   지표: 야후 파이낸스(yfinance)·거래소 목록(FinanceDataReader) — 키 없음
-#   경제 뉴스: 구글 뉴스 머리기사(news_debate.py) — 키 없음
+#   경제 뉴스: 구글 뉴스와 언론사 10곳의 경제 피드(news_debate.py) — 키 없음
 #   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 규칙 대사로 대신한다
 on:
   schedule:

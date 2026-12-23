@@ -2,7 +2,8 @@
 '주식 말고도 매일 현재 경제 뉴스를 기반으로 투자 거장들의 생각도 정리해 달라').
 
 흐름
-  1. 모으기 — 구글 뉴스의 국내·해외 경제 머리기사(여러 매체가 다룬 순)와 거시 검색어, 이 사이트의 최근 리포트 요약.
+  1. 모으기 — 구글 뉴스와 언론사 열 곳의 경제 피드(RSS)에서 최근 이틀의 기사를 받아, 같은 일을 다룬 기사를 묶고
+     여러 매체가 다룬 순으로 고른다. 이 사이트의 최근 리포트 요약도 더한다. 몇 곳이 막혀도 나머지로 이어진다.
   2. 정리 — Gemini(한도 소진 시 NVIDIA) 호출 한 번. 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
      '원칙대로라면' 어떻게 볼지를 쓴다. 13명이 모두 한 번은 나온다.
   3. 거르기 — 근거 기사에 없는 숫자, 근거 기사와 겹치는 말이 없는 요약, 매매 지시, 정치인 평가, 따옴표 인용이 든 문장은 버린다.
@@ -21,7 +22,9 @@ import json
 import os
 import re
 import sys
+import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import investor_rules as R
@@ -29,21 +32,38 @@ import investor_rules as R
 KST = dt.timezone(dt.timedelta(hours=9))
 E = html.escape
 N_ITEMS = 4                 # 하루에 다룰 뉴스 수
-FEEDS = (("ko", 24), ("en", 14))        # 경제 머리기사(언어, 몇 건까지)
-QUERIES = (("기준금리 물가 환율", "ko"), ("수출 관세 통상", "ko"), ("고용 소비 경기 지표", "ko"), ("국제유가 원자재 가격", "ko"),
-           ("Federal Reserve inflation jobs economy", "en"), ("China Europe economy trade", "en"))
-PER_QUERY = 4
+CAPS = {"ko": 28, "en": 14}             # 모델에 넘길 국내·해외 기사 수
 UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
-PROBE_FEEDS = (
-    ("구글 머리기사(한국)", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko"),
-    ("연합뉴스 경제", "https://www.yna.co.kr/rss/economy.xml"), ("매일경제 경제", "https://www.mk.co.kr/rss/30100041/"),
-    ("한국경제 경제", "https://www.hankyung.com/feed/economy"), ("SBS 경제", "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=02&plink=RSSREADER"),
-    ("경향 경제", "https://www.khan.co.kr/rss/rssdata/economy_news.xml"), ("한겨레 경제", "https://www.hani.co.kr/rss/economy/"),
-    ("동아 경제", "https://rss.donga.com/economy.xml"), ("조선 경제", "https://www.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml"),
-    ("BBC Business", "https://feeds.bbci.co.uk/news/business/rss.xml"), ("CNBC Economy", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
-    ("NYT Economy", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"), ("Guardian Economics", "https://www.theguardian.com/business/economics/rss"),
-    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
+# (이름, 언어, 주소). 이름이 빈 것은 구글 뉴스 — 기사마다 매체가 다르고, 같은 일을 다룬 매체 수를 알려 주지만 서버에 따라 429 로 막힌다
+# (2026-12-23 첫 실행: 8번 모두). 언론사 피드는 요약문까지 있어 사실을 더 정확히 적을 수 있다. 모두 Actions 에서 열리는 것을 확인한 곳이다.
+SOURCES = (
+    ("", "ko", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko"),
+    ("", "en", "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en"),
+    ("연합뉴스", "ko", "https://www.yna.co.kr/rss/economy.xml"),
+    ("매일경제", "ko", "https://www.mk.co.kr/rss/30100041/"),
+    ("한국경제", "ko", "https://www.hankyung.com/feed/economy"),
+    ("SBS", "ko", "https://news.sbs.co.kr/news/SectionRssFeed.do?sectionId=02&plink=RSSREADER"),
+    ("경향신문", "ko", "https://www.khan.co.kr/rss/rssdata/economy_news.xml"),
+    ("동아일보", "ko", "https://rss.donga.com/economy.xml"),
+    ("조선일보", "ko", "https://www.chosun.com/arc/outboundfeeds/rss/category/economy/?outputType=xml"),
+    ("BBC", "en", "https://feeds.bbci.co.uk/news/business/rss.xml"),
+    ("CNBC", "en", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
+    ("NYT", "en", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml"),
 )
+# 제목의 낱말로 주제를 나눈다 — 한 주제가 목록을 다 차지하지 않게(위에서부터 먼저 맞는 것)
+TOPIC_WORDS = tuple((name, re.compile(rx, re.I)) for name, rx in (
+    ("부동산·가계", r"집값|전세|월세|부동산|아파트|분양|가계\s?대출|가계\s?부채|주택|housing|mortgage|home prices"),
+    ("금리·물가", r"금리|물가|인플레|국채|국고채|채권|연준|통화정책|inflation|interest rate|\brates?\b|\bbonds?\b|yields?\b|\bFed\b|\bECB\b|central bank"),
+    ("환율·금융", r"환율|달러|외환|엔화|위안화|코스피|증시|currency|\byen\b|\bdollar\b|\bstocks?\b|wall street"),
+    ("에너지·원자재", r"유가|원유|전기\s?요금|전기료|원자재|가스전|천연가스|구리|\boil\b|electricity|energy prices|natural gas"),
+    ("AI·반도체", r"반도체|엔비디아|인공지능|\bAI\b|\bA\.I\.|\bchips?\b|nvidia"),
+    ("통상·관세", r"관세|통상|무역|수출|수입|제재|tariffs?|\btrade\b|exports?|sanctions?"),
+    ("경기·고용", r"고용|실업|취업자|일자리|성장률|\bGDP\b|경기|자영업|내수|소비자?심리|혼인|출생|\bjobs?\b|hiring|unemployment|recession|consumer (?:confidence|spending|prices)|econom"),
+    ("정책·재정", r"재정|예산|세금|세제|증세|감세|나랏빚|국가\s?채무|공공기관|지방\s?이전|한은.{0,6}이전|기금|budget|\bdebt\b|\btax|borrow"),
+))
+# 뉴스처럼 보여도 하루의 경제를 말해 주지 않는 것 — 홍보·행사·인사 기사와 정당끼리의 공방
+_FILLER = re.compile(r"시상식|공모전|업무\s?협약|\bMOU\b|이벤트|할인|사은|기부|봉사|사회공헌|기념\s?행사|캠페인|출시|선보여|부고|\[인사\]|\[게시판\]|\[포토|\[경제스냅\]|"
+                     r"국민의힘|민주당|혁신당|개혁신당|탄핵|대선|총선|지방선거|오늘의\s?(?:운세|증시 일정)|모집|채용\s?설명회|잔여\s?용지|how to|quiz|\bdeals?\b.{0,12}\bchristmas\b", re.I)
 MAX_REPORTS = 14
 TOPICS = ("금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
 STANCES = {"기회": "good", "지켜봄": "mid", "경계": "bad"}
@@ -138,57 +158,120 @@ def _clean(s: Any) -> str:
 
 
 # ── 1. 모으기 ────────────────────────────────────────────────────────────
-def _headlines(lang: str) -> list[dict]:
-    """구글 뉴스 경제 머리기사 — 여러 매체가 다룬 것이 앞에 온다."""
+_BYLINE = re.compile(r"^[▲\s]*(?:\([^()]{2,24}=[^()]{2,14}\)\s*)?(?:[가-힣]{2,4}(?:\s[가-힣]{2,4})?\s?(?:기자|특파원|통신원)\s?=\s*)?")
+
+
+def _summary(body: str, limit: int = 240) -> str:
+    """피드의 요약문 → 읽을 수 있는 한 토막. 기자 이름을 떼고, 끝에서 잘린 낱말(숫자일 수 있다)은 버린다."""
+    t = _BYLINE.sub("", _clean(html.unescape(html.unescape(re.sub(r"<[^>]+>", " ", body)))))
+    if (m := re.search(r"\s?(?:\.{2,}|…|···)\s*$", t)) or len(t) > limit:
+        t = (t[:m.start()] if m else t)[:limit].rsplit(" ", 1)[0]
+    return t
+
+
+def _parse(content: bytes, name: str, lang: str) -> list[dict]:
+    """RSS → [{title, url, source, at, n, text, lang}]. at 은 한국 시각. 날짜가 없는 기사는 새 소식인지 알 수 없어 뺀다."""
+    import feedparser
+    out = []
+    for e in feedparser.parse(content).entries:
+        when = e.get("published_parsed") or e.get("updated_parsed")
+        title, body, source = _clean(html.unescape(e.get("title", ""))), str(e.get("summary") or ""), name
+        if not name:
+            source = _clean((e.get("source") or {}).get("title")) or "뉴스"
+            title, body = title.removesuffix(f" - {source}"), body if "<li>" in body else ""
+        if when and title:
+            at = dt.datetime(*when[:6], tzinfo=dt.timezone.utc).astimezone(KST)
+            out.append({"title": title[:140], "url": _plain_url(e.get("link", "")), "source": source, "at": at.strftime("%Y-%m-%d %H:%M"), "lang": lang,
+                        "n": max(1, body.count("<li>")) if not name else 1, "text": _summary(body) if name else ""})
+    return out
+
+
+def _plain_url(url: str) -> str:
+    """방문 경로를 세는 꼬리표(utm_·at_·plink …)를 뗀 주소."""
+    head, _, query = str(url or "").partition("?")
+    keep = [q for q in query.split("&") if q and not re.match(r"utm_|at_|plink=|cooper=|mod=", q)]
+    return head + ("?" + "&".join(keep) if keep else "")
+
+
+def fetch(source: tuple[str, str, str]) -> list[dict]:
+    """출처 하나. 구글의 429 는 몇 초 뒤 풀리기도 해서 한 번 더 해 본다."""
     import requests
-    import stock_issues as S
-    hl = "hl=ko&gl=KR&ceid=KR:ko" if lang == "ko" else "hl=en-US&gl=US&ceid=US:en"
-    r = requests.get(f"https://news.google.com/rss/headlines/section/topic/BUSINESS?{hl}", headers=S.UA, timeout=20)
-    r.raise_for_status()
-    return S.parse_rss(r.content, 60)
+    name, lang, url = source
+    for wait in ((0,) if name else (0, 5)):
+        time.sleep(wait)
+        r = requests.get(url, headers=UA, timeout=15)
+        if r.status_code == 200:
+            return _parse(r.content, name, lang)
+    raise OSError(f"HTTP {r.status_code}")
 
 
-def _search(query: str, lang: str) -> list[dict]:
-    import stock_issues as S
-    return S._gnews(query, lang)
+def same_story(items: list[dict]) -> list[dict]:
+    """같은 일을 다룬 기사를 하나로 묶고, 다룬 매체 수(n)를 센다 — 제목의 낱말이 셋 이상, 짧은 쪽의 절반 넘게 겹치면 같은 일이다.
+    대표는 요약문이 있는 것 가운데 나머지와 가장 많이 겹치는 기사, 같으면 새 기사(제목·주소·요약이 한 기사의 것이어야 근거 링크가 맞는다)."""
+    groups: list[list[tuple[set[str], dict]]] = []
+    for x in items:
+        w = _words(x["title"]) | set(re.findall(r"\d[\d,.]*\d", x["title"]))
+        for g in groups:
+            both = len(w & g[0][0])
+            if g[0][1]["lang"] == x["lang"] and both >= 3 and both * 2 >= min(len(w), len(g[0][0])):
+                g.append((w, x))
+                break
+        else:
+            groups.append([(w, x)])
+    out = []
+    for g in groups:
+        best = max(g, key=lambda a: (len(a[1]["text"]) >= 40, sum(len(a[0] & b[0]) for b in g if b is not a), a[1]["at"]))[1]
+        out.append(dict(best, n=max([x["n"] for _, x in g] + [len({x["source"] for _, x in g})])))
+    return out
 
 
-def collect(today: dt.date, reports: list[dict] | None = None, headlines=_headlines, search=_search) -> tuple[list[dict], dict]:
+def _topic(title: str) -> str:
+    return next((name for name, rx in TOPIC_WORDS if rx.search(title)), "")
+
+
+def pick(items: list[dict], cap: int) -> list[dict]:
+    """여러 매체가 다룬 것 먼저, 같으면 새것 먼저. 한 주제는 다섯까지, 주제를 모르는 것은 둘 이상이 다뤘을 때만 넷까지."""
+    used: Counter = Counter()
+    out = []
+    for x in sorted(items, key=lambda x: (min(x["n"], 5), x["at"]), reverse=True):
+        topic = _topic(x["title"])
+        if len(out) < cap and not _FILLER.search(x["title"]) and (used[topic] < 5 if topic else x["n"] >= 2 and used[topic] < 4):
+            used[topic] += 1
+            out.append(x)
+    return out
+
+
+def collect(today: dt.date, reports: list[dict] | None = None, fetch_fn=fetch) -> tuple[list[dict], dict]:
     """[{kind, title, url, source, date, n, text}] 와 집계. 어제·오늘 것만 — 모자라면 사흘까지."""
     raw: list[dict] = []
     fail = 0
-    for lang, cap in FEEDS:
+
+    def run(source):
         try:
-            raw += [dict(x, cap=(lang, cap)) for x in headlines(lang)]
-        except Exception as exc:  # noqa: BLE001
-            fail += 1
-            print(f"  경제 머리기사({lang}) 실패 — {type(exc).__name__}", file=sys.stderr)
-    for q, lang in QUERIES:
-        try:
-            raw += [dict(x, cap=(q, PER_QUERY)) for x in sorted(search(q, lang), key=lambda x: x.get("date", ""), reverse=True)]
-        except Exception:  # noqa: BLE001
-            fail += 1
-    items: list[dict] = []
+            return fetch_fn(source)
+        except Exception as exc:  # noqa: BLE001 — 한 곳이 막혀도 나머지로 이어 간다
+            return exc
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for (name, lang, _), got in zip(SOURCES, ex.map(run, SOURCES)):
+            if isinstance(got, Exception):
+                fail += 1
+                print(f"  경제 뉴스 — {name or '구글 뉴스'}({lang}) 를 받지 못했습니다: {type(got).__name__} {str(got)[:60]}", file=sys.stderr)
+            else:
+                raw += got
+    raw = [x for x in raw if x["url"].startswith("https://")]
     for days in (1, 3):
-        since, seen, used = (today - dt.timedelta(days=days)).isoformat(), set(), Counter()
-        items = []
-        for x in raw:
-            key = re.sub(r"\W+", "", str(x.get("title", "")).lower())[:36]
-            if not key or key in seen or not str(x.get("url", "")).startswith("https://") or str(x.get("date") or "") < since \
-                    or used[x["cap"][0]] >= x["cap"][1]:
-                continue
-            seen.add(key)
-            used[x["cap"][0]] += 1
-            items.append({"kind": "news", "title": _clean(x["title"])[:140], "url": x["url"], "source": _clean(x.get("source")) or "뉴스",
-                          "date": x["date"], "n": x.get("n", 1), "text": ""})
-        if len(items) >= 12:
+        since = (today - dt.timedelta(days=days)).isoformat()
+        fresh = same_story([x for x in raw if x["at"] >= since])
+        news = [x for lang, cap in CAPS.items() for x in pick([x for x in fresh if x["lang"] == lang], cap)]
+        if len(news) >= 12:
             break
-    n_news = len(items)
+    items = [{"kind": "news", "title": x["title"], "url": x["url"], "source": x["source"], "date": min(x["at"][:10], today.isoformat()), "n": x["n"], "text": x["text"]}
+             for x in news]
     since = (today - dt.timedelta(days=2)).isoformat()
     for r in sorted((r for r in reports or [] if str(r.get("date", "")) >= since), key=lambda r: str(r.get("date")), reverse=True)[:MAX_REPORTS]:
         items.append({"kind": "report", "title": _clean(r.get("title")), "url": f"../news/{r.get('url', '')}", "source": "이 사이트 리포트",
                       "date": str(r.get("date")), "n": 1, "text": _clean(r.get("summary"))[:160]})
-    return items, {"news": n_news, "reports": len(items) - n_news, "fail": fail}
+    return items, {"news": len(news), "reports": len(items) - len(news), "fail": fail}
 
 
 # ── 2. 정리(모델 한 번) ──────────────────────────────────────────────────
@@ -198,7 +281,7 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
                      + (f" · 매체 {x['n']}곳" if x["n"] > 1 else "") + f") {x['title']}" + (f" — {x['text']}" if x["text"] else "")
                      for i, x in enumerate(items, 1))
     return (
-        "너는 경제를 쉽게 풀어 주는 해설가다. 아래 목록(최근 이틀의 경제 뉴스 제목과 이 사이트 리포트 요약)만 근거로, 투자 거장 13명이 "
+        "너는 경제를 쉽게 풀어 주는 해설가다. 아래 목록(최근 이틀의 경제 뉴스 제목·요약과 이 사이트 리포트 요약)만 근거로, 투자 거장 13명이 "
         "알려진 원칙대로라면 오늘의 경제를 어떻게 볼지 정리해라. 종목 이야기가 아니라 <경제를 보는 눈>을 비교하는 글이다.\n\n"
         f"[뉴스 고르기] 서로 다른 주제 {N_ITEMS}개. 살림살이와 시장 전체에 영향이 큰 것을 고른다(금리·물가·환율·고용·성장·통상·에너지·AI 산업·부동산·재정). "
         "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 주가·실적, 행사·홍보, 사건·사고, 연예 기사는 고르지 않는다. "
@@ -206,7 +289,7 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "[뉴스마다 쓸 것]\n"
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
         "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
-        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓴다. 이유·결과를 지어내지 않는다.\n"
+        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않는다.\n"
         "- src: 근거가 된 번호 1~4개\n"
         "- views: 학파가 다른 거장 3~4명. who(id), stance(기회 / 지켜봄 / 경계), text\n"
         "- split: 이 뉴스에서 의견이 갈리는 지점 한 문장, 80자 이내(누구와 누구가 왜 다른지)\n"
@@ -261,6 +344,20 @@ def _wrong(text: str, limit: int, nums: set[str], fact: bool = False) -> str:
     return ""
 
 
+def _firm_in(name: str, text: str) -> bool:
+    """기사에 그 회사가 나오는가 — 줄여 쓴 이름(한국전력→한전, 현대자동차→현대차, SK하이닉스→하이닉스)도 같은 회사로 본다.
+    '한국'·'현대'처럼 이름의 앞부분만 있는 것은 그 회사가 아니다."""
+    if name in text:
+        return True
+    stems = {w[:k] for w in re.findall(r"[가-힣]{2,}", text) for k in (2, 3, 4) if len(w) >= k}
+    return any(len(s) >= 3 and name.endswith(s) or not name.startswith(s) and re.match(".*".join(s), name) for s in stems)
+
+
+def _ref(x: dict) -> dict:
+    """페이지·자료에 남길 근거 — 기사 요약문은 남기지 않고 제목과 주소만."""
+    return {"kind": x["kind"], "title": x.get("title", ""), "url": x.get("url", ""), "source": x.get("source") or "뉴스", "date": x.get("date", "")}
+
+
 def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] | None = None) -> dict[str, Any]:
     """근거가 확인되는 것만 남긴다. {"items": [...], "wrap": {...}, "dropped": ["까닭: 문장", …]}
 
@@ -270,7 +367,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
     drop: list[str] = []
     base = _nums(facts) | {"1", "2", "3", "10"}         # 지표와, 원칙을 말할 때 쓰는 작은 수(두 배·10년)
     firms = {c for c in companies or () if len(c) >= 3}
-    used, cited = Counter(), set()
+    used, cited, allnums = Counter(), set(), set(base)
 
     def toss(why: str, text: str) -> None:
         drop.append(f"{why}: {text[:60]}")
@@ -288,8 +385,9 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         why = ("근거 없음" if not src else "분류 밖" if topic not in TOPICS else "같은 기사를 또 씀" if src[0]["url"] in cited
                else _wrong(title, 60, nums, True) or _wrong(what, 170, nums, True))
         # 영어 기사만 근거면 한국어 요약과 겹치는 낱말이 없는 것이 정상이다 — 숫자 검사만 한다
-        if not why and re.search(r"[가-힣]", text) and len(_words(f"{title} {what}") & _words(text)) < 2:
-            why = "근거 기사와 겹치지 않음"
+        if not why and re.search(r"[가-힣]", text):
+            why = ("근거 기사와 겹치지 않음" if len(_words(f"{title} {what}") & _words(text)) < 2
+                   else "기사에 없는 회사" if any(c in f"{title} {what}" and not _firm_in(c, text) for c in firms) else "")
         if why:
             toss(f"뉴스 {why}", title)
             continue
@@ -303,7 +401,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 line = re.sub(rf"^{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?[,\s]+", "", line)
             why = ("모르는 사람" if who not in R.BY_ID else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] >= 2
                    else "태도 표시" if stance not in STANCES else _wrong(line, 150, nums | _nums(LENS[who][0]))
-                   or ("기사에 없는 회사" if any(c in line and c not in text for c in firms) else ""))
+                   or ("기사에 없는 회사" if any(c in line and not _firm_in(c, text) for c in firms) else ""))
             if why:
                 toss(why, f"{who} {line}")
             else:
@@ -315,10 +413,10 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             continue
         used.update(v["who"] for v in views)
         cited.add(src[0]["url"])
+        allnums |= found
         split, easy = _clean(it.get("split")), _clean(it.get("easy"))
-        out.append({"topic": topic, "title": title, "what": what, "src": src, "views": views,
+        out.append({"topic": topic, "title": title, "what": what, "src": [_ref(x) for x in src], "views": views,
                     "split": "" if _wrong(split, 120, nums) else split, "easy": "" if _wrong(easy, 100, nums) else easy})
-    allnums = base | _evidence([x for it in out for x in it["src"]])[1]
     wrap = raw.get("wrap") if isinstance(raw, dict) and isinstance(raw.get("wrap"), dict) else {}
     wrap = {k: t for k in ("same", "differ", "ask") if not _wrong(t := _clean(wrap.get(k)), 120, allnums)}
     return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": drop}
@@ -342,8 +440,7 @@ def by_principles(signals: dict[str, dict]) -> list[dict]:
         if not s or not s.get("src"):
             continue
         out.append({"topic": topic, "title": f"{topic} — 최근 뉴스 요약", "what": s["text"],
-                    "src": [{"kind": "news", "title": x.get("title", ""), "url": x.get("url", ""), "source": x.get("source") or "뉴스",
-                             "date": x.get("date", ""), "n": 1, "text": ""} for x in s["src"]],
+                    "src": [_ref({"kind": "news", **x}) for x in s["src"]],
                     "views": [{"who": w, "stance": st, "text": t} for w, st, t in views], "split": "", "easy": easy})
     return out
 

@@ -366,28 +366,27 @@ def ecos() -> None:
 def news() -> None:
     """투자 거장 '경제 뉴스' 칸에 들어갈 기사 — 어느 출처가 열리고, 무엇이 어떤 순서로 들어오는지 본다."""
     section("경제 뉴스 — 출처마다 열리는가")
-    import feedparser
-    import requests
     import news_debate as N
-    raw = os.getenv("NEWS_RAW") == "1"          # 순위·묶기 규칙을 손볼 때 — 들어온 기사를 그대로 찍는다
-    for name, url in N.PROBE_FEEDS:
-        def one(url=url, name=name):
-            r = requests.get(url, headers=N.UA, timeout=15)
-            es = feedparser.parse(r.content).entries
-            d = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(e.get("summary") or ""))).strip() for e in es]
-            if raw:
-                for e, x in zip(es, d):
-                    when = e.get("published_parsed") or e.get("updated_parsed") or ()
-                    print("RAW " + json.dumps([name, e.get("title", ""), e.get("published", ""), e.get("updated", ""), list(when[:6]), e.get("link", ""), x[:220]],
-                                              ensure_ascii=False))
-            return (f"HTTP {r.status_code} · {len(es)}건 · 설명 있음 {sum(len(x) > 40 for x in d)} · 첫 시각 {es[0].get('published', '?')[:25] if es else '-'}"
-                    + "".join(f"\n        - {e.get('title', '')[:70]} | {x[:90]}" for e, x in list(zip(es, d))[:3]))
-        attempt(name, one)
-    section("모은 결과")
-    items, stat = N.collect(dt.datetime.now(N.KST).date())
+    raw = os.getenv("NEWS_RAW") == "1"          # 묶기·순위 규칙을 손볼 때 — 들어온 기사를 그대로 찍는다
+    got: dict[str, list] = {}
+
+    def one(src):
+        got[src[2]] = xs = N.fetch(src)
+        return f"{len(xs)}건 · 요약문 {sum(len(x['text']) >= 40 for x in xs)}건 · {xs[-1]['at'][5:] if xs else '-'} ~ {xs[0]['at'][5:] if xs else '-'}"
+    for src in N.SOURCES:
+        attempt(f"{src[0] or '구글 뉴스'}({src[1]})", lambda src=src: one(src))
+        for x in got.get(src[2], []) if raw else []:
+            print("RAW " + json.dumps(x, ensure_ascii=False))
+
+    def saved(src):
+        if src[2] not in got:
+            raise OSError("위에서 받지 못함")
+        return got[src[2]]
+    section("고른 기사")
+    items, stat = N.collect(dt.datetime.now(N.KST).date(), None, saved)
     print(f"  {stat}")
     for i, x in enumerate(items, 1):
-        print(f"  {i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']}")
+        print(f"  {i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']} — {x['text'][:80]}")
 
 
 if __name__ == "__main__":
