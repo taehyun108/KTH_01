@@ -9378,179 +9378,165 @@
  ],
  "debate_source": "ai",
  "news": {
-  "date": "2026-12-23",
-  "at": "2026-12-23 12:26 KST",
+  "date": "2026-12-24",
+  "at": "2026-12-24 07:21 KST",
   "stat": {
    "news": 42,
    "reports": 14,
    "fail": 0
   },
   "mode": "ai",
+  "careful": true,
   "items": [
    {
-    "topic": "정책·재정",
-    "title": "공공기관 174곳 지방 이전과 인건비 인상",
-    "what": "정부가 한국은행과 농협중앙회 등 174개 공공기관을 수도권에서 지방으로 이전하기로 했으며, 내년 공공기관 총인건비는 3.9% 인상합니다.",
+    "topic": "통상·관세",
+    "title": "미 반도체 규제에 거부권 시사하며 증시 상승했습니다",
+    "what": "트럼프 미국 대통령이 대규모 무역전쟁을 우려해 반도체 수출 통제법에 거부권을 시사했습니다. 규제 우려가 줄어들며 뉴욕 증시 3대 지수가 반등했습니다.",
     "src": [
      {
       "kind": "news",
-      "title": "내년 공공기관 인건비 3.9% 인상… 통폐합 기관 직원 최대 480만원 수당",
-      "url": "https://www.chosun.com/economy/economy_general/2026/12/23/MY4DKNDBGI2TEY3BMM3WGOJZG4/",
-      "source": "조선일보",
-      "date": "2026-12-23"
+      "title": "[뉴욕증시] 트럼프 '반도체 규제' 제동에 랠리 재개…3대 지수↑",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE1lWXUwaUZzbl9WbkZxNG9TaFpLM2czNG1FczVQTVZvNHVLUWRyclpaMWJKVlNZWHl0OVZVeDVsdjVzNFZVYWptRGVqLTFZZlF3eXZxNHBjVUx4aEFWTmxxalZSaVZOdWVTWFlRTGZ1ZUo?oc=5",
+      "source": "연합인포맥스",
+      "date": "2026-12-24"
      },
      {
       "kind": "news",
-      "title": "한은 세종, 농협 전북 간다…공공기관 174곳 지방 이전",
-      "url": "https://www.donga.com/news/Politics/article/all/20261223/135252942/1",
-      "source": "동아일보",
+      "title": "트럼프, 반도체 수출 통제법에 “대규모 무역전쟁 우려”…거부권 시사",
+      "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE81ZnpmcV9aQld4bzVjV18ycldYZmJTNnZBendkaHpydUwyUzZRNlRldUFVR3RYYnpZYmxrSHpaOTg1UllMWnRBem1Ya0hGeEFMZnFaNzZQSWZSZFU?oc=5",
+      "source": "KBS 뉴스",
+      "date": "2026-12-24"
+     }
+    ],
+    "views": [
+     {
+      "who": "soros",
+      "stance": "기회",
+      "text": "정치적 발언이 시장 반응을 바꾸는 재귀성에 주목합니다. 거부권 시사가 통상 불균형 완화로 이어질지 살필 겁니다."
+     },
+     {
+      "who": "druckenmiller",
+      "stance": "지켜봄",
+      "text": "중앙은행의 유동성과 1년 반 뒤 산업 지형을 먼저 봅니다. 반도체 수출 통제 규제 완화가 실질 돈줄이 될지 따질 듯합니다."
+     },
+     {
+      "who": "marks",
+      "stance": "경계",
+      "text": "무역전쟁 우려 완화가 시세에 선반영됐는지 봅니다. 3대 지수 랠리가 단기 심리 과열인지 2차적 사고로 점검할 겁니다."
+     },
+     {
+      "who": "fisher",
+      "stance": "기회",
+      "text": "10년 뒤를 바라보며 기업의 기술 경쟁력을 먼저 따집니다. 반도체 규제 완화가 연구개발 성장으로 이어질지 볼 겁니다."
+     }
+    ],
+    "split": "규제 완화 훈풍으로 시장 추세가 살아날지 아니면 악재가 단기 심리에 이미 다 반영되었는지를 두고 의견이 갈립니다.",
+    "easy": "규제라는 빗장이 풀릴 수 있다는 말 한마디에 시장이 다시 활기를 띤 격입니다."
+   },
+   {
+    "topic": "에너지·원자재",
+    "title": "미 대통령 이란 공격 연기로 국제유가 급락했습니다",
+    "what": "트럼프 미국 대통령이 이란에 대한 당장 추가 공격 계획이 없다고 밝혔습니다. 지정학적 긴장이 완화되며 국제유가가 3%대 급락했습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "국제유가, 트럼프 '당장 이란 공격 계획없다' 발언에 3%대 급락",
+      "url": "https://www.yna.co.kr/view/AKR20261224006000072",
+      "source": "연합뉴스",
+      "date": "2026-12-24"
+     }
+    ],
+    "views": [
+     {
+      "who": "templeton",
+      "stance": "기회",
+      "text": "비관론이 지나쳐 가격이 무너질 때를 전 세계에서 찾습니다. 이란 공격 계획 철회로 유가가 3%대 하락한 현상을 볼 겁니다."
+     },
+     {
+      "who": "munger",
+      "stance": "경계",
+      "text": "어떻게 하면 손해를 보는지 유인 구조부터 거꾸로 따집니다. 유가 3%대 급락 뒤에 숨은 원자재 변동 위험을 짚어볼 듯합니다."
+     },
+     {
+      "who": "dalio",
+      "stance": "지켜봄",
+      "text": "에너지 가격 변동이 물가와 거시 환경에 줄 영향을 분산합니다. 이란 공격 유예로 꺾인 유가가 빚의 순환에 미칠 파장을 살필 겁니다."
+     }
+    ],
+    "split": "유가 급락을 원자재의 저평가 매수 기회로 볼 것인지 추가 변동성을 대비할 위험 요인으로 볼 것인지를 두고 나뉩니다.",
+    "easy": "싸움이 잠시 멈춘다는 소식에 기름값이 금세 큰 폭으로 내려간 셈입니다."
+   },
+   {
+    "topic": "경기·고용",
+    "title": "미국 3분기 경제성장률 4.3% 기록하며 확장세 보였습니다",
+    "what": "미국 경제가 올해 3분기에 4.3%의 높은 성장률을 나타냈습니다. 강한 성장 흐름이 확인되며 경기 확장 기대감이 유지되었습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "US economy grew at a 4.3% pace in third quarter",
+      "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE04TENOaHd2STRyRV9YdkpvYm1CMEE0RkJ4bm53RzhQUU1MdDk0eWw0dkhEc05MZW5mNGpSQ3NwRHRjWk1wX0RrYUZzS2FEUkNOQTVNcURMZXdOSGRRN3RlQ3JYeFVyekRRSUpxRtIBckFVX3lxTFAzLTdlLWFETWVaV3BxQU83cmV3RDBva1BnSzllak5hMnlYMF9jVGh0aF9fT3FpeHMwVk5FSUlaNlM4OVY0UERWU3FDYjlfdHJsQWR4MzBOWUZIckZGR2R2akZfdF9xa1BHbnVhdk0yRkNCZw?oc=5",
+      "source": "Fox Business",
+      "date": "2026-12-24"
+     }
+    ],
+    "views": [
+     {
+      "who": "buffett",
+      "stance": "지켜봄",
+      "text": "거시 지표를 예측하기보다 기업의 물가 전가력을 봅니다. 3분기 4.3% 성장에 흔들리지 않고 우량 기업의 가치를 따질 듯합니다."
+     },
+     {
+      "who": "lynch",
+      "stance": "기회",
+      "text": "실생활 속 소비 변화와 이익 증가를 연결해 관찰합니다. 3분기 4.3% 성장의 온기가 현장 기업 실적으로 이어질지 봅니다."
+     },
+     {
+      "who": "bogle",
+      "stance": "지켜봄",
+      "text": "단기 성장률 소음에 휘둘리지 않고 비용을 낮춥니다. 3분기 4.3% 발표에도 시장 전체 인덱스를 오랫동안 들고갈 겁니다."
+     }
+    ],
+    "split": "높은 성장률을 현장 기업 실적의 기회로 볼 것인지 단기 지표 소음으로 치부할지를 두고 시각이 갈립니다.",
+    "easy": "동네 가게 성적표가 예상보다 좋게 나와 동네 전체에 온기가 도는 모습입니다."
+   },
+   {
+    "topic": "부동산·가계",
+    "title": "한은 기준금리 인상 시 서울 집값 10% 하락 분석했습니다",
+    "what": "한국은행은 기준금리를 0.75%포인트 올리면 1년 뒤 서울 아파트 실거래가가 10% 떨어진다고 밝혔습니다. 하락 효과는 인상 3개월 후부터 시작됩니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "한은 “금리 0.75%p 인상시 1년 후 서울 아파트값 10% 하락 효과”",
+      "url": "https://www.khan.co.kr/article/202612231427001/",
+      "source": "경향신문",
       "date": "2026-12-23"
      }
     ],
     "views": [
      {
       "who": "graham",
-      "stance": "경계",
-      "text": "국가 재정과 공공기관의 효율성을 숫자로 엄격히 따져 볼 겁니다. 청사 이전 비용과 3.9% 인상된 인건비가 가치 창출로 이어질지 안전마진 관점에서 의문입니다."
-     },
-     {
-      "who": "dalio",
       "stance": "지켜봄",
-      "text": "지역 균형 정책이 국가 부채와 자원 배분에 미치는 거시적 흐름을 살필 겁니다. 공공기관 이전과 예산 조정이 장기적으로 경제 순환에 어떤 압력을 줄지 측정해 볼 듯합니다."
-     },
-     {
-      "who": "bogle",
-      "stance": "지켜봄",
-      "text": "이런 정책 뉴스는 시장 전체의 장기 수익률과 무관한 소음에 가깝습니다. 비용을 낮추고 인덱스에 머무는 원칙대로 개별 정책의 노이즈는 무시할 겁니다."
-     },
-     {
-      "who": "fisher",
-      "stance": "지켜봄",
-      "text": "당장의 뉴스보다 10년 뒤에도 성장할 준비를 하는 회사인지에 관심을 둘 겁니다.",
-      "basic": true
-     }
-    ],
-    "split": "국가 균형발전이라는 정책적 효과와 늘어나는 공공부문 재정 비용 사이의 실효성을 두고 의견이 갈립니다.",
-    "easy": "정부 예산으로 회사를 옮기고 월급을 올려주는 셈인데, 진짜 남는 장사인지 따져 봐야 합니다."
-   },
-   {
-    "topic": "에너지·원자재",
-    "title": "중동 충돌 격화 속 WTI 유가 3.27% 급등",
-    "what": "중동 지역의 무력 충돌이 격화되면서 뉴욕유가 시장에서 WTI가 3.27% 급등했습니다.",
-    "src": [
-     {
-      "kind": "news",
-      "title": "[뉴욕유가] 중동 무력 충돌 격화에 급등…WTI 3.27%↑",
-      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE9SWVlKZHpPQ01CNXFfOVVHQjItNHRmM19KT0JHeFlubFg5Q2ZObXJqaEdJY1VTS2JOSUozWkNHcEUwUWRSVVpLV1o1U3doNGJHSE5FZGRUNFJiZkNGMnEzQlNHNGFZWEhJT3JqUlEybVo?oc=5",
-      "source": "연합인포맥스",
-      "date": "2026-12-23"
-     }
-    ],
-    "views": [
-     {
-      "who": "marks",
-      "stance": "경계",
-      "text": "지정학적 위기가 유가에 얼마나 과하게 반영되었는지 사이클의 온도를 잴 겁니다. 모두가 공포에 질릴 때 가격이 이미 적정 수준을 넘었는지 2차적 사고로 판단할 듯합니다."
-     },
-     {
-      "who": "templeton",
-      "stance": "기회",
-      "text": "중동 충돌로 인한 공포가 극에 달한 자산 시장에서 진정한 바겐헌팅 기회를 찾을 겁니다. 이번엔 다르다는 비관 속에서 과도하게 떨어진 원자재 관련 가치를 살필 만합니다."
-     },
-     {
-      "who": "druckenmiller",
-      "stance": "지켜봄",
-      "text": "유가 상승이 향후 인플레이션과 중앙은행의 유동성 정책에 줄 파장을 집중적으로 볼 겁니다. 1년 뒤 거시경제 지표에 미칠 추세를 파악해 선제적으로 움직일 겁니다."
-     }
-    ],
-    "split": "단기 충격에 따른 일시적 가격 변동으로 볼지, 장기 인플레이션 추세의 시작으로 볼지 시각이 다릅니다.",
-    "easy": "싸움 나서 기름값이 뛰어올랐는데, 이게 잠시 스칠 일인지 오래 갈 일인지 보는 눈이 다릅니다."
-   },
-   {
-    "topic": "AI·반도체",
-    "title": "미국 대중 반도체 규제와 엔비디아 신용등급 강하",
-    "what": "미국의 대중국 반도체 수출 통제 강화와 임원 감독 부실 우려로 S&P가 엔비디아의 신용등급을 낮췄습니다.",
-    "src": [
-     {
-      "kind": "news",
-      "title": "미국의 반도체 수출규제에 일본 장비업계 촉각…실적 악화 우려",
-      "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1TWmQtaGtrejViYW4zRzRtQWYyVDdHcENzcGo5QjY1alNEYV9NdURhZVQydkJzOFNEX2RDaE42RjNNVHRoejh5aVZnQ1pwTHpyNk9Ed2xsS1p2YWs?oc=5",
-      "source": "KBS 뉴스",
-      "date": "2026-12-23"
-     },
-     {
-      "kind": "news",
-      "title": "Nvidia credit rating cut by S&P on potential export violations and lack of executive oversight",
-      "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1RdTBXR2hJbm15YlV1QUFEbmM5cTNRRGxnTHk2aHhnVVdnNmtxTVlEcDVCTDZoRlI2OHNnMXpCWkttS2tSb3FSSVVYenBBdE1feXZnNl9rLXpMMmtRRVZia2hHUm5jS3pQdUHSAW9BVV95cUxPaUJianFBNmk3VUtIV0FJWEhuVTl2czc3d051VUF4WE5QdDFwOWFFMGJHaFoySXZleHpfNnRfdzZlQ2I5cVBTUE9OWFZkRUVNd01KQjJlN1VDLUhjNHNBQnRKbDJ4Z0loUEdZYWwyUWs?oc=5",
-      "source": "CNBC",
-      "date": "2026-12-23"
-     },
-     {
-      "kind": "report",
-      "title": "미국 반도체 규제와 내년 초 증시 전망",
-      "url": "../news/2026-12-22-미국-반도체-규제와-내년-초-증시-전망.html",
-      "source": "이 사이트 리포트",
-      "date": "2026-12-22"
-     }
-    ],
-    "views": [
-     {
-      "who": "munger",
-      "stance": "경계",
-      "text": "경영진의 내부 통제 부실과 규제라는 유인 구조가 기업을 어떻게 망가뜨릴지 거꾸로 생각할 겁니다. 엔비디아가 처한 규제 리스크의 본질을 엄중하게 따져 볼 듯합니다."
-     },
-     {
-      "who": "buffett",
-      "stance": "지켜봄",
-      "text": "단기적인 규제나 신용등급 강하 소음 대신 기업의 경제적 해자가 훼손되었는지 볼 겁니다. 물가가 오르거나 규제가 와도 가격 결정력을 유지할 사업인지 차분히 기다릴 겁니다."
-     },
-     {
-      "who": "soros",
-      "stance": "경계",
-      "text": "정부의 규제 정책과 시장 참여자들의 기대치가 만드는 불균형의 재귀성을 추적할 겁니다. 규제가 심화되면서 AI 산업의 투자 심리가 급변하는 추세를 겨냥할 만합니다."
-     }
-    ],
-    "split": "규제로 인한 실적 타격을 피할 수 없는 위기로 볼지, 우량 기업이 겪는 일시적 진통으로 볼지 나뉩니다.",
-    "easy": "엄마가 게임기를 못 하게 하니 대장주가 흔들리는데, 이게 진짜 뼈아플지 잠시 혼나는 것일지 다릅니다."
-   },
-   {
-    "topic": "환율·금융",
-    "title": "약화된 투자심리와 1,330원대 환율 등락 지속",
-    "what": "투자심리가 약화된 가운데 원달러 환율은 1,330원대 등락을 지속하고 있습니다.",
-    "src": [
-     {
-      "kind": "news",
-      "title": "[환율 전망] 약해진 투자심리, 환율 1,330원대 등락 지속",
-      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFByV1ppenpUajVKN2lzdHFSQWdJTTVEd2hVSE1tNVhuVnBCQ0kxVDJDSmE2ekFfUkswd0poMEJHaEdmWHYtRXFtNUIyN3ppaGJ1ZXFiN2xORHoycjFGQTFJTg?oc=5",
-      "source": "KB Think",
-      "date": "2026-12-23"
-     }
-    ],
-    "views": [
-     {
-      "who": "lynch",
-      "stance": "지켜봄",
-      "text": "거시 환율 지표를 맞추려 애쓰는 대신 생활 속 소비와 기업의 이익 성장을 살필 겁니다. 환율 1,330원대 환경에서도 소비자가 찾는 탄탄한 실적 기업을 고를 듯합니다."
+      "text": "채권 금리와 비교해 충분한 안전마진을 챙깁니다. 0.75%포인트 금리 인상이 서울 집값을 10% 낮출 때의 가치를 잴 겁니다."
      },
      {
       "who": "klarman",
-      "stance": "지켜봄",
-      "text": "환율 변동성 속에서 시장이 급하게 내다 파는 저평가 자산이 나올 때까지 현금을 쥘 겁니다. 잃지 않는 안전마진을 확보할 수 있는 기회인지 조용히 관망할 겁니다."
+      "stance": "기회",
+      "text": "잃지 않는 것이 먼저이며 현금을 쥐고 때를 기다립니다. 금리 인상 후 1년 뒤 10% 싸진 매물이 쏟아질지 살필 듯합니다."
      },
      {
       "who": "simons",
-      "stance": "기회",
-      "text": "환율 1,330원대 등락 과정에서 가격과 거래량에 반복적으로 나타나는 통계적 규칙을 찾을 겁니다. 이야기는 배제하고 과거 데이터의 알고리즘대로 신호를 포착할 만합니다."
+      "stance": "지켜봄",
+      "text": "감정을 빼고 과거 가격과 금리 간 통계 규칙만 계산합니다. 0.75%포인트 인상과 10% 하락 시차 데이터에 집중할 겁니다."
      }
     ],
-    "split": "환율 변동을 시장 참여의 기회로 삼는 퀀트적 접근과, 거시 변수를 무시하고 기업 본질에 집중하는 태도가 갈립니다.",
-    "easy": "돈 가치가 오르락내리락할 때, 숫자에 숨은 규칙을 찾거나 내 살림에 집중하는 방식이 다릅니다."
+    "split": "금리 인상에 따른 자산 가격 하락을 안전마진이 확보된 매수 기회로 볼지 데이터 확인이 먼저인지 나뉩니다.",
+    "easy": "대출 이자가 오르면 집을 사려는 사람이 줄어 가격이 떨어지는 이치입니다."
    }
   ],
   "wrap": {
-   "same": "모든 거장은 뉴스 속 단기 소음과 가격 변동 뒤에 숨은 본질적 위험을 경계합니다.",
-   "differ": "눈앞의 규제와 위기를 기회로 삼는 역발상·매크로 투자자와 기업의 기초체력을 고수하는 가치투자자의 시선이 갈립니다.",
-   "ask": "내 살림과 투자 자산은 단기 뉴스에 흔들리고 있는지, 흔들리지 않는 가치를 쥐고 있는지 점검해야 합니다."
+   "same": "단기적인 정책 발표나 거시 지표 수치 자체보다 그것이 기업의 실질 가치와 자산 가격에 미칠 영향을 깊이 따지는 점은 같습니다.",
+   "differ": "단기 지표와 정책 변수로 나타날 추세를 적극 활용할 것인지 소음으로 보고 펀더멘털과 가격 안전마진을 기다릴지 갈립니다.",
+   "ask": "시장의 뉴스 소음에 흔들리지 않고 자신만의 원칙에 따라 자산을 지키고 계십니까?"
   }
  }
 }
