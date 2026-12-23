@@ -272,36 +272,24 @@ def invest() -> None:
 
 def ipo() -> None:
     """최근 상장 기업(스타트업) 목록 — 2026-12-08 사용자 요청('지금 상장한 스타트업 중 저평가')용 출처 후보."""
-    section("최근 상장 — 나스닥 IPO 달력 · SEC 전문 검색 · 야후 첫 거래일 · KRX 상장일")
+    section("최근 상장 — 야후 종목 찾기(미국) · SEC 전문 검색 · 야후 첫 거래일 · KRX 상장일")
     import requests
     today = dt.date.today()
-    browser = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                             "Chrome/120.0 Safari/537.36", "Accept": "application/json, text/plain, */*",
-               "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
-    for k in (1, 6, 18):
-        d = (today.replace(day=1) - dt.timedelta(days=28 * k)).strftime("%Y-%m")
 
-        def nasdaq(d=d):
-            r = requests.get("https://api.nasdaq.com/api/ipo/calendar", params={"date": d}, headers=browser, timeout=30)
-            rows = (((r.json() or {}).get("data") or {}).get("priced") or {}).get("rows") or [] if r.status_code == 200 else []
-            ex = [(x.get("proposedTickerSymbol"), x.get("proposedExchange"), x.get("pricedDate"),
-                   x.get("dollarValueOfSharesOffered")) for x in rows[:4]]
-            return f"HTTP {r.status_code} · 상장 {len(rows)}건 · 예 {ex} · 칸 {sorted(rows[0].keys()) if rows else '-'}"
-        attempt(f"나스닥 IPO 달력 {d}", nasdaq)
-        time.sleep(1)
-
-    # 야후 IPO 달력 — 나스닥이 막히면 대신 쓸 곳(2026-12-18 부터 37개월 모두 실패). 몇 해 전까지, 한 번에 몇 건이 오는지까지 본다
-    import yfinance as yf
-    for back in (30, 200, 400, 1000):
-        lo, hi = today - dt.timedelta(days=back + 30), today - dt.timedelta(days=back)
-
-        def yahoo_ipo(lo=lo, hi=hi):
-            df = yf.Calendars(start=lo.isoformat(), end=hi.isoformat()).get_ipo_info_calendar(limit=100)
-            kinds = df["Deal Type"].value_counts().to_dict() if "Deal Type" in df else "-"
-            ex = df["Exchange"].value_counts().head(6).to_dict() if "Exchange" in df else "-"
-            return f"{len(df)}건 · 종류 {kinds} · 거래소 {ex} · 칸 {list(df.columns)}\n      " + "\n      ".join(str(r) for r in df.reset_index().head(4).astype(str).to_dict("records"))
-        attempt(f"야후 IPO 달력 {lo} ~ {hi}", yahoo_ipo)
-        time.sleep(1)
+    def us_new():
+        import json
+        import investors as I
+        rows, stat = I.us_ipo_universe(today)
+        # 예전 목록(나스닥 IPO 달력, 12-17 까지)에서 지표를 받아 둔 회사가 새 목록에도 있는가
+        sp = {x["t"] for x in I.us_universe(600)}
+        old = {t for t in json.loads(I.CACHE.read_text(encoding="utf-8")) if "." not in t} - sp
+        new = {x["t"] for x in rows}
+        years = {}
+        for x in rows:
+            years[x["listed"][:4]] = years.get(x["listed"][:4], 0) + 1
+        return (f"{stat} · 최근 {I.IPO_YEARS}년 {len(rows)}곳 {years} · 예전 목록 {len(old)}곳 중 {len(old & new)}곳 포함\n      예전에만: {sorted(old - new)}"
+                f"\n      새로 들어옴: {[(x['t'], x['name'][:24], x['listed']) for x in rows if x['t'] not in old]}")
+    attempt("미국 최근 상장(investors.us_ipo_universe)", us_new)
     sec_hdr = {"User-Agent": "data-source-check/1.0"}
 
     def efts():
@@ -320,6 +308,7 @@ def ipo() -> None:
         j = r.json() if r.status_code == 200 else {}
         return f"HTTP {r.status_code} · 칸 {j.get('fields')} · {len(j.get('data') or [])}종목"
     attempt("SEC 티커·거래소 목록", tickers)
+    import yfinance as yf
     for tk in ("RDDT", "ALAB", "CRWV", "CRCL", "FIG", "ARM"):
         def first(tk=tk):
             i = yf.Ticker(tk).info

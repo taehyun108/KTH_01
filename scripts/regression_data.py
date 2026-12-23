@@ -1928,24 +1928,36 @@ def check_tech_section() -> list[str]:
         if [b_["t"] for b_ in kr] != ["000010.KQ", "000070.KQ"] or kr[0]["dept"] != "기술성장기업부" \
                 or kr[0]["listed"] != "2025-05-02":
             out.append(f"  [한국 최근 상장] 거르기·순서·소속부가 틀립니다: {[(b_['t'], b_.get('dept')) for b_ in kr]}")
-    # 나스닥 IPO 달력 → 스팩·펀드·소형 공모·오래된 상장 제외, 같은 티커는 처음 상장일
-    cal = {"2026-11": [{"proposedTickerSymbol": "ANT", "companyName": "Anthropic, PBC", "pricedDate": "11/19/2026",
-                        "dollarValueOfSharesOffered": "$81,340,000,000"}],
-           "2026-06": [{"proposedTickerSymbol": "SIND", "companyName": "Sindri, Inc./TX", "pricedDate": "6/26/2026",
-                        "dollarValueOfSharesOffered": "$213,000,000"},
-                       {"proposedTickerSymbol": "KPETU", "companyName": "K Pet Corp", "pricedDate": "6/24/2026",
-                        "dollarValueOfSharesOffered": "$150,000,000"},
-                       {"proposedTickerSymbol": "ALPXU", "companyName": "Alpha X Acquisition Corp", "pricedDate": "6/25/2026",
-                        "dollarValueOfSharesOffered": "$100,000,000"},
-                       {"proposedTickerSymbol": "TINY", "companyName": "Tiny Co", "pricedDate": "6/20/2026",
-                        "dollarValueOfSharesOffered": "$40,000,000"}],
-           "2023-06": [{"proposedTickerSymbol": "OLD", "companyName": "Old Corp", "pricedDate": "6/1/2023",
-                        "dollarValueOfSharesOffered": "$900,000,000"}]}
-    us, ust = I.us_ipo_universe(today, fetch=lambda ym: cal.get(ym, []))
-    if [b_["t"] for b_ in us] != ["SIND"] or us[0]["name"] != "Sindri" or us[0]["listed"] != "2026-06-26":
-        out.append(f"  [미국 최근 상장] 한 달 안 상장·스팩·소형 공모·3년 넘은 상장을 걸러야 합니다: {us}")
-    if ust.get("months") != I.IPO_YEARS * 12 + 1:
-        out.append(f"  [미국 최근 상장] 최근 {I.IPO_YEARS}년치 달력을 다 보지 않습니다: {ust}")
+    # 미국 최근 상장 — 야후 종목 찾기의 첫 거래일로. 한 달 안·3년 넘은 상장, 스팩·유닛·펀드·금융사, 우선주(-P)는 뺀다
+    import contextlib
+    import io
+    import tempfile
+    from pathlib import Path
+
+    def q(t, name, day, **kw):
+        ms = __import__("datetime").datetime.fromisoformat(day + "T14:30+00:00").timestamp() * 1000
+        return {"symbol": t, "longName": name, "quoteType": "EQUITY", "firstTradeDateMilliseconds": ms, **kw}
+    quotes = [q("ANT", "Anthropic, PBC", "2026-11-19"), q("SIND", "Sindri, Inc./TX", "2026-06-26"), q("KPETU", "K Pet Corp", "2026-06-24"), q("ALPX", "Alpha X Acquisition Corp", "2026-06-25"),
+              q("OLD", "Old Corp", "2023-06-01"), q("RDDT", "Reddit, Inc.", "2024-03-21"), q("BK-PA", "Some Preferred", "2025-01-02"), q("NBNK", "New Bancorp", "2025-01-02"),
+              q("ETFX", "Some ETF", "2025-01-02", quoteType="ETF"), {"symbol": "NODT", "longName": "No Date Inc"}]
+    saved, err = I.US_NEW, io.StringIO()
+
+    def gone(_cap):
+        raise TimeoutError("응답 없음")
+    try:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(err):
+            I.US_NEW = Path(tmp) / "us_new.json"
+            none, nst = I.us_ipo_universe(today, quotes=gone)
+            us, ust = I.us_ipo_universe(today, quotes=lambda cap: quotes)
+            again, ast = I.us_ipo_universe(today + __import__("datetime").timedelta(days=1), quotes=gone)
+            empty, est = I.us_ipo_universe(today, quotes=lambda cap: [])
+            late, _ = I.us_ipo_universe(__import__("datetime").date(2027, 4, 1), quotes=gone)
+    finally:
+        I.US_NEW = saved
+    if [(b_["t"], b_["name"], b_["listed"]) for b_ in us] != [("SIND", "Sindri", "2026-06-26"), ("RDDT", "Reddit", "2024-03-21")] or ust != {"seen": 10}:
+        out.append(f"  [미국 최근 상장] 거르기·이름·순서가 틀립니다: {us} · {ust}")
+    if none or "saved" in nst or again != us or ast.get("saved") != "2026-12-08" or empty != us or est.get("saved") != "2026-12-08" or [b_["t"] for b_ in late] != ["SIND"]:
+        out.append(f"  [미국 최근 상장] 목록을 못 받은 날은 마지막 목록(3년 지난 것은 빼고)을 써야 합니다: {[b_['t'] for b_ in again]} {ast} · {[b_['t'] for b_ in late]}")
     # 상장 첫날 종가(분할 조정) 대비
     rows_fc = [dict(st, t="F", price=60.0, listed="2025-03-28")]
 
@@ -2002,6 +2014,12 @@ def check_tech_section() -> list[str]:
             out.append(f"  [기술 화면] '{need}' 가 없습니다")
     if I.render_tech({"tech": {"KR": [], "US": []}}):
         out.append("  [기술 화면] 고른 회사가 없으면 칸을 숨겨야 합니다")
+    # 빈 칸의 까닭을 사실대로 — 목록을 못 받은 날과 조건을 채운 곳이 없는 날은 다르다(2026-12-18~23 미국 칸이 '없습니다'로만 나왔다)
+    for what, stat, need, never in (("목록 실패", {"US": {"listed": 200}}, "목록을 받지 못해", "모두 채운 회사가 없습니다"),
+                                    ("해당 없음", {"KR": {"listed": 120}, "US": {"listed": 200}}, "모두 채운 회사가 없습니다", "목록을 받지 못해")):
+        page = I.render_tech(dict(res, startup_stat=stat))
+        if need not in page or never in page:
+            out.append(f"  [기술 화면] {what}: '{need}' 라고 적어야 합니다")
     # 숫자는 통과해도 그 거장이 이슈로 보류하는 종목이면 '보류' — 거장별 카드의 보류와 같아야 한다(엔비디아 사례)
     acct = [{"cat": "회계", "sev": "high", "text": "분기보고서 제출을 연기하고 재무보고에 중대한 결함이 있다고 밝힘.",
              "date": "2026-12-06", "url": "https://example.com/a", "source": "한겨레", "kind": "news"}]

@@ -178,13 +178,10 @@ def us_universe(n: int) -> list[dict]:
 IPO_YEARS = 3               # 최근 3년 안에 상장
 IPO_MIN_DAYS = 30           # 상장 한 달은 지나야 값이 자리 잡는다
 KR_IPO_MIN_CAP = 1e11       # 1,000억 원 이상 — 거래가 너무 적은 곳은 뺀다
-US_IPO_MIN_DEAL = 1e8       # 공모 1억 달러 이상
 US_IPO_MIN_CAP = 1e9        # 시총 10억 달러 이상
 STARTUP_TOP = 15            # 시장마다 기업 소개를 물어볼 후보 수(근거 많은 순) — AI 한도 보호
-NASDAQ_IPO = "https://api.nasdaq.com/api/ipo/calendar"
-BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                         "Chrome/120.0 Safari/537.36", "Accept": "application/json, text/plain, */*",
-           "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"}
+US_BOARDS = ("NMS", "NGM", "NCM", "NYQ", "ASE")     # 야후 거래소 기호 — 나스닥 셋 · 뉴욕 · 아메리칸
+US_NEW = ROOT / "cache/us_new.json"     # 마지막으로 받은 미국 최근 상장 목록 — 목록을 못 받은 날 쓴다
 # 기업이 아닌 상장(스팩·신탁·펀드)과 금융사
 _NOT_STARTUP = re.compile(r"acquisition|blank check|\bspac\b|merger corp|\btrust\b|\bfund\b|bancorp|\bbank\b|"
                           r"financial|insurance|\breit\b|realty|royalt", re.I)
@@ -236,62 +233,62 @@ def kr_ipo_universe(today: dt.date, listing=None, desc=None) -> list[dict]:
                                                  m["ListingDate"], dept)]
 
 
-def _ipo_month(ym: str) -> list[dict]:
-    import requests
-    r = requests.get(NASDAQ_IPO, params={"date": ym}, headers=BROWSER, timeout=30)
-    r.raise_for_status()
-    return ((((r.json() or {}).get("data") or {}).get("priced") or {}).get("rows")) or []
-
-
 def _clean_co(name: str) -> str:
     # 'Voyager Technologies, Inc./TX' → 'Voyager Technologies'(주 표시 /TX·/DE 도 뗀다)
     return re.sub(r",?\s+(?:inc|corp|corporation|co|ltd|limited|plc|n\.?v|s\.?a|ag|holdings?|group)\.?(?:/[A-Z]{2})?$",
                   "", str(name or "").strip(), flags=re.I).strip() or str(name or "")
 
 
-def us_ipo_universe(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
-    """나스닥 IPO 달력(나스닥·뉴욕 거래소 모두)에서 최근 3년 상장 — 공모 1억 달러 이상, 스팩·펀드·금융사 제외."""
-    from concurrent.futures import ThreadPoolExecutor
-    fetch = fetch or _ipo_month
-    first = today.replace(day=1)
-    months = []
-    for k in range(IPO_YEARS * 12 + 1):
-        y, mo = divmod(first.year * 12 + first.month - 1 - k, 12)
-        months.append(f"{y}-{mo + 1:02d}")
-    stat = {"months": len(months), "fail": 0, "rows": 0}
+def _us_quotes(min_cap: float) -> list[dict]:
+    """시가총액 min_cap 이상인 미국 상장 종목(야후 종목 찾기) — 첫 거래일이 함께 온다. 한 번에 250곳씩 열댓 번.
+    2026-12-18 부터 나스닥 IPO 달력이 GitHub 에서 응답하지 않아(37개월 모두 시간 초과) 바꿨다."""
+    import yfinance as yf
+    from yfinance import EquityQuery as Q
+    q = Q("and", [Q("eq", ["region", "us"]), Q("is-in", ["exchange", *US_BOARDS]), Q("gte", ["intradaymarketcap", min_cap])])
+    out: list[dict] = []
+    for _ in range(40):
+        got = yf.screen(q, offset=len(out), size=250, sortField="intradaymarketcap", sortAsc=False) or {}
+        rows = got.get("quotes") or []
+        out += rows
+        if not rows or len(out) >= (got.get("total") or 0):
+            break
+    return out
 
-    def one(ym):
-        try:
-            return fetch(ym)
-        except Exception:  # noqa: BLE001
-            return None
-    with ThreadPoolExecutor(max_workers=3) as ex:
-        got = list(ex.map(one, months))
+
+def us_ipo_universe(today: dt.date, quotes=None) -> tuple[list[dict], dict]:
+    """미국 거래소에서 최근 3년 안에 거래를 시작한 회사(시총 10억 달러 이상) — 스팩·펀드·금융사 제외, 최근 상장 순.
+    목록을 못 받으면 마지막으로 받은 목록을 쓴다(stat["saved"] 에 받은 날)."""
     lo, hi = today - dt.timedelta(days=365 * IPO_YEARS), today - dt.timedelta(days=IPO_MIN_DAYS)
+    stat: dict[str, Any] = {"seen": 0}
     out: dict[str, dict] = {}
-    for rows in got:
-        if rows is None:
-            stat["fail"] += 1
-            continue
-        for x in rows:
-            stat["rows"] += 1
-            tk = str(x.get("proposedTickerSymbol") or "").strip().upper()
-            name = str(x.get("companyName") or "")
-            if not re.fullmatch(r"[A-Z]{1,5}", tk) or _NOT_STARTUP.search(name):
+    try:
+        for x in (quotes or _us_quotes)(US_IPO_MIN_CAP):
+            stat["seen"] += 1
+            tk = str(x.get("symbol") or "").strip().upper()
+            name = str(x.get("longName") or x.get("shortName") or "")
+            if x.get("quoteType", "EQUITY") != "EQUITY" or not re.fullmatch(r"[A-Z]{1,5}", tk) or not name or _NOT_STARTUP.search(name):
                 continue
             if len(tk) == 5 and tk[-1] in "UWR":     # 나스닥 다섯 글자의 끝 U·W·R = 유닛·워런트·권리(스팩)
                 continue
-            deal = _num(re.sub(r"[^\d.]", "", str(x.get("dollarValueOfSharesOffered") or ""))) or 0.0
-            try:
-                when = dt.datetime.strptime(str(x.get("pricedDate") or ""), "%m/%d/%Y").date()
-            except ValueError:
+            if not (ms := _num(x.get("firstTradeDateMilliseconds"))):
                 continue
-            if deal < US_IPO_MIN_DEAL or not (lo <= when <= hi):
-                continue
-            if tk not in out or when.isoformat() < out[tk]["listed"]:
-                out[tk] = {"t": tk, "code": tk, "name": _clean_co(name), "mkt": "US", "listed": when.isoformat(),
-                           "deal": deal}
-    return sorted(out.values(), key=lambda b: b["listed"], reverse=True), stat
+            when = dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).date()
+            if lo <= when <= hi:
+                out[tk] = {"t": tk, "code": tk, "name": _clean_co(name), "mkt": "US", "listed": when.isoformat()}
+    except Exception as exc:  # noqa: BLE001 — 아래에서 마지막 목록으로
+        print(f"[US 최근 상장] 목록 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+        out = {}
+    rows = sorted(out.values(), key=lambda b: (b["listed"], b["t"]), reverse=True)
+    if rows:
+        US_NEW.write_text(json.dumps({"date": today.isoformat(), "rows": rows}, ensure_ascii=False, indent=0), encoding="utf-8")
+        return rows, stat
+    try:
+        old = json.loads(US_NEW.read_text(encoding="utf-8"))
+        rows = [b for b in old["rows"] if lo.isoformat() <= b["listed"] <= hi.isoformat()]
+        stat["saved"] = old["date"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return rows, stat
 
 
 def first_closes(rows: list[dict], hist=None) -> None:
@@ -1743,10 +1740,16 @@ def render_tech(res: dict) -> str:
                 + (f' · 보류 {len(hold)}' if hold else "") + f' · 탈락 {len(no_)})</summary>'
                 f'<ul>{chips}</ul></details></article>')
 
+    stat = res.get("startup_stat") or {}
+
+    def none_of(m: str) -> str:
+        """빈 칸의 까닭 — 목록을 못 받은 날을 '조건을 채운 회사가 없다'고 적지 않는다(2026-12-18~23 미국 칸이 그랬다)."""
+        if stat and not (stat.get(m) or {}).get("listed"):
+            return "최근 상장 회사 목록을 받지 못해 오늘은 살펴보지 못했습니다."
+        return "오늘은 조건(최근 상장 · 기술 해자 · 저평가 근거)을 모두 채운 회사가 없습니다."
+
     def col(m: str, title: str) -> str:
-        xs = tech.get(m) or []
-        body = ("".join(card(m, x) for x in xs)
-                or '<p class="empty">오늘은 조건(최근 상장 · 기술 해자 · 저평가 근거)을 모두 채운 회사가 없습니다.</p>')
+        body = "".join(card(m, x) for x in tech.get(m) or []) or f'<p class="empty">{none_of(m)}</p>'
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
     return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 최근 상장 기술 스타트업 — 저평가 후보</h2>'
             f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 창업 기업(대기업 분사·합작은 제외, 한국은 코스닥 기술성장·벤처기업부 '
@@ -1932,7 +1935,7 @@ def render_page(res: dict) -> str:
         <li>거시·통상: 미 10년물 금리·VIX·반도체 ETF 추세(시세)와 최근 7일 금리·AI 실적·경기·관세 뉴스(AI 요약)를 봅니다.
           그레이엄은 이익수익률이 국채 금리의 2배, 버핏은 국채 이상, 클라만은 현금흐름 수익률이 국채 이상이어야 하고,
           소로스는 반도체 추세가 꺾이면 반도체를, 드러켄밀러는 금리 상승기에 종목 수를 줄입니다.</li>
-        <li>최근 상장 스타트업: 한국은 거래소 상장일·소속부(FinanceDataReader), 미국은 나스닥 IPO 달력(공모 1억 달러 이상,
+        <li>최근 상장 스타트업: 한국은 거래소 상장일·소속부(FinanceDataReader), 미국은 나스닥·뉴욕·아메리칸 거래소 상장사(시가총액 10억 달러 이상,
           스팩·펀드·금융사 제외)에서 최근 {IPO_YEARS}년 상장 회사를 받고, 설립 연도는 야후 기업 개요에서 읽습니다. PSR 은
           시가총액 ÷ 최근 1년 매출, '상장 첫날 대비'는 상장 첫 거래일 종가(분할 조정)와 지금 값의 차이입니다.</li>
         <li>전년 대비 500%를 넘는 성장률, 150%를 넘는 ROE, 50%를 넘는 현금흐름 수익률은 기저효과·자본 잠식으로 보고 쓰지 않습니다.
@@ -1977,7 +1980,7 @@ def company_info(res: dict, rows: dict[str, list[dict]], today: dt.date) -> tupl
 
 
 def startup_rows(today: dt.date, cache: dict) -> tuple[dict[str, list[dict]], dict[str, Any]]:
-    """최근 상장 목록(한국 KRX·미국 나스닥 IPO 달력) → 지표 줄 → 스타트업 후보 → 첫날 종가·저평가 근거.
+    """최근 상장 목록(한국 KRX·미국 야후 종목 찾기) → 지표 줄 → 스타트업 후보 → 첫날 종가·저평가 근거.
     반환: ({시장: 저평가 근거가 있는 후보}, 통계). 무엇이 실패해도 빈 칸으로 넘어간다."""
     stat: dict[str, Any] = {}
     bases = {"KR": [], "US": []}
