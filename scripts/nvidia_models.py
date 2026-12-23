@@ -23,6 +23,7 @@ build.nvidia.com(NIM API 카탈로그) 키는 OpenAI 호환 형식(chat/completi
 from __future__ import annotations
 
 import json
+import re
 import time
 import os
 import sys
@@ -204,8 +205,8 @@ def generate(prompt: str, model: str | None = None) -> str:
 
         if res.status_code != 200:
             _fails += 1
-            # 401 이 아닌 오류 본문에는 키가 실리지 않는다(401 은 위에서 따로 처리).
-            detail = res.text[:200].replace("\n", " ")
+            # 401 이 아닌 오류 본문에는 키가 실리지 않는다(401 은 위에서 따로 처리). 다만 404 에는 계정 식별자가 있다 — 공개 로그라 가린다
+            detail = re.sub(r"account '[^']*'?", "account '…'", res.text.replace("\n", " "))[:200]
             raise NvidiaUnavailable(f"HTTP {res.status_code} {detail}")
 
         try:

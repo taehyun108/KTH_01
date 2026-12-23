@@ -214,6 +214,8 @@ Actions 탭 → **Test Telegram notification** → `Run workflow`
 >
 > NVIDIA 는 영상을 직접 보지 못해 **자막·설명글이 있는 건에만**
 > 쓰입니다(영상 직접 분석은 Gemini 고유 기능이라 대체 경로가 없습니다).
+> 2026-12-23 저녁 다시 시험: GitHub 서버에서 유튜브 자막은 6편 모두 차단(`probe-sources.yml` 의 `captions`), 무료 NVIDIA 모델 8개는
+> 실전 크기 리포트를 90초 안에 하나도 끝내지 못했습니다(`model-benchmark.yml` 의 `nvidia-long`).
 > 걱정되면 등록하지 않으셔도 됩니다 — 없으면 그냥 꺼져 있습니다.
 
 처리 순서(텍스트)는 다음과 같습니다 — **2026-11-15 부터 Gemini 가 먼저**입니다

@@ -816,6 +816,14 @@ def check_401_body_not_logged() -> list[str]:
             except getattr(m, exc_name) as exc:
                 if "sk-" in str(exc) or "Incorrect API key" in str(exc):
                     out.append(f"  [{mod_name}] 401 응답 본문(가려진 키 일부)이 메시지에 실립니다: {str(exc)[:60]}")
+            # 404 본문에는 계정 식별자가 있다(2026-12-23 시험 로그). 까닭은 남기고 식별자만 가린다
+            _R.status_code, _R.text = 404, '{"detail":"Function \'f-1\': Not found for account \'ACCT-secret-1234\'"}'
+            m._fails = 0
+            try:
+                m.generate("p")
+            except getattr(m, exc_name) as exc:
+                if "ACCT" in str(exc) or "Not found for account" not in str(exc):
+                    out.append(f"  [{mod_name}] 404 메시지에서 계정 식별자를 가려야 합니다: {str(exc)[:120]}")
         finally:
             os.environ.pop(env, None)
             for k, v in saved.items():
