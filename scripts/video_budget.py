@@ -50,8 +50,9 @@ UNKNOWN_MINUTES = 40
 # 모델마다 하루에 보낼 수 있는 요청 수(무료 등급) — 한도에 걸렸을 때 구글이 알려 준 값.
 DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500}
 OTHER_DAILY = 20            # 그 밖의 flash 모델
-# 남겨 두는 몫 — 사용자가 직접 넣은 URL 요약과 투자 거장이 같은 한도를 쓴다.
-RESERVED = {"gemini-3.5-flash-lite": 60}
+# 남겨 두는 몫 — 사용자가 직접 넣은 URL 요약과 투자 거장이 같은 한도를 쓴다. 3.8 flash 는 투자 거장의 경제 뉴스 정리가 쓴다
+# (하루 두 번, 한 번에 많아야 네 번. Lite 는 '한국 다시 앞선 일본'을 거꾸로 읽었다 — news_debate.MODELS).
+RESERVED = {"gemini-3.5-flash-lite": 60, "gemini-3.8-flash": 8}
 # 새 영상(하루 스무댓 편)과 제목 선별이 하루에 쓰는 요청 수 — 넉넉히 잡은 값이다.
 #   지난 영상은 수천 편이라 그냥 두면 새벽에 하루치를 다 써 버리고, 아침 방송이 오후 5시까지 밀린다.
 #   그래서 한도가 초기화될 때까지 남은 시간만큼은 항상 떼어 둔다(past_room).

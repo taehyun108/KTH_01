@@ -141,6 +141,9 @@ def check_news_validation() -> list[str]:
     plain = N.validate({"items": [_item(what="중동 충돌로 유가가 3.27% 급등했다. 물가 걱정이 커진다.", views=[_v("buffett", "값을 올려 받을 수 있는지 본다."), _v("dalio"), _v("soros")])]}, ITEMS)["items"][0]
     if plain["what"] != "중동 충돌로 유가가 3.27% 급등했습니다. 물가 걱정이 커집니다." or plain["views"][0]["text"] != "값을 올려 받을 수 있는지 봅니다.":
         out.append(f"  [말투] 섞어 쓴 반말체를 합니다체로 맞춰야 합니다: {plain['what']} / {plain['views'][0]['text']}")
+    two = N.validate({"items": [_item((1, 4), what="중동 충돌로 유가가 3.27% 급등했고 통상본부장은 15% 관세 상한을 지키려 합니다.")]}, ITEMS)
+    if two["items"] or "따로 일어난 일" not in two["dropped"][0]:
+        out.append(f"  [근거] 제목끼리 겹치는 말이 없는 두 기사를 한 뉴스로 묶으면 안 됩니다: {two['dropped']}")
     kept = N.validate({"items": [_item()]}, [_news(1, ITEMS[0]["title"], text="기사 요약문")])["items"][0]["src"][0]
     if set(kept) != {"kind", "title", "url", "source", "date"}:
         out.append(f"  [근거] 남기는 자료에는 기사 요약문 없이 제목·주소만 있어야 합니다: {sorted(kept)}")
@@ -197,12 +200,21 @@ def check_news_build() -> list[str]:
     now = dt.datetime(2026, 12, 23, 9, 20, tzinfo=N.KST)
     sig = {"rates": {"view": "up", "text": "금리가 오를 거라는 예상이 많습니다.", "src": [{"title": "금리", "url": "https://a", "source": "뉴시스", "date": "2026-12-22"}]},
            "growth": {"view": "slowing", "text": "소비가 식고 있습니다.", "src": [{"title": "소비", "url": "https://b", "source": "YTN", "date": "2026-12-22"}]}}
-    asked: list = []
+    asked: list = []            # 글을 써 달라고 물은 것
+    checked: list = []          # 기사와 맞대어 달라고 물은 것
 
-    def build(answer, prev=None, macro=None, n=6):
+    def build(answer, prev=None, macro=None, n=6, marks=()):
+        """answer: 답 하나(늘 같은 답) 또는 차례대로 줄 답 목록. marks: 대조 답을 차례대로(없으면 모두 맞음)."""
+        left, verdicts = (list(answer) if isinstance(answer, list) else None), list(marks)
+
+        def ask(p):
+            if p.startswith("너는 기사 대조"):
+                checked.append(p)
+                return verdicts.pop(0) if verdicts else {"items": []}
+            asked.append(p)
+            return left.pop(0) if left is not None else answer
         with contextlib.redirect_stdout(io.StringIO()):
-            return N.build(now.date(), None, macro, prev, None, now, lambda *a: (ITEMS, {"news": n, "reports": 0, "fail": 0}),
-                           lambda p: asked.append(p) or answer)
+            return N.build(now.date(), None, macro, prev, None, now, lambda *a: (ITEMS, {"news": n, "reports": 0, "fail": 0}), ask)
     two = {"items": [_item(), _item((2,), "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.")], "wrap": {}}
     got = build(two, macro={"facts": {"y10": 5.01, "date": "2026-12-22"}})
     if got.get("mode") != "ai" or {v["who"] for it in got["items"] for v in it["views"]} != everyone or got["at"] != "2026-12-23 09:20 KST":
@@ -213,15 +225,28 @@ def check_news_build() -> list[str]:
     full = {"items": [dict(_item((i,), t, n, w), views=[_v(p["id"]) for p in R.INVESTORS[k::4]]) for k, (i, t, n, w) in enumerate((
         (1, "에너지·원자재", "국제유가 급등", "중동 충돌로 뉴욕유가가 급등했습니다."), (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다."),
         (3, "경기·고용", "미국 소비 심리 하락", "소비자 신뢰지수가 92.2로 내려갔습니다."), (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.")))]}
-    if len(asked) != 2 or "빠진 거장" not in asked[1] or "뉴스가 2개뿐" not in asked[1]:
+    if len(asked) != 2 or len(checked) != 2 or "빠진 거장" not in asked[1] or "뉴스가 2개뿐" not in asked[1]:
         out.append(f"  [다시 묻기] 덜 찬 답이면 고칠 점을 적어 한 번만 다시 물어야 합니다: {len(asked)}번")
     for answers, want in (([two, full], 4), ([full, two], 4), ([two, None], 2)):
         asked.clear()
-        left = list(answers)
-        with contextlib.redirect_stdout(io.StringIO()):
-            res = N.build(now.date(), None, None, None, None, now, lambda *a: (ITEMS, {"news": 7, "reports": 0, "fail": 0}), lambda p: asked.append(p) or left.pop(0))
+        res = build(answers)
         if len(res["items"]) != want or len(asked) != (1 if answers[0] is full else 2):
             out.append(f"  [다시 묻기] 더 채워진 답을 쓰고, 다 찼으면 더 묻지 않아야 합니다: 뉴스 {len(res['items'])}개 · {len(asked)}번")
+    # 기사와 맞대어 보기 — 틀렸다는 뉴스는 빼고, 까닭을 적어 다시 묻고, 다시 쓴 것도 맞대어 본다
+    asked.clear()
+    checked.clear()
+    wrong = {"items": [{"n": 1, "ok": False, "why": "일본이 앞섰는데 한국이 앞섰다고 적음"}, {"n": 2, "ok": True, "bad": ["buffett"]}]}
+    res = build([full, full], marks=[wrong])
+    if len(asked) != 2 or "일본이 앞섰는데" not in asked[1] or len(checked) != 2 or len(res["items"]) != 4:
+        out.append(f"  [대조] 기사와 어긋난 뉴스는 까닭을 적어 다시 쓰게 해야 합니다: 물음 {len(asked)}번 · 대조 {len(checked)}번 · 뉴스 {len(res['items'])}개")
+    if ITEMS[0]["title"] not in checked[0] or "중동 충돌로 뉴욕유가가 급등했습니다." not in checked[0]:
+        out.append("  [대조] 정리한 글과 근거 기사를 나란히 보여 줘야 합니다")
+    res = build([full, None], marks=[wrong])
+    if [x["title"] for x in res["items"]] != ["가계대출 다시 증가", "미국 소비 심리 하락", "관세 상한 협상"] or "buffett" in [v["who"] for v in res["items"][0]["views"] if not v.get("basic")]:
+        out.append(f"  [대조] 다시 쓰지 못한 날에도 틀린 뉴스와 문장은 싣지 않아야 합니다: {[x['title'] for x in res['items']]}")
+    for junk in (None, [], {"items": "x"}, {"items": [1, {"n": "a"}, {"n": 9, "ok": False}, {"n": 1, "ok": "false", "bad": "x"}]}):
+        if len(build(full, marks=[junk])["items"]) != 4:
+            out.append(f"  [대조] 대조 답이 깨졌으면 글을 그대로 둬야 합니다: {junk}")
     rule = build(None, macro={"signals": sig})
     if rule.get("mode") != "rule" or {v["who"] for it in rule["items"] for v in it["views"]} != everyone:
         out.append(f"  [기본 문장] AI 를 못 쓰면 거시 요약에 원칙을 붙여야 합니다: {rule.get('mode')}")
@@ -318,4 +343,24 @@ def check_news_schedule() -> list[str]:
     for need in ("scripts/investors.py --news", "news_only:", "steps.again.outputs.mode", 'echo "mode=full"', "workflow_run:"):
         if need not in wf:
             out.append(f"  [워크플로] {need} 가 없습니다")
+    return out
+
+
+def check_news_model_choice() -> list[str]:
+    """경제 뉴스는 꼼꼼한 모델에게 먼저 — 오늘 한도가 끝났으면 평소 모델로. 영상 분석이 그 몫까지 쓰지 않게 떼어 둔다."""
+    import types
+    import news_debate as N
+    import video_budget as V
+    out = []
+
+    def pick(sent=None, spent=(), blocked=(), pin=""):
+        g = types.SimpleNamespace(day_budget=lambda: {"requests": sent or {}}, _MODEL_SPENT=set(spent), _MODEL_BLOCKED=set(blocked), GEMINI_MODEL_PIN=pin, _resolve_model=lambda c: "평소")
+        return N._model(g, None)
+    a, b = N.MODELS
+    for what, got, want in (("처음", pick(), a), ("앞 모델 한도 끝", pick({a: V.OTHER_DAILY}), b), ("이번 실행에서 막힘", pick(spent=[a]), b), ("없는 모델", pick(blocked=[a]), b),
+                            ("둘 다 끝", pick({a: 29, b: 28}), "평소"), ("지정한 모델", pick(pin="x"), "평소")):
+        if got != want:
+            out.append(f"  [모델] {what}: {got} (기대 {want})")
+    if V.RESERVED.get(a, 0) < 4 or V.share({"requests": {a: V.OTHER_DAILY - V.RESERVED[a]}}, a) != 0:
+        out.append("  [모델] 영상 분석이 다 써도 경제 뉴스 한 번(많아야 네 번)의 몫은 남겨야 합니다")
     return out

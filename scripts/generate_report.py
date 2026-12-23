@@ -763,7 +763,7 @@ def _fallback(prompt: str, why: str):
 TEXT_BACKEND = (os.getenv("TEXT_BACKEND") or "gh").strip().lower()
 
 
-def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
+def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192):
     """429 는 서버 제안 대기 후 재시도. <하루> 한도 소진일 때만 실행을 접는다.
 
     기본은 Gemini 가 먼저다(2026-11-15 사용자 지정 — NVIDIA 가 응답하지 못해 순서를 되돌림).
@@ -784,7 +784,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6):
     # 이제 Gemini 가 먼저이고, NVIDIA 는 Gemini 한도가 바닥났을 때의 예비로만 남는다(_fallback).
 
     cfg = types.GenerateContentConfig(
-        response_mime_type="application/json", temperature=0.4, max_output_tokens=8192)
+        response_mime_type="application/json", temperature=0.4, max_output_tokens=max_tokens)
     delay = 8.0
     for attempt in range(max_retries):
         try:

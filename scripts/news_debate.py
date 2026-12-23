@@ -66,6 +66,9 @@ TOPIC_WORDS = tuple((name, re.compile(rx, re.I)) for name, rx in (
 _FILLER = re.compile(r"시상식|공모전|업무\s?협약|\bMOU\b|이벤트|할인|사은|기부|봉사|사회공헌|기념\s?행사|캠페인|출시|선보여|부고|\[인사\]|\[게시판\]|\[포토|\[경제스냅\]|"
                      r"국민의힘|민주당|혁신당|개혁신당|탄핵|대선|총선|지방선거|오늘의\s?(?:운세|증시 일정)|모집|채용\s?설명회|잔여\s?용지|how to|quiz|\bdeals?\b.{0,12}\bchristmas\b", re.I)
 MAX_REPORTS = 14
+# 하루 몇 번뿐인 일이라 더 꼼꼼한 모델에게 먼저 맡긴다(하루 20회 — 영상 분석은 500회짜리 Lite 를 쓴다). 막히면 Lite → NVIDIA.
+# 2026-12-23: Lite 가 '한국 다시 앞선 일본… 1인당 GDP 6달러 차로 역전'을 '한국이 일본을 앞섰다'로 거꾸로 옮겼다.
+MODELS = ("gemini-3.8-flash", "gemini-3.6-flash")
 TOPICS = ("금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
 STANCES = {"기회": "good", "지켜봄": "mid", "경계": "bad"}
 STANCE_LABEL = {"기회": "기회로 볼 사람", "지켜봄": "지켜볼 사람", "경계": "조심할 사람"}
@@ -329,7 +332,8 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "[뉴스마다 쓸 것]\n"
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
         "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
-        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않고, 누가 한 일인지(정부·의회·중앙은행·회사)를 바꾸지 않는다.\n"
+        "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않고, 누가 한 일인지(정부·의회·중앙은행·회사)와 방향(누가 앞섰는지, 올랐는지 내렸는지)을 바꾸지 않는다"
+        "(제목의 'A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다).\n"
         "- src: 근거가 된 번호 1~3개. 모두 바로 그 일을 다룬 기사여야 한다. 분위기만 비슷한 기사는 넣지 않는다.\n"
         "- views: 학파가 다른 거장 3~4명. who(id), stance(기회 / 지켜봄 / 경계), text\n"
         "- split: 이 뉴스에서 의견이 갈리는 지점 한 문장, 80자 이내(누구와 누구가 왜 다른지)\n"
@@ -349,6 +353,14 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         f"거장이 경제 뉴스를 읽는 눈:\n{who}\n\n" + (f"지표: {facts}\n\n" if facts else "") + "목록:\n" + rows)
 
 
+def _model(g, client) -> str:
+    """오늘 한도가 남은 꼼꼼한 모델, 없으면 평소 쓰는 모델."""
+    import video_budget as V
+    sent = g.day_budget().get("requests") or {}
+    free = (m for m in MODELS if m not in g._MODEL_BLOCKED and m not in g._MODEL_SPENT and sent.get(m, 0) < V.DAILY_REQUESTS.get(m, V.OTHER_DAILY))
+    return (None if g.GEMINI_MODEL_PIN else next(free, None)) or g._resolve_model(client)
+
+
 def ask_model(prompt: str, tries: int = 2) -> Any:
     if os.getenv("INV_NO_LLM") == "1":
         return None
@@ -357,13 +369,31 @@ def ask_model(prompt: str, tries: int = 2) -> Any:
             import generate_report as g
             from google.genai import types
             client = g._get_client()
-            return json.loads(g._strip_fences(g._generate(client, g._resolve_model(client), types, prompt).text))
+            # 꼼꼼한 모델은 생각하는 데도 출력 한도를 쓴다 — 넉넉히 잡아 글이 잘리지 않게
+            return json.loads(g._strip_fences(g._generate(client, _model(g, client), types, prompt, max_tokens=24576).text))
         except json.JSONDecodeError:
             print(f"  경제 뉴스 토론 — 응답 JSON 이 깨졌습니다({n + 1}/{tries})", file=sys.stderr)
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — 뉴스 칸이 없어도 페이지는 나간다
             print(f"  경제 뉴스 토론 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
             return None
     return None
+
+
+def fact_prompt(news: list[dict], items: list[dict]) -> str:
+    """정리한 글을 근거 기사와 한 문장씩 맞대어 보게 한다."""
+    body = {x["url"]: x["text"] for x in items}
+    rows = []
+    for n, it in enumerate(news, 1):
+        rows.append(f"[{n}]\n" + "\n".join(f"근거: {x['title']}" + (f" — {body[x['url']]}" if body.get(x["url"]) else "") for x in it["src"])
+                    + f"\n제목: {it['title']}\n무슨 일: {it['what']}\n" + "\n".join(f"{v['who']}: {v['text']}" for v in it["views"]))
+    return ("너는 기사 대조를 맡은 편집자다. 뉴스 정리마다 '제목'과 '무슨 일'을 '근거'와 한 문장씩 맞대어 보고 어긋난 곳을 찾아라.\n"
+            "- 방향: 누가 앞섰는지, 올랐는지 내렸는지, 늘었는지 줄었는지가 근거와 같은가. 제목의 말 순서에 속지 않는다('A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다).\n"
+            "- 주어: 누가 한 일인지, 한 곳의 일인지 여러 곳의 일인지가 같은가.\n"
+            "- 까닭: 근거에 없는 원인과 결과를 이어 붙이지 않았는가. 따로 일어난 두 가지 일을 하나로 묶지 않았는가.\n"
+            "- 숫자: 무엇의 숫자인지가 같은가.\n"
+            "어긋난 뉴스는 ok 를 false 로 하고 why 에 무엇이 어떻게 다른지 한 문장으로 적는다. 줄여 쓴 것과 표현만 다른 것은 어긋난 것이 아니다.\n"
+            "거장의 문장(id: 문장)은 의견이므로 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말한 문장은 bad 에 그 id 를 적는다.\n"
+            '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": []}]} JSON 하나만.\n\n' + "\n\n".join(rows))
 
 
 # ── 3. 거르기 ────────────────────────────────────────────────────────────
@@ -391,6 +421,30 @@ def _firm_in(name: str, text: str) -> bool:
         return True
     stems = {w[:k] for w in re.findall(r"[가-힣]{2,}", text) for k in (2, 3, 4) if len(w) >= k}
     return any(len(s) >= 3 and name.endswith(s) or not name.startswith(s) and re.match(".*".join(s), name) for s in stems)
+
+
+def _can_compare(views: list[dict]) -> bool:
+    """견줄 만한가 — 둘 이상, 학파도 둘 이상."""
+    return len(views) >= 2 and len({R.BY_ID[v["who"]]["camp"] for v in views}) >= 2
+
+
+def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
+    """대조에서 기사와 어긋난다고 한 뉴스와 문장을 뺀다. 대조 답이 깨졌으면 그대로 둔다."""
+    marks = {x["n"]: x for x in (raw.get("items") if isinstance(raw, dict) and isinstance(raw.get("items"), list) else []) if isinstance(x, dict) and isinstance(x.get("n"), int)}
+    keep, drop = [], list(got["dropped"])
+    for n, it in enumerate(got["items"], 1):
+        m = marks.get(n, {})
+        if m.get("ok") is False:
+            drop.append(f"뉴스가 기사와 다름({_clean(m.get('why'))[:80]}): {it['title']}")
+            continue
+        bad = set(map(str, m["bad"])) if isinstance(m.get("bad"), list) else set()
+        views = [v for v in it["views"] if v["who"] not in bad]
+        drop += [f"뉴스의 사실을 거꾸로 말함: {v['who']} {v['text'][:50]}" for v in it["views"] if v["who"] in bad]
+        if _can_compare(views):
+            keep.append({**it, "views": views})
+        else:
+            drop.append(f"뉴스 견줄 사람 부족: {it['title']}")
+    return {**got, "items": keep, "dropped": drop}
 
 
 def _ref(x: dict) -> dict:
@@ -421,11 +475,21 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         title, what, topic = _clean(it.get("title")), _polite(it.get("what")), _clean(it.get("topic"))
         said = _words(f"{title} {what}")
         # 한국어 기사는 이 뉴스와 겹치는 말이 있을 때만 근거로 남긴다(영어 기사는 겹치는 말이 없는 것이 정상이다)
-        src = [x for x in (items[i - 1] for i in src if 1 <= i <= len(items)) if not re.search(r"[가-힣]", x["title"]) or said & _words(f"{x['title']} {x['text']}")][:4]
+        cited_all = [items[i - 1] for i in src if 1 <= i <= len(items)][:4]
+        src, lead = [], set()
+        for x in cited_all:
+            if re.search(r"[가-힣]", x["title"]):
+                w = _words(x["title"])
+                if not said & _words(f"{x['title']} {x['text']}") or lead and not lead & w:         # 제목끼리도 겹치는 말이 없으면 따로 일어난 일이다
+                    continue
+                lead |= w
+            src.append(x)
         text, found = _evidence(src)
         nums = base | found
         why = ("근거 없음" if not src else "분류 밖" if topic not in TOPICS else "같은 기사를 또 씀" if src[0]["url"] in cited
                else _wrong(title, 60, nums, True) or _wrong(what, 170, nums, True))
+        if why.startswith("근거에 없는 숫자") and not _wrong(f"{title} {what}", 999, base | _evidence(cited_all)[1], True):
+            why = "따로 일어난 일을 한 뉴스로 묶음"
         # 영어 기사만 근거면 한국어 요약과 겹치는 낱말이 없는 것이 정상이다 — 숫자 검사만 한다
         if not why and re.search(r"[가-힣]", text):
             why = ("근거 기사와 겹치지 않음" if len(said & _words(text)) < 2
@@ -450,7 +514,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 here.add(who)
                 views.append({"who": who, "stance": stance, "text": line})
         views = views[:4]
-        if len(views) < 2 or len({R.BY_ID[v["who"]]["camp"] for v in views}) < 2:
+        if not _can_compare(views):
             toss("뉴스 견줄 사람 부족", title)
             continue
         used.update(v["who"] for v in views)
@@ -516,11 +580,20 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
     if facts and f.get("date"):
         facts += f" ({f['date'][5:].replace('-', '/')} 기준)"
     got: dict[str, Any] = {"items": [], "wrap": {}, "dropped": []}
-    if stat["news"] >= 5 and (raw := ask(prompt := prompt_for(items, facts))) is not None:
-        got = validate(raw, items, facts, companies)
-        if (fix := to_fix(got)) and (raw := ask(prompt + fix)) is not None:        # 빠진 것이 있으면 한 번만 다시 — 더 채워진 쪽을 쓴다
-            print(f"  경제 뉴스 토론 — 첫 답이 덜 차서 다시 물었습니다(뉴스 {len(got['items'])}개 · 거장 {_full(got)[1]}명)")
-            got = max(got, validate(raw, items, facts, companies), key=_full)
+
+    def write(prompt: str) -> dict[str, Any] | None:
+        """쓰고, 근거 기사와 한 번 더 맞대어 본다."""
+        if (raw := ask(prompt)) is None:
+            return None
+        res = validate(raw, items, facts, companies)
+        return drop_wrong(res, ask(fact_prompt(res["items"], items))) if res["items"] else res
+    if stat["news"] >= 5 and (first := write(prompt := prompt_for(items, facts))):
+        got = first
+        if (fix := to_fix(first)):                      # 빠지거나 틀린 것이 있으면 고칠 점을 적어 한 번만 다시 — 더 채워진 쪽을 쓴다
+            print(f"  경제 뉴스 토론 — 고칠 점이 있어 다시 묻습니다(뉴스 {len(first['items'])}개 · 거장 {_full(first)[1]}명)")
+            for line in first["dropped"][:8]:
+                print(f"    · {line}")
+            got = max(first, write(prompt + fix) or first, key=_full)
     stamp = (now or dt.datetime.now(KST)).astimezone(KST)
     out = {"date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}
     print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · 거장 {_full(got)[1]}명 · 버린 문장 {len(got['dropped'])}개")
