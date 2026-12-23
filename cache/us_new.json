@@ -1,0 +1,1405 @@
+{
+"date": "2026-12-23",
+"rows": [
+{
+"t": "ANT",
+"code": "ANT",
+"name": "Anthropic, PBC Class A Common Stock",
+"mkt": "US",
+"listed": "2026-11-19"
+},
+{
+"t": "WWB",
+"code": "WWB",
+"name": "Windward Bio Group",
+"mkt": "US",
+"listed": "2026-11-13"
+},
+{
+"t": "VVVV",
+"code": "VVVV",
+"name": "vVARDIS Holding",
+"mkt": "US",
+"listed": "2026-11-13"
+},
+{
+"t": "LYCA",
+"code": "LYCA",
+"name": "Lycia Therapeutics",
+"mkt": "US",
+"listed": "2026-10-23"
+},
+{
+"t": "MSGR",
+"code": "MSGR",
+"name": "MSG Rangers",
+"mkt": "US",
+"listed": "2026-10-21"
+},
+{
+"t": "CTY",
+"code": "CTY",
+"name": "City Therapeutics",
+"mkt": "US",
+"listed": "2026-10-16"
+},
+{
+"t": "ACCV",
+"code": "ACCV",
+"name": "Accelevation Holdings",
+"mkt": "US",
+"listed": "2026-10-06"
+},
+{
+"t": "VYLR",
+"code": "VYLR",
+"name": "Vylor",
+"mkt": "US",
+"listed": "2026-10-01"
+},
+{
+"t": "ADRX",
+"code": "ADRX",
+"name": "ADARx Pharmaceuticals",
+"mkt": "US",
+"listed": "2026-09-25"
+},
+{
+"t": "RML",
+"code": "RML",
+"name": "Resolution Minerals",
+"mkt": "US",
+"listed": "2026-09-09"
+},
+{
+"t": "LYNX",
+"code": "LYNX",
+"name": "Lyntris",
+"mkt": "US",
+"listed": "2026-08-19"
+},
+{
+"t": "FOIL",
+"code": "FOIL",
+"name": "Londian Wason New Energy Tech",
+"mkt": "US",
+"listed": "2026-08-12"
+},
+{
+"t": "BRVE",
+"code": "BRVE",
+"name": "Braveheart Bio",
+"mkt": "US",
+"listed": "2026-08-06"
+},
+{
+"t": "JMKE",
+"code": "JMKE",
+"name": "Jersey Mike's Subs",
+"mkt": "US",
+"listed": "2026-07-30"
+},
+{
+"t": "IMC",
+"code": "IMC",
+"name": "IMC Rare Earths",
+"mkt": "US",
+"listed": "2026-07-29"
+},
+{
+"t": "IOND",
+"code": "IOND",
+"name": "Ionic Digital",
+"mkt": "US",
+"listed": "2026-07-28"
+},
+{
+"t": "STDN",
+"code": "STDN",
+"name": "Standard Nuclear",
+"mkt": "US",
+"listed": "2026-07-16"
+},
+{
+"t": "CSQR",
+"code": "CSQR",
+"name": "Csquare",
+"mkt": "US",
+"listed": "2026-07-16"
+},
+{
+"t": "SKHY",
+"code": "SKHY",
+"name": "SK hynix",
+"mkt": "US",
+"listed": "2026-07-10"
+},
+{
+"t": "LIME",
+"code": "LIME",
+"name": "Neutron Holdings",
+"mkt": "US",
+"listed": "2026-07-01"
+},
+{
+"t": "BSP",
+"code": "BSP",
+"name": "Bending Spoons S.p.A.",
+"mkt": "US",
+"listed": "2026-07-01"
+},
+{
+"t": "SIND",
+"code": "SIND",
+"name": "Sinda",
+"mkt": "US",
+"listed": "2026-06-26"
+},
+{
+"t": "MFP",
+"code": "MFP",
+"name": "Midera Food Processing",
+"mkt": "US",
+"listed": "2026-06-26"
+},
+{
+"t": "MBGL",
+"code": "MBGL",
+"name": "Mobility Global",
+"mkt": "US",
+"listed": "2026-06-26"
+},
+{
+"t": "DPC",
+"code": "DPC",
+"name": "DPC Holdings",
+"mkt": "US",
+"listed": "2026-06-25"
+},
+{
+"t": "KARD",
+"code": "KARD",
+"name": "Kardigan",
+"mkt": "US",
+"listed": "2026-06-18"
+},
+{
+"t": "HONA",
+"code": "HONA",
+"name": "Honeywell Aerospace",
+"mkt": "US",
+"listed": "2026-06-15"
+},
+{
+"t": "SPCX",
+"code": "SPCX",
+"name": "Space Exploration Technologies",
+"mkt": "US",
+"listed": "2026-06-12"
+},
+{
+"t": "PBLS",
+"code": "PBLS",
+"name": "Parabilis Medicines",
+"mkt": "US",
+"listed": "2026-06-10"
+},
+{
+"t": "INIO",
+"code": "INIO",
+"name": "Innio",
+"mkt": "US",
+"listed": "2026-06-08"
+},
+{
+"t": "SSMR",
+"code": "SSMR",
+"name": "Sunshine Silver Mining & Refining Company",
+"mkt": "US",
+"listed": "2026-06-04"
+},
+{
+"t": "QNT",
+"code": "QNT",
+"name": "Quantinuum",
+"mkt": "US",
+"listed": "2026-06-04"
+},
+{
+"t": "LFTO",
+"code": "LFTO",
+"name": "Liftoff Mobile",
+"mkt": "US",
+"listed": "2026-06-04"
+},
+{
+"t": "AADX",
+"code": "AADX",
+"name": "Applied Aerospace & Defense",
+"mkt": "US",
+"listed": "2026-06-03"
+},
+{
+"t": "FDXF",
+"code": "FDXF",
+"name": "FedEx Freight Holding Company",
+"mkt": "US",
+"listed": "2026-05-27"
+},
+{
+"t": "OCTV",
+"code": "OCTV",
+"name": "Octave Intelligence",
+"mkt": "US",
+"listed": "2026-05-21"
+},
+{
+"t": "CBRS",
+"code": "CBRS",
+"name": "Cerebras Systems",
+"mkt": "US",
+"listed": "2026-05-14"
+},
+{
+"t": "FRVO",
+"code": "FRVO",
+"name": "Fervo Energy Company",
+"mkt": "US",
+"listed": "2026-05-13"
+},
+{
+"t": "WSE",
+"code": "WSE",
+"name": "Wise Group",
+"mkt": "US",
+"listed": "2026-05-11"
+},
+{
+"t": "HAWK",
+"code": "HAWK",
+"name": "HawkEye 360",
+"mkt": "US",
+"listed": "2026-05-07"
+},
+{
+"t": "SPTX",
+"code": "SPTX",
+"name": "Seaport Therapeutics",
+"mkt": "US",
+"listed": "2026-05-01"
+},
+{
+"t": "COAG",
+"code": "COAG",
+"name": "Hemab Therapeutics Holdings",
+"mkt": "US",
+"listed": "2026-05-01"
+},
+{
+"t": "AVLN",
+"code": "AVLN",
+"name": "Avalyn Pharma",
+"mkt": "US",
+"listed": "2026-04-30"
+},
+{
+"t": "PSUS",
+"code": "PSUS",
+"name": "Pershing Square USA",
+"mkt": "US",
+"listed": "2026-04-29"
+},
+{
+"t": "PS",
+"code": "PS",
+"name": "Pershing Square",
+"mkt": "US",
+"listed": "2026-04-29"
+},
+{
+"t": "XE",
+"code": "XE",
+"name": "X-Energy",
+"mkt": "US",
+"listed": "2026-04-24"
+},
+{
+"t": "NHP",
+"code": "NHP",
+"name": "National Healthcare Properties",
+"mkt": "US",
+"listed": "2026-04-22"
+},
+{
+"t": "KLRA",
+"code": "KLRA",
+"name": "Kailera Therapeutics",
+"mkt": "US",
+"listed": "2026-04-17"
+},
+{
+"t": "AVEX",
+"code": "AVEX",
+"name": "AEVEX",
+"mkt": "US",
+"listed": "2026-04-17"
+},
+{
+"t": "ALMR",
+"code": "ALMR",
+"name": "Alamar Biosciences",
+"mkt": "US",
+"listed": "2026-04-17"
+},
+{
+"t": "MAIR",
+"code": "MAIR",
+"name": "Madison Air Solutions",
+"mkt": "US",
+"listed": "2026-04-16"
+},
+{
+"t": "ARXS",
+"code": "ARXS",
+"name": "Arxis",
+"mkt": "US",
+"listed": "2026-04-16"
+},
+{
+"t": "TRAX",
+"code": "TRAX",
+"name": "First Tracks Biotherapeutics",
+"mkt": "US",
+"listed": "2026-04-06"
+},
+{
+"t": "VGNT",
+"code": "VGNT",
+"name": "Versigent",
+"mkt": "US",
+"listed": "2026-03-27"
+},
+{
+"t": "XNDU",
+"code": "XNDU",
+"name": "Xanadu Quantum Technologies",
+"mkt": "US",
+"listed": "2026-03-23"
+},
+{
+"t": "JAN",
+"code": "JAN",
+"name": "Janus Living",
+"mkt": "US",
+"listed": "2026-03-20"
+},
+{
+"t": "PAYP",
+"code": "PAYP",
+"name": "PayPay",
+"mkt": "US",
+"listed": "2026-03-12"
+},
+{
+"t": "MDA",
+"code": "MDA",
+"name": "MDA Space",
+"mkt": "US",
+"listed": "2026-03-12"
+},
+{
+"t": "MMED",
+"code": "MMED",
+"name": "MiniMed Group",
+"mkt": "US",
+"listed": "2026-03-06"
+},
+{
+"t": "SUNB",
+"code": "SUNB",
+"name": "Sunbelt Rentals Holdings",
+"mkt": "US",
+"listed": "2026-03-02"
+},
+{
+"t": "GENB",
+"code": "GENB",
+"name": "Generate Biomedicines",
+"mkt": "US",
+"listed": "2026-02-27"
+},
+{
+"t": "SHAZ",
+"code": "SHAZ",
+"name": "SharonAI Holdings",
+"mkt": "US",
+"listed": "2026-02-18"
+},
+{
+"t": "INFQ",
+"code": "INFQ",
+"name": "Infleqtion",
+"mkt": "US",
+"listed": "2026-02-17"
+},
+{
+"t": "MWH",
+"code": "MWH",
+"name": "SOLV Energy",
+"mkt": "US",
+"listed": "2026-02-12"
+},
+{
+"t": "AGLT",
+"code": "AGLT",
+"name": "Agility Robotics",
+"mkt": "US",
+"listed": "2026-02-09"
+},
+{
+"t": "FPS",
+"code": "FPS",
+"name": "Forgent Power Solutions",
+"mkt": "US",
+"listed": "2026-02-05"
+},
+{
+"t": "BOBS",
+"code": "BOBS",
+"name": "Bob's Discount Furniture",
+"mkt": "US",
+"listed": "2026-02-05"
+},
+{
+"t": "MANE",
+"code": "MANE",
+"name": "Veradermics, Incorporated",
+"mkt": "US",
+"listed": "2026-02-04"
+},
+{
+"t": "LIFE",
+"code": "LIFE",
+"name": "Ethos Technologies",
+"mkt": "US",
+"listed": "2026-01-29"
+},
+{
+"t": "PSQL",
+"code": "PSQL",
+"name": "Pasqal Holding",
+"mkt": "US",
+"listed": "2026-01-28"
+},
+{
+"t": "EQPT",
+"code": "EQPT",
+"name": "EquipmentShare.com",
+"mkt": "US",
+"listed": "2026-01-23"
+},
+{
+"t": "MDLN",
+"code": "MDLN",
+"name": "Medline",
+"mkt": "US",
+"listed": "2025-12-17"
+},
+{
+"t": "WLTH",
+"code": "WLTH",
+"name": "Wealthfront",
+"mkt": "US",
+"listed": "2025-12-15"
+},
+{
+"t": "VSNT",
+"code": "VSNT",
+"name": "Versant Media Group",
+"mkt": "US",
+"listed": "2025-12-15"
+},
+{
+"t": "LMRI",
+"code": "LMRI",
+"name": "Lumexa Imaging Holdings",
+"mkt": "US",
+"listed": "2025-12-11"
+},
+{
+"t": "MICC",
+"code": "MICC",
+"name": "The Magnum Ice Cream Company",
+"mkt": "US",
+"listed": "2025-12-08"
+},
+{
+"t": "PURR",
+"code": "PURR",
+"name": "Hyperliquid Strategies",
+"mkt": "US",
+"listed": "2025-12-03"
+},
+{
+"t": "CBC",
+"code": "CBC",
+"name": "Central Bancompany",
+"mkt": "US",
+"listed": "2025-11-21"
+},
+{
+"t": "BLLN",
+"code": "BLLN",
+"name": "BillionToOne",
+"mkt": "US",
+"listed": "2025-11-06"
+},
+{
+"t": "AERO",
+"code": "AERO",
+"name": "Grupo Aeromexico, S.A.B. de C.V",
+"mkt": "US",
+"listed": "2025-11-06"
+},
+{
+"t": "XZO",
+"code": "XZO",
+"name": "Exzeo Group",
+"mkt": "US",
+"listed": "2025-11-05"
+},
+{
+"t": "BETA",
+"code": "BETA",
+"name": "BETA Technologies",
+"mkt": "US",
+"listed": "2025-11-04"
+},
+{
+"t": "BGSI",
+"code": "BGSI",
+"name": "Boyd Group Services",
+"mkt": "US",
+"listed": "2025-11-03"
+},
+{
+"t": "NAVN",
+"code": "NAVN",
+"name": "Navan",
+"mkt": "US",
+"listed": "2025-10-30"
+},
+{
+"t": "Q",
+"code": "Q",
+"name": "Qnity Electronics",
+"mkt": "US",
+"listed": "2025-10-27"
+},
+{
+"t": "SOLS",
+"code": "SOLS",
+"name": "Solstice Advanced Materials",
+"mkt": "US",
+"listed": "2025-10-20"
+},
+{
+"t": "ALH",
+"code": "ALH",
+"name": "Alliance Laundry Holdings",
+"mkt": "US",
+"listed": "2025-10-09"
+},
+{
+"t": "FRMI",
+"code": "FRMI",
+"name": "Fermi",
+"mkt": "US",
+"listed": "2025-10-01"
+},
+{
+"t": "WOLF",
+"code": "WOLF",
+"name": "Wolfspeed",
+"mkt": "US",
+"listed": "2025-09-29"
+},
+{
+"t": "PTRN",
+"code": "PTRN",
+"name": "Pattern Group",
+"mkt": "US",
+"listed": "2025-09-19"
+},
+{
+"t": "NTSK",
+"code": "NTSK",
+"name": "Netskope",
+"mkt": "US",
+"listed": "2025-09-18"
+},
+{
+"t": "WBI",
+"code": "WBI",
+"name": "WaterBridge Infrastructure LLC",
+"mkt": "US",
+"listed": "2025-09-17"
+},
+{
+"t": "STUB",
+"code": "STUB",
+"name": "StubHub Holdings",
+"mkt": "US",
+"listed": "2025-09-17"
+},
+{
+"t": "VIA",
+"code": "VIA",
+"name": "Via Transportation",
+"mkt": "US",
+"listed": "2025-09-12"
+},
+{
+"t": "LGN",
+"code": "LGN",
+"name": "Legence",
+"mkt": "US",
+"listed": "2025-09-12"
+},
+{
+"t": "LBRX",
+"code": "LBRX",
+"name": "LB Pharmaceuticals",
+"mkt": "US",
+"listed": "2025-09-11"
+},
+{
+"t": "KLAR",
+"code": "KLAR",
+"name": "Klarna Group",
+"mkt": "US",
+"listed": "2025-09-11"
+},
+{
+"t": "FIGR",
+"code": "FIGR",
+"name": "Figure Technology Solutions",
+"mkt": "US",
+"listed": "2025-09-11"
+},
+{
+"t": "ANGX",
+"code": "ANGX",
+"name": "Angel Studios",
+"mkt": "US",
+"listed": "2025-09-11"
+},
+{
+"t": "MIAX",
+"code": "MIAX",
+"name": "Miami International Holdings",
+"mkt": "US",
+"listed": "2025-08-14"
+},
+{
+"t": "BLSH",
+"code": "BLSH",
+"name": "Bullish",
+"mkt": "US",
+"listed": "2025-08-13"
+},
+{
+"t": "HTFL",
+"code": "HTFL",
+"name": "Heartflow",
+"mkt": "US",
+"listed": "2025-08-11"
+},
+{
+"t": "PLBL",
+"code": "PLBL",
+"name": "Polibeli Group",
+"mkt": "US",
+"listed": "2025-08-08"
+},
+{
+"t": "FLY",
+"code": "FLY",
+"name": "Firefly Aerospace",
+"mkt": "US",
+"listed": "2025-08-07"
+},
+{
+"t": "FIG",
+"code": "FIG",
+"name": "Figma",
+"mkt": "US",
+"listed": "2025-07-31"
+},
+{
+"t": "AMBQ",
+"code": "AMBQ",
+"name": "Ambiq Micro",
+"mkt": "US",
+"listed": "2025-07-30"
+},
+{
+"t": "MH",
+"code": "MH",
+"name": "McGraw Hill",
+"mkt": "US",
+"listed": "2025-07-24"
+},
+{
+"t": "ARX",
+"code": "ARX",
+"name": "Accelerant",
+"mkt": "US",
+"listed": "2025-07-24"
+},
+{
+"t": "NIQ",
+"code": "NIQ",
+"name": "NIQ Global Intelligence",
+"mkt": "US",
+"listed": "2025-07-23"
+},
+{
+"t": "MGRT",
+"code": "MGRT",
+"name": "Mega Fortune Company",
+"mkt": "US",
+"listed": "2025-07-16"
+},
+{
+"t": "AUGO",
+"code": "AUGO",
+"name": "Aura Minerals",
+"mkt": "US",
+"listed": "2025-07-16"
+},
+{
+"t": "JCAP",
+"code": "JCAP",
+"name": "Jefferson Capital",
+"mkt": "US",
+"listed": "2025-06-26"
+},
+{
+"t": "AIIR",
+"code": "AIIR",
+"name": "AIR Global",
+"mkt": "US",
+"listed": "2025-06-26"
+},
+{
+"t": "RAL",
+"code": "RAL",
+"name": "Ralliant",
+"mkt": "US",
+"listed": "2025-06-25"
+},
+{
+"t": "AMRZ",
+"code": "AMRZ",
+"name": "Amrize",
+"mkt": "US",
+"listed": "2025-06-23"
+},
+{
+"t": "CAI",
+"code": "CAI",
+"name": "Caris Life Sciences",
+"mkt": "US",
+"listed": "2025-06-18"
+},
+{
+"t": "JBS",
+"code": "JBS",
+"name": "JBS",
+"mkt": "US",
+"listed": "2025-06-13"
+},
+{
+"t": "OTF",
+"code": "OTF",
+"name": "Blue Owl Technology Finance",
+"mkt": "US",
+"listed": "2025-06-12"
+},
+{
+"t": "VOYG",
+"code": "VOYG",
+"name": "Voyager Technologies",
+"mkt": "US",
+"listed": "2025-06-11"
+},
+{
+"t": "CRCL",
+"code": "CRCL",
+"name": "Circle Internet",
+"mkt": "US",
+"listed": "2025-06-05"
+},
+{
+"t": "BMNR",
+"code": "BMNR",
+"name": "Bitmine Immersion Technologies",
+"mkt": "US",
+"listed": "2025-06-05"
+},
+{
+"t": "HBNB",
+"code": "HBNB",
+"name": "Hotel101 Global Holdings",
+"mkt": "US",
+"listed": "2025-06-03"
+},
+{
+"t": "IQMX",
+"code": "IQMX",
+"name": "IQM Quantum Computers Oyj",
+"mkt": "US",
+"listed": "2025-06-02"
+},
+{
+"t": "HNGE",
+"code": "HNGE",
+"name": "Hinge Health",
+"mkt": "US",
+"listed": "2025-05-22"
+},
+{
+"t": "GLXY",
+"code": "GLXY",
+"name": "Galaxy Digital",
+"mkt": "US",
+"listed": "2025-05-16"
+},
+{
+"t": "ETOR",
+"code": "ETOR",
+"name": "eToro Group",
+"mkt": "US",
+"listed": "2025-05-13"
+},
+{
+"t": "CHA",
+"code": "CHA",
+"name": "Chagee Holdings",
+"mkt": "US",
+"listed": "2025-04-17"
+},
+{
+"t": "NANO",
+"code": "NANO",
+"name": "Forge Nano Holdings",
+"mkt": "US",
+"listed": "2025-04-03"
+},
+{
+"t": "CRWV",
+"code": "CRWV",
+"name": "CoreWeave",
+"mkt": "US",
+"listed": "2025-03-28"
+},
+{
+"t": "KMTS",
+"code": "KMTS",
+"name": "Kestra Medical Technologies",
+"mkt": "US",
+"listed": "2025-03-06"
+},
+{
+"t": "RHLD",
+"code": "RHLD",
+"name": "Resolute Holdings Management",
+"mkt": "US",
+"listed": "2025-02-24"
+},
+{
+"t": "TIC",
+"code": "TIC",
+"name": "TIC Solutions",
+"mkt": "US",
+"listed": "2025-02-18"
+},
+{
+"t": "SNDK",
+"code": "SNDK",
+"name": "Sandisk",
+"mkt": "US",
+"listed": "2025-02-13"
+},
+{
+"t": "SAIL",
+"code": "SAIL",
+"name": "SailPoint",
+"mkt": "US",
+"listed": "2025-02-13"
+},
+{
+"t": "KRMN",
+"code": "KRMN",
+"name": "Karman Holdings",
+"mkt": "US",
+"listed": "2025-02-13"
+},
+{
+"t": "TTAM",
+"code": "TTAM",
+"name": "Titan America",
+"mkt": "US",
+"listed": "2025-02-07"
+},
+{
+"t": "MRP",
+"code": "MRP",
+"name": "Millrose Properties",
+"mkt": "US",
+"listed": "2025-02-05"
+},
+{
+"t": "MAZE",
+"code": "MAZE",
+"name": "Maze Therapeutics",
+"mkt": "US",
+"listed": "2025-01-31"
+},
+{
+"t": "INR",
+"code": "INR",
+"name": "Infinity Natural Resources",
+"mkt": "US",
+"listed": "2025-01-31"
+},
+{
+"t": "BBNX",
+"code": "BBNX",
+"name": "Beta Bionics",
+"mkt": "US",
+"listed": "2025-01-30"
+},
+{
+"t": "SFD",
+"code": "SFD",
+"name": "Smithfield Foods",
+"mkt": "US",
+"listed": "2025-01-28"
+},
+{
+"t": "VG",
+"code": "VG",
+"name": "Venture Global",
+"mkt": "US",
+"listed": "2025-01-24"
+},
+{
+"t": "AAPG",
+"code": "AAPG",
+"name": "Ascentage Pharma Group Internat",
+"mkt": "US",
+"listed": "2025-01-24"
+},
+{
+"t": "FLOC",
+"code": "FLOC",
+"name": "Flowco Holdings",
+"mkt": "US",
+"listed": "2025-01-16"
+},
+{
+"t": "TTAN",
+"code": "TTAN",
+"name": "ServiceTitan",
+"mkt": "US",
+"listed": "2024-12-12"
+},
+{
+"t": "KYIV",
+"code": "KYIV",
+"name": "Kyivstar Group",
+"mkt": "US",
+"listed": "2024-12-03"
+},
+{
+"t": "PONY",
+"code": "PONY",
+"name": "Pony AI",
+"mkt": "US",
+"listed": "2024-11-27"
+},
+{
+"t": "TLX",
+"code": "TLX",
+"name": "Telix Pharmaceuticals",
+"mkt": "US",
+"listed": "2024-11-14"
+},
+{
+"t": "ECG",
+"code": "ECG",
+"name": "Everus Construction Group",
+"mkt": "US",
+"listed": "2024-10-28"
+},
+{
+"t": "WRD",
+"code": "WRD",
+"name": "WeRide",
+"mkt": "US",
+"listed": "2024-10-25"
+},
+{
+"t": "SEPN",
+"code": "SEPN",
+"name": "Septerna",
+"mkt": "US",
+"listed": "2024-10-25"
+},
+{
+"t": "INGM",
+"code": "INGM",
+"name": "Ingram Micro Holding",
+"mkt": "US",
+"listed": "2024-10-24"
+},
+{
+"t": "NBIS",
+"code": "NBIS",
+"name": "Nebius Group",
+"mkt": "US",
+"listed": "2024-10-21"
+},
+{
+"t": "CBLL",
+"code": "CBLL",
+"name": "CeriBell",
+"mkt": "US",
+"listed": "2024-10-11"
+},
+{
+"t": "SOBO",
+"code": "SOBO",
+"name": "South Bow",
+"mkt": "US",
+"listed": "2024-10-03"
+},
+{
+"t": "SARO",
+"code": "SARO",
+"name": "StandardAero",
+"mkt": "US",
+"listed": "2024-10-02"
+},
+{
+"t": "GRDN",
+"code": "GRDN",
+"name": "Guardian Pharmacy Services",
+"mkt": "US",
+"listed": "2024-09-26"
+},
+{
+"t": "CURB",
+"code": "CURB",
+"name": "Curbline Properties",
+"mkt": "US",
+"listed": "2024-09-26"
+},
+{
+"t": "BKV",
+"code": "BKV",
+"name": "BKV",
+"mkt": "US",
+"listed": "2024-09-26"
+},
+{
+"t": "AMTM",
+"code": "AMTM",
+"name": "Amentum Holdings",
+"mkt": "US",
+"listed": "2024-09-24"
+},
+{
+"t": "ZBIO",
+"code": "ZBIO",
+"name": "Zenas BioPharma",
+"mkt": "US",
+"listed": "2024-09-13"
+},
+{
+"t": "MBX",
+"code": "MBX",
+"name": "MBX Biosciences",
+"mkt": "US",
+"listed": "2024-09-13"
+},
+{
+"t": "AAUC",
+"code": "AAUC",
+"name": "Allied Gold",
+"mkt": "US",
+"listed": "2024-08-15"
+},
+{
+"t": "XXI",
+"code": "XXI",
+"name": "Twenty One Capital",
+"mkt": "US",
+"listed": "2024-08-13"
+},
+{
+"t": "LTM",
+"code": "LTM",
+"name": "LATAM Airlines Group",
+"mkt": "US",
+"listed": "2024-07-25"
+},
+{
+"t": "LINE",
+"code": "LINE",
+"name": "Lineage",
+"mkt": "US",
+"listed": "2024-07-25"
+},
+{
+"t": "CON",
+"code": "CON",
+"name": "Concentra Group Holdings Parent",
+"mkt": "US",
+"listed": "2024-07-25"
+},
+{
+"t": "ARDT",
+"code": "ARDT",
+"name": "Ardent Health",
+"mkt": "US",
+"listed": "2024-07-18"
+},
+{
+"t": "NESR",
+"code": "NESR",
+"name": "National Energy Services Reunited",
+"mkt": "US",
+"listed": "2024-07-09"
+},
+{
+"t": "LB",
+"code": "LB",
+"name": "LandBridge",
+"mkt": "US",
+"listed": "2024-06-28"
+},
+{
+"t": "WBTN",
+"code": "WBTN",
+"name": "WEBTOON Entertainment",
+"mkt": "US",
+"listed": "2024-06-27"
+},
+{
+"t": "TEM",
+"code": "TEM",
+"name": "Tempus AI",
+"mkt": "US",
+"listed": "2024-06-14"
+},
+{
+"t": "GRAL",
+"code": "GRAL",
+"name": "GRAIL",
+"mkt": "US",
+"listed": "2024-06-12"
+},
+{
+"t": "FRNM",
+"code": "FRNM",
+"name": "Freenome",
+"mkt": "US",
+"listed": "2024-06-12"
+},
+{
+"t": "WAY",
+"code": "WAY",
+"name": "Waystar Holding",
+"mkt": "US",
+"listed": "2024-06-07"
+},
+{
+"t": "RAPP",
+"code": "RAPP",
+"name": "Rapport Therapeutics",
+"mkt": "US",
+"listed": "2024-06-07"
+},
+{
+"t": "LIF",
+"code": "LIF",
+"name": "Life360",
+"mkt": "US",
+"listed": "2024-06-06"
+},
+{
+"t": "INBX",
+"code": "INBX",
+"name": "Inhibrx Biosciences",
+"mkt": "US",
+"listed": "2024-05-29"
+},
+{
+"t": "VIK",
+"code": "VIK",
+"name": "Viking Holdings",
+"mkt": "US",
+"listed": "2024-05-01"
+},
+{
+"t": "RBRK",
+"code": "RBRK",
+"name": "Rubrik",
+"mkt": "US",
+"listed": "2024-04-25"
+},
+{
+"t": "MRX",
+"code": "MRX",
+"name": "Marex Group",
+"mkt": "US",
+"listed": "2024-04-25"
+},
+{
+"t": "LOAR",
+"code": "LOAR",
+"name": "Loar Holdings",
+"mkt": "US",
+"listed": "2024-04-25"
+},
+{
+"t": "IBTA",
+"code": "IBTA",
+"name": "Ibotta",
+"mkt": "US",
+"listed": "2024-04-19"
+},
+{
+"t": "CTRI",
+"code": "CTRI",
+"name": "Centuri Holdings",
+"mkt": "US",
+"listed": "2024-04-19"
+},
+{
+"t": "ULS",
+"code": "ULS",
+"name": "UL Solutions",
+"mkt": "US",
+"listed": "2024-04-12"
+},
+{
+"t": "PACS",
+"code": "PACS",
+"name": "PACS Group",
+"mkt": "US",
+"listed": "2024-04-11"
+},
+{
+"t": "HAFN",
+"code": "HAFN",
+"name": "Hafnia",
+"mkt": "US",
+"listed": "2024-04-10"
+},
+{
+"t": "GEV",
+"code": "GEV",
+"name": "GE Vernova",
+"mkt": "US",
+"listed": "2024-03-27"
+},
+{
+"t": "SOLV",
+"code": "SOLV",
+"name": "Solventum",
+"mkt": "US",
+"listed": "2024-03-26"
+},
+{
+"t": "DXYZ",
+"code": "DXYZ",
+"name": "Destiny Tech100",
+"mkt": "US",
+"listed": "2024-03-26"
+},
+{
+"t": "RDDT",
+"code": "RDDT",
+"name": "Reddit",
+"mkt": "US",
+"listed": "2024-03-21"
+},
+{
+"t": "ALAB",
+"code": "ALAB",
+"name": "Astera Labs",
+"mkt": "US",
+"listed": "2024-03-20"
+},
+{
+"t": "TBBB",
+"code": "TBBB",
+"name": "BBB Foods",
+"mkt": "US",
+"listed": "2024-02-09"
+},
+{
+"t": "ANRO",
+"code": "ANRO",
+"name": "Alto Neuroscience",
+"mkt": "US",
+"listed": "2024-02-02"
+},
+{
+"t": "AS",
+"code": "AS",
+"name": "Amer Sports",
+"mkt": "US",
+"listed": "2024-02-01"
+},
+{
+"t": "BTSG",
+"code": "BTSG",
+"name": "BrightSpring Health Services",
+"mkt": "US",
+"listed": "2024-01-26"
+},
+{
+"t": "CGON",
+"code": "CGON",
+"name": "CG Oncology",
+"mkt": "US",
+"listed": "2024-01-25"
+},
+{
+"t": "CORZ",
+"code": "CORZ",
+"name": "Core Scientific",
+"mkt": "US",
+"listed": "2024-01-24"
+},
+{
+"t": "KSPI",
+"code": "KSPI",
+"name": "Joint Stock Company Kaspi.kz",
+"mkt": "US",
+"listed": "2024-01-19"
+},
+{
+"t": "ELPC",
+"code": "ELPC",
+"name": "Companhia Paranaense de Energia",
+"mkt": "US",
+"listed": "2023-12-29"
+}
+]
+}
