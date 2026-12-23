@@ -171,14 +171,14 @@ def _round_robin(items: list, cap: float) -> list:
 
 
 def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None,
-               why=lambda: "더 열 수 없음", late_ok=lambda: True):
+               why=lambda: "더 열 수 없음", late_hold=lambda: ""):
     """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
 
     여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
     집 PC 자막이 있는 영상(has_text)은 열 필요가 없어 함수 자리에 None 을 준다.
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
     더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
-    late 표시가 있는 지난 영상은 late_ok() 일 때만 연다. 아니면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
+    late 표시가 있는 지난 영상은 late_hold() 가 비었을 때만 연다. 까닭이 있으면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
     """
     running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
@@ -192,8 +192,8 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                 if has_text(meta["video_id"]):
                     yield meta, None
                 elif not stop.get("why") and (can_open() or (rest and rest())):
-                    if meta.get("late") and not late_ok():
-                        stop["late"] = "앞으로 올라올 새 영상 몫을 남김"
+                    if meta.get("late") and (hold := late_hold()):
+                        stop["late"] = hold
                         continue
                     running[pool.submit(look, meta)] = meta
                 else:
@@ -510,7 +510,7 @@ def main() -> int:
 
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
                         time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped,
-                        late_ok=lambda: generate_report.past_room() > 0)
+                        late_hold=generate_report.past_hold)
     for meta, looked in opened:
         waiting.pop(meta["video_id"], None)
         try:

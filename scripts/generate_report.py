@@ -977,11 +977,18 @@ PAUSE_SEC, MAX_PAUSES = 150, 4
 _pauses = 0
 _recent: deque = deque(maxlen=10)       # 최근 요청이 과부하로 실패했는가
 _window = 10                            # 이만큼 보내 보고 판단한다(쉰 뒤에는 여섯 번이면 된다)
+# 지난 영상은 급하지 않다 — 붐비는 시간에는 미뤘다가 한산할 때 본다. 실패한 요청도 하루 500회에서 빠지므로, 같은 한도로 올리는 편수가 달라진다.
+#   2026-12-15~23 실행 72번(한국 시각): 21~24시에는 열에 예닐곱이 과부하로 실패했고, 새벽 1시~아침 9시와 한낮에는 열에 한둘이었다.
+#   지난 영상을 처음 채운 12-23 17시 실행도 153번 보내 66번만 답을 받았다.
+CROWD_BAD, CROWD_OF = 7, 12     # 최근 열두 번 가운데 일곱 번이 실패하면 붐비는 것으로 본다
+CROWD_UNTIL_H = 5.5             # 초기화까지 이보다 덜 남았으면 붐벼도 쓴다 — 남긴 한도는 사라진다
+_crowd: deque = deque(maxlen=CROWD_OF)
 
 
 def _note_result(failed: bool) -> None:
     with _count_lock:
         _recent.append(failed)
+        _crowd.append(failed)
 
 
 def _busy() -> bool:
@@ -1002,6 +1009,26 @@ def past_room() -> int:
     if main in _MODEL_SPENT or main in _MODEL_BLOCKED:
         return 0
     return max(0, min(requests_left(main), video_budget.past_room(day_budget(), main)))
+
+
+def crowded() -> bool:
+    """지난 영상을 뒤로 미룰 만큼 구글이 붐비는가."""
+    import video_budget
+    with _count_lock:
+        last = list(_crowd)
+    return len(last) == CROWD_OF and sum(last) >= CROWD_BAD and video_budget.hours_to_reset() > CROWD_UNTIL_H
+
+
+def past_hold() -> str:
+    """이번 실행에서 지난 영상을 더 열지 않는 까닭 — 실행 결산에 그대로 적는다. 열어도 되면 빈 문자열."""
+    if crowded():
+        return "구글이 붐비는 시간이라 한산할 때로 미룸"
+    if past_room() > 0:
+        return ""
+    main = TRANSCRIPT_MODELS[0]
+    if main in _MODEL_SPENT or main in _MODEL_BLOCKED:
+        return "구글 하루 요청 한도 소진"
+    return "앞으로 올라올 새 영상 몫을 남김" if requests_left(main) > 0 else "이번 실행 몫의 요청 수를 다 씀"
 
 
 def why_stopped() -> str:

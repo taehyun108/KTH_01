@@ -175,8 +175,8 @@ def check_late_videos_in_queue() -> list[str]:
     stop: dict = {}
     metas = [{"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True}, {"video_id": "새2"}]
     got = [m["video_id"] for m, _ in R.open_ahead(deque(metas), lambda m: m, can_open=lambda: True, has_text=lambda v: False,
-                                                  time_left=lambda: True, stop=stop, workers=1, late_ok=lambda: False)]
-    if got != ["새1", "새2"] or stop.get("why") or "새 영상" not in stop.get("late", ""):
+                                                  time_left=lambda: True, stop=stop, workers=1, late_hold=lambda: "붐빔")]
+    if got != ["새1", "새2"] or stop.get("why") or stop.get("late") != "붐빔":
         out.append(f"  [지나치기] 새 영상만 이어서 봐야 합니다: {got} {stop}")
 
     today = __import__("datetime").date.today()
@@ -352,4 +352,39 @@ def check_recently_added_sort() -> list[str]:
             out.append(f"  [목록 화면] '{need}' 가 없습니다")
     if ".sort-btn" not in (root / "assets/style.css").read_text(encoding="utf-8"):
         out.append("  [목록 화면] 정렬 단추 모양이 없습니다")
+    return out
+
+
+def check_past_waits_for_calm() -> list[str]:
+    """지난 영상은 구글이 붐비면 한산할 때로 미룬다 — 초기화가 가까우면 붐벼도 쓴다(남긴 한도는 사라진다)."""
+    import generate_report as g
+    import video_budget as vb
+    out = []
+    main = g.TRANSCRIPT_MODELS[0]
+    boxes = [(b, b.copy()) for b in (g._crowd, g._recent, g._MODEL_SPENT, g._MODEL_BLOCKED, g._share, g._sent)]
+    saved = (vb.hours_to_reset, vb.past_room, g._day_budget)
+
+    def case(fails: int, oks: int, hours: float = 20, left: int = 50, room: int = 80, spent=()) -> str:
+        for b, _ in boxes:
+            b.clear()
+        g._MODEL_SPENT.update(spent)
+        g._share[main] = left
+        vb.hours_to_reset, vb.past_room = (lambda now=None: hours), (lambda st, m, now=None: room)
+        for k in range(fails + oks):
+            g._note_result(k < fails)
+        return g.past_hold()
+    try:
+        g._day_budget = {"date": vb._today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}}
+        for what, got, want in (("한산함", case(3, 9), ""), ("붐빔", case(7, 5), "붐비는"), ("아직 모름", case(6, 1), ""), ("초기화 직전", case(12, 0, hours=4), ""), ("예전 일", case(12, 12), ""),
+                                ("실행 몫 끝", case(0, 12, left=0), "이번 실행 몫"), ("새 영상 몫만 남음", case(0, 12, room=0), "새 영상 몫"), ("한도 끝", case(0, 12, spent=[main]), "한도 소진")):
+            if bool(got) != bool(want) or want not in got:
+                out.append(f"  [{what}] {got!r} (기대 {want!r})")
+        case(12, 0)
+        if g._busy() is not True or case(8, 4) and g._busy():
+            out.append("  [쉬기와 구분] 열에 아홉이 실패할 때만 모두 쉬고, 그보다 덜하면 새 영상은 이어서 봐야 합니다")
+    finally:
+        vb.hours_to_reset, vb.past_room, g._day_budget = saved
+        for b, old in boxes:
+            b.clear()
+            b.update(old) if isinstance(b, (set, dict)) else b.extend(old)
     return out

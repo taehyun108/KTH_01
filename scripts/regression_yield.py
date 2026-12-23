@@ -313,7 +313,7 @@ def _limits(g, requests: dict | None = None, minutes: float = 0.0) -> None:
     import video_budget as vb
     g._video_used = g._video_fails = g._pauses = 0
     g._window = 10
-    for box in (g._sent, g._share, g._recent, g._MODEL_SPENT):
+    for box in (g._sent, g._share, g._recent, g._crowd, g._MODEL_SPENT):
         box.clear()
     g._day_budget = {"date": vb._today(), "minutes": minutes, "count": 0, "transcripts": 0, "requests": dict(requests or {})}
 
@@ -323,7 +323,7 @@ def _keep_limits(g):
     names = ("_video_used", "_video_fails", "_pauses", "_window", "_day_budget", "DEADLINE", "PAUSE_SEC", "_usage", "_MODEL",
              "_CLIENT", "_last_call_at")
     kept = {n: getattr(g, n) for n in names}
-    boxes = [(b, b.copy()) for b in (g._sent, g._share, g._recent, g._MODEL_SPENT, g._MODEL_BLOCKED)]
+    boxes = [(b, b.copy()) for b in (g._sent, g._share, g._recent, g._crowd, g._MODEL_SPENT, g._MODEL_BLOCKED)]
     g._usage = dict(g._usage)
 
     def back() -> None:
@@ -472,6 +472,10 @@ def check_figures() -> list[str]:
     heard = {"t": "하나에어로스페이스와 엔캠, 엔트로픽 · 하나금융지주", "l": ["에스케이하이닉스"]}
     if O.fix_misheard(heard) != {"t": "한화에어로스페이스와 엔켐, 앤트로픽 · 하나금융지주", "l": ["SK하이닉스"]}:
         out.append(f"  [잘못 들은 이름] {O.fix_misheard(heard)}")
+    for wrong, right in (("메모리 픽아웃 공포와 주주 서안", "메모리 피크아웃 공포와 주주서한"), ("밸류체인·벨류에이션", "밸류체인·밸류에이션"), ("물가 잡기에 안 힘을 쓰고", "물가 잡기에 안간힘을 쓰고"),
+                         ("그 안 힘은 크다", "그 안 힘은 크다"), ("증시의 업박자", "증시의 엇박자")):
+        if O.fix_misheard(wrong) != right:
+            out.append(f"  [잘못 들은 말] {wrong} → {O.fix_misheard(wrong)}")
     return out
 
 
