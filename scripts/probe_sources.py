@@ -8,12 +8,14 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+import os
 import re
 import sys
 import time
 import traceback
 
-UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; data source check)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; data-source-check/1.0)"}
 
 
 def section(name: str):
@@ -129,7 +131,7 @@ def yahoo() -> None:
 def sec() -> None:
     section("미국 — SEC EDGAR XBRL frames (전 기업 한 번에)")
     import requests
-    hdr = {"User-Agent": "KTH_01 report archive (github.com/taehyun108/KTH_01)"}
+    hdr = {"User-Agent": "data-source-check/1.0"}
 
     def frames():
         r = requests.get("https://data.sec.gov/api/xbrl/frames/us-gaap/StockholdersEquity/USD/CY2025Q3I.json",
@@ -287,7 +289,7 @@ def ipo() -> None:
             return f"HTTP {r.status_code} · 상장 {len(rows)}건 · 예 {ex} · 칸 {sorted(rows[0].keys()) if rows else '-'}"
         attempt(f"나스닥 IPO 달력 {d}", nasdaq)
         time.sleep(1)
-    sec_hdr = {"User-Agent": "KTH_01 report archive (github.com/taehyun108/KTH_01)"}
+    sec_hdr = {"User-Agent": "data-source-check/1.0"}
 
     def efts():
         r = requests.get("https://efts.sec.gov/LATEST/search-index", headers=sec_hdr, timeout=30,
@@ -367,11 +369,17 @@ def news() -> None:
     import feedparser
     import requests
     import news_debate as N
+    raw = os.getenv("NEWS_RAW") == "1"          # 순위·묶기 규칙을 손볼 때 — 들어온 기사를 그대로 찍는다
     for name, url in N.PROBE_FEEDS:
-        def one(url=url):
+        def one(url=url, name=name):
             r = requests.get(url, headers=N.UA, timeout=15)
             es = feedparser.parse(r.content).entries
-            d = [re.sub(r"<[^>]+>|\\s+", " ", str(e.get("summary") or "")).strip() for e in es]
+            d = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", str(e.get("summary") or ""))).strip() for e in es]
+            if raw:
+                for e, x in zip(es, d):
+                    when = e.get("published_parsed") or e.get("updated_parsed") or ()
+                    print("RAW " + json.dumps([name, e.get("title", ""), e.get("published", ""), e.get("updated", ""), list(when[:6]), e.get("link", ""), x[:220]],
+                                              ensure_ascii=False))
             return (f"HTTP {r.status_code} · {len(es)}건 · 설명 있음 {sum(len(x) > 40 for x in d)} · 첫 시각 {es[0].get('published', '?')[:25] if es else '-'}"
                     + "".join(f"\n        - {e.get('title', '')[:70]} | {x[:90]}" for e, x in list(zip(es, d))[:3]))
         attempt(name, one)

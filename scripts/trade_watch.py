@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TRADE_PAGE = ROOT / "site/trade/index.html"
 DAYS = int(os.getenv("TRADE_WATCH_DAYS", "7"))
 MAX_ITEMS = int(os.getenv("TRADE_WATCH_MAX_ITEMS", "30"))
-UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; weekly trade watch)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
 
 # 페이지 칸 — 제목에서 <가장 먼저> 나온 낱말의 칸으로 분류한다(같은 자리면 위에 적힌 칸).
 #   "유럽, '중국산' 규제…"는 유럽, "'한국판 IRA' 국내생산세액공제"는 한국 — 정책을 내는 쪽이 보통 먼저 나온다.

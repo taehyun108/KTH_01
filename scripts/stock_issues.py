@@ -31,7 +31,7 @@ DAYS = 14                # 최신 이슈만(2026-12-08 사용자 요청 — '최
 PER_TICKER = 8           # 종목당 판정에 넘기는 제목 수
 FOLLOW_UPS = 4           # 종목당 함께 넘기는 '후속·해소' 제목 수 — 이미 풀린 이슈를 모델이 빼게
 MAX_ISSUES = 3           # 종목당 남기는 이슈 수
-UA = {"User-Agent": "Mozilla/5.0 (KTH_01 report archive; investor issue check)"}
+UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
 
 CATS = ("법률·규제", "지배구조", "회계", "지정학", "안전·환경·노동", "제품·소비자")
 SEVS = ("high", "mid", "low")
