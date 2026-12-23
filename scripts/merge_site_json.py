@@ -66,8 +66,10 @@ def merge_budget(base: dict, up: dict, mine: dict) -> dict:
     return out
 
 
-# 파일마다 (합치는 법, 저장 형식). 형식은 각 파일을 쓰는 코드(report_archive·seen_store·video_budget)와 같아야 한다.
+# 파일마다 (합치는 법, 저장 형식). 형식은 각 파일을 쓰는 코드(report_archive·seen_store·video_budget·backlog)와 같아야 한다.
+#   backlog.json 은 아카이브만 쓰고, 틀려도 다음 실행이 다시 받는다 — 내 것을 그대로 둔다.
 KINDS = {
+    "backlog.json": (lambda base, up, mine: mine or up, {"indent": 1}),
     "reports.json": (merge_reports, {"indent": 2}),
     "skipped.json": (merge_skipped, {"indent": 1, "sort_keys": True}),
     "video_budget.json": (merge_budget, {"indent": 1}),

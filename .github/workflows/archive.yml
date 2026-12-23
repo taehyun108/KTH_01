@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
     inputs:
       since:
-        description: "백필 시작일(YYYY-MM-DD). 비우면 최신 RSS만 수집."
+        description: "지난 영상을 어디까지 거슬러 채울지(YYYY-MM-DD). 비우면 scripts/config.py 의 BACKLOG_SINCE"
         required: false
         default: ""
 
@@ -113,7 +113,7 @@ jobs:
           # 설명글·영상 길이를 공식 API 로 가져옵니다(무료 10,000유닛/일, 후보 200건에 4유닛).
           # 없으면 그냥 건너뜁니다 — 지금까지와 똑같이 동작합니다.
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          BACKFILL_SINCE: ${{ github.event.inputs.since }}
+          BACKLOG_SINCE: ${{ github.event.inputs.since }}
           # ※ 처리량·예산 값(VIDEO_ANALYSIS_MAX · VIDEO_MINUTES_PER_DAY ·
           #   PIPELINE_BUDGET_MIN)을 여기서 <고정하지 않는다>.
           #   예전에는 VIDEO_ANALYSIS_MAX 가 "5" 로 박혀 있었다. 그래서 코드

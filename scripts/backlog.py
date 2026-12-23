@@ -11,22 +11,36 @@
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
 
 비용
-  목록 50편에 1유닛. 처음 한 번만 끝까지 받고, 그 뒤로는 하루 한 번 지난번에 받은 곳까지만 받는다.
+  유튜브 API  목록 50편에 1유닛. 처음 한 번만 끝까지 받고(7월부터 약 100유닛), 그 뒤로는 하루 한 번 지난번에 받은 곳까지만 받는다.
+  Gemini      점수는 80편에 요청 한 번, 분석은 한 편에 한두 번. 앞으로 올라올 새 영상의 몫을 뺀 나머지만 쓴다(video_budget.past_room).
 
 실행
     python scripts/backlog.py --count [YYYY-MM-DD]    저장하지 않고 몇 편이 남았는지만 센다
 """
 from __future__ import annotations
 
+import json
+import re
 import sys
 from collections import Counter, defaultdict
+from datetime import date, timedelta
 
-from config import CHANNELS
+from config import (CHANNELS, DATA_DIR, KW_APPLICATION, KW_DIRECT, KW_EN_APPLICATION, KW_EN_DIRECT, KW_EN_TRADE,
+                    KW_TRADE)
 
+BACKLOG_JSON = DATA_DIR / "backlog.json"
 API_URL = "https://www.googleapis.com/youtube/v3/playlistItems"
 PAGE = 50
 MAX_PAGES = 200             # 채널 하나에 1만 편 — 멈추지 않는 목록을 막는 비상용
 TIMEOUT_SEC = 30
+OVERLAP_DAYS = 3            # 이어 받을 때 겹쳐 보는 날수(예약 공개로 순서가 어긋난 영상을 놓치지 않게)
+
+UNSCORED, HINTED = -1, -2   # 아직 점수를 안 매긴 영상 · 그중 제목에 배터리·전력·통상 낱말이 있어 먼저 매길 영상
+HINT = KW_DIRECT + KW_APPLICATION + KW_TRADE + KW_EN_DIRECT + KW_EN_APPLICATION + KW_EN_TRADE
+SCORE_CALLS = 6             # 한 실행에서 점수를 매기는 데 쓸 호출 수(한 번에 80편)
+GIVE_UP = 3                 # 이만큼 열어 봐도 근거를 못 찾은 영상은 그만 본다
+# 그날그날의 시황 — 지난 것은 값이 가장 빨리 떨어지고, '전체보기'는 따로 올린 꼭지들과 내용이 겹친다. 맨 뒤에 본다.
+BRIEF = re.compile(r"시황|마켓\s*워치|모닝\s*브리핑|클로징벨|전체보기|오늘의 주식|오늘아침|Market Clos", re.I)
 
 units = 0                   # 이번 실행에서 쓴 유튜브 API 유닛
 
@@ -44,10 +58,10 @@ def _page(playlist: str, token: str = "") -> tuple[int, dict]:
         params["pageToken"] = token
     try:
         r = requests.get(API_URL, timeout=TIMEOUT_SEC, params=params)
-    except Exception as exc:  # noqa: BLE001
+        return r.status_code, (r.json() if r.status_code == 200 else {})
+    except Exception as exc:  # noqa: BLE001 — 예외 문구에는 키가 든 주소가 섞일 수 있어 종류만 남긴다
         print(f"  [지난 영상] 목록 호출 실패 — {exc.__class__.__name__}", file=sys.stderr)
         return 0, {}
-    return r.status_code, (r.json() if r.status_code == 200 else {})
 
 
 def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple[str, str, str]], bool]:
@@ -79,6 +93,155 @@ def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple
         print(f"  [지난 영상] {channel['name']}: 목록을 끝까지 받지 못했습니다(HTTP {code}) — {len(out)}편까지", file=sys.stderr)
         return out, False
     return [], False
+
+
+# ── 목록 파일 ────────────────────────────────────────────────────────────
+def load() -> dict:
+    """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "items"{영상: [게시일, 점수, 채널]}}"""
+    empty = {"since": "", "checked": "", "through": {}, "items": {}}
+    try:
+        data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
+        items = {}
+        for vid, row in data["items"].items():
+            day, score, name = row.split("|", 2)
+            items[vid] = [day, int(score), name]
+    except (OSError, ValueError, KeyError, AttributeError):
+        return empty                    # 없거나 깨졌으면 처음부터 다시 받는다(100유닛 남짓)
+    return {**empty, **data, "items": items}
+
+
+def save(state: dict) -> None:
+    rows = sorted(state["items"].items(), key=lambda kv: (kv[1][0], kv[0]), reverse=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    BACKLOG_JSON.write_text(json.dumps(
+        {"since": state["since"], "checked": state["checked"], "through": state["through"],
+         "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ── 채우기 ──────────────────────────────────────────────────────────────
+def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "") -> int:
+    """채널의 업로드 목록에서 처음 보는 영상을 더하고 그 수를 돌려준다. 하루 한 번, 지난번에 받은 곳까지만 받는다.
+
+    known: 이미 발행했거나 판정이 끝난 영상. since 를 앞당기면 그 달까지 처음부터 다시 받는다.
+    """
+    from fetch_rss import _hits_in
+    from video_budget import _today
+    today = today or _today()
+    items, through = state["items"], state["through"]
+    wider = not state["since"] or since < state["since"]
+    if state["checked"] == today and not wider and all(c["channel_id"] in through for c in CHANNELS):
+        return 0
+    added = 0
+    for ch in CHANNELS:
+        cid = ch["channel_id"]
+        done = "" if wider else through.get(cid) or ""
+        start = max(since, (date.fromisoformat(done) - timedelta(days=OVERLAP_DAYS)).isoformat()) if done else since
+        vids, ok = uploads(ch, start, page)
+        for vid, day, title in vids:
+            if vid not in items and vid not in known:
+                items[vid] = [day, HINTED if _hits_in(title, HINT) else UNSCORED, ch["name"]]
+                added += 1
+        through[cid] = today if ok else done    # 받다 만 채널은 다음 날 그 자리부터 다시
+    state.update(since=since, checked=today)
+    for vid in [v for v, row in items.items() if row[0] < since]:
+        del items[vid]
+    return added
+
+
+_meta: dict[str, dict] = {}         # 이번 실행에서 이미 받아 둔 제목·설명·길이
+
+
+def describe(state: dict, vids: list[str]) -> list[dict]:
+    """공식 API 로 제목·설명·길이를 받아 파이프라인이 쓰는 후보 모양으로. 지워졌거나 쇼츠인 영상은 목록에서 뺀다."""
+    import yt_meta
+    from fetch_history import is_short
+    items = state["items"]
+    ask = [v for v in vids if v not in _meta]
+    for part in (ask[i:i + PAGE] for i in range(0, len(ask), PAGE)):
+        got = yt_meta.fetch(part)
+        if not got:
+            break                       # 조회 실패 — 다음 실행에서 다시 한다
+        for v in part:
+            m = got.get(v)
+            if not m or is_short(m["duration"], m["title"], m["description"]):
+                items.pop(v, None)
+            elif m["live"] == "none":   # 예약·방송 중인 것은 끝난 뒤에
+                _meta[v] = {"video_id": v, "title": m["title"], "description": m["description"], "channel": items[v][2],
+                            "published": m["published"] or items[v][0], "duration": m["duration"],
+                            "link": f"https://www.youtube.com/watch?v={v}"}
+    return [_meta[v] for v in vids if v in _meta]
+
+
+def score(state: dict, skip: set[str], calls: int) -> int:
+    """점수가 없는 영상에 점수를 매긴다(80편에 호출 한 번). 제목에 배터리·통상 낱말이 있는 것 → 최신 순."""
+    import triage
+    items = state["items"]
+    wait = sorted((v for v, row in items.items() if row[1] < 0 and v not in skip), key=lambda v: items[v][0], reverse=True)
+    wait.sort(key=lambda v: items[v][1])
+    cands = describe(state, wait[:max(0, calls) * triage.CHUNK])
+    if not cands:
+        return 0
+    keep = triage.LAST                  # 실행 끝 요약의 '선별' 줄은 새 영상 것이다
+    got = triage.rank(cands)
+    triage.LAST = keep
+    for c in cands:
+        if (s := got.get(c["video_id"])) is not None:
+            items[c["video_id"]][1] = 1 if s == 2 and BRIEF.search(c["title"]) else s
+    return len(got)
+
+
+def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
+    """점수가 높은 것부터, 같은 점수면 채널을 번갈아 최신부터 n편. spread: run_pipeline._round_robin."""
+    rows = [{"video_id": v, "published": day, "channel": name, "s": s}
+            for v, (day, s, name) in state["items"].items() if s > 0 and v not in skip]
+    ids: list[str] = []
+    for k in (3, 2, 1):
+        ids += [r["video_id"] for r in spread([r for r in rows if r["s"] == k], max(0, n - len(ids)))]
+    return describe(state, ids)
+
+
+def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread) -> list[dict]:
+    """이번 실행에서 볼 지난 영상. room: 지난 영상에 쓸 수 있는 요청 수 — 0 이면 목록만 챙긴다.
+
+    known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것).
+    """
+    import yt_meta
+    if not yt_meta.available():
+        return []
+    if (added := refresh(state, since, known)):
+        print(f"  [지난 영상] {since} 이후 올라온 영상 {added}편을 목록에 더했습니다 (유튜브 API {units}유닛)")
+    skip = skip | known
+    n = score(state, skip, min(SCORE_CALLS, room // 15))
+    got = pick(state, skip, room, spread) if room > 0 else []
+    print(f"  [지난 영상] 점수 {n}편 새로 매김 · 이번 실행에서 최대 {len(got)}편까지 이어서 봅니다")
+    return got
+
+
+def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
+    """후보로 올라와 점수를 받은 영상을 적어 둔다 — 다음 실행이 같은 것을 다시 묻지 않고, 후보에서 밀려나도 잊지 않는다."""
+    for c in cands:
+        day, s = (c.get("published") or "")[:10], scores.get(c["video_id"])
+        if day and s is not None:
+            state["items"][c["video_id"]] = [day, s, c.get("channel", "")]
+
+
+def settle(state: dict, done: set[str], store: dict[str, dict]) -> None:
+    """발행했거나 판정이 끝난 영상을 목록에서 뺀다. 여러 번 열어도 근거를 못 찾은 것도 그만 본다."""
+    import seen_store as ss
+    for vid in list(state["items"]):
+        e = store.get(vid) or {}
+        judged = e and e.get("reason") not in ss.RETRYABLE
+        tired = e.get("v") == ss.JUDGE_VERSION and int(e.get("tries") or 1) >= GIVE_UP
+        if vid in done or judged or tired:
+            del state["items"][vid]
+
+
+def summary(state: dict) -> str:
+    n = Counter("wait" if row[1] < 0 else row[1] for row in state["items"].values())
+    left = n[3] + n[2] + n[1] + n["wait"]
+    days = [row[0] for row in state["items"].values() if row[1]]
+    return (f"남은 지난 영상 {left:,}편 (배터리·통상 {n[3]} · 경제 {n[2]} · 지난 시황 등 {n[1]} · 점수 전 {n['wait']})"
+            + (f" · {min(days)} 부터" if days else " — 목록을 다 채웠습니다. 더 거슬러 가려면 config.BACKLOG_SINCE 를 앞당기세요"))
 
 
 def count(since: str) -> int:

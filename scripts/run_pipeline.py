@@ -171,13 +171,14 @@ def _round_robin(items: list, cap: float) -> list:
 
 
 def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict, workers: int = 0, rest=None,
-               why=lambda: "더 열 수 없음"):
+               why=lambda: "더 열 수 없음", late_ok=lambda: True):
     """영상 여러 편을 함께 열고, 먼저 끝난 것부터 (meta, 결과를 꺼내는 함수)를 돌려준다.
 
     여는 것(네트워크)만 스레드에서 하고 검증·저장은 받는 쪽이 한 줄로 처리하므로, 발행 순서나 파일이 꼬이지 않는다.
     집 PC 자막이 있는 영상(has_text)은 열 필요가 없어 함수 자리에 None 을 준다.
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
     더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
+    late 표시가 있는 지난 영상은 late_ok() 일 때만 연다. 아니면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
     """
     running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
@@ -191,6 +192,9 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                 if has_text(meta["video_id"]):
                     yield meta, None
                 elif not stop.get("why") and (can_open() or (rest and rest())):
+                    if meta.get("late") and not late_ok():
+                        stop["late"] = "앞으로 올라올 새 영상 몫을 남김"
+                        continue
                     running[pool.submit(look, meta)] = meta
                 else:
                     stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것만 이어 간다
@@ -329,42 +333,41 @@ def main() -> int:
         print("GEMINI_API_KEY 미설정 — 리포트 생성 단계를 건너뜁니다.", file=sys.stderr)
         return 0
 
-    from config import BACKFILL_SINCE_DEFAULT, MAX_AGE_DAYS
+    from config import BACKLOG_SINCE, MAX_AGE_DAYS
+    import backlog
     import fetch_history
     from fetch_history import collect_history
-    since = os.getenv("BACKFILL_SINCE", "").strip() or BACKFILL_SINCE_DEFAULT
-    if since:
-        candidates = collect_history(since)
-        print(f"[백필] {since} 이후 1차 후보 {len(candidates)}건 (yt-dlp)")
-    else:
-        # RSS 는 채널당 최신 15개만 제공해 후보가 금방 고갈된다.
-        # yt-dlp 채널 목록 조회는 (자막과 달리) Actions 에서도 막히지 않으므로,
-        # 최근 MAX_AGE_DAYS 일 범위를 함께 열거해 후보 풀을 넓힌다.
-        rss = collect_candidates()
-        cutoff = (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat()
-        # 키워드 미매치도 들고 나온다 — 설명글·게시일을 채운 뒤 아래에서 다시 본다.
-        hist = collect_history(cutoff, keep_unmatched=not KEYWORD_GATE_STRICT)
-        merged = {v["video_id"]: v for v in hist}
-        merged.update({v["video_id"]: v for v in rss})   # 설명이 있는 RSS 쪽을 우선
-        # ※ 위 update 가 <쇼츠를 되살린다>. RSS 에는 길이가 없어서 표식 없는 쇼츠를
-        #   못 거르는데, 길이를 보고 뺀 hist 쪽 판단을 RSS 가 그대로 덮어쓰기 때문이다.
-        #   2026-08-11 에 이 경로로 쇼츠 한 건이 실제로 발행됐다.
-        #   길이를 아는 쪽의 판단이 이겨야 한다 — 병합 뒤에 한 번 더 걷어 낸다.
-        shorts = fetch_history.short_ids()
-        revived = [v for v in merged if v in shorts]
-        for vid in revived:
-            del merged[vid]
-        candidates = sorted(merged.values(),
-                            key=lambda v: v.get("published", ""), reverse=True)
-        extra = f" · RSS 가 되살린 쇼츠 {len(revived)}건 제외" if revived else ""
-        print(f"1차 후보 — RSS {len(rss)}건 + 최근 {MAX_AGE_DAYS}일 열거 {len(hist)}건 "
-              f"→ 중복 제거 {len(candidates)}건{extra}")
+    since = os.getenv("BACKLOG_SINCE", "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", since):
+        since = BACKLOG_SINCE
+    # RSS 는 채널당 최신 15개만 제공해 후보가 금방 고갈된다.
+    # yt-dlp 채널 목록 조회는 (자막과 달리) Actions 에서도 막히지 않으므로,
+    # 최근 MAX_AGE_DAYS 일 범위를 함께 열거해 후보 풀을 넓힌다.
+    rss = collect_candidates()
+    cutoff = (date.today() - timedelta(days=MAX_AGE_DAYS)).isoformat()
+    # 키워드 미매치도 들고 나온다 — 설명글·게시일을 채운 뒤 아래에서 다시 본다.
+    hist = collect_history(cutoff, keep_unmatched=not KEYWORD_GATE_STRICT)
+    merged = {v["video_id"]: v for v in hist}
+    merged.update({v["video_id"]: v for v in rss})   # 설명이 있는 RSS 쪽을 우선
+    # ※ 위 update 가 <쇼츠를 되살린다>. RSS 에는 길이가 없어서 표식 없는 쇼츠를
+    #   못 거르는데, 길이를 보고 뺀 hist 쪽 판단을 RSS 가 그대로 덮어쓰기 때문이다.
+    #   2026-08-11 에 이 경로로 쇼츠 한 건이 실제로 발행됐다.
+    #   길이를 아는 쪽의 판단이 이겨야 한다 — 병합 뒤에 한 번 더 걷어 낸다.
+    shorts = fetch_history.short_ids()
+    revived = [v for v in merged if v in shorts]
+    for vid in revived:
+        del merged[vid]
+    candidates = sorted(merged.values(),
+                        key=lambda v: v.get("published", ""), reverse=True)
+    extra = f" · RSS 가 되살린 쇼츠 {len(revived)}건 제외" if revived else ""
+    print(f"1차 후보 — RSS {len(rss)}건 + 최근 {MAX_AGE_DAYS}일 열거 {len(hist)}건 "
+          f"→ 중복 제거 {len(candidates)}건{extra}")
 
-        # 열거한 후보는 설명글이 0자다(extract_flat 이 설명을 안 준다).
-        # 공식 API 로 설명글과 길이를 채운다 — 후보 200건이라도 4유닛이면 끝난다.
-        # 키가 없으면 아무 일도 하지 않고 지금까지처럼 진행한다.
-        import yt_meta
-        yt_meta.enrich(candidates, MIN_CONTEXT_CHARS)
+    # 열거한 후보는 설명글이 0자다(extract_flat 이 설명을 안 준다).
+    # 공식 API 로 설명글과 길이를 채운다 — 후보 200건이라도 4유닛이면 끝난다.
+    # 키가 없으면 아무 일도 하지 않고 지금까지처럼 진행한다.
+    import yt_meta
+    yt_meta.enrich(candidates, MIN_CONTEXT_CHARS)
     # 아카이브를 여기서 한 번만 읽는다 — _seen_video_ids·_empty_dates 둘 다 이
     # 리스트가 필요한데, 예전에는 각자 호출해 같은 reports.json
     # (지금 580KB대)을 실행마다 두 번 읽고 파싱했다.
@@ -404,14 +407,21 @@ def main() -> int:
     # 이제야 설명글·원제목·게시일이 손에 있다. 열거 단계에서 <제목만> 보고 내린 판정을 여기서 다시 한다.
     #   이미 본 영상을 먼저 빼야 '미매치 상한'이 처음 보는 영상에 돌아간다(_regate 주석 참고).
     n_pool = len(candidates)
-    if not since:
-        candidates = _regate(candidates, cutoff, skip=seen | blocked)
+    candidates = _regate(candidates, cutoff, skip=seen | blocked)
     fresh = [c for c in candidates
              if c["video_id"] not in seen and c["video_id"] not in blocked]
 
     # 볼 순서를 한 번의 호출로 정한다. 명백히 무관한 것만 뒤로 미루고, 애매하면 영상을 열어 본다.
+    #   지난 실행에서 이미 점수를 받은 영상은 다시 묻지 않는다 — 밀린 100여 편을 매 실행 두 번씩 다시 묻고 있었다.
     import triage
-    scores = triage.rank(fresh) if fresh else {}
+    past = backlog.load()
+    scores = {c["video_id"]: past["items"][c["video_id"]][1] for c in fresh
+              if past["items"].get(c["video_id"], ["", -1])[1] >= 0}
+    if (ask := [c for c in fresh if c["video_id"] not in scores]):
+        scores.update(triage.rank(ask))
+    elif fresh:
+        triage.LAST = f"{len(fresh)}건 모두 지난 실행에서 매긴 점수를 씀(호출 0회)"
+    backlog.note(past, fresh, scores)
     off = [c for c in fresh if scores.get(c["video_id"]) == 0]
     for c in off:
         seen_store.record(skip_store, c["video_id"], seen_store.REASON_OFFTOPIC, c.get("title", ""))
@@ -426,13 +436,28 @@ def main() -> int:
             print(f"  [진단] 후보 {n_pool}건이 모두 처리 완료된 영상 — 신규 없음",
                   file=sys.stderr)
 
+    # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 앞으로 올라올 새 영상의 몫을 빼고 남은 요청으로만 본다.
+    judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
+    try:
+        more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
+                            generate_report.past_room(), _round_robin)
+    except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
+        print(f"  [지난 영상] 고르지 못했습니다 — {exc.__class__.__name__}: {str(exc)[:80]}", file=sys.stderr)
+        more = []
+    scores.update({c["video_id"]: past["items"][c["video_id"]][1] for c in more})
+    fresh += more
+    backlog.save(past)          # 실행이 중간에 끊겨도 받아 둔 목록과 점수는 남긴다
+
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
     recent = (date.today() - timedelta(days=1)).isoformat()
+    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
+        day = (c.get("published") or "")[:10]
+        c["late"] = day < recent and day not in empty
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
                                     empty_dates=empty, scores=scores, since=recent)
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
     n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
-    print(f"  처리 순서: 최근 이틀 {n_new}건 먼저 · 그 안에서 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
+    print(f"  처리 순서: 최근 이틀 {n_new}건 먼저 · 이어서 지난 영상 {len(fresh) - n_new}건 · 각각 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
           + (f" (빈 날 영상 {tiers[3]}건은 각 묶음의 맨 앞)" if tiers[3] else "")
           + (f" · 집 PC 자막 {tiers[0]}건" if tiers[0] else ""))
 
@@ -459,7 +484,7 @@ def main() -> int:
     budget = TIME_BUDGET_MIN * 60
     generate_report.DEADLINE = started + budget + FINISH_SEC
     quota_hit = False
-    handled = 0
+    waiting = {c["video_id"]: c for c in fresh}         # 아직 손대지 못한 영상
     stop: dict = {}
     n_saved = 0
 
@@ -472,10 +497,17 @@ def main() -> int:
         seen_store.save(skip_store)
 
     queue, again = deque(fresh), set()
+
+    def put_back(meta: dict) -> None:
+        """이번 실행에서 다시 볼 영상을 뒤로 보낸다. 새 영상은 지난 영상 수십 편 뒤로 밀리지 않게 몇 편 뒤에만 끼운다."""
+        first_late = next((i for i, m in enumerate(queue) if m.get("late")), len(queue))
+        queue.insert(len(queue) if meta.get("late") else min(len(queue), first_late + WORKERS * 2), meta)
+
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
-                        time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped)
+                        time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped,
+                        late_ok=lambda: generate_report.past_room() > 0)
     for meta, looked in opened:
-        handled += 1
+        waiting.pop(meta["video_id"], None)
         try:
             result = process_video(meta, looked=looked)
             if result:
@@ -496,13 +528,13 @@ def main() -> int:
             # 붐벼서 못 본 것은 이번 실행 안에서 한 번 더 본다 — 맨 뒤로 보낸다.
             if isinstance(exc, TryAgain) and meta["video_id"] not in again and not stop.get("why"):
                 again.add(meta["video_id"])
-                queue.append(meta)
-                handled -= 1
+                put_back(meta)
+                waiting[meta["video_id"]] = meta
                 print(f"  – 뒤로 미룸(이번 실행에서 다시): {meta['title'][:38]} — {exc}", file=sys.stderr)
                 continue
             # 오늘 못 본 것뿐이다 — 판정으로 남기지 않는다.
             # 남기면 7일짜리 차단이 걸려, 원인이 사라진 뒤에도 계속 묻힌다.
-            n_defer += 1
+            n_defer += not meta.get("late")
             print(f"  – 보류(판정 안 남김): {meta['title'][:38]} — {exc}", file=sys.stderr)
         except InsufficientContext as exc:
             n_skip += 1
@@ -515,7 +547,7 @@ def main() -> int:
             print(f"  – 건너뜀(일시 제한): {meta['title'][:38]}", file=sys.stderr)
         except QuotaExhausted:
             quota_hit = True
-            handled -= 1
+            waiting[meta["video_id"]] = meta
             print(f"  ! 일일 쿼터 소진 — 이번 실행 조기 종료 (성공 {len(new_reports)}건 저장)",
                   file=sys.stderr)
             opened.close()
@@ -525,14 +557,20 @@ def main() -> int:
             print(f"  ! 실패 {meta.get('video_id')}: {' '.join(str(exc).split())[:120]}",
                   file=sys.stderr)
 
-    n_left = len(fresh) - handled
+    # 새 영상과 지난 영상을 갈라 센다 — 지난 영상은 수천 편이라 섞어 세면 '새 영상이 밀렸다'로 읽힌다
+    n_late = sum(1 for c in waiting.values() if c.get("late"))
+    n_left = len(waiting) - n_late
+    late_ids = {c["video_id"] for c in fresh if c.get("late")}
+    n_past = sum(1 for r in new_reports if r.get("video_id") in late_ids)
     if n_left:
         print(f"  ! 여기서 마무리합니다 — 남은 후보 {n_left}건은 다음 실행이 이어서 봅니다", file=sys.stderr)
 
     save_progress()
+    backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
+    backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()
-    print(f"완료 — 신규 {len(new_reports)}건 · 무관판정 {n_drafts}건 · 근거부족 건너뜀 {n_skip}건 · "
+    print(f"완료 — 신규 {len(new_reports)}건(그중 지난 영상 {n_past}건) · 무관판정 {n_drafts}건 · 근거부족 건너뜀 {n_skip}건 · "
           f"오류 {n_error}건 · 보류 {n_defer}건 · 제목 선별 {len(off)}건 (후보 {n_pool} → 신규후보 {len(fresh)})")
     # <왜 멈췄는가>는 이 요약 안에 있어야 한다.
     #   예전에는 이 줄이 '완료' 위에 있었는데, 로그가 길어 도구가 끝에서부터만 읽히다
@@ -544,7 +582,9 @@ def main() -> int:
         why = "일일 쿼터 소진" if quota_hit else stop.get("why", "알 수 없음")
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:
-        print("  멈춘 이유: 없음 — 후보를 끝까지 처리했습니다")
+        print("  멈춘 이유: 없음 — 새 영상을 끝까지 처리했습니다")
+    print(f"  지난 영상: {backlog.summary(past)}"
+          + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({stop.get('late') or stop.get('why') or '한도'})" if n_late else ""))
     print(f"  영상 직접 분석: 성공 {v_ok}건 / 실패 {v_fail}건 (실행당 상한 {VIDEO_ANALYSIS_MAX}건)")
     # 하루치 영상 예산을 다음 실행에 넘긴다 — 컨테이너가 매번 새로 뜨므로 파일로만 이어진다.
     try:

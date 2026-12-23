@@ -48,6 +48,19 @@ DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500}
 OTHER_DAILY = 20            # 그 밖의 flash 모델
 # 남겨 두는 몫 — 사용자가 직접 넣은 URL 요약과 투자 거장이 같은 한도를 쓴다.
 RESERVED = {"gemini-3.5-flash-lite": 60}
+# 새 영상(하루 스무댓 편)과 제목 선별이 하루에 쓰는 요청 수 — 넉넉히 잡은 값이다.
+#   지난 영상은 수천 편이라 그냥 두면 새벽에 하루치를 다 써 버리고, 아침 방송이 오후 5시까지 밀린다.
+#   그래서 한도가 초기화될 때까지 남은 시간만큼은 항상 떼어 둔다(past_room).
+NEW_PER_DAY = 100
+
+
+def _pacific(now: datetime | None = None) -> datetime:
+    now = now or datetime.now(timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return now.astimezone(ZoneInfo("America/Los_Angeles"))
+    except Exception:  # noqa: BLE001 — 시간대 자료가 없는 환경
+        return now - timedelta(hours=8)
 
 
 def _today(now: datetime | None = None) -> str:
@@ -55,12 +68,13 @@ def _today(now: datetime | None = None) -> str:
 
     2026-12-22 까지는 UTC 로 셌다. 그래서 한국 시각 9시~17시 실행은 아직 어제 한도 안인데 새 날로 여겼다.
     """
-    now = now or datetime.now(timezone.utc)
-    try:
-        from zoneinfo import ZoneInfo
-        return now.astimezone(ZoneInfo("America/Los_Angeles")).date().isoformat()
-    except Exception:  # noqa: BLE001 — 시간대 자료가 없는 환경
-        return (now - timedelta(hours=8)).date().isoformat()
+    return _pacific(now).date().isoformat()
+
+
+def hours_to_reset(now: datetime | None = None) -> float:
+    """하루 한도가 초기화될 때까지 남은 시간."""
+    t = _pacific(now)
+    return 24 - (t.hour + t.minute / 60)
 
 
 def load() -> dict:
@@ -138,6 +152,13 @@ def share(state: dict, model: str) -> int:
     daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
     left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
     return max(0, min(left, max(daily // 10, left // 3)))
+
+
+def past_room(state: dict, model: str, now: datetime | None = None) -> int:
+    """지난 영상에 써도 되는 요청 수 — 오늘 남은 것에서, 초기화될 때까지 올라올 새 영상의 몫을 뺀 나머지."""
+    daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
+    left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
+    return max(0, int(left - NEW_PER_DAY * hours_to_reset(now) / 24))
 
 
 def mark_spent(state: dict, model: str) -> None:

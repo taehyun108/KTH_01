@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
 from config import (REPORTS_JSON, DATA_DIR, NEWS_DIR, MAX_REPORTS, CHANNELS,
@@ -27,7 +27,8 @@ def save(reports: list[dict[str, Any]]) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(
         {
-            "generated_at": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+            # 한국 시각 — 화면의 '최근 갱신'에 그대로 나온다. 러너 시각(UTC)으로 적으면 9시간 전에 멈춘 것처럼 보인다
+            "generated_at": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%dT%H:%M:%S"),
             "channels": [c["name"] for c in CHANNELS],  # 설정된 전체 채널(0건 포함 표시용)
             "reports": reports,
         },

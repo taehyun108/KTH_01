@@ -292,7 +292,7 @@ def date_checks(today: dt.date, html: str) -> list[str]:
                    "지금 리포트에 들어가지 않습니다 — 갱신하고 AS_OF 를 올려 주세요")
     elif left <= 21:
         out.append(f"리포트 제도 메모 기준일 {as_of} — {drop} 이 지나면 리포트에서 빠집니다 (D-{left})")
-    for fact, until in pf.FACTS:
+    for fact, until, _ in pf.FACTS:
         if not until:
             continue
         gap = (dt.date.fromisoformat(until) - today).days

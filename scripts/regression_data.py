@@ -419,7 +419,7 @@ def check_policy_facts() -> list[str]:
     as_of = date.fromisoformat(pf.AS_OF)
     if not pf.active_facts(as_of):
         out.append("  [기준일 당일] 쓸 사실이 하나도 없습니다")
-    for fact, until in pf.FACTS:
+    for fact, until, _ in pf.FACTS:
         if until and fact in pf.active_facts(date.fromisoformat(until) + timedelta(days=1)):
             out.append(f"  [시한 만료] {until} 이 지났는데 남아 있습니다: {fact[:30]}")
     stale = as_of + timedelta(days=pf.MAX_AGE_DAYS + 1)
@@ -438,7 +438,7 @@ def check_background_numbers_allowed() -> list[str]:
     out = []
     saved = pf.active_facts
     try:
-        pf.active_facts = lambda today=None: ["대미 관세는 합계 12.5%가 기준이다."]
+        pf.active_facts = lambda today=None, as_of=None: ["대미 관세는 합계 12.5%가 기준이다."]
         data = {"battery_implication": "현재 제도로는 합계 12.5% 관세가 붙습니다", "title": "t"}
         if g.unsupported_numbers(data, {"title": "x", "description": ""}, "자막 없음"):
             out.append("  [메모 수치] 현재 제도 메모의 12.5% 를 환각으로 잡았습니다")
@@ -464,7 +464,7 @@ def check_analysis_prompt() -> list[str]:
     if "industry_implication 에는" in g.SYSTEM_PROMPT_GENERAL:
         out.append("  [일반 프롬프트] 없는 키 이름(industry_implication)을 지시하고 있습니다")
     for fn in (g.analyze, g.analyze_video_direct):
-        if "_background(scope)" not in inspect.getsource(fn):
+        if "_background(scope" not in inspect.getsource(fn):
             out.append(f"  [{fn.__name__}] 현재 제도 메모를 붙이지 않습니다")
     if '"av": ANALYSIS_VERSION' not in inspect.getsource(g.process_video):
         out.append("  [메타] 리포트에 분석 버전(av)을 남기지 않습니다")

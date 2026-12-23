@@ -703,6 +703,7 @@ def check_pipeline_end_to_end() -> list[str]:
     import contextlib
     import io
     import os
+    import backlog
     import fetch_history
     import run_pipeline as R
     import seen_store as ss
@@ -741,6 +742,8 @@ def check_pipeline_end_to_end() -> list[str]:
             (yt_meta, "enrich"): lambda *a, **k: (0, 0),
             (R, "load_existing"): lambda: [{"id": "x", "video_id": "DONE", "date": day}],
             (ss, "load"): lambda: store, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
+            (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "items": {}},
+            (backlog, "save"): lambda s: None, (backlog, "fill"): lambda *a: [],
             (triage, "rank"): lambda c: {v: {"BAT": 3, "COOK": 0}.get(v, 2) for v in vids},
             (R, "process_video"): process, (R, "look_at_video"): look,
             (R, "merge"): lambda rs: batches.append(([r["video_id"] for r in rs], len(opened))),

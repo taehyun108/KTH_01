@@ -1,6 +1,6 @@
 """
-백필용: yt-dlp 로 채널 과거 영상을 열거한다(RSS 는 최근 ~15개만 제공하므로).
-BACKFILL_SINCE(YYYY-MM-DD) 이후 영상 중 1차 키워드에 걸리는 후보를 반환.
+새 영상 찾기용: yt-dlp 로 채널마다 최신 CHANNEL_LOOKBACK 편을 열거한다(RSS 는 최근 ~15개만 제공하므로).
+여기서 밀려난 영상과 30일보다 오래된 영상은 backlog.py 가 맡는다.
 """
 from __future__ import annotations
 

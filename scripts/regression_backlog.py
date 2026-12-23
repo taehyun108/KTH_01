@@ -1,0 +1,313 @@
+"""지난 영상 채우기 검사 — 남는 한도만 쓰고, 새 영상이 늘 먼저이고, 지난 영상은 그때의 이야기로 쓰는가.
+
+2026-12-23 에 만들었다. 7월 이후 3,926편 중 2,697편이 한 번도 제대로 보이지 않은 채 남아 있었다.
+"""
+from __future__ import annotations
+
+
+def _fresh_state() -> dict:
+    return {"since": "", "checked": "", "through": {}, "items": {}}
+
+
+def check_backlog_listing() -> list[str]:
+    """업로드 목록 — 기준일까지 끝까지 받고, 다음부터는 이어서만 받고, 받다 만 채널은 다시 받는다."""
+    import contextlib
+    import io
+    import backlog as B
+    out = []
+    saved = B.CHANNELS
+    B.CHANNELS = [{"name": "가", "channel_id": "UCaaa"}, {"name": "나", "channel_id": "UCbbb"}]
+    asked: list = []
+    broken: set = set()
+
+    def rows(*days, tag="", title="잡담"):
+        return [{"snippet": {"title": title}, "contentDetails": {"videoId": f"{tag}{d}", "videoPublishedAt": d + "T01:00:00Z"}} for d in days]
+    books = {"UULFaaa": [rows("2026-12-23", "2026-12-20", tag="a"), rows("2026-06-30", "2026-07-02", tag="a"),
+                         rows("2026-05-01", tag="a"), rows("2026-04-01", tag="a")],
+             "UUbbb": [rows("2026-12-22", tag="b", title="전고체 배터리")]}       # 나 채널에는 본편 목록(UULF)이 없다
+
+    def page(playlist, token=""):
+        i = int(token or 0)
+        asked.append((playlist, i))
+        if playlist in broken and i:
+            return 503, {}
+        if playlist not in books:
+            return 404, {}
+        book = books[playlist]
+        return 200, {"items": book[i], **({"nextPageToken": str(i + 1)} if i + 1 < len(book) else {})}
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            st = _fresh_state()
+            n = B.refresh(st, "2026-07-01", {"a2026-12-20"}, page=page, today="2026-12-23")
+            if set(st["items"]) != {"a2026-12-23", "a2026-07-02", "b2026-12-22"} or n != 3:
+                out.append(f"  [첫 목록] 기준일까지, 이미 본 것은 빼고 받아야 합니다: {sorted(st['items'])}")
+            if ("UULFaaa", 2) not in asked or ("UULFaaa", 3) in asked:
+                out.append(f"  [멈추는 곳] 한 쪽이 통째로 기준일보다 오래되면 멈춰야 합니다: {asked}")
+            if st["items"].get("b2026-12-22", ["", 0])[1] != B.HINTED or st["items"].get("a2026-12-23", ["", 0])[1] != B.UNSCORED:
+                out.append("  [먼저 매길 영상] 제목에 배터리 낱말이 있는 영상을 표시해야 합니다")
+            asked.clear()
+            if B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-23") or asked:
+                out.append(f"  [하루 한 번] 같은 날에는 다시 받지 않아야 합니다: {asked}")
+            B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-24")
+            if ("UULFaaa", 2) in asked:
+                out.append(f"  [이어 받기] 지난번에 받은 곳까지만 받아야 합니다: {asked}")
+            broken.add("UULFaaa")
+            st = _fresh_state()
+            B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-23")
+            broken.clear()
+            B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-24")
+            if "a2026-07-02" not in st["items"]:
+                out.append("  [받다 만 채널] 다음 날 끝까지 다시 받아야 합니다")
+            asked.clear()
+            B.refresh(st, "2026-04-15", set(), page=page, today="2026-12-24")
+            if "a2026-05-01" not in st["items"]:
+                out.append("  [더 거슬러 가기] 시작일을 앞당기면 같은 날이라도 그만큼 더 받아야 합니다")
+    finally:
+        B.CHANNELS = saved
+    return out
+
+
+def check_backlog_choice() -> list[str]:
+    """점수는 한 번만 매기고, 배터리 → 경제 → 지난 시황 순으로 고르고, 끝난 영상은 목록에서 뺀다."""
+    import contextlib
+    import io
+    import json
+    import tempfile
+    from pathlib import Path
+    import backlog as B
+    import run_pipeline as R
+    import seen_store as ss
+    import triage
+    import yt_meta
+    out = []
+    saved = (yt_meta.fetch, yt_meta.available, triage.rank, triage.LAST, B.refresh, B.BACKLOG_JSON, dict(B._meta))
+    asked: list = []
+    title = {"bat": "전고체 배터리", "eco": "금리 이야기", "eco2": "환율 이야기", "close": "[10월 6일 마감시황] 코스피", "cook": "요리", "short": "짧은 것"}
+
+    def rank(cands):
+        asked.append([c["video_id"] for c in cands])
+        return {c["video_id"]: {"bat": 3, "cook": 0}.get(c["video_id"], 2) for c in cands}
+    try:
+        B._meta.clear()
+        yt_meta.available = lambda: True
+        yt_meta.fetch = lambda ids: {v: {"title": title[v], "description": "설명", "published": "2026-10-06", "live": "none",
+                                         "duration": 50 if v == "short" else 900} for v in ids if v in title}
+        triage.rank, triage.LAST = rank, "새 영상 줄"
+        B.refresh = lambda *a, **k: 0
+        st = _fresh_state()
+        st["items"] = {"eco": ["2026-11-01", -1, "가"], "eco2": ["2026-10-30", -1, "가"], "close": ["2026-11-20", -1, "가"],
+                       "bat": ["2026-08-01", B.HINTED, "나"], "cook": ["2026-11-21", -1, "가"], "short": ["2026-11-22", -1, "가"],
+                       "gone": ["2026-11-23", -1, "가"], "wait": ["2026-11-24", 2, "가"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
+            again = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
+            none = B.fill(st, "2026-07-01", set(), {"wait"}, 0, R._round_robin)
+        if got != ["bat", "eco", "eco2", "close"] or again != got:
+            out.append(f"  [고르는 순서] 배터리 → 경제(최신부터) → 지난 시황이어야 합니다: {got} {again}")
+        if len(asked) != 1 or asked[0][0] != "bat":
+            out.append(f"  [점수] 배터리 낱말이 있는 것부터, 한 번만 물어야 합니다: {asked}")
+        if none:
+            out.append(f"  [한도] 쓸 요청이 없으면 아무것도 고르지 않아야 합니다: {none}")
+        if {"short", "gone"} & set(st["items"]) or st["items"]["cook"][1] != 0:
+            out.append(f"  [빼기] 쇼츠·지워진 영상은 빼고 무관한 것은 0점으로 남겨야 합니다: {st['items']}")
+        if triage.LAST != "새 영상 줄":
+            out.append("  [결산] 새 영상의 선별 결과를 덮어썼습니다")
+        B.note(st, [{"video_id": "new", "published": "2026-12-22T09:00:00Z", "channel": "다"}, {"video_id": "nodate"}], {"new": 2, "nodate": 2})
+        if st["items"].get("new") != ["2026-12-22", 2, "다"] or "nodate" in st["items"]:
+            out.append(f"  [적어 두기] 후보로 온 영상의 점수를 남겨야 합니다: {st['items'].get('new')}")
+        store = {"eco": {"reason": ss.REASON_IRRELEVANT, "v": 2}, "eco2": {"reason": ss.REASON_NO_CONTEXT, "v": 2, "tries": B.GIVE_UP},
+                 "close": {"reason": ss.REASON_NO_CONTEXT, "v": 1, "tries": 9}, "new": {"reason": ss.REASON_NO_CONTEXT, "v": 2, "tries": 1}}
+        B.settle(st, {"bat"}, store)
+        if {"bat", "eco", "eco2"} & set(st["items"]) or not {"close", "new", "cook"} <= set(st["items"]):
+            out.append(f"  [끝난 영상] 발행·무관·세 번 실패만 빼야 합니다: {sorted(st['items'])}")
+        with tempfile.TemporaryDirectory() as tmp:
+            B.BACKLOG_JSON = Path(tmp) / "b.json"
+            B.save(st)
+            if B.load() != st or json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8"))["items"]["new"] != "2026-12-22|2|다":
+                out.append(f"  [저장] 그대로 다시 읽혀야 합니다: {B.load()}")
+            B.BACKLOG_JSON.write_text("{깨짐", encoding="utf-8")
+            if B.load() != _fresh_state():
+                out.append("  [깨진 파일] 빈 목록으로 시작해야 합니다")
+    finally:
+        (yt_meta.fetch, yt_meta.available, triage.rank, triage.LAST, B.refresh, B.BACKLOG_JSON) = saved[:6]
+        B._meta.clear()
+        B._meta.update(saved[6])
+    return out
+
+
+def check_new_videos_keep_room() -> list[str]:
+    """지난 영상은 앞으로 올라올 새 영상의 몫을 남긴다 — 하루 여덟 번 실행이 모두 지난 영상으로 꽉 차도."""
+    from datetime import datetime, timedelta, timezone
+    import video_budget as vb
+    out = []
+    model = "gemini-3.5-flash-lite"
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)             # 한국 시각 18시 — 초기화 한 시간 뒤
+    st: dict = {"requests": {}}
+    for gap in (0, 3, 3, 3, 3, 3, 3, 3):
+        now += timedelta(hours=gap)
+        left = 440 - st["requests"].get(model, 0)
+        keep = vb.NEW_PER_DAY * vb.hours_to_reset(now) / 24
+        if left < keep - 1:
+            out.append(f"  [새 영상 몫] {vb.hours_to_reset(now):.0f}시간 남았는데 {left}회뿐입니다 — {keep:.0f}회는 남겨야 합니다")
+        st["requests"][model] = st["requests"].get(model, 0) + min(vb.share(st, model), vb.past_room(st, model, now))
+    if not 415 <= st["requests"][model] <= 440:
+        out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/440")
+    if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
+        out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
+    return out
+
+
+def check_late_videos_in_queue() -> list[str]:
+    """줄 세우기 — 몫이 떨어지면 지난 영상은 지나치고 새 영상은 이어서 보고, 다시 볼 새 영상은 지난 영상 더미 뒤로 밀리지 않는다."""
+    import contextlib
+    import io
+    import os
+    from collections import deque
+    import backlog
+    import fetch_history
+    import generate_report as g
+    import run_pipeline as R
+    import seen_store as ss
+    import triage
+    import video_budget as vb
+    import yt_meta
+    out = []
+    stop: dict = {}
+    metas = [{"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True}, {"video_id": "새2"}]
+    got = [m["video_id"] for m, _ in R.open_ahead(deque(metas), lambda m: m, can_open=lambda: True, has_text=lambda v: False,
+                                                  time_left=lambda: True, stop=stop, workers=1, late_ok=lambda: False)]
+    if got != ["새1", "새2"] or stop.get("why") or "새 영상" not in stop.get("late", ""):
+        out.append(f"  [지나치기] 새 영상만 이어서 봐야 합니다: {got} {stop}")
+
+    today = __import__("datetime").date.today()
+    day = today.isoformat()
+    old = (today - __import__("datetime").timedelta(days=90)).isoformat()
+    lates = [{"video_id": f"L{i:02}", "title": "t", "channel": f"C{i % 3}", "description": "", "published": old} for i in range(30)]
+    opened: list = []
+    noted: list = []
+    settled: list = []
+    state: dict = {}
+
+    def look(meta):
+        opened.append(meta["video_id"])
+        if meta["video_id"] == "BUSY" and opened.count("BUSY") == 1:
+            raise R.TryAgain("503")
+        return {}
+    items = {c["video_id"]: [old, 2, c["channel"]] for c in lates} | {"KNOWN": [day, 3, "C"]}
+    patches = {
+        (R, "collect_candidates"): lambda: [{"video_id": v, "title": f"관세 {v}", "channel": "C", "description": "", "published": day,
+                                             "matched_keywords": ["관세"]} for v in ("BUSY", "KNOWN", "NEW")],
+        (fetch_history, "collect_history"): lambda *a, **k: [], (yt_meta, "enrich"): lambda *a, **k: (0, 0),
+        (R, "load_existing"): lambda: [{"id": "x", "video_id": "x", "date": (today - __import__("datetime").timedelta(days=i)).isoformat()} for i in range(9)],
+        (ss, "load"): lambda: {}, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
+        (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "items": items}, (backlog, "save"): lambda s: None,
+        (backlog, "fill"): lambda *a: [dict(c) for c in lates], (backlog, "note"): lambda s, c, k: noted.append(dict(k)),
+        (backlog, "settle"): lambda s, done, st: settled.append(done),
+        (triage, "rank"): lambda c: {x["video_id"]: 2 for x in c if not asked.append(x["video_id"])},
+        (R, "process_video"): lambda meta, looked=None: looked() or {"id": meta["video_id"], "video_id": meta["video_id"], "date": day},
+        (R, "look_at_video"): look, (R, "merge"): lambda rs: None, (R, "WORKERS"): 1, (R, "wait_out_overload"): lambda: False,
+        (R, "write_state"): lambda **k: state.update(k), (R, "video_left"): lambda: True,
+        (g, "past_room"): lambda: 20 - sum(1 for v in opened if v.startswith("L")),
+    }
+    asked: list = []
+    saved = {k: getattr(*k) for k in patches}
+    env = os.environ.get("GEMINI_API_KEY")
+    buf = io.StringIO()
+    try:
+        os.environ["GEMINI_API_KEY"] = "k"
+        for (mod, name), fn in patches.items():
+            setattr(mod, name, fn)
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            R.main()
+    finally:
+        for (mod, name), fn in saved.items():
+            setattr(mod, name, fn)
+        os.environ.pop("GEMINI_API_KEY", None)
+        if env is not None:
+            os.environ["GEMINI_API_KEY"] = env
+    if sorted(opened[:3]) != ["BUSY", "KNOWN", "NEW"] or opened[0] != "KNOWN":
+        out.append(f"  [순서] 새 영상 셋(배터리 먼저) 다음에 지난 영상이어야 합니다: {opened[:5]}")
+    if opened.count("BUSY") != 2 or opened.index("BUSY", opened.index("BUSY") + 1) > 6:
+        out.append(f"  [다시 보기] 붐벼서 못 본 새 영상은 지난 영상 몇 편 뒤에 바로 다시 봐야 합니다: {opened}")
+    if sum(v.startswith("L") for v in opened) != 20 or state.get("left") != 0:
+        out.append(f"  [몫] 지난 영상은 스무 편에서 멈추고, 못 본 지난 영상을 '남은 새 영상'으로 세면 안 됩니다: {len(opened)}편 {state}")
+    if sorted(asked) != ["BUSY", "NEW"] or not noted or noted[0].get("KNOWN") != 3:
+        out.append(f"  [점수 재사용] 지난 실행에서 점수를 받은 영상을 다시 물었습니다: {asked} {noted}")
+    if not settled or not {"BUSY", "L00"} <= settled[-1]:
+        out.append(f"  [정리] 발행한 영상을 목록에서 빼야 합니다: {settled}")
+    log = buf.getvalue()
+    if "그중 지난 영상 20건" not in log or "새 영상 몫을 남김" not in log:
+        out.append("  [결산] 지난 영상을 따로 세고, 못 본 까닭을 적어야 합니다: " + " / ".join(l for l in log.split("\n") if "지난 영상" in l or "완료" in l))
+    return out
+
+
+def check_past_video_point_of_view() -> list[str]:
+    """지난 영상은 올라온 날의 이야기로 — 그날의 제도 메모와 시점 안내를 붙이고, 그 무렵의 지수로 검사한다."""
+    from datetime import date, timedelta
+    import generate_report as g
+    import policy_facts as pf
+    out = []
+    today = date.today()
+    new, old = {"published": (today - timedelta(days=5)).isoformat()}, {"published": "2026-08-14T03:00:00Z"}
+    if g._as_of(new) or g._past_note(new) or g._as_of({"published": ""}) or g._as_of(old) != date(2026, 8, 14):
+        out.append("  [지난 영상] 한 달 넘은 것만 지난 영상이고, 날짜를 모르면 아닙니다")
+    if "2026년 8월 14일" not in g._past_note(old) or "덧붙이지 않는다" not in g._past_note(old):
+        out.append(f"  [시점 안내] 올라온 날을 알려 줘야 합니다: {g._past_note(old)}")
+    at = date.fromisoformat(pf.AS_OF)
+    law = next((f for f, _, since in pf.FACTS if since > "2026-08-14"), "")
+    block = pf.background_block(at, date(2026, 8, 14))
+    if not law or law in block or "당시 제도로는" not in block or "12.5%" not in block:
+        out.append("  [제도 메모] 8월 영상에는 8월에 이미 참이던 것만 '당시 제도'로 붙여야 합니다")
+    if law not in pf.background_block(at) or "현재 제도로는" not in pf.background_block(at):
+        out.append("  [제도 메모] 새 영상에는 지금 제도를 그대로 붙여야 합니다")
+    for fact, until, since in pf.FACTS:
+        if since > pf.AS_OF or (until and until <= since):
+            out.append(f"  [제도 메모 날짜] since {since} · until {until}: {fact[:24]}")
+    # 9월에는 7,000, 12월에는 5,300 — 최근 글과 비교하면 9월 영상이 전부 '지어낸 수치'로 버려진다
+    reports = [{"date": f"2026-12-{d:02}", "title": "코스피 5,300", "summary": ""} for d in range(1, 21)] + \
+              [{"date": f"2026-09-{d:02}", "title": "코스피 7,000", "summary": ""} for d in range(1, 21)]
+    data = {"title": "코스피 7,100선", "meta_description": "코스피 7,100", "summary": "", "relation": "indirect", "_transcript_source": "gemini-transcript"}
+
+    def ok(day: str) -> bool:
+        try:
+            g.verify_grounding(data, {}, "", reference=g.near_in_time(reports, day, 20))
+            return True
+        except g.InsufficientContext:
+            return False
+    if not ok("2026-09-10") or ok("2026-12-10"):
+        out.append("  [지수 비교] 그 무렵 글의 지수와 비교해야 합니다")
+    return out
+
+
+def check_same_title_same_day() -> list[str]:
+    """같은 날 다른 영상이 같은 제목을 받으면 번호를 붙인다 — 덮어쓰면 앞 글이 사라지고, 그 영상은 매번 다시 만들어진다."""
+    import tempfile
+    from pathlib import Path
+    import generate_report as g
+    saved = g.NEWS_DIR
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            g.NEWS_DIR = Path(tmp)
+            (g.NEWS_DIR / "글.html").write_text("watch?v=AAAAAAAAAAA", encoding="utf-8")
+            got = (g.free_slug("글", "AAAAAAAAAAA"), g.free_slug("글", "BBBBBBBBBBB"), g.free_slug("새글", "BBBBBBBBBBB"))
+    finally:
+        g.NEWS_DIR = saved
+    return [] if got == ("글", "글-2", "새글") else [f"  [같은 제목] {got}"]
+
+
+def check_recently_added_sort() -> list[str]:
+    """새로 채운 지난 영상 글을 목록 맨 앞에서 볼 수 있다 — 올린 때(at)를 남기고, 화면에서 그 순서로 정렬한다."""
+    import inspect
+    from pathlib import Path
+    import generate_report as g
+    root = Path(__file__).resolve().parent.parent / "site"
+    js = (root / "assets/app.js").read_text(encoding="utf-8")
+    out = []
+    if '"at": datetime.now(' not in inspect.getsource(g.process_video):
+        out.append("  [올린 때] 리포트에 at 을 남기지 않습니다")
+    for need in ("const addedAt = (r) => r.at || r.date", "sortBy === 'added'", "class=\"sort-btn\""):
+        if need not in js:
+            out.append(f"  [목록 화면] '{need}' 가 없습니다")
+    if ".sort-btn" not in (root / "assets/style.css").read_text(encoding="utf-8"):
+        out.append("  [목록 화면] 정렬 단추 모양이 없습니다")
+    return out

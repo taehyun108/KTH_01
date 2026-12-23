@@ -33,6 +33,14 @@ let activeCats = new Set();
 let activeView = 'all';     // all | fav | hidden
 let activeChannel = 'all';  // all | <channel name>
 let searchTerm = '';
+// 지난 영상을 새로 분석한 글은 영상 날짜가 옛날이라 뒤쪽 페이지에 묻힌다. '최근 추가순'으로 바꾸면 맨 앞에서 볼 수 있다.
+let sortBy = 'date';        // date(영상 날짜순) | added(사이트에 올린 순)
+const addedAt = (r) => r.at || r.date || '';
+function addedNote(r) {
+  const day = (r.at || '').slice(0, 10);
+  const late = day && r.date && (new Date(day) - new Date(r.date)) > 3 * 864e5;
+  return late ? ` <span class="added">${esc(day.slice(5).replace('-', '/'))} 추가</span>` : '';
+}
 
 const load = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } };
 const save = (k, s) => localStorage.setItem(k, JSON.stringify([...s]));
@@ -148,7 +156,9 @@ function currentItems() {
     items = items.filter(r =>
       (r.title + ' ' + r.summary + ' ' + r.channel).toLowerCase().includes(q));
   }
-  return items;   // 정렬은 불러올 때 한 번만 한다 (아래 init 참고)
+  // 영상 날짜순 정렬은 불러올 때 한 번만 한다 (아래 reload 참고)
+  if (sortBy === 'added') items.sort((a, b) => addedAt(b).localeCompare(addedAt(a)));
+  return items;
 }
 
 function renderChannels() {
@@ -269,7 +279,11 @@ function renderCards() {
   const from = items.length ? (page - 1) * PER_PAGE + 1 : 0;
   const to = Math.min(page * PER_PAGE, items.length);
   head.innerHTML = `<span>${sectionLabel()}</span><span class="n">${items.length}</span>` +
-    (items.length > PER_PAGE ? `<span class="range">${from}–${to}번째</span>` : '');
+    (items.length > PER_PAGE ? `<span class="range">${from}–${to}번째</span>` : '') +
+    (items.length > 1 && ALL.some(r => r.at)
+      ? `<button type="button" class="sort-btn" title="정렬 바꾸기">⇅ ${sortBy === 'added' ? '최근 추가순' : '영상 날짜순'}</button>` : '');
+  const sortBtn = head.querySelector('.sort-btn');
+  if (sortBtn) sortBtn.onclick = () => { sortBy = sortBy === 'added' ? 'date' : 'added'; resetPage(); renderCards(); };
 
   const list = document.getElementById('cards');
   if (!items.length) {
@@ -289,7 +303,7 @@ function renderCards() {
     card.style.setProperty('--cat', catVar(r.category));
     card.innerHTML = `
       <div class="card-top">
-        <span class="card-date">${esc(r.date)}</span>
+        <span class="card-date">${esc(r.date)}${addedNote(r)}</span>
         <div class="card-actions">
           <span class="tag-channel" style="--tag:${tagColor(r.channel)}">${esc(r.channel)}</span>
           ${isMaster() ? '<button class="icon-btn tg" title="텔레그램으로 전문 보내기 (마스터)">📨</button>' : ''}

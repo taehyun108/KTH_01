@@ -2,5 +2,6 @@
 # 병합기는 scripts/push_site.sh 가 등록한다. 등록하지 않은 곳(내 컴퓨터)에서는 보통 방식으로 합쳐진다.
 site/data/reports.json       merge=site
 site/data/skipped.json       merge=site
+site/data/backlog.json       merge=site
 site/data/video_budget.json  merge=site
 site/news/*.html             merge=site

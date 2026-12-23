@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 from collections import deque
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 import transcript_cache
@@ -342,14 +342,35 @@ from transcripts import acquire, _parse_json3, WEAK_SOURCES  # noqa: F401  (_par
 import policy_facts
 
 
-def _background(scope: str) -> str:
-    """배터리 범위 리포트에만 현재 제도 메모를 붙인다(일반 요약은 주제가 제각각이라 넣지 않는다)."""
+PAST_DAYS = 30      # 올라온 지 이만큼 넘은 영상은 '지난 영상'으로 다룬다
+
+
+def _as_of(meta: dict[str, Any]) -> date | None:
+    """지난 영상이면 올라온 날, 아니면 None. 지난 영상은 그날의 이야기로 쓰고, 그날의 제도·시세로 검사한다."""
+    try:
+        day = date.fromisoformat((meta.get("published") or "")[:10])
+    except ValueError:
+        return None
+    return day if (date.today() - day).days > PAST_DAYS else None
+
+
+def _past_note(meta: dict[str, Any]) -> str:
+    """지난 영상에 붙이는 안내 — 모델은 영상이 언제 올라왔는지 모르므로 '다음 주 FOMC' 를 앞으로의 일로 쓴다."""
+    if not (d := _as_of(meta)):
+        return ""
+    return (f"\n\n[지난 영상] 이 영상은 {d.year}년 {d.month}월 {d.day}일에 올라왔다. 말 속의 '오늘·이번 주·다음 달·올해'는 그날 기준이다. "
+            f"리포트도 그날의 이야기로 쓴다. 시세·전망·일정은 '{d.month}월 {d.day}일 기준', '당시'처럼 시점을 밝히고 지금의 일처럼 쓰지 않는다. "
+            "그 뒤에 일어난 일은 아는 것이 있어도 덧붙이지 않는다.")
+
+
+def _background(scope: str, as_of: date | None = None) -> str:
+    """배터리 범위 리포트에만 제도 메모를 붙인다(일반 요약은 주제가 제각각이라 넣지 않는다). as_of: 지난 영상이 올라온 날."""
     if scope == "general":
         return ""
     if policy_facts.is_stale():
         print(f"  [메모] 현재 제도 메모가 {policy_facts.AS_OF} 기준이라 오래돼 넣지 않습니다 — "
               "scripts/policy_facts.py 를 통상현황과 함께 갱신하세요", file=sys.stderr)
-    return policy_facts.background_block()
+    return policy_facts.background_block(as_of=as_of)
 
 # ---------------------------------------------------------------------------
 # Gemini 호출
@@ -974,6 +995,15 @@ def video_left() -> bool:
     return _video_used < VIDEO_ANALYSIS_MAX and not _busy() and (VIDEO_LAYER != "transcript" or bool(_transcript_model(None)))
 
 
+def past_room() -> int:
+    """이번 실행이 지난 영상에 더 쓸 수 있는 요청 수 — 실행 몫과 '앞으로 올라올 새 영상 몫을 뺀 나머지' 중 작은 쪽."""
+    import video_budget
+    main = TRANSCRIPT_MODELS[0]
+    if main in _MODEL_SPENT or main in _MODEL_BLOCKED:
+        return 0
+    return max(0, min(requests_left(main), video_budget.past_room(day_budget(), main)))
+
+
 def why_stopped() -> str:
     """video_left() 가 False 인 까닭 — 실행 결산에 그대로 적는다."""
     if _video_used >= VIDEO_ANALYSIS_MAX:
@@ -1202,7 +1232,7 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
         "위 유튜브 영상을 직접 보고 들은 내용만을 근거로 작성하라. "
         "영상에서 실제로 말한 내용만 쓰고, 화면·음성으로 확인되지 않은 사실은 절대 추가하지 마라. "
         "영상을 열 수 없거나 내용을 파악할 수 없으면 relevant 를 false 로 두어라."
-        + _background(scope)
+        + _background(scope, _as_of(meta)) + _past_note(meta)
         + ("\n\n[사용자 직접 요청] 사용자가 URL 로 직접 요약을 요청한 영상이다. "
            "영상의 실제 주제를 그대로 요약하라(특정 산업에 끼워 맞추지 말 것)." if force else "")
         + (TRANSCRIPT_RULES if layer == "transcript" else "") + note
@@ -1306,7 +1336,7 @@ def analyze(meta: dict[str, Any], transcript: str, transcript_source: str,
         f"{sys_p}\n\n{spec}\n\n"
         f"--- 분석 대상 ---\n채널: {meta['channel']}\n제목: {meta['title']}\n"
         f"설명: {meta.get('description', '')}\n자막:\n{trim_transcript(transcript)}"
-        f"{_background(scope)}"
+        f"{_background(scope, _as_of(meta))}{_past_note(meta)}"
         f"{source_note}{guard}{force_note}"
     )
     print(f"  [요청] {meta.get('video_id','')}: 프롬프트 {len(prompt):,}자"
@@ -1341,7 +1371,7 @@ def unsupported_numbers(data: dict[str, Any], meta: dict[str, Any],
                         transcript: str) -> list[str]:
     """생성 결과의 '단위 붙은 수치'(2,500선·12%·3조 원…) 중 입력에 없던 것."""
     src = " ".join([meta.get("title", ""), meta.get("description", ""), transcript or "",
-                    " ".join(policy_facts.active_facts())])   # 프롬프트에 넘긴 현재 제도 메모
+                    " ".join(policy_facts.active_facts(as_of=_as_of(meta)))])   # 프롬프트에 넘긴 제도 메모
     have = {_norm_num(n) for n in _NUM_ANY.findall(src)}
     out = " ".join(_all_strings({k: v for k, v in data.items() if not k.startswith("_")}))
     return sorted({m for m in map(_norm_num, _NUM_UNIT.findall(out)) if m not in have})
@@ -1362,13 +1392,28 @@ def _kospi_suspects(texts: list[str], med: int) -> list[int]:
             if not _KOSPI_CTX.search(sent) for lv in kospi_levels(sent) if abs(lv - med) / med > 0.30]
 
 
+def near_in_time(reports: list[dict[str, Any]], day: str, n: int = 300) -> list[dict[str, Any]]:
+    """게시일이 day 에 가까운 순으로 n건 — 지난 영상의 지수를 지금 지수와 비교하지 않게.
+
+    코스피는 2026년 9월 7,000에서 11월 5,000으로 내려왔다. 최근 글과 비교하면 9월 영상이 전부 '지어낸 수치'로 버려진다.
+    """
+    base = date.fromisoformat(day)
+
+    def gap(r: dict[str, Any]) -> int:
+        try:
+            return abs((date.fromisoformat((r.get("date") or "")[:10]) - base).days)
+        except ValueError:
+            return 9999
+    return sorted(reports, key=gap)[:n]
+
+
 def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str,
                      reference: list[dict[str, Any]] | None = None,
                      force: bool = False) -> None:
     """환각 수치 방어선. 어긋나면 InsufficientContext — 발행하지 않고 다음에 재시도한다.
 
     ① 근거 약한 출처(자막 없음)인데 입력에 없는 수치가 나오면 기각.
-    ② 코스피 지수가 최근 리포트들의 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 '사상 최고치 9,115 기록 후'
+    ② 코스피 지수가 <비슷한 때의> 리포트들(near_in_time) 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 '사상 최고치 9,115 기록 후'
        처럼 옛 기록·전망이라고 밝힌 값, 본문에서 현재 수준과 <함께> 언급한 값은 통과시킨다. 자막을 끝까지 본 것이
        확인된 리포트(gemini-transcript)는 제목·요약만 본다 — 본문 수치는 자막에 적힌 말이다.
     ③ 근거 약한 출처 + 배터리와 거리가 먼(context) 시황은 억지로 쓰지 않는다.
@@ -1395,7 +1440,7 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
                 bad = _kospi_suspects(texts, med)
             if bad:
                 raise InsufficientContext(
-                    f"코스피 {bad[0]:,} — 최근 리포트 중앙값 {med:,} 에서 30% 넘게 벗어남")
+                    f"코스피 {bad[0]:,} — 비슷한 때 리포트의 중앙값 {med:,} 에서 30% 넘게 벗어남")
 
 
 # 요약이 영상 제목과 전혀 무관한지 검사 (환각 사후 탐지)
@@ -1499,6 +1544,15 @@ def rewrite_tone(existing: dict[str, Any], body_text: str,
 def slugify(title: str) -> str:
     s = re.sub(r"[^\w가-힣]+", "-", title.lower()).strip("-")
     return s[:60] or "report"
+
+
+def free_slug(slug: str, video_id: str) -> str:
+    """같은 날 다른 영상의 글이 같은 제목을 쓰고 있으면 번호를 붙인다 — 덮어쓰면 앞 글이 사라진다."""
+    for name in [slug] + [f"{slug}-{i}" for i in range(2, 50)]:
+        f = NEWS_DIR / f"{name}.html"
+        if not f.exists() or video_id in f.read_text(encoding="utf-8"):
+            return name
+    return f"{slug}-{video_id}"
 
 
 def _as_text(v: Any) -> str:
@@ -1892,17 +1946,16 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
 
     # 생성된 요약이 원본과 실제로 겹치는지 확인 — 무관한 요약이 배포되는 것을 막는 2차 방어선
     verify_relevance(data, meta, transcript)
-    try:
-        from build_index import load_existing
-        recent = load_existing()[:300]
-    except Exception:  # noqa: BLE001
-        recent = []
-    verify_grounding(data, meta, transcript, reference=recent, force=force)
-
     # 리포트 날짜는 영상 실제 게시일 기준(누적 타임라인 정확화), 없으면 오늘
     pub = (meta.get("published") or "")[:10]
     the_date = pub if re.fullmatch(r"\d{4}-\d{2}-\d{2}", pub) else date.today().isoformat()
-    slug = f"{the_date}-{slugify(data['title'])}"
+    try:
+        from build_index import load_existing
+        around = near_in_time(load_existing(), the_date)
+    except Exception:  # noqa: BLE001
+        around = []
+    verify_grounding(data, meta, transcript, reference=around, force=force)
+    slug = free_slug(f"{the_date}-{slugify(data['title'])}", meta["video_id"])
 
     # 목록 화면은 등록된 카테고리만 칩으로 보여 준다. 목록에 없는 값이 들어오면
     # 그 리포트는 어느 칩에도 안 잡혀 조용히 사라지므로, 여기서 값을 고정한다.
@@ -1927,6 +1980,8 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         "av": ANALYSIS_VERSION,        # 분석 구조 버전 (eval_analysis.py 가 버전별로 비교)
         "scope": scope,                # battery | general (사용자 URL 요약)
         "src": data.get("_transcript_source", ""),   # 근거 출처(감사용)
+        # 사이트에 올린 때(한국 시각) — 지난 영상은 게시일이 옛날이라, 목록에서 '최근 추가순'으로 찾게 한다
+        "at": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%dT%H:%M"),
     }
 
 
