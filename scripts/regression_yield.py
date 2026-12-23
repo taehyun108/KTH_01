@@ -308,14 +308,15 @@ def check_transcript_evidence() -> list[str]:
     return out
 
 
-def _limits(g, requests: dict | None = None, minutes: float = 0.0) -> None:
+def _limits(g, requests: dict | None = None, minutes: float = 0.0, missed: int = 0) -> None:
     """요청 한도·과부하 상태를 새 실행처럼 비운다 — 저장소에 있는 오늘 사용량에 검사가 흔들리지 않게."""
     import video_budget as vb
     g._video_used = g._video_fails = g._pauses = 0
     g._window = 10
     for box in (g._sent, g._share, g._recent, g._crowd, g._MODEL_SPENT):
         box.clear()
-    g._day_budget = {"date": vb._today(), "minutes": minutes, "count": 0, "transcripts": 0, "requests": dict(requests or {})}
+    g._day_budget = {"date": vb._today(), "minutes": minutes, "count": 0, "transcripts": 0, "requests": dict(requests or {}),
+                     "no_text": {"V": missed} if missed else {}}
 
 
 def _keep_limits(g):
@@ -337,6 +338,9 @@ def _keep_limits(g):
 
 def check_look_at_video_flow() -> list[str]:
     """영상을 여는 순서와, 못 본 것을 '무관'·'근거부족'으로 남기지 않는 것."""
+    import tempfile
+    from datetime import date
+    from pathlib import Path
     import generate_report as g
     import video_budget as vb
     out: list[str] = []
@@ -351,7 +355,7 @@ def check_look_at_video_flow() -> list[str]:
         calls.clear()
         notes.clear()
         force = m.pop("force", False)
-        _limits(g, m.pop("requests", None), m.pop("minutes", 0.0))
+        _limits(g, m.pop("requests", None), m.pop("minutes", 0.0), m.pop("missed", 0))
 
         def fake(meta_, force=False, scope="battery", layer="av", note=""):
             calls.append(layer)
@@ -424,6 +428,36 @@ def check_look_at_video_flow() -> list[str]:
             out.append("  [열 수 없는 영상] 근거부족이어야 합니다")
         if "desc" in calls:
             out.append("  [열 수 없는 영상] 설명글이 빈약하면 글을 쓰게 하지 않아야 합니다")
+        # 자막이 확인되지 않은 영상을 실행마다 다시 두드리지 않는다(2026-12-24: 같은 영상 하나가 요청 아홉 번을 버렸다)
+        run({"transcript": blind, "av": good})
+        if g._day_budget["no_text"] != {"V": 1}:
+            out.append(f"  [자막 기록] 확인하지 못한 것을 적어 두어야 다음 실행이 압니다: {g._day_budget['no_text']}")
+        r = run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX)
+        if calls != ["av"] or not isinstance(r, dict):
+            out.append(f"  [오늘 여러 번 확인 못 함] 자막은 건너뛰고 화면·음성으로 봐야 합니다: {calls} {r}")
+        if run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX, minutes=9999.0) != "보류" or calls:
+            out.append(f"  [오늘 여러 번 확인 못 함 + 예산 없음] 요청을 쓰지 말고 보류여야 합니다: {calls}")
+        # 긴 방송 하나가 화면·음성 하루치를 다 쓰지 않는다
+        tape = {"duration": 5 * 3600, "published": "2026-10-01"}
+        if run({"transcript": blind, "av": good}, **tape) != "보류" or calls != ["transcript"]:
+            out.append(f"  [긴 방송] 화면·음성으로 열지 말고 보류여야 합니다: {calls}")
+        if run({"transcript": blind, "av": good}, missed=vb.NO_TEXT_MAX - 1, **tape) != "근거부족" or "av" in calls:
+            out.append(f"  [긴 방송 + 끝내 확인 못 함] 근거부족으로 남겨 며칠 쉬어야 합니다: {calls}")
+        today = {**tape, "published": date.today().isoformat()}
+        if run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX, **today) != "보류" or calls:
+            out.append(f"  [오늘 올라온 긴 방송] 자막이 늦게 열릴 수 있으니 판정 없이 보류여야 합니다: {calls}")
+        if not isinstance(run({"transcript": blind, "av": good}, force=True, missed=9, **tape), dict) or calls != ["transcript", "av"]:
+            out.append(f"  [직접 넣은 긴 영상] 사용자가 부탁한 것은 끝까지 봐야 합니다: {calls}")
+        with tempfile.TemporaryDirectory() as tmp:
+            kept = vb.BUDGET_JSON, vb.DATA_DIR
+            vb.BUDGET_JSON, vb.DATA_DIR = Path(tmp) / "b.json", Path(tmp)
+            try:
+                vb.save({"date": vb._today(), "minutes": 1.0, "count": 1, "requests": {"m": 3}, "no_text": {"V": 2}})
+                again = vb.load()
+            finally:
+                vb.BUDGET_JSON, vb.DATA_DIR = kept
+        if vb.no_text(again, "V") != 2 or again["requests"] != {"m": 3}:
+            out.append(f"  [자막 기록] 다음 실행으로 이어지지 않습니다: {again}")
         # 자막 레이어는 분 예산을 쓰지 않는다
         st = {"date": vb._today(), "minutes": 0.0, "count": 0}
         vb.charge(st, 58.0, layer="transcript")

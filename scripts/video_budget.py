@@ -46,6 +46,11 @@ BUDGET_JSON = DATA_DIR / "video_budget.json"
 DAILY_MINUTES = int(os.getenv("VIDEO_MINUTES_PER_DAY", "420"))
 # 길이를 끝내 모를 때 잡아 둘 값. 모르면 <크게> 잡는 편이 안전하다.
 UNKNOWN_MINUTES = 40
+# 화면·음성으로 볼 가장 긴 영상(분). 2026-12-23 에는 여섯 시간짜리 '방송 전체보기' 하나(376분)와 두 시간짜리 하나가 하루치를 다 써서,
+#   자막이 확인되지 않은 30분짜리 영상들이 하루 내내 갈 곳 없이 실행마다 자막만 다시 두드렸다(요청 396번 중 41번이 그렇게 버려졌다).
+AV_MAX_MINUTES = 90
+# 자막을 끝까지 봤는지 하루에 이만큼 확인하지 못한 영상은 그날 더 묻지 않는다. 한 번 더 기회를 주는 것은, 다음 실행에서 확인된 영상이 둘 있었기 때문이다.
+NO_TEXT_MAX = 2
 
 # 모델마다 하루에 보낼 수 있는 요청 수(무료 등급) — 한도에 걸렸을 때 구글이 알려 준 값.
 DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500}
@@ -87,14 +92,14 @@ def load() -> dict:
         data = json.loads(BUDGET_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         data = {}
-    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}}
+    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}, "no_text": {}}
     if data.get("date") != fresh["date"]:
         return fresh
     return {"date": data["date"],
             "minutes": float(data.get("minutes") or 0.0),
             "count": int(data.get("count") or 0),
             "transcripts": int(data.get("transcripts") or 0),
-            "requests": {str(k): int(v) for k, v in (data.get("requests") or {}).items()}}
+            **{name: {str(k): int(v) for k, v in (data.get(name) or {}).items()} for name in ("requests", "no_text")}}
 
 
 def save(state: dict) -> None:
@@ -104,7 +109,8 @@ def save(state: dict) -> None:
                     "minutes": round(state["minutes"], 1),
                     "count": state["count"],
                     "transcripts": state.get("transcripts", 0),
-                    "requests": state.get("requests") or {}}, ensure_ascii=False, indent=1),
+                    "requests": state.get("requests") or {},
+                    "no_text": state.get("no_text") or {}}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
 
@@ -132,6 +138,16 @@ def can_afford(state: dict, minutes: float) -> bool:
     # 남은 예산이 조금이라도 있으면 한 건은 시도한다. 40분짜리 하나 때문에
     # 남은 30분을 통째로 버리는 것이 더 아깝다.
     return left(state) > 0
+
+
+def no_text(state: dict, video_id: str) -> int:
+    """오늘 자막을 끝까지 봤는지 확인하지 못한 실행 수."""
+    return (state.get("no_text") or {}).get(video_id, 0)
+
+
+def note_no_text(state: dict, video_id: str) -> None:
+    seen = state.setdefault("no_text", {})
+    seen[video_id] = seen.get(video_id, 0) + 1
 
 
 def charge(state: dict, minutes: float, layer: str = "av") -> None:

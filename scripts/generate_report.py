@@ -936,6 +936,10 @@ class TryAgain(NotAttempted):
     """서버 과부하·깨진 응답처럼 <잠시 뒤 다시 하면 될 만한> 실패. 같은 실행 안에서 한 번 더 본다."""
 
 
+class NoTranscript(InsufficientContext):
+    """자막이 끝내 확인되지 않고 화면·음성으로 보기에는 너무 긴 영상 — 근거부족으로 남겨 며칠 뒤에 다시 본다."""
+
+
 def _is_transient(msg: str) -> bool:
     """다음 실행에서 저절로 풀릴 만한 오류인가 (영상 자체의 문제가 아니라)."""
     m = (msg or "").lower()
@@ -1352,8 +1356,9 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
 SEVERAL_RULES = """
 [여러 편을 한 번에 본다] 서로 다른 영상 {n}편이 '=== 영상 1 ===', '=== 영상 2 ===' 순으로 아래에 주어진다. 영상마다 <따로> 리포트를 쓴다.
 · 위에서 정한 JSON 객체를 영상마다 하나씩 만들어 {{"videos": [영상 1의 객체, 영상 2의 객체, …]}} 로 묶고, 그것 하나만 출력한다. 객체마다 맨 앞에 "n": 영상 번호 를 넣는다.
-· 한 영상에서 나온 수치·이름·주장을 다른 영상의 리포트에 옮기지 않는다. 같은 주제를 다룬 영상이라도 각 리포트에는 <그 영상에서 말한 것만> 쓴다. 다른 영상을 언급하거나 서로 비교하지도 않는다.
-· 뒤에 오는 영상이라고 짧게 쓰지 않는다. 영상마다 소제목 3~4개, 본문은 소제목마다 4~6문장으로 쓰고, 그 영상에서 말한 구체적인 수치·기업 이름·사례를 담는다.
+· 그다음 "notes" 에 그 영상의 자막에서 뽑은 사실을 시각 순으로 10~14줄 적는다. 한 줄에 하나씩 '시각 사실' 꼴로(예: "12:30 코스피 0.48% 내린 6,838선 마감"), 수치·기업·인물·사례를 말한 그대로 담고, 자막의 처음부터 끝까지 고르게 뽑는다. notes 는 화면에 나오지 않는 메모다.
+· 리포트는 <그 영상의 notes 에 적은 사실로만> 쓴다. 한 영상에서 나온 수치·이름·주장을 다른 영상의 리포트에 옮기지 않는다. 같은 주제를 다룬 영상이라도 다른 영상을 언급하거나 서로 비교하지 않는다.
+· 뒤에 오는 영상이라고 짧게 쓰지 않는다. 영상마다 소제목 3~4개, 본문은 소제목마다 4~6문장으로 쓰고, notes 의 수치와 이름을 되도록 모두 담는다.
 · evidence 도 영상마다 <그 영상의> 자막에서 적는다."""
 
 
@@ -1372,7 +1377,7 @@ def several_schema(types, n: int):
         return S(type=T.STRING, enum=list(names))
 
     return obj(videos=many(obj(
-        n=S(type=T.INTEGER), relevant=S(type=T.BOOLEAN),
+        n=S(type=T.INTEGER), notes=many(text, 14), relevant=S(type=T.BOOLEAN),
         category=one_of("macro", "global-policy", "global-market", "korea-policy", "korea-market"),
         relation=one_of("direct", "indirect", "context"), meta_description=text, title=text,
         overview=obj(topic=text, channel=text, key_figures=text, impact=text, tickers=text),
@@ -2038,6 +2043,20 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
     return None
 
 
+def _allow_av(meta: dict[str, Any], missed: int) -> None:
+    """자막으로 확인되지 않은 영상을 화면·음성으로 봐도 되는가. 안 되면 까닭을 담아 예외를 던진다. missed: 오늘 확인하지 못한 실행 수."""
+    import video_budget
+    if video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES) <= video_budget.AV_MAX_MINUTES:
+        if not _video_budget_left():
+            raise NotAttempted("자막으로 확인되지 않았고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도")
+        return
+    # 긴 방송은 자막만 기다린다. 올라온 지 얼마 안 됐으면 자막이 늦게 열리기도 하므로 판정을 남기지 않는다
+    recent = (meta.get("published") or "")[:10] >= (date.today() - timedelta(days=1)).isoformat()
+    if missed >= video_budget.NO_TEXT_MAX and not recent:
+        raise NoTranscript("자막이 끝까지 확인되지 않고, 화면·음성으로 보기에는 너무 긴 영상입니다")
+    raise NotAttempted("자막으로 확인되지 않았고, 화면·음성으로 보기에는 너무 긴 영상입니다 — 자막이 열리면 다시")
+
+
 def look_at_video(meta: dict[str, Any], force: bool = False,
                   scope: str = "battery") -> dict[str, Any]:
     """유튜브 영상을 열어 본다 — 자막 레이어 → 화면·음성 → (둘 다 못 여는 영상이면) 설명글.
@@ -2050,17 +2069,26 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
       그래서 처음부터 영상을 본다. 못 본 것은 NotAttempted 로 올려 <판정을 남기지 않는다>.
     """
     global _video_fails
+    import video_budget
     if not (force or video_left()):
         raise NotAttempted("이번 실행에서 열어 볼 영상 수(또는 오늘 한도)를 다 썼습니다 — 다음 실행에서 이어서")
+    # 오늘 이미 여러 번 확인하지 못한 영상은 자막을 다시 두드리지 않는다 — 요청 수가 곧 올릴 수 있는 글의 수다
+    missed = 0 if force else video_budget.no_text(day_budget(), meta["video_id"])
     try:
-        data = _from_transcript(meta, force, scope) if VIDEO_LAYER == "transcript" else None
+        data = None
+        if VIDEO_LAYER == "transcript" and missed < video_budget.NO_TEXT_MAX:
+            data = _from_transcript(meta, force, scope)
+            if data is None and not force:
+                missed += 1
+                with _count_lock:
+                    video_budget.note_no_text(day_budget(), meta["video_id"])
         if data is None:
-            if not (force or _video_budget_left()):
-                raise NotAttempted("자막으로 확인되지 않았고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도")
+            if not force:
+                _allow_av(meta, missed)
             data = analyze_video_direct(meta, force=force, scope=scope, layer="av")
         data.pop("evidence", None)
         return data
-    except NotAttempted:
+    except (NotAttempted, NoTranscript):
         raise
     except VideoQuotaExhausted as exc:
         print("  [영상분석] 오늘 한도를 다 썼습니다 — 남은 후보는 다음 실행으로 넘깁니다.", file=sys.stderr)
