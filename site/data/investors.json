@@ -8850,7 +8850,7 @@
  "debate_source": "ai",
  "news": {
   "date": "2026-12-23",
-  "at": "2026-12-23 17:59 KST",
+  "at": "2026-12-23 12:26 KST",
   "stat": {
    "news": 42,
    "reports": 14,
@@ -8859,154 +8859,169 @@
   "mode": "ai",
   "items": [
    {
-    "topic": "통상·관세",
-    "title": "미국의 대중 반도체 수출 통제 강화",
-    "what": "미국 의회가 대중 반도체 수출 통제 패키지 법안을 통과시킨 가운데, 트럼프가 거부권 딜레마에 빠졌고 글로벌 증시의 AI 의구심이 커졌습니다.",
+    "topic": "정책·재정",
+    "title": "공공기관 174곳 지방 이전과 인건비 인상",
+    "what": "정부가 한국은행과 농협중앙회 등 174개 공공기관을 수도권에서 지방으로 이전하기로 했으며, 내년 공공기관 총인건비는 3.9% 인상합니다.",
     "src": [
      {
       "kind": "news",
-      "title": "반도체 수출통제법에 \"두고 보자\"는 트럼프…의회와 中 사이 거부권 딜레마",
-      "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQS2RiWVNNcWpsYmtaanNkTy1SMWpaa3kyOXZyRnNVZEwyUzNIN1kwdkZBM01xUHB0YnRiNGJ0RGVOWGptbkRKRkdfclJGY001T3ZWQmZLTHptNTB3TUd6dkpjRnl3QWlFejd2bWFLWWZYNndULXQ5d1lOVXAxY1V4RjRfNm93NmU4US1CYWlwOE1GTWRZb21wWmhJLWFVQQ?oc=5",
+      "title": "내년 공공기관 인건비 3.9% 인상… 통폐합 기관 직원 최대 480만원 수당",
+      "url": "https://www.chosun.com/economy/economy_general/2026/12/23/MY4DKNDBGI2TEY3BMM3WGOJZG4/",
       "source": "조선일보",
       "date": "2026-12-23"
      },
      {
       "kind": "news",
-      "title": "Stocks stumble as sweeping US chip curbs revive AI doubts",
-      "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxPZkVpNUNmLWpGYWNOQzdMQ29vOHptMjRhZ011bTZkc0pjbVVCaENwTTV2X1cybC1xSFc3SDRXMS1SZGVCc2s0V0xzLVBzd0Q3TzFHcnEzcElWdzBLclVRY1dCd1VVSy1RQkVPTUZRc1c2N045OHdFV1pIWE5pRjZlNVlMbw?oc=5",
-      "source": "Reuters",
-      "date": "2026-12-23"
-     },
-     {
-      "kind": "report",
-      "title": "미국 대중 반도체 수출 통제 법안 통과… 국내 산업에 미칠 파장은",
-      "url": "../news/2026-12-23-미국-대중-반도체-수출-통제-법안-통과-국내-산업에-미칠-파장은.html",
-      "source": "이 사이트 리포트",
+      "title": "한은 세종, 농협 전북 간다…공공기관 174곳 지방 이전",
+      "url": "https://www.donga.com/news/Politics/article/all/20261223/135252942/1",
+      "source": "동아일보",
       "date": "2026-12-23"
      }
     ],
     "views": [
      {
-      "who": "dalio",
+      "who": "graham",
       "stance": "경계",
-      "text": "나라 사이의 힘겨루기와 정책 불균형이 커질 겁니다. 미국의 대중 반도체 통제 패키지가 경제적 충격을 주는지 살필 겁니다."
+      "text": "국가 재정과 공공기관의 효율성을 숫자로 엄격히 따져 볼 겁니다. 청사 이전 비용과 3.9% 인상된 인건비가 가치 창출로 이어질지 안전마진 관점에서 의문입니다."
      },
      {
-      "who": "druckenmiller",
-      "stance": "경계",
-      "text": "정부의 규제가 1년 반 뒤 유동성과 산업 성장에 미칠 파장을 볼 겁니다. 의회의 반도체 수출 통제 패키지가 기업 이익을 꺾을지 따져 볼 듯합니다."
+      "who": "dalio",
+      "stance": "지켜봄",
+      "text": "지역 균형 정책이 국가 부채와 자원 배분에 미치는 거시적 흐름을 살필 겁니다. 공공기관 이전과 예산 조정이 장기적으로 경제 순환에 어떤 압력을 줄지 측정해 볼 듯합니다."
+     },
+     {
+      "who": "bogle",
+      "stance": "지켜봄",
+      "text": "이런 정책 뉴스는 시장 전체의 장기 수익률과 무관한 소음에 가깝습니다. 비용을 낮추고 인덱스에 머무는 원칙대로 개별 정책의 노이즈는 무시할 겁니다."
      },
      {
       "who": "fisher",
       "stance": "지켜봄",
-      "text": "단기적인 무역 갈등보다 탁월한 기업이 10년 뒤에도 성장을 이어 갈지 볼 겁니다. 미국의 대중 반도체 수출 통제 속에서 기술 경쟁력을 유지할지 살필 만합니다."
-     },
-     {
-      "who": "graham",
-      "stance": "지켜봄",
-      "text": "뉴스는 시장의 오늘 기분일 뿐이라며, 채권보다 더 벌어 줄 만큼 싼지부터 다시 계산할 겁니다.",
-      "basic": true
-     },
-     {
-      "who": "marks",
-      "stance": "지켜봄",
-      "text": "한 번 더 생각해서, 이 소식이 가격에 이미 얼마나 담겼는지를 먼저 따질 겁니다.",
+      "text": "당장의 뉴스보다 10년 뒤에도 성장할 준비를 하는 회사인지에 관심을 둘 겁니다.",
       "basic": true
      }
     ],
-    "split": "정부 규제가 미칠 파장을 두고 매크로 변동성에 주목하는 입장과 기업의 장기 경쟁력을 보는 입장이 갈립니다.",
-    "easy": "경비행장 출입을 막는 규제 때문에 장사꾼들이 고민하는 모습입니다."
+    "split": "국가 균형발전이라는 정책적 효과와 늘어나는 공공부문 재정 비용 사이의 실효성을 두고 의견이 갈립니다.",
+    "easy": "정부 예산으로 회사를 옮기고 월급을 올려주는 셈인데, 진짜 남는 장사인지 따져 봐야 합니다."
    },
    {
-    "topic": "경기·고용",
-    "title": "한국 1인당 GDP 5만 달러 전망",
-    "what": "반도체 호황과 원화 강세가 이어지면 한국의 1인당 국내총생산이 내년에 5만 달러를 돌파할 가능성이 점쳐집니다.",
+    "topic": "에너지·원자재",
+    "title": "중동 충돌 격화 속 WTI 유가 3.27% 급등",
+    "what": "중동 지역의 무력 충돌이 격화되면서 뉴욕유가 시장에서 WTI가 3.27% 급등했습니다.",
     "src": [
      {
       "kind": "news",
-      "title": "‘국민소득 5만 달러’ 내년 열릴까…반도체 호황 이어져야 가능",
-      "url": "https://www.donga.com/news/Economy/article/all/20261223/135255435/1",
-      "source": "동아일보",
+      "title": "[뉴욕유가] 중동 무력 충돌 격화에 급등…WTI 3.27%↑",
+      "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE9SWVlKZHpPQ01CNXFfOVVHQjItNHRmM19KT0JHeFlubFg5Q2ZObXJqaEdJY1VTS2JOSUozWkNHcEUwUWRSVVpLV1o1U3doNGJHSE5FZGRUNFJiZkNGMnEzQlNHNGFZWEhJT3JqUlEybVo?oc=5",
+      "source": "연합인포맥스",
+      "date": "2026-12-23"
+     }
+    ],
+    "views": [
+     {
+      "who": "marks",
+      "stance": "경계",
+      "text": "지정학적 위기가 유가에 얼마나 과하게 반영되었는지 사이클의 온도를 잴 겁니다. 모두가 공포에 질릴 때 가격이 이미 적정 수준을 넘었는지 2차적 사고로 판단할 듯합니다."
+     },
+     {
+      "who": "templeton",
+      "stance": "기회",
+      "text": "중동 충돌로 인한 공포가 극에 달한 자산 시장에서 진정한 바겐헌팅 기회를 찾을 겁니다. 이번엔 다르다는 비관 속에서 과도하게 떨어진 원자재 관련 가치를 살필 만합니다."
+     },
+     {
+      "who": "druckenmiller",
+      "stance": "지켜봄",
+      "text": "유가 상승이 향후 인플레이션과 중앙은행의 유동성 정책에 줄 파장을 집중적으로 볼 겁니다. 1년 뒤 거시경제 지표에 미칠 추세를 파악해 선제적으로 움직일 겁니다."
+     }
+    ],
+    "split": "단기 충격에 따른 일시적 가격 변동으로 볼지, 장기 인플레이션 추세의 시작으로 볼지 시각이 다릅니다.",
+    "easy": "싸움 나서 기름값이 뛰어올랐는데, 이게 잠시 스칠 일인지 오래 갈 일인지 보는 눈이 다릅니다."
+   },
+   {
+    "topic": "AI·반도체",
+    "title": "미국 대중 반도체 규제와 엔비디아 신용등급 강하",
+    "what": "미국의 대중국 반도체 수출 통제 강화와 임원 감독 부실 우려로 S&P가 엔비디아의 신용등급을 낮췄습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "미국의 반도체 수출규제에 일본 장비업계 촉각…실적 악화 우려",
+      "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1TWmQtaGtrejViYW4zRzRtQWYyVDdHcENzcGo5QjY1alNEYV9NdURhZVQydkJzOFNEX2RDaE42RjNNVHRoejh5aVZnQ1pwTHpyNk9Ed2xsS1p2YWs?oc=5",
+      "source": "KBS 뉴스",
       "date": "2026-12-23"
      },
      {
       "kind": "news",
-      "title": "한국 다시 앞선 일본…\"작년 1인당 GDP 6달러 차로 역전\"",
-      "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFBQQ1dmZ2tKRVVWREZyTjNvWmIxc1hiSll2QWdHZGYySGtiNkRTcm10VEFKYjAzRkgyczhoenUxeE9hQkNCMFpVYkt4MExOMFdfY05GWG8xTE1yaHfSAWBBVV95cUxPeTNpcUM5ZFFwWjVyZzlXZGViaVgxaUo0a3R2aEU3emJKTWZrNWpWbHlTN014WEZ3Zi1EWVpfOHhvS0FWTUhKa0o2TFR5dExWOXhrZkJZaHJjM29WVDB2U3Q?oc=5",
-      "source": "연합뉴스",
+      "title": "Nvidia credit rating cut by S&P on potential export violations and lack of executive oversight",
+      "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1RdTBXR2hJbm15YlV1QUFEbmM5cTNRRGxnTHk2aHhnVVdnNmtxTVlEcDVCTDZoRlI2OHNnMXpCWkttS2tSb3FSSVVYenBBdE1feXZnNl9rLXpMMmtRRVZia2hHUm5jS3pQdUHSAW9BVV95cUxPaUJianFBNmk3VUtIV0FJWEhuVTl2czc3d051VUF4WE5QdDFwOWFFMGJHaFoySXZleHpfNnRfdzZlQ2I5cVBTUE9OWFZkRUVNd01KQjJlN1VDLUhjNHNBQnRKbDJ4Z0loUEdZYWwyUWs?oc=5",
+      "source": "CNBC",
+      "date": "2026-12-23"
+     },
+     {
+      "kind": "report",
+      "title": "미국 반도체 규제와 내년 초 증시 전망",
+      "url": "../news/2026-12-22-미국-반도체-규제와-내년-초-증시-전망.html",
+      "source": "이 사이트 리포트",
       "date": "2026-12-22"
+     }
+    ],
+    "views": [
+     {
+      "who": "munger",
+      "stance": "경계",
+      "text": "경영진의 내부 통제 부실과 규제라는 유인 구조가 기업을 어떻게 망가뜨릴지 거꾸로 생각할 겁니다. 엔비디아가 처한 규제 리스크의 본질을 엄중하게 따져 볼 듯합니다."
+     },
+     {
+      "who": "buffett",
+      "stance": "지켜봄",
+      "text": "단기적인 규제나 신용등급 강하 소음 대신 기업의 경제적 해자가 훼손되었는지 볼 겁니다. 물가가 오르거나 규제가 와도 가격 결정력을 유지할 사업인지 차분히 기다릴 겁니다."
+     },
+     {
+      "who": "soros",
+      "stance": "경계",
+      "text": "정부의 규제 정책과 시장 참여자들의 기대치가 만드는 불균형의 재귀성을 추적할 겁니다. 규제가 심화되면서 AI 산업의 투자 심리가 급변하는 추세를 겨냥할 만합니다."
+     }
+    ],
+    "split": "규제로 인한 실적 타격을 피할 수 없는 위기로 볼지, 우량 기업이 겪는 일시적 진통으로 볼지 나뉩니다.",
+    "easy": "엄마가 게임기를 못 하게 하니 대장주가 흔들리는데, 이게 진짜 뼈아플지 잠시 혼나는 것일지 다릅니다."
+   },
+   {
+    "topic": "환율·금융",
+    "title": "약화된 투자심리와 1,330원대 환율 등락 지속",
+    "what": "투자심리가 약화된 가운데 원달러 환율은 1,330원대 등락을 지속하고 있습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "[환율 전망] 약해진 투자심리, 환율 1,330원대 등락 지속",
+      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFByV1ppenpUajVKN2lzdHFSQWdJTTVEd2hVSE1tNVhuVnBCQ0kxVDJDSmE2ekFfUkswd0poMEJHaEdmWHYtRXFtNUIyN3ppaGJ1ZXFiN2xORHoycjFGQTFJTg?oc=5",
+      "source": "KB Think",
+      "date": "2026-12-23"
      }
     ],
     "views": [
      {
       "who": "lynch",
       "stance": "지켜봄",
-      "text": "거시 지표보다 우리 가게와 기업의 실적을 볼 겁니다. 1인당 GDP가 5만 달러에 이르는 과정에서 실제로 이익을 내는 사업인지 따져 볼 듯합니다."
-     },
-     {
-      "who": "bogle",
-      "stance": "지켜봄",
-      "text": "국가 경제 전망 같은 소음보다 비용을 낮추고 시장 전체를 오래 들고 갈 겁니다. 1인당 GDP 5만 달러 전망에 흔들리지 않고 패키지 투자를 택할 만합니다."
-     },
-     {
-      "who": "simons",
-      "stance": "지켜봄",
-      "text": "성장률 전망이라는 이야기 대신 통계적 규칙을 셉니다. 1인당 GDP 5만 달러 발표 전후로 시장 가격에 반복해서 나타나는 패턴만 볼 겁니다."
+      "text": "거시 환율 지표를 맞추려 애쓰는 대신 생활 속 소비와 기업의 이익 성장을 살필 겁니다. 환율 1,330원대 환경에서도 소비자가 찾는 탄탄한 실적 기업을 고를 듯합니다."
      },
      {
       "who": "klarman",
       "stance": "지켜봄",
-      "text": "서두르지 않고 현금을 든 채, 누군가 급하게 팔아야 하는 순간을 기다릴 겁니다.",
-      "basic": true
-     }
-    ],
-    "split": "거시 경제의 지표 성장을 중시하는 시각과 통계적 패턴이나 기업 실적에 집중하는 시각이 나뉩니다.",
-    "easy": "우리 집 살림이 나아진다는 소식에 잔돈을 어떻게 모을지 고민하는 것과 같습니다."
-   },
-   {
-    "topic": "산업·기업",
-    "title": "한수원, 체코 원전 보조기기 입찰 사전공고 착수",
-    "what": "한국수력원자력이 체코 두코바니 신규원전 건설에 필요한 보조기기 200개 품목의 최초 입찰 사전공고를 시작하며 본격적인 수주전에 돌입했습니다.",
-    "src": [
+      "text": "환율 변동성 속에서 시장이 급하게 내다 파는 저평가 자산이 나올 때까지 현금을 쥘 겁니다. 잃지 않는 안전마진을 확보할 수 있는 기회인지 조용히 관망할 겁니다."
+     },
      {
-      "kind": "news",
-      "title": "체코 두코바니 원전 기자재 수주전 열린다… 한수원, 보조기기 200개 품목 순차 입찰",
-      "url": "https://www.chosun.com/economy/industry-company/2026/12/23/GI3DINBZGA2TCNZQGI2TKNZYGQ/",
-      "source": "조선일보",
-      "date": "2026-12-23"
-     }
-    ],
-    "views": [
-     {
-      "who": "buffett",
+      "who": "simons",
       "stance": "기회",
-      "text": "원전 건설처럼 진입 장벽이 높고 장기 계약이 가능한 사업인지 살펴볼 만합니다. 물가 상승 속에서도 원가 통제력을 유지하며 이익을 낼 수 있는 기업인지 물을 겁니다."
-     },
-     {
-      "who": "templeton",
-      "stance": "기회",
-      "text": "비관적인 글로벌 원전 시장 속에서도 해외 수주를 따내는 현장에서 기회를 찾습니다. 이번엔 다르다는 편견을 깨고 한국 원전 산업의 경쟁력을 바겐헌팅 관점으로 볼 듯합니다."
-     },
-     {
-      "who": "soros",
-      "stance": "지켜봄",
-      "text": "정부 정책과 글로벌 에너지 정책의 불균형이 원전 수출 기업의 주가 흐름에 어떤 재귀성을 만드는지 관찰합니다. 수주 성공 여부가 시장의 기대를 어떻게 바꾸는지 추적할 겁니다."
-     },
-     {
-      "who": "munger",
-      "stance": "지켜봄",
-      "text": "거꾸로 생각해서, 이 뉴스에 흥분했다가 크게 잃는 길부터 피하려 할 겁니다.",
-      "basic": true
+      "text": "환율 1,330원대 등락 과정에서 가격과 거래량에 반복적으로 나타나는 통계적 규칙을 찾을 겁니다. 이야기는 배제하고 과거 데이터의 알고리즘대로 신호를 포착할 만합니다."
      }
     ],
-    "split": "원전 수주가 가져올 실적 개선 기대감과 해외 사업의 잠재적 위험을 바라보는 시각의 차이입니다.",
-    "easy": "우리나라 회사가 해외에 거대한 발전소를 짓는 일에 참여하려고 첫 번째 관문을 통과한 상황입니다."
+    "split": "환율 변동을 시장 참여의 기회로 삼는 퀀트적 접근과, 거시 변수를 무시하고 기업 본질에 집중하는 태도가 갈립니다.",
+    "easy": "돈 가치가 오르락내리락할 때, 숫자에 숨은 규칙을 찾거나 내 살림에 집중하는 방식이 다릅니다."
    }
   ],
   "wrap": {
-   "same": "모든 거장은 단기적인 뉴스 소음보다 실질적인 가치와 변화를 깊이 따져봐야 한다고 봅니다.",
-   "differ": "거시 경제의 흐름을 먼저 보느냐와 개별 기업의 펀더멘털이나 숫자에 집중하느냐에서 생각이 갈립니다.",
-   "ask": "오늘 접한 경제 뉴스가 내 자산의 안전마진과 장기적인 가치에 어떤 의미를 갖는가?"
+   "same": "모든 거장은 뉴스 속 단기 소음과 가격 변동 뒤에 숨은 본질적 위험을 경계합니다.",
+   "differ": "눈앞의 규제와 위기를 기회로 삼는 역발상·매크로 투자자와 기업의 기초체력을 고수하는 가치투자자의 시선이 갈립니다.",
+   "ask": "내 살림과 투자 자산은 단기 뉴스에 흔들리고 있는지, 흔들리지 않는 가치를 쥐고 있는지 점검해야 합니다."
   }
  }
 }
