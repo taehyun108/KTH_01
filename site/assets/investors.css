@@ -531,10 +531,13 @@ details.plan summary { cursor: pointer; font-size: 0.84rem; font-weight: 700; co
   line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .big-more[open] > summary { margin-bottom: 8px; }
 
-/* 화면 밖 구역·카드는 가까이 왔을 때 그린다 — 저사양 휴대폰(CPU 4배 느림)에서 첫 배치 2.2초 → 0.7초(2026-12-23).
+/* 화면 밖 구역·카드는 가까이 왔을 때 그린다 — 저사양 휴대폰(CPU 4배 느림·느린 4G)에서 첫 화면 3.8초 → 1.0초(2026-12-23).
    어림 크기는 높이만 준다. 너비까지 주면(contain-intrinsic-size) 아직 안 그린 카드가 격자를 넓혀 휴대폰에서 화면을 넘친다.
    높이를 미리 알 수 없으므로 이 페이지의 바로가기는 단번에 옮긴다. 부드러운 이동을 켜 두면 수천 px 떨어진 카드에서 멈춘다. */
 html { scroll-behavior: auto; }
-.investors .report > section:not(.comic):not([aria-labelledby="mac-h"]) { content-visibility: auto; contain-intrinsic-height: auto 1400px; }
+.investors .report > section:not(.comic) { content-visibility: auto; contain-intrinsic-height: auto 1400px; }
 .investors .inv { content-visibility: auto; contain-intrinsic-height: auto 2600px; }
 .investors article.tech { content-visibility: auto; contain-intrinsic-height: auto 420px; }
+.nt-item { content-visibility: auto; contain-intrinsic-height: auto 1100px; }
+.nt-wrap { content-visibility: auto; contain-intrinsic-height: auto 700px; }
+.comic > .panel { content-visibility: auto; contain-intrinsic-height: auto 5000px; }    /* 말풍선마다 걸면 얼굴 테두리와 소품이 잘린다 */
