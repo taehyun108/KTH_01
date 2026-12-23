@@ -112,14 +112,20 @@ _BULK = re.compile("텅스텐|구리|리튬|니켈|코발트|알루미늄|아연
 _PER_GRAM = re.compile(r"(?<![가-힣])그램당(?=\s*(?:약\s*)?(\d[\d,.]*)\s*달러)")
 
 
-def per_kilo(obj: Any) -> Any:
-    """'텅스텐 그램당 40달러' → '킬로그램당 40달러'. 자막의 '킬로그램당'을 잘못 옮긴 것이다 — 그램당이면 은보다 비싼 값이 된다(2026-12-23)."""
+# 온 세계 발전 설비가 10테라와트쯤이다 — '전력 소비량 1,000테라와트'는 테라와트시를 줄여 말한 것이다
+_TERA = re.compile(r"(\d[\d,.]*)(\s*)(테라와트|TW)(?!\s*시|h|H|\s*아워)")
+
+
+def fix_units(obj: Any) -> Any:
+    """말이 안 되는 단위를 바로잡는다(2026-12-23). 자막의 '킬로그램당'을 '그램당'으로 옮긴 광물 값('텅스텐 그램당 40달러' — 은보다 비싼 값이 된다),
+    '시'를 빠뜨린 전력량('소비량 1,000테라와트' → '1,000테라와트시')."""
     if isinstance(obj, str):
-        return "".join(_PER_GRAM.sub(lambda m: "킬로그램당" if float(m[1].replace(",", "").rstrip(".") or 0) < 1000 else m[0], line) if _BULK.search(line) else line
-                       for line in re.split(r"(?<=[.!?])(?=\s)", obj))
+        obj = "".join(_PER_GRAM.sub(lambda m: "킬로그램당" if float(m[1].replace(",", "").rstrip(".") or 0) < 1000 else m[0], line) if _BULK.search(line) else line
+                      for line in re.split(r"(?<=[.!?])(?=\s)", obj))
+        return _TERA.sub(lambda m: m[0] + ("시" if m[3] == "테라와트" else "h") if float(m[1].replace(",", "").rstrip(".") or 0) >= 50 else m[0], obj)
     if isinstance(obj, dict):
-        return {k: per_kilo(v) for k, v in obj.items()}
-    return [per_kilo(v) for v in obj] if isinstance(obj, list) else obj
+        return {k: fix_units(v) for k, v in obj.items()}
+    return [fix_units(v) for v in obj] if isinstance(obj, list) else obj
 
 
 def drop_conversion(obj: Any, bad: list[str]) -> Any:

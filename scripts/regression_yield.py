@@ -470,9 +470,11 @@ def check_figures() -> list[str]:
     if F.korean_units(words) != ["630억 달러", "1조 5,000억 달러", "5억 달러", words[3]]:
         out.append(f"  [영어 단위] {F.korean_units(words)}")
     for text, want in (("텅스텐 가격은 그램당 40달러 대에서 400달러를 넘었다", "텅스텐 가격은 킬로그램당 40달러 대에서 400달러를 넘었다"), ("리튬은 그램당 약 10달러다. 금은 그램당 140달러다.", "리튬은 킬로그램당 약 10달러다. 금은 그램당 140달러다."),
-                       ("금은 그램당 140달러다", None), ("텅스텐은 킬로그램당 40달러다", None), ("구리는 그램당 13,000달러라는 말이 나왔다", None), ("양극재 그램당 용량은 200mAh", None)):
-        if F.per_kilo({"a": [text]}) != {"a": [want or text]}:
-            out.append(f"  [무게 단위] {text} → {F.per_kilo(text)}")
+                       ("금은 그램당 140달러다", None), ("텅스텐은 킬로그램당 40달러다", None), ("구리는 그램당 13,000달러라는 말이 나왔다", None), ("양극재 그램당 용량은 200mAh", None),
+                       ("전력 소비량 1,000테라와트 이상 전망", "전력 소비량 1,000테라와트시 이상 전망"), ("발전 증가량 220TW, 수요 356TWh", "발전 증가량 220TWh, 수요 356TWh"),
+                       ("태양광 설비가 1테라와트를 넘었다", None), ("연 500테라와트시·300 TWh", None)):
+        if F.fix_units({"a": [text]}) != {"a": [want or text]}:
+            out.append(f"  [단위] {text} → {F.fix_units(text)}")
     heard = {"t": "하나에어로스페이스와 엔캠, 엔트로픽 · 하나금융지주", "l": ["에스케이하이닉스"]}
     if O.fix_misheard(heard) != {"t": "한화에어로스페이스와 엔켐, 앤트로픽 · 하나금융지주", "l": ["SK하이닉스"]}:
         out.append(f"  [잘못 들은 이름] {O.fix_misheard(heard)}")
