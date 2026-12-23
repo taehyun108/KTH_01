@@ -144,6 +144,46 @@ def quote_figures(ids: list[str]) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
+def several_check(groups: list[list[str]]) -> None:
+    """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디+아이디).
+
+    이미 한 편씩 보고 올린 영상으로 해 보고, 찍어 낸 글을 올린 글과 견준다. 발행은 하지 않는다.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    import yt_meta
+    ids = [v for grp in groups for v in grp]
+    info = yt_meta.fetch(ids)
+    names = {}
+    try:
+        from build_index import load_existing
+        names = {r["video_id"]: r["channel"] for r in load_existing() if r.get("video_id")}
+    except Exception:  # noqa: BLE001 — 채널 이름은 없어도 된다
+        pass
+
+    def one(grp: list[str]) -> str:
+        metas = [{"video_id": v, "channel": names.get(v, ""), **info.get(v, {})} for v in grp]
+        t = time.time()
+        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분)"
+        try:
+            got = g.analyze_several(metas)
+        except Exception as exc:  # noqa: BLE001
+            return f"{head}\n    실패 {time.time() - t:.0f}s — {_safe(exc)[:260]}"
+        lines = [f"{head} {time.time() - t:.0f}s"]
+        for m, d in zip(metas, got):
+            if d is None:
+                lines.append(f"  · {m['video_id']} 답에 없음")
+                continue
+            ok = g.transcript_seen(d, m.get("duration"))
+            lines.append(f"  · {m['video_id']} {'확인됨' if ok else '✗ 확인 안 됨'} 시각 {g.evidence_times(d)} 길이 {m.get('duration')}")
+            lines.append("@@ " + json.dumps({"v": m["video_id"], "d": {k: x for k, x in d.items() if k != "evidence"}}, ensure_ascii=False))
+        return "\n".join(lines)
+
+    with ThreadPoolExecutor(2) as ex:
+        for block in ex.map(one, groups):
+            print(block, flush=True)
+    print("토큰:", g.usage_line())
+
+
 # 하루 한도가 따로 있는 다른 모델들 — 주력 모델의 하루 500회가 끝났을 때 이어받을 만한지 본다.
 SPARES = ("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-hydrogen",
           "gemini-4-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-4-argon", "gemini-2.5-flash")
@@ -177,6 +217,9 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
         probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
+        return
+    if os.getenv("BENCH_ONLY", "").startswith("several:"):
+        several_check([grp.split("+") for grp in os.environ["BENCH_ONLY"][8:].split(",") if grp])
         return
     if os.getenv("BENCH_ONLY", "").startswith("quote:"):
         quote_figures([x for x in re.split(r"[,\s]+", os.environ["BENCH_ONLY"][6:]) if x])

@@ -406,6 +406,26 @@ def parse_json(text: str) -> dict[str, Any]:
     return data
 
 
+def parse_several(text: str, n: int) -> list[dict[str, Any] | None]:
+    """여러 편을 한 번에 본 응답({"videos": [...]}) → 영상 번호 순서의 목록. 답에 없는 번호는 None."""
+    t = _strip_fences(text)
+    starts = [i for i in (t.find("{"), t.find("[")) if i >= 0]
+    fixed = re.sub(r",(\s*[}\]])", r"\1", t[min(starts, default=0):])
+    data, _ = json.JSONDecoder().raw_decode(fixed)
+    rows = data.get("videos") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        raise ValueError("영상별 목록이 아님")
+    out: list[dict[str, Any] | None] = [None] * n
+    for k, row in enumerate(rows, 1):
+        if not isinstance(row, dict):
+            continue
+        at = row.pop("n", None)
+        at = int(at) if str(at).isdigit() else k
+        if 1 <= at <= n and out[at - 1] is None:
+            out[at - 1] = row
+    return out
+
+
 # 영상은 여러 스레드가 함께 연다(run_pipeline.open_ahead). 키·모델을 바꾸는 일은 한 번에 하나만 하게 한다.
 _switch_lock = threading.RLock()
 
@@ -1187,12 +1207,13 @@ def video_usage() -> tuple[int, int]:
     return _video_used, _video_fails
 
 
-def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
+def _generate_from_video(client, model: str, types, prompt: str, video_url: str | list[tuple[str, str]],
                          max_retries: int = 3, layer: str = "av", force: bool = False):
     """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다.
 
     과부하는 세 번까지만 해 본다(모델·키를 바꾸는 것은 세지 않는다). 그래도 못 본 영상은 부르는 쪽이 맨 뒤로 보내
     한 번 더 본다(run_pipeline).
+    video_url: 주소 하나, 또는 여러 편을 한 요청으로 볼 때 [(영상 소개, 주소), …](analyze_several).
     """
     # 자막 레이어에는 구간(end_offset)을 붙이지 않는다 — 함께 주면 300초 매달린 끝에 500 을 돌려줬다(2026-12-22).
     if layer == "transcript":
@@ -1202,8 +1223,12 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str,
         vm = types.VideoMetadata(fps=VIDEO_FPS, end_offset=f"{VIDEO_MAX_MINUTES * 60}s")
     else:
         vm = types.VideoMetadata(fps=VIDEO_FPS)
-    part = types.Part(file_data=types.FileData(file_uri=video_url), video_metadata=vm)
-    contents = [types.Content(role="user", parts=[part, types.Part(text=prompt)])]
+    def film(url: str):
+        return types.Part(file_data=types.FileData(file_uri=url), video_metadata=vm)
+
+    parts = ([film(video_url), types.Part(text=prompt)] if isinstance(video_url, str) else
+             [types.Part(text=prompt), *(p for intro, url in video_url for p in (types.Part(text=intro), film(url)))])
+    contents = [types.Content(role="user", parts=parts)]
     cfg = types.GenerateContentConfig(
         response_mime_type="application/json", temperature=0.4, max_output_tokens=8192,
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
@@ -1320,6 +1345,50 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
     data["_transcript_source"] = "gemini-transcript" if layer == "transcript" else "gemini-video"
     data["_scope"] = scope
     return data
+
+
+# 여러 편을 한 요청으로 볼 때 붙는 지시(analyze_several).
+SEVERAL_RULES = """
+[여러 편을 한 번에 본다] 서로 다른 영상 {n}편이 '=== 영상 1 ===', '=== 영상 2 ===' 순으로 아래에 주어진다. 영상마다 <따로> 리포트를 쓴다.
+· 위에서 정한 JSON 객체를 영상마다 하나씩 만들어 {{"videos": [영상 1의 객체, 영상 2의 객체, …]}} 로 묶고, 그것 하나만 출력한다. 객체마다 맨 앞에 "n": 영상 번호 를 넣는다.
+· 한 영상에서 나온 수치·이름·주장을 다른 영상의 리포트에 옮기지 않는다. 같은 주제를 다룬 영상이라도 각 리포트에는 <그 영상에서 말한 것만> 쓴다. 다른 영상을 언급하거나 서로 비교하지도 않는다.
+· 뒤에 오는 영상이라고 짧게 쓰지 않는다. 한 편만 볼 때와 똑같은 분량과 깊이로 쓴다.
+· evidence 도 영상마다 <그 영상의> 자막에서 적는다."""
+
+
+def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "") -> list[dict[str, Any] | None]:
+    """영상 여러 편을 <요청 하나로> 본다(자막 레이어만). 준 순서대로 결과를 돌려주고, 답에 없는 영상은 None 이다.
+
+    무료 등급은 길이가 아니라 요청 수를 센다(하루 500회, 과부하로 실패한 것까지). 한 요청에 두 편을 담으면 같은 한도로 두 배를 본다.
+    """
+    global _video_used
+    from google.genai import types
+    import video_budget
+
+    client = _get_client()
+    if not (model := model or _transcript_model(client)):
+        raise NotAttempted("오늘 쓸 수 있는 요청을 다 썼습니다 — 다음 실행에서 이어서")
+    sys_p, spec = ((SYSTEM_PROMPT_GENERAL, JSON_SPEC_GENERAL) if scope == "general" else (SYSTEM_PROMPT, JSON_SPEC))
+    prompt = (f"{sys_p}\n\n{spec}\n{TRANSCRIPT_RULES}\n{SEVERAL_RULES.format(n=len(metas))}\n\n"
+              "영상에서 실제로 말한 내용만 쓰고, 확인되지 않은 사실은 절대 추가하지 마라.")
+    films = [(f"\n\n=== 영상 {i} ===\n채널: {m.get('channel', '')}\n제목: {m.get('title', '')}\n"
+              f"설명(이름·용어 표기 참고용): {_meaningful(m.get('description'))[:500]}"
+              + _background(scope, _as_of(m)) + _past_note(m) + f"\n[영상 {i}의 자막]",
+              f"https://www.youtube.com/watch?v={m['video_id']}") for i, m in enumerate(metas, 1)]
+    mins = [video_budget.cost_minutes(m.get("duration"), VIDEO_MAX_MINUTES) for m in metas]
+    print(f"  [영상분석] 자막으로 {len(metas)}편을 함께 확인합니다 ({' + '.join(f'{x:.0f}' for x in mins)}분) — "
+          + " · ".join(url for _, url in films), file=sys.stderr)
+    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript")
+    out = parse_several(resp.text, len(metas))
+    with _count_lock:
+        for cost, data in zip(mins, out):
+            if data is not None:
+                _video_used += 1
+                video_budget.charge(day_budget(), cost, layer="transcript")
+    for data in out:
+        if data is not None:
+            data.update(_transcript_source="gemini-transcript", _scope=scope)
+    return out
 
 
 # 설명글에서 <내용이 아닌 것>을 걷어 내는 패턴.
