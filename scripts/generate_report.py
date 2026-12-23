@@ -781,9 +781,16 @@ def _too_slow(msg: str) -> bool:
     return "504" in msg or "deadline" in m or "timed out" in m or "timeout" in m
 
 
-def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192, patience: int = 0):
+def _swap(model: str, prefer: tuple[str, ...] = ()) -> str | None:
+    """지금 모델이 막혔을 때 물어볼 다음 모델 — prefer 에 남은 것이 있으면 그것부터, 없으면 Lite."""
+    return next((m for m in prefer if m != model and m not in _MODEL_BLOCKED and m not in _MODEL_SPENT), None) or _other_lite(model)
+
+
+def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192, patience: int = 0,
+              prefer: tuple[str, ...] = ()):
     """429 는 서버 제안 대기 후 재시도. <하루> 한도 소진일 때만 실행을 접는다.
-    patience: 답을 이만큼(초)까지만 기다리고, 넘기면 덜 붐비는 모델로 바꿔 다시 묻는다(두 번까지). 0 이면 기본 대기(300초) 뒤 실패.
+    patience: 답을 이만큼(초)까지만 기다리고, 넘기면 다른 모델로 바꿔 다시 묻는다(두 번까지). 0 이면 기본 대기(300초) 뒤 실패.
+    prefer: 막히면 Lite 로 내려가기 전에 물어볼 모델들(앞에서부터, 한 번씩).
 
     기본은 Gemini 가 먼저다(2026-11-15 사용자 지정 — NVIDIA 가 응답하지 못해 순서를 되돌림).
     Gemini 한도가 바닥나면 _fallback 이 GitHub Models(꺼 둠) → NVIDIA 순으로 받는다.
@@ -829,7 +836,8 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
                 raise
             is_429 = "RESOURCE_EXHAUSTED" in msg or "429" in msg
             # 붐비면 503 대신 답이 끝없이 늦기도 한다(2026-12-23 저녁: 5분씩 세 번 기다리고 세 번 다 504)
-            if patience and slow < 2 and attempt < max_retries - 1 and _too_slow(f"{type(exc).__name__} {msg}") and (alt_model := _other_lite(model)):
+            if patience and slow < 2 and attempt < max_retries - 1 and _too_slow(f"{type(exc).__name__} {msg}") and (alt_model := _swap(model, prefer)):
+                prefer = tuple(m for m in prefer if m not in (model, alt_model))
                 print(f"  [느림] {model}: {patience}초 안에 답이 없어 {alt_model} 로 다시 묻습니다", file=sys.stderr)
                 model, slow = alt_model, slow + 1
                 continue
@@ -842,7 +850,8 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
                 print(f"  [503] 모델 과부하 — {wait:.0f}s 후 재시도 ({attempt + 1})", file=sys.stderr)
                 time.sleep(wait)
                 delay *= 1.4
-                if attempt >= 1 and (alt_model := _other_lite(model)):
+                if attempt >= 1 and (alt_model := _swap(model, prefer)):
+                    prefer = tuple(m for m in prefer if m not in (model, alt_model))
                     model = alt_model       # 두 번 연속 과부하면 덜 붐비는 모델로 — 이 요청에만
                 continue
             # 일일 쿼터 소진: 이 키로는 더 못 간다. 남은 키가 있으면 갈아타고,
@@ -850,7 +859,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
             if is_429 and _is_daily_quota(msg):
                 print(f"  [쿼터] {quota_detail(msg)}", file=sys.stderr)
                 if (nxt := _spend_model(model, "텍스트 하루 한도 소진")):
-                    model = nxt
+                    model = _swap(model, prefer) or nxt
                     continue
                 if rotate_key("텍스트 하루 한도 소진", client):
                     client = _get_client()

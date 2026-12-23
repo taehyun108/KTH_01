@@ -225,7 +225,7 @@ def signals(items: list[dict]) -> tuple[dict[str, dict], str]:
             from google.genai import types
             client = g._get_client()
             # 이 방향 하나로 거장 여럿의 기준이 바뀐다 — 하루 한 번이라 꼼꼼한 모델에게 먼저 맡긴다
-            raw = json.loads(g._strip_fences(g._generate(client, news_debate.careful_model(g, client), types, prompt_for(items), max_tokens=24576, patience=news_debate.PATIENCE).text))
+            raw = json.loads(g._strip_fences(g._generate(client, news_debate.careful_model(g, client), types, prompt_for(items), max_tokens=24576, patience=news_debate.PATIENCE, prefer=news_debate.MODELS).text))
         except (Exception, SystemExit) as exc:  # noqa: BLE001
             print(f"  거시 요약(모델) 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
     if isinstance(raw, dict):

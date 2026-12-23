@@ -434,8 +434,8 @@ def check_slow_model_is_swapped() -> list[str]:
             return types.SimpleNamespace(text='{"items": []}', usage_metadata=None)
         return types.SimpleNamespace(models=types.SimpleNamespace(generate_content=reply))
     kinds = types.SimpleNamespace(HttpOptions=lambda timeout: timeout, GenerateContentConfig=lambda **k: {"wait": k.get("http_options")})
-    names = ("_pace", "note_request", "note_usage", "TEXT_BACKEND", "_MODEL_BLOCKED", "_MODEL_SPENT", "ANSWERED_BY")
-    saved, a, (b, c) = {k: getattr(G, k) for k in names}, N.MODELS[0], G.LITE_MODELS[:2]
+    names = ("_pace", "note_request", "note_usage", "TEXT_BACKEND", "_MODEL_BLOCKED", "_MODEL_SPENT", "ANSWERED_BY", "_spend_model", "time")
+    saved, (a, a2), (b, c) = {k: getattr(G, k) for k in names}, N.MODELS, G.LITE_MODELS[:2]
 
     class ReadTimeout(Exception):
         """httpx 의 대기 한도 — 글귀가 비어 오기도 한다."""
@@ -451,6 +451,20 @@ def check_slow_model_is_swapped() -> list[str]:
                 pass
             if [m for m, _ in asked] != want or G.ANSWERED_BY != by or {w for _, w in asked} != {patience * 1000 or None}:
                 out.append(f"  [{what}] {asked} · 답한 모델 {G.ANSWERED_BY or '없음'} (기대 {want} · {by or '없음'})")
+        # 꼼꼼한 모델이 하나 막히면 평소 모델로 내려가기 전에 다른 꼼꼼한 모델부터(12-23 저녁: 하루 20회가 끝나자 곧장 평소 모델로 갔다)
+        G._spend_model = lambda m, _why: G._MODEL_SPENT.add(m) or G._other_lite(m)
+        G.time = types.SimpleNamespace(time=lambda: 0.0, monotonic=lambda: 0.0, sleep=lambda _s: None)
+        full, busy = RuntimeError("429 RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel-FreeTier"), RuntimeError("503 UNAVAILABLE")
+        for what, slow, error, want, by in (("하루 한도 끝", (a,), full, [a, a2], a2), ("둘 다 한도 끝", (a, a2), full, [a, a2, b], b), ("늦음", (a,), late, [a, a2], a2), ("둘 다 늦음", (a, a2), late, [a, a2, b], b),
+                                            ("붐빔", (a,), busy, [a, a, a2], a2), ("둘 다 붐빔", (a, a2), busy, [a, a, a2, b], b)):
+            asked.clear()
+            G._MODEL_SPENT = set()
+            try:
+                G._generate(talk(slow, error), a, kinds, "물음", patience=100, prefer=N.MODELS)
+            except Exception:  # noqa: BLE001
+                pass
+            if [m for m, _ in asked] != want or G.ANSWERED_BY != by:
+                out.append(f"  [다음 꼼꼼한 모델] {what}: {[m for m, _ in asked]} · 답한 모델 {G.ANSWERED_BY or '없음'} (기대 {want})")
     finally:
         for k, v in saved.items():
             setattr(G, k, v)

@@ -376,7 +376,7 @@ def ask_model(prompt: str, tries: int = 2) -> Any:
             from google.genai import types
             client = g._get_client()
             # 꼼꼼한 모델은 생각하는 데도 출력 한도를 쓴다 — 넉넉히 잡아 글이 잘리지 않게
-            resp = g._generate(client, careful_model(g, client), types, prompt, max_tokens=24576, patience=PATIENCE)
+            resp = g._generate(client, careful_model(g, client), types, prompt, max_tokens=24576, patience=PATIENCE, prefer=MODELS)
             raw = json.loads(g._strip_fences(resp.text))
             # 누가 썼는지 함께 넘긴다 — 붐벼서 평소 모델이 쓴 글로 꼼꼼한 모델이 쓴 오늘 글을 덮지 않게(build)
             return {**raw, "by": g.ANSWERED_BY} if isinstance(raw, dict) else raw
