@@ -1453,6 +1453,54 @@ def check_theme_sources() -> list[str]:
     return out
 
 
+def check_us_bars_catch_up() -> list[str]:
+    """미국 일봉이 하루 늦는 날(2026-12-16·23 저녁) — 개별 시세로 마지막 장까지 잇고, 기준일은 끝난 장으로만 적는다."""
+    import datetime as D
+    import investors as I
+    try:
+        import pandas as pd
+    except ImportError:
+        return []
+    out, asked = [], []
+    wed = D.datetime(2026, 12, 23, 8, 39, tzinfo=D.timezone.utc)        # 한국 17:39 · 뉴욕 03:39 — 마지막으로 끝난 장은 22일
+    days = pd.bdate_range("2026-10-01", "2026-12-21")
+
+    def quote(day, v=110.0, fail=False):
+        def ask(t):
+            asked.append(t)
+            if fail:
+                raise TimeoutError("응답 없음")
+            return {"date": D.date.fromisoformat(day), "Close": v, "High": v + 1, "Low": v - 1}
+        return ask
+
+    def dl(idx):
+        return lambda ts: pd.DataFrame({t: [100.0] * len(idx) for t in ts}, index=idx)
+    names = ["SPY", "^GSPC", "069500.KS", "^KS11", "KRW=X"]
+    got = I.fetch_prices(names, dl=dl(days), quote=quote("2026-12-22"), now=wed)
+    if {t: (v["date"], v["d1"]) for t, v in got.items()} != {t: (("2026-12-22", 10.0) if t in ("SPY", "^GSPC") else ("2026-12-21", 0.0)) for t in names} or sorted(asked) != ["SPY", "^GSPC"]:
+        out.append(f"  [일봉 잇기] 늦은 미국 종목만 22일 종가로 이어야 합니다: {[(t, v['date'], v['d1']) for t, v in got.items()]} · 물음 {asked}")
+    sun = D.datetime(2026, 12, 27, 5, 0, tzinfo=D.timezone.utc)
+    for what, idx, q, now, want, calls in (
+            ("아직 안 끝난 장의 값", days, quote("2026-12-23"), wed, "2026-12-21", 1), ("시세를 못 받음", days, quote("2026-12-22", fail=True), wed, "2026-12-21", 1),
+            ("이미 다 있음", pd.bdate_range("2026-10-01", "2026-12-22"), quote("2026-12-22"), wed, "2026-12-22", 0), ("성탄절 휴장 뒤 일요일", days, quote("2026-12-24"), sun, "2026-12-24", 1),
+            ("미국 장이 끝난 직후", days, quote("2026-12-23"), wed.replace(hour=21, minute=5), "2026-12-23", 1)):
+        asked.clear()
+        res = I.fetch_prices(["SPY"], dl=dl(idx), quote=q, now=now)["SPY"]
+        if res["date"] != want or len(asked) != calls:
+            out.append(f"  [일봉 잇기] {what}: {res['date']} · 물음 {len(asked)}번 (기대 {want} · {calls}번)")
+    bars = I.catch_up(pd.DataFrame({"High": [1.0], "Low": [1.0], "Close": [1.0]}, index=pd.to_datetime(["2026-12-21"])), "SMH", quote("2026-12-22"), wed)
+    if list(bars.iloc[-1]) != [111.0, 109.0, 110.0] or len(bars) != 2:
+        out.append(f"  [일봉 잇기] 고가·저가도 함께 이어야 합니다: {bars.iloc[-1].to_dict()}")
+    # 기준일 — VIX 는 새벽부터 움직인다. 열리지도 않은 23일을 '장 마감 기준'이라고 적지 않는다
+    res = {"date": "2026-12-23", "market": {"S&P500": {"date": "2026-12-21", "live": False}, "VIX": {"date": "2026-12-23", "live": True}, "코스피": {"date": "2026-12-23", "live": False}},
+           "themes": {"US": [{"date": "2026-12-21"}]}, "picks": {"US": {"buffett": [{"m": {"px_date": "2026-12-22", "px_live": False}}, {"m": None}]}}}
+    if (I._px_date(res, "US"), I._px_date(res, "KR")) != ("2026-12-22", "2026-12-23"):
+        out.append(f"  [기준일] 미국은 마지막으로 끝난 22일, 한국은 23일이어야 합니다: {I._px_date(res, 'US')} · {I._px_date(res, 'KR')}")
+    if I._px_date({"date": "2026-12-23", "market": {"VIX": {"date": "2026-12-23", "live": True}}}, "US") != "2026-12-23" or I._px_date({"date": "2026-12-23"}, "US") != "2026-12-23":
+        out.append("  [기준일] 끝난 장의 값이 하나도 없으면 있는 날짜라도 적어야 합니다")
+    return out
+
+
 def check_company_profiles() -> list[str]:
     """기업 소개 — 모델 답 거르기(길이·권유·지어낸 순위 숫자), 대체 소개, 화면(2026-12-08 사용자 요청 3·4번)."""
     import datetime as _dt
@@ -1945,7 +1993,7 @@ def check_tech_section() -> list[str]:
     def gone(_cap):
         raise TimeoutError("응답 없음")
     try:
-        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(err):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(err):
             I.US_NEW = Path(tmp) / "us_new.json"
             none, nst = I.us_ipo_universe(today, quotes=gone)
             us, ust = I.us_ipo_universe(today, quotes=lambda cap: quotes)

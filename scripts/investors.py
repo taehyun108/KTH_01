@@ -276,7 +276,7 @@ def us_ipo_universe(today: dt.date, quotes=None) -> tuple[list[dict], dict]:
             if lo <= when <= hi:
                 out[tk] = {"t": tk, "code": tk, "name": _clean_co(name), "mkt": "US", "listed": when.isoformat()}
     except Exception as exc:  # noqa: BLE001 — 아래에서 마지막 목록으로
-        print(f"[US 최근 상장] 목록 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+        print(f"::warning::[US 최근 상장] 목록 실패 — {type(exc).__name__}: {str(exc)[:120]}")
         out = {}
     rows = sorted(out.values(), key=lambda b: (b["listed"], b["t"]), reverse=True)
     if rows:
@@ -513,13 +513,52 @@ def returns(series) -> dict[str, float | None]:
             "y1": round((last / float(s.iloc[0]) - 1) * 100, 1), "vs200": vs200, "date": str(s.index[-1].date())}
 
 
-def fetch_prices(tickers: list[str]) -> dict[str, dict]:
+def _last_quote(t: str) -> dict[str, Any] | None:
+    """야후 개별 시세 — 마지막 값과 그 거래일."""
     import yfinance as yf
-    df = yf.download(sorted(set(tickers)), period="1y", progress=False, auto_adjust=True, threads=False)["Close"]
-    return mark_live({t: returns(df[t]) for t in df.columns})
+    info = yf.Ticker(t).info or {}
+    v, at = _num(info.get("regularMarketPrice")), _num(info.get("regularMarketTime"))
+    if v is None or not at:
+        return None
+    return {"date": dt.datetime.fromtimestamp(at, _exchange_tz("US")).date(), "Close": v,
+            "High": _num(info.get("regularMarketDayHigh")) or v, "Low": _num(info.get("regularMarketDayLow")) or v}
 
 
-def fetch_ohlc(tickers: list[str], dl=None) -> dict[str, dict]:
+def catch_up(bars, t: str, quote=None, now: dt.datetime | None = None):
+    """미국 일봉에 마지막으로 끝난 장이 아직 없으면 개별 시세로 하루를 잇는다. bars: 종가 Series 또는 고가·저가·종가 DataFrame.
+    2026-12-16·23 저녁: 종목 시세는 전날 종가까지 왔는데 지수·테마 ETF 일봉은 그 전날에서 멈춰 있었다."""
+    import pandas as pd
+    if not len(bars) or t.endswith((".KS", ".KQ", "=X")) or t.startswith(("^KS", "^KQ")) or not hasattr(bars.index[-1], "date"):
+        return bars
+    ny = (now or dt.datetime.now(dt.timezone.utc)).astimezone(_exchange_tz("US"))
+    done = ny.date() - dt.timedelta(days=0 if (ny.hour, ny.minute) >= (16, 0) else 1)
+    while done.weekday() >= 5:
+        done -= dt.timedelta(days=1)
+    last = bars.index[-1].date()
+    if last >= done:
+        return bars
+    try:
+        q = (quote or _last_quote)(t)
+    except Exception:  # noqa: BLE001 — 못 이으면 받은 데까지만
+        q = None
+    if not q or not last < q["date"] <= done:       # 휴장이었거나, 지금 열려 있는 장의 값
+        return bars
+    day = [pd.Timestamp(q["date"])]
+    add = pd.Series([q["Close"]], index=day) if isinstance(bars, pd.Series) else pd.DataFrame([{c: q.get(c) for c in bars.columns}], index=day)
+    return pd.concat([bars, add])
+
+
+def fetch_prices(tickers: list[str], dl=None, quote=None, now: dt.datetime | None = None) -> dict[str, dict]:
+    if dl is None:
+        import yfinance as yf
+
+        def dl(ts):
+            return yf.download(ts, period="1y", progress=False, auto_adjust=True, threads=False)["Close"]
+    df = dl(sorted(set(tickers)))
+    return mark_live({t: returns(catch_up(df[t].dropna(), t, quote, now)) for t in df.columns}, now)
+
+
+def fetch_ohlc(tickers: list[str], dl=None, quote=None) -> dict[str, dict]:
     """픽 종목의 1년 일봉(고가·저가·종가) → technicals.analyze() — 기술 신호·ATR 손절에 쓴다. 실패한 종목은 빠진다."""
     import technicals as T
     tickers = sorted(set(tickers))
@@ -536,7 +575,7 @@ def fetch_ohlc(tickers: list[str], dl=None) -> dict[str, dict]:
     for t in tickers:
         try:
             sub = df[t] if t in getattr(df.columns, "levels", [[]])[0] else df
-            sub = sub.dropna(subset=["Close"])
+            sub = catch_up(sub.dropna(subset=["Close"]), t, quote)
             a = T.analyze(list(sub["Close"]), list(sub["High"]), list(sub["Low"]))
         except Exception:  # noqa: BLE001
             a = None
@@ -1783,12 +1822,13 @@ KR_IDX, US_IDX = ("코스피", "코스닥"), ("S&P500", "나스닥", "VIX", "미
 
 
 def _px_date(res: dict, m: str) -> str:
-    """그 시장의 '장 마감 기준일' — 지수·테마 ETF·종목 시세 가운데 가장 늦은 날(어느 하나가 늦게 들어와도 맞게)."""
-    ds = [str(res.get("market", {}).get(k, {}).get("date") or "") for k in (KR_IDX if m == "KR" else US_IDX)]
-    ds += [str(x.get("date") or "") for x in res.get("themes", {}).get(m, [])]
-    ds += [str((x.get("m") or {}).get("px_date") or "") for ps in res.get("picks", {}).get(m, {}).values() for x in ps]
-    ds = [d for d in ds if d]
-    return max(ds) if ds else str(res.get("date", ""))
+    """그 시장의 '장 마감 기준일' — 지수·테마 ETF·종목 시세 가운데 가장 늦은 날(어느 하나가 늦게 들어와도 맞게).
+    장중 값은 빼고 센다 — 새벽부터 움직이는 VIX 때문에 아직 열리지도 않은 날이 '장 마감 기준'으로 나왔다(2026-12-23)."""
+    ds = [(v.get("date"), v.get("live")) for k in (KR_IDX if m == "KR" else US_IDX) if (v := res.get("market", {}).get(k))]
+    ds += [(x.get("date"), x.get("live")) for x in res.get("themes", {}).get(m, [])]
+    ds += [(v.get("px_date"), v.get("px_live")) for ps in res.get("picks", {}).get(m, {}).values() for x in ps if (v := x.get("m"))]
+    ds = [(str(d), live) for d, live in ds if d]
+    return max([d for d, live in ds if not live] or [d for d, _ in ds] or [str(res.get("date", ""))])
 
 
 MKT_KO = {"KR": "한국", "US": "미국"}
