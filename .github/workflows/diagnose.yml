@@ -22,6 +22,10 @@ on:
         description: "영상 id 하나만 추적 (예: TgmE7y5syXk)"
         required: false
         default: ""
+      past:
+        description: "아직 안 본 지난 영상 수만 센다 — 시작일(YYYY-MM-DD). 넣으면 다른 진단은 건너뛴다"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -37,13 +41,24 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # 입력값은 env 로만 넘긴다(명령줄에 직접 끼우면 셸 주입 통로가 된다)
+      - name: 지난 영상 수
+        if: ${{ inputs.past != '' }}
+        env:
+          PYTHONUNBUFFERED: "1"
+          PAST_SINCE: ${{ inputs.past }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: PYTHONPATH=scripts python scripts/backlog.py --count "$PAST_SINCE"
+
       - name: 발행물 쇼츠 검사
+        if: ${{ inputs.past == '' }}
         env:
           PYTHONUNBUFFERED: "1"
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: PYTHONPATH=scripts python scripts/check_published.py
 
       - name: Diagnose
+        if: ${{ inputs.past == '' }}
         env:
           PYTHONUNBUFFERED: "1"
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
