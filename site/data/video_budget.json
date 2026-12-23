@@ -10,5 +10,32 @@
   "gemini-3.1-flash-lite": 1,
   "gemini-3.8-flash": 23,
   "gemini-3.7-flash": 20
+ },
+ "tokens": {
+  "gemini-3.5-flash-lite": {
+   "left": 0,
+   "at": "2026-12-22T15:45:00+00:00",
+   "cap": 440
+  },
+  "gemini-3.6-flash": {
+   "left": 0,
+   "at": "2026-12-22T22:11:00+00:00",
+   "cap": 20
+  },
+  "gemini-3.5-flash": {
+   "left": 0,
+   "at": "2026-12-22T22:11:00+00:00",
+   "cap": 20
+  },
+  "gemini-3.8-flash": {
+   "left": 0,
+   "at": "2026-12-22T22:11:00+00:00",
+   "cap": 20
+  },
+  "gemini-3.7-flash": {
+   "left": 0,
+   "at": "2026-12-22T22:11:00+00:00",
+   "cap": 20
+  }
  }
 }

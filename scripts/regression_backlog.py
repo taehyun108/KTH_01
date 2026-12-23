@@ -135,25 +135,37 @@ def check_backlog_choice() -> list[str]:
     return out
 
 
-def check_new_videos_keep_room() -> list[str]:
-    """지난 영상은 앞으로 올라올 새 영상의 몫을 남긴다 — 하루 여덟 번 실행이 모두 지난 영상으로 꽉 차도."""
+def check_request_pacing() -> list[str]:
+    """요청을 놀리지도, 구글 한도를 넘기지도 않는다 — 한도가 조금씩 차는 방식이든 하루 한 번 초기화되는 방식이든."""
     from datetime import datetime, timedelta, timezone
     import video_budget as vb
     out = []
     model = "gemini-3.5-flash-lite"
-    now = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)             # 한국 시각 18시 — 초기화 한 시간 뒤
-    st: dict = {"requests": {}}
-    for gap in (0, 3, 3, 3, 3, 3, 3, 3):
-        now += timedelta(hours=gap)
-        left = 440 - st["requests"].get(model, 0)
-        keep = vb.NEW_PER_DAY * vb.hours_to_reset(now) / 24
-        if left < keep - 1:
-            out.append(f"  [새 영상 몫] {vb.hours_to_reset(now):.0f}시간 남았는데 {left}회뿐입니다 — {keep:.0f}회는 남겨야 합니다")
-        st["requests"][model] = st["requests"].get(model, 0) + min(vb.share(st, model), vb.past_room(st, model, now))
-    if not 415 <= st["requests"][model] <= 440:
-        out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/440")
-    if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
-        out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
+
+    def week(refill: bool) -> tuple[list[int], int]:
+        """구글 쪽 진짜 한도를 흉내 내어 일주일(하루 여덟 번) 돌린다. (날마다 응답받은 수, '한도 끝'이라는 답을 들은 수)"""
+        now = datetime(2026, 12, 23, 2, 0, tzinfo=timezone.utc)
+        st: dict = {"requests": {}}
+        vb.mark_spent(st, model, now)
+        real, last, hits, used = 0.0, now, 0, [0] * 7
+        for run in range(56):
+            now += timedelta(hours=3)
+            real = (min(500.0, real + 500 * (now - last).total_seconds() / 86400) if refill
+                    else 500.0 if (now - timedelta(hours=8)).date() != (last - timedelta(hours=8)).date() else real)
+            last = now
+            for _ in range(min(130, vb.share(st, model, now))):         # 35분에 보낼 수 있는 만큼
+                vb.count_request(st, model, now)
+                if real < 1:
+                    vb.mark_spent(st, model, now)
+                    hits += 1
+                    break
+                real -= 1
+                used[run // 8] += 1
+        return used, hits
+    for name, refill in (("조금씩 채워짐", True), ("하루 한 번 초기화", False)):
+        used, hits = week(refill)
+        if min(used[1:]) < 420 or max(used) > 500 or hits > 1:
+            out.append(f"  [{name}] 날마다 420회 넘게 쓰고 한도에는 거의 닿지 않아야 합니다: {used} · 한도 {hits}번")
     return out
 
 
@@ -176,7 +188,7 @@ def check_late_videos_in_queue() -> list[str]:
     metas = [{"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True}, {"video_id": "새2"}]
     got = [m["video_id"] for m, _ in R.open_ahead(deque(metas), lambda m: m, can_open=lambda: True, has_text=lambda v: False,
                                                   time_left=lambda: True, stop=stop, workers=1, late_ok=lambda: False)]
-    if got != ["새1", "새2"] or stop.get("why") or "새 영상" not in stop.get("late", ""):
+    if got != ["새1", "새2"] or stop.get("why") or not stop.get("late"):
         out.append(f"  [지나치기] 새 영상만 이어서 봐야 합니다: {got} {stop}")
 
     today = __import__("datetime").date.today()
@@ -236,9 +248,51 @@ def check_late_videos_in_queue() -> list[str]:
     if not settled or not {"BUSY", "L00"} <= settled[-1]:
         out.append(f"  [정리] 발행한 영상을 목록에서 빼야 합니다: {settled}")
     log = buf.getvalue()
-    if "그중 지난 영상 20건" not in log or "새 영상 몫을 남김" not in log:
+    if "그중 지난 영상 20건" not in log or "편은 못 봄(지금 쓸 수 있는 요청을 다 씀)" not in log:
         out.append("  [결산] 지난 영상을 따로 세고, 못 본 까닭을 적어야 합니다: " + " / ".join(l for l in log.split("\n") if "지난 영상" in l or "완료" in l))
     return out
+
+
+def check_undated_videos_wait() -> list[str]:
+    """공식 API 조회가 통째로 실패한 날, 날짜 모르는 옛 영상이 '오늘 글'로 올라가지 않는다."""
+    import contextlib
+    import io
+    import os
+    import backlog
+    import fetch_history
+    import run_pipeline as R
+    import seen_store as ss
+    import triage
+    import video_budget as vb
+    import yt_meta
+    opened: list = []
+    day = __import__("datetime").date.today().isoformat()
+    patches = {
+        (R, "collect_candidates"): lambda: [{"video_id": "RSS", "title": "관세", "channel": "C", "description": "", "published": day, "matched_keywords": ["관세"]}],
+        (fetch_history, "collect_history"): lambda *a, **k: [{"video_id": f"OLD{i}", "title": "tariff", "channel": "C", "description": "",
+                                                              "published": "", "matched_keywords": ["tariff"]} for i in range(5)],
+        (yt_meta, "enrich"): lambda *a, **k: (0, 0), (R, "load_existing"): lambda: [], (ss, "load"): lambda: {}, (ss, "save"): lambda s: None,
+        (vb, "save"): lambda s: None, (backlog, "load"): _fresh_state, (backlog, "save"): lambda s: None, (backlog, "fill"): lambda *a: [],
+        (triage, "rank"): lambda c: {x["video_id"]: 2 for x in c}, (R, "process_video"): lambda meta, looked=None: looked(),
+        (R, "look_at_video"): lambda meta: opened.append(meta["video_id"]), (R, "merge"): lambda rs: None, (R, "video_left"): lambda: True,
+        (R, "write_state"): lambda **k: None,
+    }
+    saved = {k: getattr(*k) for k in patches}
+    env = os.environ.get("GEMINI_API_KEY")
+    buf = io.StringIO()
+    try:
+        os.environ["GEMINI_API_KEY"] = "k"
+        for (mod, name), fn in patches.items():
+            setattr(mod, name, fn)
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            R.main()
+    finally:
+        for (mod, name), fn in saved.items():
+            setattr(mod, name, fn)
+        os.environ.pop("GEMINI_API_KEY", None)
+        if env is not None:
+            os.environ["GEMINI_API_KEY"] = env
+    return [] if opened == ["RSS"] and "게시일을 모르는 5건" in buf.getvalue() else [f"  [날짜 모름] 날짜 있는 영상만 봐야 합니다: {opened}"]
 
 
 def check_past_video_point_of_view() -> list[str]:

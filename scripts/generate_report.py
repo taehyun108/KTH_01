@@ -504,7 +504,7 @@ def _spend_model(model: str, why: str) -> str | None:
     global _MODEL
     import video_budget
     _MODEL_SPENT.add(model)
-    video_budget.mark_spent(day_budget(), model)        # 다음 실행들도 이 모델을 건너뛴다
+    video_budget.mark_spent(day_budget(), model)        # 이번 실행은 이 모델을 건너뛰고, 다음 실행은 그사이 채워진 만큼만 쓴다
     nxt = _other_lite(model)
     if nxt:
         _MODEL = nxt
@@ -561,7 +561,7 @@ def rotate_key(why: str, used: Any = None) -> bool:
 
 
 def _transcript_model(client, force: bool = False) -> str:
-    """자막 레이어에 쓸 모델 — TRANSCRIPT_MODELS 앞에서부터, 오늘 한도(이번 실행 몫)가 남은 것. 없으면 빈 문자열.
+    """자막 레이어에 쓸 모델 — TRANSCRIPT_MODELS 앞에서부터, 쓸 수 있는 요청이 남은 것. 없으면 빈 문자열.
 
     force(사용자가 직접 넣은 URL)는 실행 몫을 따지지 않고 구글이 받아 주는 데까지 쓴다.
     """
@@ -930,8 +930,7 @@ VIDEO_MAX_MINUTES = int(os.getenv("VIDEO_MAX_MINUTES", "0"))
 #   진짜 한도는 video_budget 이 <분> 단위로 하루치를 이어 세며 지킨다.
 #   여기 숫자는 '한 실행이 하루치를 다 쓰지 못하게' 하는 역할만 남았다.
 # 2026-12-22: 자막 레이어로 바꾸면서 한 건이 가벼워져 15 → 60. 실행 시간(PIPELINE_BUDGET_MIN)이 다음 방파제다.
-# 2026-12-23: 60 → 200. 하루 요청 한도를 실행마다 나눠 쓰는 장치(video_budget.share · 첫 실행 약 146회)가 생겨
-#   건수 상한은 폭주를 막는 비상용이면 된다. 60 이면 밀린 94편을 저녁 첫 실행에서 다 못 끝낸다.
+# 2026-12-23: 60 → 200. 요청 수는 video_budget 이 지금 쓸 수 있는 만큼만 내주므로 건수 상한은 폭주를 막는 비상용이면 된다.
 VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "200"))
 _video_used = 0
 _video_fails = 0            # 서버 쪽 오류로 못 본 영상 수(결산용)
@@ -949,9 +948,9 @@ def day_budget() -> dict:
 
 
 # ── 요청 수 ─────────────────────────────────────────────────────────────
-# 무료 등급의 진짜 한도는 토큰이 아니라 <하루 요청 수>이고, 과부하(503)로 실패한 요청도 거기서 빠진다(video_budget).
+# 무료 등급의 진짜 한도는 토큰이 아니라 <요청 수>이고, 과부하(503)로 실패한 요청도 거기서 빠진다(video_budget).
 _sent: dict[str, int] = {}      # 이번 실행에서 모델마다 보낸 요청 수
-_share: dict[str, int] = {}     # 이번 실행이 쓸 수 있는 몫
+_share: dict[str, int] = {}     # 이번 실행이 시작할 때 차 있던 양
 
 
 def requests_left(model: str) -> int:
@@ -996,12 +995,9 @@ def video_left() -> bool:
 
 
 def past_room() -> int:
-    """이번 실행이 지난 영상에 더 쓸 수 있는 요청 수 — 실행 몫과 '앞으로 올라올 새 영상 몫을 뺀 나머지' 중 작은 쪽."""
-    import video_budget
+    """이번 실행이 지난 영상에 더 쓸 수 있는 요청 수 — 주력 모델에 남은 것만. 하루 20회뿐인 예비 모델은 새 영상 몫이다."""
     main = TRANSCRIPT_MODELS[0]
-    if main in _MODEL_SPENT or main in _MODEL_BLOCKED:
-        return 0
-    return max(0, min(requests_left(main), video_budget.past_room(day_budget(), main)))
+    return 0 if main in _MODEL_SPENT or main in _MODEL_BLOCKED else max(0, requests_left(main))
 
 
 def why_stopped() -> str:
@@ -1011,8 +1007,8 @@ def why_stopped() -> str:
     if _busy():
         return "구글 서버 과부하"
     if not _transcript_model(None):
-        return ("구글 하루 요청 한도 소진" if TRANSCRIPT_MODELS[0] in _MODEL_SPENT
-                else "이번 실행 몫의 요청 수를 다 씀(하루 한도를 실행마다 나눠 쓴다)")
+        return ("구글 요청 한도에 닿음(시간이 지나면 조금씩 다시 채워진다)" if TRANSCRIPT_MODELS[0] in _MODEL_SPENT
+                else "지금 쓸 수 있는 요청을 다 씀(시간이 지나면 조금씩 다시 채워진다)")
     return f"실행당 영상 {VIDEO_ANALYSIS_MAX}편 상한"
 
 

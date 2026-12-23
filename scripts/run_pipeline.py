@@ -193,7 +193,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                     yield meta, None
                 elif not stop.get("why") and (can_open() or (rest and rest())):
                     if meta.get("late") and not late_ok():
-                        stop["late"] = "앞으로 올라올 새 영상 몫을 남김"
+                        stop["late"] = "지금 쓸 수 있는 요청을 다 씀"
                         continue
                     running[pool.submit(look, meta)] = meta
                 else:
@@ -368,6 +368,11 @@ def main() -> int:
     # 키가 없으면 아무 일도 하지 않고 지금까지처럼 진행한다.
     import yt_meta
     yt_meta.enrich(candidates, MIN_CONTEXT_CHARS)
+    # 그래도 게시일을 모르는 영상은 이번에 보지 않는다. 조회가 통째로 실패한 날(키 한도 등)에는 몇 해 전 영상까지 1,700편이
+    # 날짜 없이 들어오는데, 그대로 두면 '오늘 글'로 올라간다. 날짜가 있는 RSS 후보만으로 이어 간다.
+    if (undated := sum(1 for c in candidates if not (c.get("published") or ""))):
+        print(f"  게시일을 모르는 {undated}건은 이번에 보지 않습니다" + ("" if yt_meta.available() else " — 공식 API 를 쓸 수 없습니다"))
+        candidates = [c for c in candidates if c.get("published")]
     # 아카이브를 여기서 한 번만 읽는다 — _seen_video_ids·_empty_dates 둘 다 이
     # 리스트가 필요한데, 예전에는 각자 호출해 같은 reports.json
     # (지금 580KB대)을 실행마다 두 번 읽고 파싱했다.
@@ -436,7 +441,7 @@ def main() -> int:
             print(f"  [진단] 후보 {n_pool}건이 모두 처리 완료된 영상 — 신규 없음",
                   file=sys.stderr)
 
-    # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 앞으로 올라올 새 영상의 몫을 빼고 남은 요청으로만 본다.
+    # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 새 영상을 먼저 보고 남은 요청으로만 본다.
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
         more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
@@ -450,7 +455,7 @@ def main() -> int:
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
     recent = (date.today() - timedelta(days=1)).isoformat()
-    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
+    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다
         day = (c.get("published") or "")[:10]
         c["late"] = day < recent and day not in empty
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
