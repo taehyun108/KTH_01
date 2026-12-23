@@ -389,10 +389,39 @@ def news() -> None:
         print(f"  {i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']} — {x['text'][:80]}")
 
 
+def links() -> None:
+    """통상현황·용어집에 적어 둔 바깥 주소가 아직 열리는지 — 기관이 홈페이지를 바꾸면 조용히 끊긴다."""
+    section("바깥 링크")
+    import html
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    import requests
+    site = Path(__file__).resolve().parent.parent / "site"
+    where: dict[str, list[str]] = {}
+    for page in ("trade", "glossary"):
+        for u in re.findall(r'href="(https?://[^"]+)"', (site / page / "index.html").read_text(encoding="utf-8")):
+            where.setdefault(html.unescape(u), []).append(page)
+
+    def look(u: str) -> tuple[str, str]:
+        for _ in range(2):
+            try:
+                r = requests.get(u, headers={**UA, "Accept": "text/html,*/*"}, timeout=20, stream=True)
+                r.close()
+                return str(r.status_code), r.url if r.url.rstrip("/") != u.rstrip("/") else ""
+            except Exception as exc:  # noqa: BLE001
+                last = type(exc).__name__
+        return last, ""
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for (u, pages), (state, moved) in zip(where.items(), ex.map(look, where)):
+            # 403·429 는 자동 접속을 막는 것이라 사람은 열 수 있다. 404·410 과 접속 실패만 손볼 것이다
+            mark = "✓" if state.startswith("2") else "·" if state in ("401", "403", "405", "406", "429", "503") else "✗"
+            print(f"  {mark} {state:<18} {'/'.join(dict.fromkeys(pages)):<14} {u[:120]}" + (f"  → {moved[:110]}" if moved else ""))
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("ecos", ecos), ("news", news)):
+                     ("invest", invest), ("ipo", ipo), ("ecos", ecos), ("news", news), ("links", links)):
         if name in which:
             try:
                 fn()
