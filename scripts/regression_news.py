@@ -367,7 +367,7 @@ def check_news_model_choice() -> list[str]:
 
     def pick(sent=None, spent=(), blocked=(), pin=""):
         g = types.SimpleNamespace(day_budget=lambda: {"requests": sent or {}}, _MODEL_SPENT=set(spent), _MODEL_BLOCKED=set(blocked), GEMINI_MODEL_PIN=pin, _resolve_model=lambda c: "평소")
-        return N._model(g, None)
+        return N.careful_model(g, None)
     a, b = N.MODELS
     for what, got, want in (("처음", pick(), a), ("앞 모델 한도 끝", pick({a: V.OTHER_DAILY}), b), ("이번 실행에서 막힘", pick(spent=[a]), b), ("없는 모델", pick(blocked=[a]), b),
                             ("둘 다 끝", pick({a: 29, b: 28}), "평소"), ("지정한 모델", pick(pin="x"), "평소")):

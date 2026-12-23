@@ -7,8 +7,10 @@
 """
 from __future__ import annotations
 
+import html
 import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
@@ -83,6 +85,45 @@ def merge(new_reports: list[dict[str, Any]]) -> None:
 
     save(reports)
     print(f"reports.json 갱신 완료 — 총 {len(reports)}건")
+
+
+_SRC = {"영상 직접 분석": "gemini-video", "영상 자막 분석": "gemini-transcript", "영상 설명글 기반": "video-description"}
+
+
+def _from_page(name: str, page: str) -> dict[str, Any] | None:
+    """글 파일에서 목록 한 줄을 되살린다. 제목·날짜·영상 가운데 하나라도 없으면 글이 아니다."""
+    def text(pattern: str) -> str:
+        m = re.search(pattern, page, re.S)
+        return html.unescape(re.sub(r"<[^>]+>", "", m[1])).strip() if m else ""
+    title, video = text(r"<h1[^>]*>(.*?)</h1>"), re.search(r'class="report-foot".*?<a href="([^"]+)"', page, re.S)
+    hero = re.search(r'class="hero-tag">([^<]*)</span>.*?<span>(\d{4}-\d{2}-\d{2})</span>(?:.*?<span>([^<]*)</span>){2}', page, re.S)
+    vid = re.search(r"youtube\.com/embed/([\w-]{11})", page)
+    if not (title and video and hero and vid):
+        return None
+    from generate_report import PROMPT_VERSION          # 저쪽이 이 모듈을 쓰므로 여기서 부른다
+    slug = name.removesuffix(".html")
+    return {"id": slug, "date": hero[2], "channel": html.unescape(hero[1]).strip(), "title": title,
+            "summary": text(r'<meta name="description" content="([^"]*)"'), "category": "macro", "relation": "context", "url": name,
+            "video": html.unescape(video[1]), "video_id": vid[1], "pv": PROMPT_VERSION, "scope": "general" if "산업·시장 시사점" in page else "battery",
+            "src": next((v for k, v in _SRC.items() if k in hero[3]), "")}
+
+
+def adopt() -> list[dict[str, Any]]:
+    """글 파일은 있는데 목록에 없는 것을 되찾아 넣고, 넣은 것을 돌려준다.
+
+    목록은 다섯 편마다 적는다. 실행이 그 사이에 끊기면 마지막 몇 편은 파일만 올라가고 목록에는 없다 — 아무도 볼 수 없다
+    (2026-09-29 의 네 편을 석 달 뒤에야 찾았다). 같은 영상의 글이 이미 목록에 있으면 넣지 않는다.
+    """
+    reports = load()
+    urls, vids = {r.get("url") for r in reports}, {r.get("video_id") for r in reports}
+    found: list[dict[str, Any]] = []
+    for f in sorted(NEWS_DIR.glob("*.html")):
+        if f.name != "index.html" and f.name not in urls and (r := _from_page(f.name, f.read_text(encoding="utf-8"))) and r["video_id"] not in vids:
+            found.append(r)
+            vids.add(r["video_id"])
+    if found:
+        merge(found)
+    return found
 
 
 def remove(match: Callable[[dict[str, Any]], bool]) -> list[dict[str, Any]]:

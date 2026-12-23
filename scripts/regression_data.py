@@ -367,6 +367,81 @@ def check_normalize_fields() -> list[str]:
     return out
 
 
+def _filled(**kw) -> dict:
+    """빈 곳이 없는 글 한 편."""
+    return {"title": "금리와 배터리", "meta_description": "한 줄 요약입니다.", "summary": "전체 요지입니다.", "battery_implication": "시사점입니다.", "relation": "indirect",
+            "_transcript_source": "gemini-transcript", "overview": {"topic": "금리", "channel": "삼프로TV", "key_figures": "3%", "impact": "영향", "tickers": ""},
+            "sections": [{"heading": "소제목", "body": "금리가 내리면 할부 부담이 줄어 전기차 수요가 살아날 수 있다는 이야기입니다. " * 2}],
+            "glossary": [{"term": "금리", "desc": "돈을 빌린 값", "analogy": ""}], **kw}
+
+
+def check_blank_report_guard() -> list[str]:
+    """빈 답이 글을 덮어쓰면 안 된다 — 2026-09-12 에 제목도 내용도 없는 글이 만들어져 석 달 넘게 목록에 있었다."""
+    import json
+    import types
+    import generate_report as g
+    out = []
+    if g.blank_part(g.normalize_fields(_filled())):
+        out.append("  [다 찬 글] 비었다고 보면 안 됩니다")
+    for what, data in (("엉뚱한 모양", {"report": _filled()}), ("제목 없음", _filled(title=" ")), ("요약 없음", _filled(meta_description=None)), ("본문 없음", _filled(sections=[])),
+                       ("본문이 한 줄", _filled(sections=[{"heading": "소제목", "body": "짧음"}]))):
+        if not g.blank_part(g.normalize_fields(dict(data))):
+            out.append(f"  [{what}] 빈 글로 알아봐야 합니다")
+    saved = (g._get_client, g._resolve_model, g._generate)
+    try:
+        g._get_client, g._resolve_model = (lambda: None), (lambda c: "m")
+        for answer, ok in (("{}", False), (json.dumps(_filled(), ensure_ascii=False), True)):
+            g._generate = lambda *a, answer=answer, **k: types.SimpleNamespace(text=answer)
+            try:
+                g.rewrite_tone({"title": "t", "src": "gemini-video"}, "본문")
+                done = True
+            except ValueError:
+                done = False
+            if done != ok:
+                out.append(f"  [말투 다시 쓰기] {'다 찬 답은 받아야' if ok else '빈 답으로 원래 글을 덮어쓰면 안'} 됩니다")
+    finally:
+        g._get_client, g._resolve_model, g._generate = saved
+    page = g.render_html(g.normalize_fields(_filled()), {"channel": "삼프로TV", "video_id": "abcdefghijk"}, "2026-12-23")
+    if "관련 종목·기업" in page or "<td></td>" in page or "비유·예시" in page or "핵심 수치·규모" not in page:
+        out.append("  [빈 줄] 쓸 것이 없는 줄·칸은 빼고 나머지는 남겨야 합니다")
+    return out
+
+
+def check_adopt_unlisted_reports() -> list[str]:
+    """실행이 끊겨 파일만 남은 글을 목록에 되찾아 넣는다 — 같은 영상의 글이 있거나 글이 아닌 파일은 건드리지 않는다."""
+    import contextlib
+    import io
+    import tempfile
+    from pathlib import Path
+    import generate_report as g
+    import report_archive as A
+    out = []
+    saved = (A.NEWS_DIR, A.DATA_DIR, A.REPORTS_JSON)
+    page = lambda vid, title, scope="battery": g.render_html(g.normalize_fields(_filled(title=title, _scope=scope)), {"channel": "언더스탠딩 & 친구", "video_id": vid}, "2026-09-29")  # noqa: E731
+    try:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            A.NEWS_DIR, A.DATA_DIR = Path(tmp) / "news", Path(tmp) / "data"
+            A.REPORTS_JSON = A.DATA_DIR / "reports.json"
+            A.NEWS_DIR.mkdir()
+            listed = {"id": "a", "url": "a.html", "video_id": "aaaaaaaaaaa", "title": "있는 글", "date": "2026-09-28", "category": "macro", "relation": "context"}
+            A.save([listed])
+            for name, text in (("a.html", page("aaaaaaaaaaa", "있는 글")), ("index.html", page("iiiiiiiiiii", "목록")), ("twin.html", page("aaaaaaaaaaa", "같은 영상")),
+                               ("lost.html", page("bbbbbbbbbbb", "빠진 <글> & 이야기", "general")), ("blank.html", page("ccccccccccc", "")), ("x.html", "<html></html>")):
+                (A.NEWS_DIR / name).write_text(text, encoding="utf-8")
+            got = A.adopt()
+            after = {r["url"]: r for r in A.load()}
+            again = A.adopt()
+        if [r["url"] for r in got] != ["lost.html"] or set(after) != {"a.html", "lost.html"} or after["a.html"] != listed or again:
+            out.append(f"  [되찾기] 빠진 글만 한 번 넣어야 합니다: {[r['url'] for r in got]} · 다시 {len(again)}편")
+        want = {"id": "lost", "date": "2026-09-29", "channel": "언더스탠딩 & 친구", "title": "빠진 <글> & 이야기", "summary": "한 줄 요약입니다.", "video_id": "bbbbbbbbbbb",
+                "video": "https://www.youtube.com/watch?v=bbbbbbbbbbb", "src": "gemini-transcript", "scope": "general", "pv": g.PROMPT_VERSION}
+        if (r := after.get("lost.html")) and (bad := {k: r.get(k) for k, v in want.items() if r.get(k) != v}):
+            out.append(f"  [되찾기] 글에 적힌 그대로 되살려야 합니다: {bad}")
+    finally:
+        A.NEWS_DIR, A.DATA_DIR, A.REPORTS_JSON = saved
+    return out
+
+
 def check_implication_structure() -> list[str]:
     """07 구조 필드(implication)가 어떤 모양으로 와도 렌더링이 죽지 않고, 있으면 표로 나온다(2026-12-07)."""
     import generate_report as g
@@ -1526,6 +1601,16 @@ def check_macro_regime() -> list[str]:
         out.append(f"  [거시 요약] 근거 없는 방향·지어낸 숫자·모르는 업종을 거르지 못합니다: {sorted(sig)}")
     if sig.get("rates", {}).get("src", [{}])[0].get("url") != "https://a":
         out.append("  [거시 요약] 근거 기사 링크를 붙이지 않습니다")
+    # 검색에 딸려 온 다른 분야 기사 — 모델에 보이지 않고, 근거로도 쓰지 않는다(2026-12-22: 생활용품 회사 목표가가 AI·반도체 근거로)
+    found = {"AI 기업 실적 예상 하회 반도체 주가": ["한투증권, LG생활건강 목표가↓…4분기 실적 기대치 하회 전망", "삼성전자 4분기 영업익 전망 낮춰"],
+             "tariffs Korea exports semiconductors autos batteries": ["Five Korean dramas to watch", "Korea braces for new US tariffs"]}
+    got, _ = M.fetch_news(_dt.date(2026, 12, 22), lambda q, lang: [{"title": t, "url": "https://x", "source": "s", "date": "2026-12-21"} for t in found.get(q, [])])
+    if [x["title"] for x in got] != ["삼성전자 4분기 영업익 전망 낮춰", "Korea braces for new US tariffs"]:
+        out.append(f"  [거시 뉴스] 그 분야의 말이 없는 기사는 빼야 합니다: {[x['title'] for x in got]}")
+    odd = [{"topic": "ai", "title": t, "url": "https://x", "source": "s", "date": "2026-12-21"} for t in found["AI 기업 실적 예상 하회 반도체 주가"]]
+    pick = lambda src: M.validate({"ai": {"view": "cautious", "text": "반도체 실적을 조심스럽게 봅니다", "src": src}}, odd)  # noqa: E731
+    if [x["title"] for x in pick([1, 2]).get("ai", {}).get("src", [])] != [odd[1]["title"]] or pick([1]):
+        out.append("  [거시 요약] 다른 분야 기사는 근거에서 빼고, 남는 근거가 없으면 그 방향을 버려야 합니다")
     f = M.facts({"미 10년물": {"last": 5.0, "m1": 3.5, "d1": 0.4, "date": "2026-12-07"}, "VIX": {"last": 26.0}},
                 {"SMH": {"m1": -8.0, "vs200": -2.0}, "091160.KS": {"m1": -5.0, "vs200": 3.0}}, "091160")
     rg = M.regime(f, sig)

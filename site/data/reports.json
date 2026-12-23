@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-23T11:25:21",
+  "generated_at": "2026-12-23T13:50:12",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -11969,6 +11969,21 @@
       "src": "gemini-video"
     },
     {
+      "id": "2026-09-29-9월-증시-흐름과-반도체-의료ai-업종-점검",
+      "date": "2026-09-29",
+      "channel": "삼프로TV",
+      "title": "9월 증시 흐름과 반도체·의료AI 업종 점검",
+      "summary": "9월 증시 흐름과 반도체·의료AI 등 주요 업종의 주가 동향을 짚어보고, 다가올 가을 장세의 투자 전략을 살펴봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-29-9월-증시-흐름과-반도체-의료ai-업종-점검.html",
+      "video": "https://www.youtube.com/watch?v=eSjguLJ17po",
+      "video_id": "eSjguLJ17po",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
       "id": "2026-09-28-고금리-장기화와-ai-투자-증시와-반도체-시장이-가는-길",
       "date": "2026-09-28",
       "channel": "삼프로TV",
@@ -12069,6 +12084,21 @@
       "url": "2026-09-28-미국의-경유-수출-금지-논란과-아시아-정유사들의-수혜-가능성.html",
       "video": "https://www.youtube.com/watch?v=Xt8IUVyR2S0",
       "video_id": "Xt8IUVyR2S0",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-09-28-국채-금리-고점-경신과-ai-인프라-투자-동향",
+      "date": "2026-09-28",
+      "channel": "삼프로TV",
+      "title": "국채 금리 고점 경신과 AI 인프라 투자 동향",
+      "summary": "미국 국채 금리 상승과 중동 리스크 여파로 증시가 조정받은 가운데, AI 인프라 투자와 빅테크의 자사주 매입 동향을 짚어봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-09-28-국채-금리-고점-경신과-ai-인프라-투자-동향.html",
+      "video": "https://www.youtube.com/watch?v=K4Lk_f-msgo",
+      "video_id": "K4Lk_f-msgo",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
@@ -12564,6 +12594,21 @@
       "url": "2026-09-23-추석-앞둔-증시-숨-고르기-미중-통상-흐름과-반도체-태양광-점검하기.html",
       "video": "https://www.youtube.com/watch?v=2hKGh8wqlh0",
       "video_id": "2hKGh8wqlh0",
+      "pv": 6,
+      "scope": "battery",
+      "src": "gemini-video"
+    },
+    {
+      "id": "2026-09-23-시장-소음-속에서-찾는-본질-진짜-반도체-쇼티지는-지금부터",
+      "date": "2026-09-23",
+      "channel": "삼프로TV",
+      "title": "시장 소음 속에서 찾는 본질… 진짜 반도체 쇼티지는 지금부터",
+      "summary": "시장 소음 속에서 본질을 찾아보는 시간인데요, 단기 변동성보다 기업 실적과 중장기 모멘텀에 집중할 때입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-23-시장-소음-속에서-찾는-본질-진짜-반도체-쇼티지는-지금부터.html",
+      "video": "https://www.youtube.com/watch?v=A_HnRT7907g",
+      "video_id": "A_HnRT7907g",
       "pv": 6,
       "scope": "battery",
       "src": "gemini-video"
@@ -16622,14 +16667,14 @@
       "id": "2026-08-22-축구계를-뒤흔든-거대한-비즈니스와-피파-마피아-이야기",
       "date": "2026-08-22",
       "channel": "언더스탠딩",
-      "title": "",
-      "summary": "",
+      "title": "축구계를 뒤흔든 거대한 비즈니스와 피파 마피아 이야기",
+      "summary": "스포츠와 비즈니스가 얽힌 세계 최대 단체의 이면을 들여다봅니다.",
       "category": "global-market",
       "relation": "context",
       "url": "2026-08-22-축구계를-뒤흔든-거대한-비즈니스와-피파-마피아-이야기.html",
       "video": "https://www.youtube.com/watch?v=DGpd35TUSmU",
       "video_id": "DGpd35TUSmU",
-      "pv": 6,
+      "pv": 5,
       "scope": "battery",
       "src": "gemini-video"
     },

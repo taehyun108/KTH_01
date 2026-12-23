@@ -357,7 +357,7 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         f"거장이 경제 뉴스를 읽는 눈:\n{who}\n\n" + (f"지표: {facts}\n\n" if facts else "") + "목록:\n" + rows)
 
 
-def _model(g, client) -> str:
+def careful_model(g, client) -> str:
     """오늘 한도가 남은 꼼꼼한 모델, 없으면 평소 쓰는 모델."""
     import video_budget as V
     sent = g.day_budget().get("requests") or {}
@@ -374,7 +374,7 @@ def ask_model(prompt: str, tries: int = 2) -> Any:
             from google.genai import types
             client = g._get_client()
             # 꼼꼼한 모델은 생각하는 데도 출력 한도를 쓴다 — 넉넉히 잡아 글이 잘리지 않게
-            return json.loads(g._strip_fences(g._generate(client, _model(g, client), types, prompt, max_tokens=24576).text))
+            return json.loads(g._strip_fences(g._generate(client, careful_model(g, client), types, prompt, max_tokens=24576).text))
         except json.JSONDecodeError:
             print(f"  경제 뉴스 토론 — 응답 JSON 이 깨졌습니다({n + 1}/{tries})", file=sys.stderr)
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — 뉴스 칸이 없어도 페이지는 나간다

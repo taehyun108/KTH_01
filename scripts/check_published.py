@@ -35,6 +35,9 @@ def main() -> int:
     fix = "--fix" in sys.argv
     import yt_meta
 
+    # 실행이 끊겨 파일만 남은 글을 먼저 목록에 되찾아 넣는다 — 이것들도 아래에서 길이를 확인한다
+    if fix and (back := report_archive.adopt()):
+        print(f"목록에서 빠져 있던 글 {len(back)}편을 되찾아 넣었습니다: " + " / ".join(r["title"][:30] for r in back[:5]))
     reports = published()
     ids = [r["video_id"] for r in reports if r.get("video_id")]
     if not ids:

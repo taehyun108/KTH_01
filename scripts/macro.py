@@ -5,7 +5,7 @@
   1. 데이터(모델 없음): 미 10년물 금리 수준과 1개월 변화(%p), VIX, 원/달러, 미국·한국 반도체 ETF 의 200일선 대비.
   2. 뉴스: 구글 뉴스 RSS(최근 7일) — 금리 전망, AI 실적·반도체 밸류에이션, 경기, 관세·통상.
      Gemini(한도 소진 시 NVIDIA)가 분야마다 방향 하나와 한 문장으로 요약하고 근거 기사 번호를 단다.
-     근거 없는 방향, 기사에 없는 숫자가 든 문장은 버린다. 모델을 못 쓰면 낱말 규칙으로 방향만 정한다.
+     그 분야의 말이 없는 기사, 근거 없는 방향, 기사에 없는 숫자가 든 문장은 버린다. 모델을 못 쓰면 낱말 규칙으로 방향만 정한다.
   3. 국면(regime): rate_up(금리 상승 압력) · semis_risk(반도체 고평가·실적 우려) · semis_broken(반도체 추세 붕괴)
      · risk_off(공포) · trade_sectors(통상 부담 업종).
   4. 거장별 반영은 investor_rules.macro_rules — 그레이엄 이익수익률 ≥ 국채 × 2, 버핏 이익수익률 > 국채,
@@ -40,6 +40,13 @@ VIEW_KO = {"up": "오를 것", "down": "내릴 것", "flat": "보합", "overheat
            "easing": "부담 줄어듦"}
 TOPIC_KO = {"rates": "금리", "ai": "AI·반도체", "growth": "경기", "trade": "통상·관세"}
 SECTORS = ("반도체", "이차전지", "자동차", "철강", "화학", "조선", "기타")
+# 그 분야의 기사인가 — 검색은 낱말 몇 개만 맞아도 딸려 온다. 2026-12-22 에는 'LG생활건강 목표가↓… 실적 기대치 하회'가
+# AI·반도체 요약의 근거로 실렸다. 제목에 분야의 말이 없으면 모델에 보이지 않고, 근거로도 쓰지 않는다.
+ABOUT = {t: re.compile(p, re.I) for t, p in {
+    "rates": r"금리|국채|연준|통화정책|긴축|FOMC|\bFed\b|Federal Reserve|Treasur|yields?\b|\brates?\b",
+    "ai": r"인공지능|반도체|메모리|엔비디아|하이닉스|삼성전자|TSMC|마이크론|데이터센터|(?<![A-Za-z])(?:AI|HBM)(?![A-Za-z])|chips?\b|semiconductor|nvidia|micron|data cent",
+    "growth": r"경기|성장|침체|둔화|고용|실업|소비|투자|생산|수요|긴축|(?<![A-Za-z])(?:GDP|PMI)(?![A-Za-z])|econom|growth|recession|\bjobs?\b|consumer|spending|slowdown",
+    "trade": r"관세|통상|무역|수출|수입|제재|301조|232조|tariff|\btrade\b|exports?\b|dut(?:y|ies)\b|sanction"}.items()}
 
 _NUM = re.compile(r"\d[\d,]*\.?\d*")
 
@@ -122,7 +129,7 @@ def fetch_news(today: dt.date, fetch=None) -> tuple[list[dict], dict]:
         n = 0
         for x in sorted(items, key=lambda x: x.get("date", ""), reverse=True):
             key = re.sub(r"\W+", "", str(x.get("title", "")).lower())[:40]
-            if key in seen or (x.get("date") and x["date"] < since):
+            if key in seen or (x.get("date") and x["date"] < since) or not ABOUT[topic].search(str(x.get("title", ""))):
                 continue
             seen.add(key)
             out.append({"topic": topic, "title": x["title"], "url": x.get("url", ""), "source": x.get("source", ""),
@@ -167,7 +174,7 @@ def validate(raw: Any, items: list[dict]) -> dict[str, dict]:
             src = [int(i) for i in (v.get("src") or [])][:3]
         except (TypeError, ValueError):
             continue
-        src = [i for i in src if 1 <= i <= len(items)]
+        src = [i for i in src if 1 <= i <= len(items) and ABOUT[topic].search(items[i - 1]["title"])]
         text = re.sub(r"\s+", " ", str(v.get("text") or "")).strip()
         neutral = v["view"] in ("flat", "neutral", "stable")
         if not neutral and not src:
@@ -214,10 +221,11 @@ def signals(items: list[dict]) -> tuple[dict[str, dict], str]:
     if os.getenv("INV_NO_LLM") != "1":
         try:
             import generate_report as g
+            import news_debate
             from google.genai import types
             client = g._get_client()
-            model = g._resolve_model(client)
-            raw = json.loads(g._strip_fences(g._generate(client, model, types, prompt_for(items)).text))
+            # 이 방향 하나로 거장 여럿의 기준이 바뀐다 — 하루 한 번이라 꼼꼼한 모델에게 먼저 맡긴다
+            raw = json.loads(g._strip_fences(g._generate(client, news_debate.careful_model(g, client), types, prompt_for(items), max_tokens=24576).text))
         except (Exception, SystemExit) as exc:  # noqa: BLE001
             print(f"  거시 요약(모델) 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
     if isinstance(raw, dict):

@@ -1535,6 +1535,9 @@ def rewrite_tone(existing: dict[str, Any], body_text: str,
     data["relevant"] = True
     data["_scope"] = scope
     data["_transcript_source"] = existing.get("src", "")
+    normalize_fields(data)
+    if (blank := blank_part(data)):
+        raise ValueError(f"다시 쓴 글의 {blank}이(가) 비어 있어 원래 글을 그대로 둡니다")
     return data
 
 
@@ -1678,6 +1681,18 @@ def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def blank_part(data: dict[str, Any]) -> str:
+    """글이라고 할 수 없게 비어 있는 자리의 이름. 다 찼으면 빈 문자열.
+
+    normalize_fields 는 빠진 자리를 빈 문자열로 채우므로, 모델이 엉뚱한 모양으로 답하면 <빈 글>이 멀쩡한 글처럼 나온다.
+    2026-09-12 에는 말투를 다시 쓰던 작업이 이렇게 빈 답을 덮어써, 제목도 내용도 없는 글이 석 달 넘게 목록에 있었다.
+    """
+    for key, name in (("title", "제목"), ("meta_description", "한 줄 요약")):
+        if not _as_text(data.get(key)).strip():
+            return name
+    return "" if sum(len(s["body"].strip()) for s in data.get("sections") or []) >= 80 else "본문"
+
+
 _DIRECTION_LABEL = {"긍정": "긍정 — 좋아지는 쪽", "부정": "부정 — 나빠지는 쪽",
                     "엇갈림": "엇갈림 — 좋은 면과 나쁜 면이 함께", "중립": "중립 — 직접 영향은 작음"}
 
@@ -1724,15 +1739,13 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
     infographic = (f'<img class="infographic" src="{e(info)}" '
                    f'alt="{e(data["title"])} 인포그래픽 요약" loading="lazy" />' if info else "")
 
-    # 01 핵심 개요 표 (컬러 헤더 행)
+    # 01 핵심 개요 표 (컬러 헤더 행) — 쓸 것이 없는 줄(종목 이야기가 없는 영상의 '관련 종목·기업' 등)은 빼고
     overview_table = (
         '<table><thead><tr><th>항목</th><th>내용</th></tr></thead><tbody>'
-        f'<tr><td class="k">주제</td><td>{e(ov["topic"])}</td></tr>'
-        f'<tr><td class="k">채널</td><td>{e(ov["channel"])}</td></tr>'
-        f'<tr><td class="k">핵심 수치·규모</td><td>{e(ov["key_figures"])}</td></tr>'
-        f'<tr><td class="k">정책·시장 충격</td><td>{e(ov["impact"])}</td></tr>'
-        f'<tr><td class="k">관련 종목·기업</td><td>{e(ov["tickers"])}</td></tr>'
-        '</tbody></table>')
+        + "".join(f'<tr><td class="k">{name}</td><td>{e(ov[key])}</td></tr>' for name, key in (
+            ("주제", "topic"), ("채널", "channel"), ("핵심 수치·규모", "key_figures"), ("정책·시장 충격", "impact"), ("관련 종목·기업", "tickers"))
+            if ov[key].strip())
+        + '</tbody></table>')
 
     # 2열 그리드: 01 개요, 02 요지, 03~06 본문 섹션(최대 4개)
     cards = [_sec_card("01", "핵심 개요", overview_table),
@@ -1756,12 +1769,13 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
     # 이 아카이브는 유튜브 영상 요약 전용이다. 기사·보고서를 리포트로 넣지 않는다.
     src_link_label = "🎬 원본 영상"
 
-    # 08 용어 사전 표 (컬러 헤더 행)
+    # 08 용어 사전 표 (컬러 헤더 행) — 비유가 하나도 없으면 그 칸을 통째로 뺀다
+    eg = any(g.get("analogy", "").strip() for g in data["glossary"])
     gloss_rows = "".join(
         f'<tr><td class="k">{e(g["term"])}</td><td>{e(g["desc"])}</td>'
-        f'<td>{e(g.get("analogy", ""))}</td></tr>' for g in data["glossary"])
-    glossary_table = ('<table class="glossary"><thead><tr><th>용어</th><th>한줄 설명</th>'
-                      f'<th>비유·예시</th></tr></thead><tbody>{gloss_rows}</tbody></table>')
+        + (f'<td>{e(g.get("analogy", ""))}</td>' if eg else "") + "</tr>" for g in data["glossary"])
+    glossary_table = ('<table class="glossary"><thead><tr><th>용어</th><th>한줄 설명</th>' + ("<th>비유·예시</th>" if eg else "")
+                      + f'</tr></thead><tbody>{gloss_rows}</tbody></table>')
 
     return f"""<!doctype html>
 <html lang="ko">
@@ -1939,6 +1953,8 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         return None
 
     normalize_fields(data)
+    if (blank := blank_part(data)):
+        raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음")
     data = figures.korean_units(fix_misheard(data))
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
