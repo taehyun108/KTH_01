@@ -2012,7 +2012,7 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
     normalize_fields(data)
     if (blank := blank_part(data)):
         raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음")
-    data = figures.korean_units(fix_misheard(data))
+    data = figures.per_kilo(figures.korean_units(fix_misheard(data)))
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
         data = figures.drop_conversion(data, bad)

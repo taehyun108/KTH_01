@@ -107,6 +107,21 @@ def jumps(obj: Any, times: float = 100) -> list[str]:
     return out
 
 
+# 킬로그램이나 톤으로 값을 매기는 광물(금·은·백금·게르마늄처럼 그램으로도 말하는 것은 뺀다)
+_BULK = re.compile("텅스텐|구리|리튬|니켈|코발트|알루미늄|아연|주석|망간|몰리브덴|흑연|안티모니|안티몬")
+_PER_GRAM = re.compile(r"(?<![가-힣])그램당(?=\s*(?:약\s*)?(\d[\d,.]*)\s*달러)")
+
+
+def per_kilo(obj: Any) -> Any:
+    """'텅스텐 그램당 40달러' → '킬로그램당 40달러'. 자막의 '킬로그램당'을 잘못 옮긴 것이다 — 그램당이면 은보다 비싼 값이 된다(2026-12-23)."""
+    if isinstance(obj, str):
+        return "".join(_PER_GRAM.sub(lambda m: "킬로그램당" if float(m[1].replace(",", "").rstrip(".") or 0) < 1000 else m[0], line) if _BULK.search(line) else line
+                       for line in re.split(r"(?<=[.!?])(?=\s)", obj))
+    if isinstance(obj, dict):
+        return {k: per_kilo(v) for k, v in obj.items()}
+    return [per_kilo(v) for v in obj] if isinstance(obj, list) else obj
+
+
 def drop_conversion(obj: Any, bad: list[str]) -> Any:
     """틀린 환산만 걷어 낸다: '100억 달러(약 136조 원)' → '100억 달러'. 새 값을 돌려준다."""
     if isinstance(obj, str):
