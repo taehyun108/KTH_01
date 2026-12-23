@@ -358,6 +358,34 @@ def bars() -> None:
     attempt("개별 시세", lambda: " · ".join(f"{t} {q['date']} {q['Close']}" for t in names[:6] if (q := I._last_quote(t))))
 
 
+def captions() -> None:
+    """유튜브가 이 서버에서 자막을 내주는가 — 내주면 Gemini 가 아닌 모델로도 영상을 정리할 수 있다. 모두 40초까지만 기다린다."""
+    section("유튜브 자막 — 최근 글의 영상 여섯 편")
+    import json
+    import threading
+    from pathlib import Path
+    from transcripts import _transcript_api
+    rows = json.loads((Path(__file__).resolve().parent.parent / "site/data/reports.json").read_text(encoding="utf-8"))["reports"]
+    seen: dict = {}
+    for r in sorted(rows, key=lambda r: r["date"], reverse=True):
+        seen.setdefault(r["channel"], r)            # 채널마다 한 편씩
+    got: dict = {}
+
+    def read(vid: str) -> None:
+        try:
+            got[vid] = f"✓ {len(_transcript_api(vid)):,}자"
+        except Exception as exc:  # noqa: BLE001
+            got[vid] = f"✗ {type(exc).__name__}: {' '.join(str(exc).split())[:150]}"
+    chosen = list(seen.values())[:6]
+    jobs = [threading.Thread(target=read, args=(r["video_id"],), daemon=True) for r in chosen]     # 멈춘 요청이 프로그램을 붙잡지 않게
+    for j in jobs:
+        j.start()
+    end = time.time() + 40
+    for r, j in zip(chosen, jobs):
+        j.join(max(0.1, end - time.time()))
+        print(f"  {r['channel']} {r['video_id']}: {got.get(r['video_id'], '✗ 40초 안에 답이 없음')}", flush=True)
+
+
 def ecos() -> None:
     """한국은행 ECOS(공개 데모 키 sample, 호출당 10행) — 한국 기준금리·국고채 금리를 거장 기준에 쓰려는 확인(2026-12-08)."""
     section("한국은행 ECOS — 기준금리·국고채")
@@ -440,7 +468,7 @@ def links() -> None:
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("ecos", ecos), ("news", news), ("links", links)):
+                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("links", links)):
         if name in which:
             try:
                 fn()
