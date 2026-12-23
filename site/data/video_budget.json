@@ -4,10 +4,10 @@
  "count": 11,
  "transcripts": 107,
  "requests": {
-  "gemini-3.5-flash-lite": 526,
+  "gemini-3.5-flash-lite": 527,
   "gemini-3.6-flash": 28,
   "gemini-3.5-flash": 24,
-  "gemini-3.1-flash-lite": 5,
+  "gemini-3.1-flash-lite": 6,
   "gemini-3.8-flash": 29,
   "gemini-3.7-flash": 20
  }
