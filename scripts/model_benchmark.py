@@ -145,13 +145,13 @@ def quote_figures(ids: list[str]) -> None:
 
 
 def several_check(groups: list[list[str]]) -> None:
-    """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디+아이디).
+    """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델).
 
     이미 한 편씩 보고 올린 영상으로 해 보고, 찍어 낸 글을 올린 글과 견준다. 발행은 하지 않는다.
     """
     from concurrent.futures import ThreadPoolExecutor
     import yt_meta
-    ids = [v for grp in groups for v in grp]
+    ids = [v.partition("@")[0] for grp in groups for v in grp]
     info = yt_meta.fetch(ids)
     names = {}
     try:
@@ -161,11 +161,13 @@ def several_check(groups: list[list[str]]) -> None:
         pass
 
     def one(grp: list[str]) -> str:
+        model = grp[-1].partition("@")[2]
+        grp = [v.partition("@")[0] for v in grp]
         metas = [{"video_id": v, "channel": names.get(v, ""), **info.get(v, {})} for v in grp]
         t = time.time()
-        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분)"
+        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분) {model}"
         try:
-            got = g.analyze_several(metas)
+            got = g.analyze_several(metas, model=model)
         except Exception as exc:  # noqa: BLE001
             return f"{head}\n    실패 {time.time() - t:.0f}s — {_safe(exc)[:260]}"
         lines = [f"{head} {time.time() - t:.0f}s"]
@@ -178,7 +180,7 @@ def several_check(groups: list[list[str]]) -> None:
             lines.append("@@ " + json.dumps({"v": m["video_id"], "d": {k: x for k, x in d.items() if k != "evidence"}}, ensure_ascii=False))
         return "\n".join(lines)
 
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(3) as ex:
         for block in ex.map(one, groups):
             print(block, flush=True)
     print("토큰:", g.usage_line())

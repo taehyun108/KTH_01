@@ -1208,12 +1208,12 @@ def video_usage() -> tuple[int, int]:
 
 
 def _generate_from_video(client, model: str, types, prompt: str, video_url: str | list[tuple[str, str]],
-                         max_retries: int = 3, layer: str = "av", force: bool = False):
+                         max_retries: int = 3, layer: str = "av", force: bool = False, schema=None):
     """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다.
 
     과부하는 세 번까지만 해 본다(모델·키를 바꾸는 것은 세지 않는다). 그래도 못 본 영상은 부르는 쪽이 맨 뒤로 보내
     한 번 더 본다(run_pipeline).
-    video_url: 주소 하나, 또는 여러 편을 한 요청으로 볼 때 [(영상 소개, 주소), …](analyze_several).
+    video_url: 주소 하나, 또는 여러 편을 한 요청으로 볼 때 [(영상 소개, 주소), …](analyze_several). schema: 응답의 틀.
     """
     # 자막 레이어에는 구간(end_offset)을 붙이지 않는다 — 함께 주면 300초 매달린 끝에 500 을 돌려줬다(2026-12-22).
     if layer == "transcript":
@@ -1230,7 +1230,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
              [types.Part(text=prompt), *(p for intro, url in video_url for p in (types.Part(text=intro), film(url)))])
     contents = [types.Content(role="user", parts=parts)]
     cfg = types.GenerateContentConfig(
-        response_mime_type="application/json", temperature=0.4, max_output_tokens=8192,
+        response_mime_type="application/json", response_schema=schema, temperature=0.4,
+        max_output_tokens=8192 if isinstance(video_url, str) else 24576,
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
     # 자막은 보통 10초 안팎이면 끝난다. 매달린 요청을 5분씩 기다리지 않고 다시 건다.
     patience = TRANSCRIPT_TIMEOUT_SEC if layer == "transcript" else REQUEST_TIMEOUT_SEC
@@ -1352,8 +1353,34 @@ SEVERAL_RULES = """
 [여러 편을 한 번에 본다] 서로 다른 영상 {n}편이 '=== 영상 1 ===', '=== 영상 2 ===' 순으로 아래에 주어진다. 영상마다 <따로> 리포트를 쓴다.
 · 위에서 정한 JSON 객체를 영상마다 하나씩 만들어 {{"videos": [영상 1의 객체, 영상 2의 객체, …]}} 로 묶고, 그것 하나만 출력한다. 객체마다 맨 앞에 "n": 영상 번호 를 넣는다.
 · 한 영상에서 나온 수치·이름·주장을 다른 영상의 리포트에 옮기지 않는다. 같은 주제를 다룬 영상이라도 각 리포트에는 <그 영상에서 말한 것만> 쓴다. 다른 영상을 언급하거나 서로 비교하지도 않는다.
-· 뒤에 오는 영상이라고 짧게 쓰지 않는다. 한 편만 볼 때와 똑같은 분량과 깊이로 쓴다.
+· 뒤에 오는 영상이라고 짧게 쓰지 않는다. 영상마다 소제목 3~4개, 본문은 소제목마다 4~6문장으로 쓰고, 그 영상에서 말한 구체적인 수치·기업 이름·사례를 담는다.
 · evidence 도 영상마다 <그 영상의> 자막에서 적는다."""
+
+
+def several_schema(types, n: int):
+    """여러 편을 한 번에 볼 때 응답의 틀. 틀 없이 받으면 여섯 번에 두 번은 JSON 이 깨지고, 본문을 엉뚱한 이름(desc)에 담아 오기도 했다(2026-12-24)."""
+    S, T = types.Schema, types.Type
+    text = S(type=T.STRING)
+
+    def obj(**props):
+        return S(type=T.OBJECT, properties=props, required=list(props), property_ordering=list(props))
+
+    def many(item, most: int, least: int = 0):
+        return S(type=T.ARRAY, items=item, min_items=least, max_items=most)
+
+    def one_of(*names: str):
+        return S(type=T.STRING, enum=list(names))
+
+    return obj(videos=many(obj(
+        n=S(type=T.INTEGER), relevant=S(type=T.BOOLEAN),
+        category=one_of("macro", "global-policy", "global-market", "korea-policy", "korea-market"),
+        relation=one_of("direct", "indirect", "context"), meta_description=text, title=text,
+        overview=obj(topic=text, channel=text, key_figures=text, impact=text, tickers=text),
+        summary=text, sections=many(obj(heading=text, body=text), 4), battery_implication=text,
+        implication=obj(chain=many(text, 4), segments=many(one_of("광물", "소재", "셀", "장비", "전기차", "ESS", "데이터센터", "재활용"), 3),
+                        direction=one_of("긍정", "부정", "엇갈림", "중립"), counterpoint=text, watch=many(obj(what=text, why=text), 3)),
+        glossary=many(obj(term=text, desc=text, analogy=text), 3),
+        evidence=obj(last_times=many(text, 3), last_words=text)), n, n))
 
 
 def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "") -> list[dict[str, Any] | None]:
@@ -1378,7 +1405,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
     mins = [video_budget.cost_minutes(m.get("duration"), VIDEO_MAX_MINUTES) for m in metas]
     print(f"  [영상분석] 자막으로 {len(metas)}편을 함께 확인합니다 ({' + '.join(f'{x:.0f}' for x in mins)}분) — "
           + " · ".join(url for _, url in films), file=sys.stderr)
-    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript")
+    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", schema=several_schema(types, len(metas)))
     out = parse_several(resp.text, len(metas))
     with _count_lock:
         for cost, data in zip(mins, out):
