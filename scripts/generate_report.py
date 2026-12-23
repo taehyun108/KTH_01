@@ -669,6 +669,7 @@ def _pace() -> None:
 # 한두 번은 그 건만 건너뛰고 계속 간다. 계속 이러면 그때 실행을 접는다.
 THROTTLE_GIVEUP = 3
 _throttle_fails = 0
+ANSWERED_BY = ""        # 마지막 텍스트 답을 준 Gemini 모델(예비 경로가 답했으면 빈칸)
 
 
 class Throttled(Exception):
@@ -774,13 +775,21 @@ def _in_time(wait: float = 0.0) -> None:
         raise TimeUp("정해 둔 시간이 다 되어 더 묻지 않습니다")
 
 
-def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192):
+def _too_slow(msg: str) -> bool:
+    """기다리다 끝난 요청인가 — 서버 마감(504)과 우리 쪽 대기 한도 둘 다."""
+    m = msg.lower()
+    return "504" in msg or "deadline" in m or "timed out" in m or "timeout" in m
+
+
+def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_tokens: int = 8192, patience: int = 0):
     """429 는 서버 제안 대기 후 재시도. <하루> 한도 소진일 때만 실행을 접는다.
+    patience: 답을 이만큼(초)까지만 기다리고, 넘기면 덜 붐비는 모델로 바꿔 다시 묻는다(두 번까지). 0 이면 기본 대기(300초) 뒤 실패.
 
     기본은 Gemini 가 먼저다(2026-11-15 사용자 지정 — NVIDIA 가 응답하지 못해 순서를 되돌림).
     Gemini 한도가 바닥나면 _fallback 이 GitHub Models(꺼 둠) → NVIDIA 순으로 받는다.
     """
-    global _throttle_fails
+    global _throttle_fails, ANSWERED_BY
+    ANSWERED_BY = ""
 
     # 주력이 GitHub Models 인 경우 — 여기서 끝나면 Gemini 한도를 한 건도 안 쓴다.
     if TEXT_BACKEND == "gh" and gh_models.available():
@@ -795,8 +804,9 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
     # 이제 Gemini 가 먼저이고, NVIDIA 는 Gemini 한도가 바닥났을 때의 예비로만 남는다(_fallback).
 
     cfg = types.GenerateContentConfig(
-        response_mime_type="application/json", temperature=0.4, max_output_tokens=max_tokens)
-    delay = 8.0
+        response_mime_type="application/json", temperature=0.4, max_output_tokens=max_tokens,
+        **({"http_options": types.HttpOptions(timeout=patience * 1000)} if patience else {}))
+    delay, slow = 8.0, 0
     for attempt in range(max_retries):
         _in_time()
         try:
@@ -804,6 +814,7 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
             note_request(model)
             resp = client.models.generate_content(model=model, contents=prompt, config=cfg)
             _throttle_fails = 0     # 한 번이라도 성공하면 연속 실패를 지운다
+            ANSWERED_BY = model
             note_usage(resp)
             return resp
         except Exception as exc:  # noqa: BLE001
@@ -817,6 +828,11 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
                     continue
                 raise
             is_429 = "RESOURCE_EXHAUSTED" in msg or "429" in msg
+            # 붐비면 503 대신 답이 끝없이 늦기도 한다(2026-12-23 저녁: 5분씩 세 번 기다리고 세 번 다 504)
+            if patience and slow < 2 and attempt < max_retries - 1 and _too_slow(f"{type(exc).__name__} {msg}") and (alt_model := _other_lite(model)):
+                print(f"  [느림] {model}: {patience}초 안에 답이 없어 {alt_model} 로 다시 묻습니다", file=sys.stderr)
+                model, slow = alt_model, slow + 1
+                continue
             # 503(모델 과부하)는 일시적 → 429 와 동일하게 재시도한다.
             # (재시도하지 않으면 영상이 그냥 버려져 '오늘 업데이트 0건'의 원인이 됨)
             is_503 = "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower()

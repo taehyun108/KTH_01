@@ -70,6 +70,8 @@ MAX_REPORTS = 14
 # 하루 몇 번뿐인 일이라 더 꼼꼼한 모델에게 먼저 맡긴다(하루 20회 — 영상 분석은 500회짜리 Lite 를 쓴다). 막히면 Lite → NVIDIA.
 # 2026-12-23: Lite 가 '한국 다시 앞선 일본… 1인당 GDP 6달러 차로 역전'을 '한국이 일본을 앞섰다'로 거꾸로 옮겼다.
 MODELS = ("gemini-3.8-flash", "gemini-3.6-flash")
+# 답을 기다리는 시간(초). 한산할 때는 20초 안팎이면 온다. 붐빌 때 5분씩 기다리다 끝내 못 받느니 평소 모델에게 묻는다(2026-12-23 저녁)
+PATIENCE = 100
 TOPICS = ("금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
 STANCES = {"기회": "good", "지켜봄": "mid", "경계": "bad"}
 STANCE_LABEL = {"기회": "기회로 볼 사람", "지켜봄": "지켜볼 사람", "경계": "조심할 사람"}
@@ -374,7 +376,10 @@ def ask_model(prompt: str, tries: int = 2) -> Any:
             from google.genai import types
             client = g._get_client()
             # 꼼꼼한 모델은 생각하는 데도 출력 한도를 쓴다 — 넉넉히 잡아 글이 잘리지 않게
-            return json.loads(g._strip_fences(g._generate(client, careful_model(g, client), types, prompt, max_tokens=24576).text))
+            resp = g._generate(client, careful_model(g, client), types, prompt, max_tokens=24576, patience=PATIENCE)
+            raw = json.loads(g._strip_fences(resp.text))
+            # 누가 썼는지 함께 넘긴다 — 붐벼서 평소 모델이 쓴 글로 꼼꼼한 모델이 쓴 오늘 글을 덮지 않게(build)
+            return {**raw, "by": g.ANSWERED_BY} if isinstance(raw, dict) else raw
         except json.JSONDecodeError:
             print(f"  경제 뉴스 토론 — 응답 JSON 이 깨졌습니다({n + 1}/{tries})", file=sys.stderr)
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — 뉴스 칸이 없어도 페이지는 나간다
@@ -389,14 +394,16 @@ def fact_prompt(news: list[dict], items: list[dict]) -> str:
     rows = []
     for n, it in enumerate(news, 1):
         rows.append(f"[{n}]\n" + "\n".join(f"근거: {x['title']}" + (f" — {body[x['url']]}" if body.get(x["url"]) else "") for x in it["src"])
-                    + f"\n제목: {it['title']}\n무슨 일: {it['what']}\n" + "\n".join(f"{v['who']}: {v['text']}" for v in it["views"]))
+                    + f"\n제목: {it['title']}\n무슨 일: {it['what']}\n" + "\n".join(f"{v['who']}: {v['text']}" for v in it["views"])
+                    + (f"\neasy: {it['easy']}" if it.get("easy") else ""))
     return ("너는 기사 대조를 맡은 편집자다. 뉴스 정리마다 '제목'과 '무슨 일'을 '근거'와 한 문장씩 맞대어 보고 어긋난 곳을 찾아라.\n"
             "- 방향: 누가 앞섰는지, 올랐는지 내렸는지, 늘었는지 줄었는지가 근거와 같은가. 제목의 말 순서에 속지 않는다('A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다).\n"
             "- 주어: 누가 한 일인지, 한 곳의 일인지 여러 곳의 일인지가 같은가.\n"
             "- 까닭: 근거에 없는 원인과 결과를 이어 붙이지 않았는가. 따로 일어난 두 가지 일을 하나로 묶지 않았는가.\n"
             "- 숫자: 무엇의 숫자인지가 같은가.\n"
             "어긋난 뉴스는 ok 를 false 로 하고 why 에 무엇이 어떻게 다른지 한 문장으로 적는다. 줄여 쓴 것과 표현만 다른 것은 어긋난 것이 아니다.\n"
-            "거장의 문장(id: 문장)은 의견이므로 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말한 문장은 bad 에 그 id 를 적는다.\n"
+            "거장의 문장(id: 문장)은 의견이므로 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말하거나 근거에 없는 형편을 사실처럼 덧붙인 문장은 bad 에 그 id 를 적는다.\n"
+            "easy 는 쉽게 풀어 쓴 말이다. 뉴스와 다른 일을 말하거나(이미 따낸 일을 '첫 관문을 통과했다'고 하는 식) 뉴스와 이어지지 않는 엉뚱한 비유면 bad 에 easy 를 적는다.\n"
             '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": []}]} JSON 하나만.\n\n' + "\n\n".join(rows))
 
 
@@ -433,8 +440,10 @@ def _can_compare(views: list[dict]) -> bool:
 
 
 def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
-    """대조에서 기사와 어긋난다고 한 뉴스와 문장을 뺀다. 대조 답이 깨졌으면 그대로 둔다."""
-    marks = {x["n"]: x for x in (raw.get("items") if isinstance(raw, dict) and isinstance(raw.get("items"), list) else []) if isinstance(x, dict) and isinstance(x.get("n"), int)}
+    """대조에서 기사와 어긋난다고 한 뉴스와 문장을 뺀다. 대조를 못 했으면(답이 없거나 깨짐) 모두 뺀다 — 확인하지 못한 글은 싣지 않는다."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
+        return {**got, "items": [], "dropped": got["dropped"] + [f"기사와 맞대어 보지 못함: {it['title']}" for it in got["items"]]}
+    marks = {x["n"]: x for x in raw["items"] if isinstance(x, dict) and isinstance(x.get("n"), int)}
     keep, drop = [], list(got["dropped"])
     for n, it in enumerate(got["items"], 1):
         m = marks.get(n, {})
@@ -442,6 +451,9 @@ def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
             drop.append(f"뉴스가 기사와 다름({_clean(m.get('why'))[:80]}): {it['title']}")
             continue
         bad = set(map(str, m["bad"])) if isinstance(m.get("bad"), list) else set()
+        if "easy" in bad and it.get("easy"):
+            drop.append(f"쉽게 풀어 쓴 말이 뉴스와 다름: {it['easy'][:50]}")
+            it = {**it, "easy": ""}
         views = [v for v in it["views"] if v["who"] not in bad]
         drop += [f"뉴스의 사실을 거꾸로 말함: {v['who']} {v['text'][:50]}" for v in it["views"] if v["who"] in bad]
         if _can_compare(views):
@@ -588,10 +600,12 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
     if facts and f.get("date"):
         facts += f" ({f['date'][5:].replace('-', '/')} 기준)"
     got: dict[str, Any] = {"items": [], "wrap": {}, "dropped": []}
+    careful = True                                  # 모두 꼼꼼한 모델이 썼는가
     prompt = prompt_for(items, facts)
     for turn in range(2):                           # 모자라면 한 번만 더 — 쓴 것은 두고 모자란 뉴스만
         if stat["news"] < 5 or len(got["items"]) >= N_ITEMS or (raw := ask(prompt + (more_note(got) if turn else ""))) is None:
             break
+        careful = careful and isinstance(raw, dict) and raw.get("by", MODELS[0]) in MODELS
         new = validate(raw, items, facts, companies, got["items"])
         if new["items"]:                            # 쓴 글을 근거 기사와 한 번 더 맞대어 본다
             new = drop_wrong(new, ask(fact_prompt(new["items"], items)))
@@ -602,10 +616,16 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
           f"거장 {len({v['who'] for it in got['items'] for v in it['views']})}명 · 버린 문장 {len(got['dropped'])}개")
     for line in got["dropped"][:8]:
         print(f"    · {line}")
+    today_has = prev if prev and prev.get("items") and prev.get("date") == out["date"] else None
     if len(got["items"]) >= 2:
-        return {**out, "mode": "ai", "items": fill_masters(got["items"]), "wrap": got["wrap"]}
-    if prev and prev.get("items") and prev.get("date") == out["date"]:
-        return prev
+        fresh = {**out, "mode": "ai", "careful": careful, "items": fill_masters(got["items"]), "wrap": got["wrap"]}
+        # 저녁에 구글이 붐벼 덜 채웠거나 평소 모델이 쓴 글이면, 오늘 이미 만든 더 나은 글을 덮지 않는다
+        if today_has and today_has.get("mode") == "ai" and (len(got["items"]) < len(today_has["items"]) or today_has.get("careful", True) > careful):
+            print(f"  경제 뉴스 토론 — 새 글(뉴스 {len(got['items'])}개{'' if careful else ' · 평소 모델'})이 {today_has.get('at')} 글보다 낫지 않아 그대로 둡니다")
+            return today_has
+        return fresh
+    if today_has:
+        return today_has
     basic = by_principles(macro.get("signals") or {})
     return {**out, "mode": "rule", "items": fill_masters(basic), "wrap": {}} if basic else {}
 

@@ -256,14 +256,27 @@ def check_news_build() -> list[str]:
     res = build([full, None], marks=[wrong])
     if [x["title"] for x in res["items"]] != ["가계대출 다시 증가", "미국 소비 심리 하락", "관세 상한 협상"] or "buffett" in [v["who"] for v in res["items"][0]["views"] if not v.get("basic")]:
         out.append(f"  [대조] 다시 쓰지 못한 날에도 틀린 뉴스와 문장은 싣지 않아야 합니다: {[x['title'] for x in res['items']]}")
-    for junk in (None, [], {"items": "x"}, {"items": [1, {"n": "a"}, {"n": 9, "ok": False}, {"n": 1, "ok": "false", "bad": "x"}]}):
-        if len(build(full, marks=[junk])["items"]) != 4:
-            out.append(f"  [대조] 대조 답이 깨졌으면 글을 그대로 둬야 합니다: {junk}")
+    if len(build(full, marks=[{"items": [1, {"n": "a"}, {"n": 9, "ok": False}, {"n": 1, "ok": "false", "bad": "x"}]}])["items"]) != 4:
+        out.append("  [대조] 대조 답에 엉뚱한 줄이 섞여도 멀쩡한 글은 그대로 둬야 합니다")
+    # 2026-12-23 저녁: 구글이 붐벼 대조를 두 번 다 못 했는데 그대로 실어, 입찰을 여는 한수원이 '수주전에 돌입했다'고 나갔다
+    for junk in (None, [], {"items": "x"}):
+        if build(full, marks=[junk, junk], macro={"signals": sig}).get("mode") != "rule" or build(full, prev=got, marks=[junk, junk]) != got:
+            out.append(f"  [대조] 기사와 맞대어 보지 못한 글은 싣지 말고, 오늘 만든 글이 있으면 그것을 둬야 합니다: {junk}")
+    easy = "기름값이 오르면 배달비도 따라 오르는 것과 같습니다."
+    res = build({"items": [dict(x, easy=easy) for x in full["items"]]}, marks=[{"items": [{"n": 1, "ok": True, "bad": ["easy"]}]}])["items"]
+    if [x["easy"] for x in res] != ["", easy, easy, easy] or f"easy: {easy}" not in checked[-1]:
+        out.append(f"  [대조] 뉴스와 다른 '쉽게 말하면'은 그 줄만 빼야 합니다: {[x['easy'] for x in res]}")
     rule = build(None, macro={"signals": sig})
     if rule.get("mode") != "rule" or {v["who"] for it in rule["items"] for v in it["views"]} != everyone:
         out.append(f"  [기본 문장] AI 를 못 쓰면 거시 요약에 원칙을 붙여야 합니다: {rule.get('mode')}")
     if build(None, prev=got, macro={"signals": sig}) != got:
         out.append("  [오늘 것 지키기] 저녁에 AI 가 막혀도 아침에 만든 정리를 지우면 안 됩니다")
+    best, lite = build(full), dict(full, by="gemini-3.5-flash-lite")
+    for what, new, prev, keep in (("평소 모델이 쓴 저녁 글", lite, best, True), ("덜 채운 저녁 글", [two, None], best, True), ("꼼꼼한 모델이 다시 쓴 글", dict(full, by=N.MODELS[0]), best, False),
+                                  ("아침도 평소 모델", lite, build(lite), False), ("어제 글뿐", lite, dict(best, date="2026-12-22"), False), ("오늘은 기본 문장뿐", lite, dict(rule, date=best["date"]), False)):
+        mark = dict(prev, at="앞선 글")
+        if (build(new, prev=mark) == mark) != keep:
+            out.append(f"  [오늘 것 지키기] {what}: {'앞선 글을 그대로 둬야' if keep else '새 글로 바꿔야'} 합니다")
     if build(None, prev=dict(got, date="2026-12-22"), macro={"signals": sig}).get("mode") != "rule" or build(None):
         out.append("  [어제 것] 어제 정리를 오늘 것처럼 두면 안 되고, 쓸 것이 없으면 비워야 합니다")
     asked.clear()
@@ -403,6 +416,46 @@ def check_refresh_ends_in_time() -> list[str]:
     limit = int(re.search(r"\n  build:[\s\S]*?timeout-minutes: (\d+)", wf)[1])
     if limit < I.TEXT_MIN + G.REQUEST_TIMEOUT_SEC / 60 + 10:      # 마지막 물음의 응답 대기 + 저장·커밋
         out.append(f"  [작업 제한] {limit}분 — 묻기를 멈추는 {I.TEXT_MIN}분 뒤에 저장할 시간이 모자랍니다")
+    return out
+
+
+def check_slow_model_is_swapped() -> list[str]:
+    """꼼꼼한 모델이 붐벼 답이 끝없이 늦으면, 정해 둔 만큼만 기다리고 평소 모델에게 묻는다(2026-12-23 저녁: 5분씩 세 번 기다리고 세 번 다 못 받음)."""
+    import types
+    import generate_report as G
+    import news_debate as N
+    out, asked = [], []
+
+    def talk(slow, error):
+        def reply(model, contents, config):
+            asked.append((model, (config or {}).get("wait")))
+            if model in slow:
+                raise error
+            return types.SimpleNamespace(text='{"items": []}', usage_metadata=None)
+        return types.SimpleNamespace(models=types.SimpleNamespace(generate_content=reply))
+    kinds = types.SimpleNamespace(HttpOptions=lambda timeout: timeout, GenerateContentConfig=lambda **k: {"wait": k.get("http_options")})
+    names = ("_pace", "note_request", "note_usage", "TEXT_BACKEND", "_MODEL_BLOCKED", "_MODEL_SPENT", "ANSWERED_BY")
+    saved, a, (b, c) = {k: getattr(G, k) for k in names}, N.MODELS[0], G.LITE_MODELS[:2]
+
+    class ReadTimeout(Exception):
+        """httpx 의 대기 한도 — 글귀가 비어 오기도 한다."""
+    try:
+        G._pace, G.note_request, G.note_usage, G.TEXT_BACKEND, G._MODEL_BLOCKED, G._MODEL_SPENT = (lambda: None), (lambda _m: None), (lambda _r: None), "gemini", set(), set()
+        late = RuntimeError("504 DEADLINE_EXCEEDED. Deadline expired before operation could complete.")
+        for what, slow, error, patience, want, by in (("한산할 때", (), late, 100, [a], a), ("504", (a,), late, 100, [a, b], b), ("대기 한도", (a,), ReadTimeout(""), 100, [a, b], b),
+                                                      ("평소 모델도 늦음", (a, b), late, 100, [a, b, c], c), ("모두 늦음", (a, b, c), late, 100, [a, b, c], ""), ("기다림을 안 정함", (a,), late, 0, [a], "")):
+            asked.clear()
+            try:
+                G._generate(talk(slow, error), a, kinds, "물음", patience=patience)
+            except Exception:  # noqa: BLE001 — 끝내 못 받으면 부른 쪽이 처리한다
+                pass
+            if [m for m, _ in asked] != want or G.ANSWERED_BY != by or {w for _, w in asked} != {patience * 1000 or None}:
+                out.append(f"  [{what}] {asked} · 답한 모델 {G.ANSWERED_BY or '없음'} (기대 {want} · {by or '없음'})")
+    finally:
+        for k, v in saved.items():
+            setattr(G, k, v)
+    if not 40 <= N.PATIENCE <= 150:
+        out.append(f"  [기다림] {N.PATIENCE}초 — 한산할 때 걸리는 20초보다 넉넉하되 몇 분씩 끌면 안 됩니다")
     return out
 
 
