@@ -8919,5 +8919,240 @@
    "easy": "바람이 불 때는 튼튼한 우산을 쓰거나 집에서 차분히 기다리는 것이 좋습니다."
   }
  ],
- "debate_source": "ai"
+ "debate_source": "ai",
+ "news": {
+  "date": "2026-12-23",
+  "at": "2026-12-23 11:43 KST",
+  "stat": {
+   "news": 0,
+   "reports": 14,
+   "fail": 8
+  },
+  "mode": "rule",
+  "items": [
+   {
+    "topic": "금리·물가",
+    "title": "금리·물가 — 최근 뉴스 요약",
+    "what": "미 연준의 추가 금리 인상 움직임과 국채 금리 상승으로 금리 인상 우려가 커지고 있습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "뉴욕증시 나흘째 상승, 10년물 국채 금리 5% 돌파",
+      "url": "https://news.google.com/rss/articles/CBMiWEFVX3lxTE1Cbnk3Tm1pa0p5a1dVMDNDNzA1ZklMYkRnc1YyWGlvM2lmdWduSm5NSWJ4bldpYjJOeklWd3RTMGRjNm4yNlZHVkR0NUlJZURQY0ZTQXRmV3A?oc=5",
+      "source": "네이버페이 머니스토리",
+      "date": "2026-12-22",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "미 10년물 국채금리 5%대 재진입…금값 3주 만에 최저",
+      "url": "https://news.google.com/rss/articles/CBMieEFVX3lxTE8tMzFoVUREUE1kTTJWVmt6Nzd1elBGcXpjNEF2NWpqYlpvVURGNjRfZGZrRTNZUmc3d21yV2ZkQl95V09nbFhoaElRa1k4dDVTajRpdUhLZlZnZlJIR1JjWDlJRlR5aWpaVy1jYnFKZ2dmUVZMajJiX9IBeEFVX3lxTE8tMzFoVUREUE1kTTJWVmt6Nzd1elBGcXpjNEF2NWpqYlpvVURGNjRfZGZrRTNZUmc3d21yV2ZkQl95V09nbFhoaElRa1k4dDVTajRpdUhLZlZnZlJIR1JjWDlJRlR5aWpaVy1jYnFKZ2dmUVZMajJiXw?oc=5",
+      "source": "뉴시스",
+      "date": "2026-12-22",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "美연준 추가 금리 인상 움직임에 금값 2주 연속 하락 앞둬",
+      "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE5uS0p1dllUdE9KTjhrV2FYd2YxdHMzamF5MVdoTC1pYThUeG5FNW82QnJVWEVXUUFJVjF3S2Q5SlA3aW5uRllRQlNJMkdoLU1MZ3lraTZLbVd5OGtsZkY4el9KYw?oc=5",
+      "source": "더구루",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     }
+    ],
+    "views": [
+     {
+      "who": "graham",
+      "stance": "지켜봄",
+      "text": "국채 금리와 주식의 이익수익률을 견줄 겁니다. 금리가 높을수록 주식은 더 싸야 살 만하다고 봅니다."
+     },
+     {
+      "who": "druckenmiller",
+      "stance": "경계",
+      "text": "중앙은행이 푸는 돈이 늘어나는지 줄어드는지부터 보고, 마르는 쪽이면 크게 걸지 않을 겁니다."
+     },
+     {
+      "who": "buffett",
+      "stance": "지켜봄",
+      "text": "금리를 예측하는 대신, 물가가 올라도 값을 올려 받을 수 있는 사업인지 물을 겁니다."
+     }
+    ],
+    "split": "",
+    "easy": "예금 이자가 오르면 주식은 그보다 더 벌어야 살 만해진다는 이야기예요."
+   },
+   {
+    "topic": "AI·반도체",
+    "title": "AI·반도체 — 최근 뉴스 요약",
+    "what": "실적 기대치 하회 전망과 반도체 주가 하락세로 인해 시장의 경계감이 확산되는 분위기입니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "한투증권, LG생활건강 목표가↓…\"4분기 실적 기대치 하회 전망\"",
+      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBTSnc2eTdXRTd3ZS1NTGlRMjJtZmxUaEpBcEJqUk5ZbEFVQkNDbzFHc19qdkJTTFdaSms2Z0t2cUltTnY0NjFYSF9IaDdOYThLUFNodWR0QXRFMjZhNlRMR9IBYEFVX3lxTFBTSnc2eTdXRTd3ZS1NTGlRMjJtZmxUaEpBcEJqUk5ZbEFVQkNDbzFHc19qdkJTTFdaSms2Z0t2cUltTnY0NjFYSF9IaDdOYThLUFNodWR0QXRFMjZhNlRMRw?oc=5",
+      "source": "연합뉴스",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "삼성전자 4분기 영업익 전망 7.5조 낮췄지만..\"주가 하락 땐 매수 기회\"",
+      "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5mSDNGVVR6QXpXeFJyTjMyRWkyQlNZX1Y3VE9xaklSZ2VGbXl0NHozM1YwVXphbEhOVkhnRE5INnNuMWZEUV9uV1RTVXFZVGdXaDZvdVRJcUxUdw?oc=5",
+      "source": "파이낸셜뉴스",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "The sharp decline in AI semiconductor stocks has created a potential buying opportunity! Bank of America warns that prices could fall another 15% before bottoming out. Will the focus of AI trading in 2027 revolve around three major computing power bottlenec",
+      "url": "https://news.google.com/rss/articles/CBMiowFBVV95cUxOSm5zamJVdDNzalFWSHBzSXR1RmE5QnNjVWduN2JHaFpVMUJzZUZmSW0tcFB5LVV5UkUtN21JdjVidDNrZ2VBbkVKQlQ5UUp5RzhGNTJVQlMtaklXX1hsZERITHhsU2w1cDNTNmFBWDZ5VVlSdUo1VzZkMnZiRkY4ZU9BNm54WUQ4R3QwNFdzZ0k3RDA1TlJhSEk2NzVncU1ZQk9J?oc=5",
+      "source": "富途牛牛",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     }
+    ],
+    "views": [
+     {
+      "who": "marks",
+      "stance": "경계",
+      "text": "모두가 한쪽을 확신할 때 위험이 커진다고 보고, 기대가 가격에 얼마나 담겼는지 따질 겁니다."
+     },
+     {
+      "who": "soros",
+      "stance": "지켜봄",
+      "text": "기대가 주가를 올리고 오른 주가가 다시 투자를 부르는 고리가 이어지는지 끊기는지를 볼 겁니다."
+     },
+     {
+      "who": "fisher",
+      "stance": "기회",
+      "text": "분기 실적의 출렁임보다 연구개발이 10년 뒤 매출로 이어질 회사인지를 볼 겁니다."
+     },
+     {
+      "who": "simons",
+      "stance": "지켜봄",
+      "text": "이야기는 빼고, 가격과 거래에 남은 규칙만 셀 겁니다."
+     }
+    ],
+    "split": "",
+    "easy": "기대가 크면 작은 실망에도 크게 흔들릴 수 있다는 이야기예요."
+   },
+   {
+    "topic": "경기·고용",
+    "title": "경기·고용 — 최근 뉴스 요약",
+    "what": "주요국의 긴축 변곡점 속에서도 경기와 산업별로 반등을 모색하는 흐름이 이어지고 있습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "\"주요국 긴축 변곡점 근접에도 미 추가 인상 여지\"",
+      "url": "https://news.google.com/rss/articles/CBMiXkFVX3lxTFAwdW15LUFGcTFFSVp5UFM4UnU0dUFwdVEwb0dfUXZmWGVZZWpBN1NLUTN0Z0ZsSUd4dnoxcl9JeWZtM0E0MWllQzYwQ3FiTFNkMTRFaUpUWUFUOWZGRVE?oc=5",
+      "source": "뉴스투데이",
+      "date": "2026-12-22",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "‘AI 붐’ 안갯속인데 내년 금리 2번만 올리려나 [트럼프 스톡커]",
+      "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1UQVlQel9xSlNGcDladGNVR1cxaUpPS2ZaZmF5M2g4OF90ajBKamE3VFFzOVdLcnNKUXNzNHFHYTlCM1ZyV0lJN1p4cXNiTnJyY2fSAVNBVV95cUxORHZnRXB6cVhhMmFWTFA2NVg1TE44c01RZjdVZlptV3NYeW5UakI3Rlo1SzFKRGlKLTMyTjY5RlNfRVo0alFNV05RSUk3dlVNUU9uTQ?oc=5",
+      "source": "서울경제",
+      "date": "2026-12-22",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "(2027산업전망)차 생산 400만대 ‘턱걸이’…배터리는 반등 모색",
+      "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBVTWs0QkFHMGhGazZjaFcxczBPVnpHaEhZMGlNRlpKdDhpTWtwalhZVlh6RDVWWFFNOVZLNUdTdHRPcWJfcG9QaUVzWlVld2pSQ0daT19qUjRLT3hGR1UweA?oc=5",
+      "source": "뉴스토마토",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     }
+    ],
+    "views": [
+     {
+      "who": "templeton",
+      "stance": "기회",
+      "text": "비관이 지나쳐 좋은 회사까지 헐값이 된 곳이 있는지 전 세계에서 찾아볼 겁니다."
+     },
+     {
+      "who": "lynch",
+      "stance": "지켜봄",
+      "text": "경기 전망에 매달리기보다 가게에 손님이 느는지, 회사 이익이 크는지를 먼저 볼 겁니다."
+     },
+     {
+      "who": "klarman",
+      "stance": "경계",
+      "text": "현금을 넉넉히 들고 기다리다가, 남들이 급하게 팔 때만 움직일 겁니다."
+     },
+     {
+      "who": "bogle",
+      "stance": "지켜봄",
+      "text": "경기 뉴스마다 사고팔면 비용만 는다며, 시장 전체를 산 채로 그대로 둘 겁니다."
+     }
+    ],
+    "split": "",
+    "easy": "경기가 식을 때는 기다릴 여유가 있는 사람이 유리하다는 이야기예요."
+   },
+   {
+    "topic": "통상·관세",
+    "title": "통상·관세 — 최근 뉴스 요약",
+    "what": "미국의 대중국 반도체 수출 규제와 301조 압박 등으로 통상 환경의 부담이 커지고 있습니다.",
+    "src": [
+     {
+      "kind": "news",
+      "title": "美 의회, 대중국 AI 반도체 수출 규제법 통과…트럼프 서명만 남아",
+      "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTFBTOTBWQmlfaWZPWHlxSTVjS3FmLWl6cUhjTnd1WnhFNUFYOTNHSmZGWG94eDFYZ0kxYjQ5MnVjTkdvb3RXY2VJb09xSzNQb1do?oc=5",
+      "source": "블루밍비트",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "통상본부장, 그리어에 '15% 관세 합의' 강조…301조 조사서도 합의 유지 촉구",
+      "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9vVXBKNTR1X1pUN3R2XzV3SXpUNVp6b0dpZV9OX25XZmtvNUgwdlFRejdFODVtTVN3cTVKSlJUN0pzNE1oVUVmSi02elNWM0JKbGpldA?oc=5",
+      "source": "뉴스1",
+      "date": "2026-12-22",
+      "n": 1,
+      "text": ""
+     },
+     {
+      "kind": "news",
+      "title": "‘美 301조’의 압박…韓 중소기업 지원정책까지 겨눴다",
+      "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE0xb19SYWFIZVFzNjNIM25UeklTdGFSN3YtY3NBdkZTZEV2b092VEFubGtsSk1sZjlXNlZONlp3OUNSdnQ2TGJLUlFneE1kOERxbWp0d3U2ZXNieEFYWWlwc2JWd3VuUjF20gFsQVVfeXFMTzJqQ2RKSlNJWHc5Qjl3Z29oNzh4VzlWanhyaXhaYXZBWEVTWklMcGwyTFZ2cDQ4Ri1mVjY0NGR4azl4UTRPU2NFYlZwekR4UEY4Vl9sajNRVnNCOHFWT0JPUEtlZ3VYVjc4M2tp?oc=5",
+      "source": "중소기업투데이",
+      "date": "2026-12-21",
+      "n": 1,
+      "text": ""
+     }
+    ],
+    "views": [
+     {
+      "who": "munger",
+      "stance": "경계",
+      "text": "거꾸로 생각해서, 관세가 더 올라도 망하지 않을 회사인지부터 물을 겁니다."
+     },
+     {
+      "who": "dalio",
+      "stance": "지켜봄",
+      "text": "나라 사이의 갈등이 길어질 때를 대비해, 한 나라와 한 통화에 몰려 있지 않은지 볼 겁니다."
+     },
+     {
+      "who": "buffett",
+      "stance": "지켜봄",
+      "text": "관세가 붙어도 손님이 계속 찾는 물건을 파는 회사인지 볼 겁니다."
+     }
+    ],
+    "split": "",
+    "easy": "나라 사이에 담이 높아지면 물건값과 거래처가 함께 바뀐다는 이야기예요."
+   }
+  ],
+  "wrap": {}
+ }
 }
