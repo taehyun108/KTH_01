@@ -108,8 +108,9 @@ def check_news_validation() -> list[str]:
         got = N.validate({"items": [_item(src, views=[_v("buffett"), _v("dalio")] + [_v(w, t) for w, t in zip(who, texts)])]}, ITEMS, facts, companies)
         return [v["text"] for it in got["items"] for v in it["views"]][2:]
     good = "소로스라면 유가가 물가 기대를 바꾸고, 바뀐 기대가 다시 유가를 밀어 올리는지 볼 겁니다."
-    if views(good) != [good.replace("소로스라면 ", "")]:
-        out.append(f"  [생각] 이름표와 겹치는 이름은 떼고 실어야 합니다: {views(good)}")
+    for head in ("소로스라면 ", "이라면 ", "라면, "):
+        if views(good.replace("소로스라면 ", head)) != [good.replace("소로스라면 ", "")]:
+            out.append(f"  [생각] 이름표와 겹치는 말머리는 떼고 실어야 합니다: {views(good.replace('소로스라면 ', head))}")
     for what, text in (("없는 숫자", "유가가 90달러를 넘을지 볼 겁니다."), ("매매 지시", "에너지 주식을 사십시오."), ("정치인", "트럼프의 정책이 문제라고 여길 겁니다."),
                        ("정당", "민주당 탓이라고 할 겁니다."), ("인용", "“시장은 늘 틀린다는 것을 기억하라”고 말할 겁니다."), ("너무 긺", "유가" * 90)):
         if views(text):
@@ -135,9 +136,10 @@ def check_news_validation() -> list[str]:
         out.append("  [뉴스] 같은 기사를 두 번 다루면 안 됩니다")
     if N.validate({"items": [_item(what="중동 충돌로 유가가 급등해 삼성전자가 공장을 멈췄습니다.")]}, ITEMS, "", {"삼성전자"})["items"]:
         out.append("  [뉴스] 기사에 없는 회사의 일을 사실처럼 적으면 안 됩니다")
-    side = N.validate({"items": [_item((1, 2, 3))]}, ITEMS)["items"][0]["src"]
-    if [x["title"] for x in side] != [ITEMS[0]["title"], ITEMS[2]["title"]]:
-        out.append(f"  [근거] 그 뉴스와 겹치는 말이 없는 한국어 기사는 근거에서 빼야 합니다: {[x['title'] for x in side]}")
+    for order in ((1, 2, 3), (2, 1, 3)):
+        side = [x["title"] for it in N.validate({"items": [_item(order)]}, ITEMS)["items"] for x in it["src"]]
+        if side != [ITEMS[0]["title"], ITEMS[2]["title"]]:
+            out.append(f"  [근거] 그 뉴스와 겹치는 말이 없는 한국어 기사는 근거에서 빼야 합니다: {side}")
     plain = N.validate({"items": [_item(what="중동 충돌로 유가가 3.27% 급등했다. 물가 걱정이 커진다.", views=[_v("buffett", "값을 올려 받을 수 있는지 본다."), _v("dalio"), _v("soros")])]}, ITEMS)["items"][0]
     if plain["what"] != "중동 충돌로 유가가 3.27% 급등했습니다. 물가 걱정이 커집니다." or plain["views"][0]["text"] != "값을 올려 받을 수 있는지 봅니다.":
         out.append(f"  [말투] 섞어 쓴 반말체를 합니다체로 맞춰야 합니다: {plain['what']} / {plain['views'][0]['text']}")
@@ -177,6 +179,8 @@ def check_news_numbers() -> list[str]:
     for text, want in (("2027년 1월 5일", {"2027", "1", "5"}), ("5만∼500만원", {"50000", "5000000"}), ("3년 만기, 2 조건, 7년 만에", {"3", "2", "7"}), ("5만 1천명, 3만명", {"51000", "30000"})):
         if N._nums(text) != want:
             out.append(f"  [읽기] {text} → {N._nums(text)}")
+    if not N._wrong("1분기 실적을 볼 겁니다.", 99, {"1"}) or N._wrong("3분기 실적을 볼 겁니다.", 99, N._evidence([{"title": "Profit rose in Q3", "text": ""}])[1]):
+        out.append("  [분기] '1분기'는 기사에 있을 때만 쓸 수 있고, 영어 기사의 Q3 는 3분기로 읽어야 합니다")
     seen = N._nums("체납액 7조2142억원, 1만1640명, 1만2500원, 2027년")
     for text, ok in (("7조 2천억 원", True), ("1만 1600여 명", True), ("7조 3천억 원", False), ("12,400원", False), ("2026년", False), ("70조 원", False), ("7조 원", False)):
         if bool(N._wrong(text, 99, seen, True)) == ok:
@@ -186,6 +190,7 @@ def check_news_numbers() -> list[str]:
 
 def check_news_build() -> list[str]:
     """13명이 모두 나오고, AI 를 못 쓴 날에는 오늘 만든 것 → 원칙으로 만든 기본 문장 순으로 물러난다."""
+    import collections
     import contextlib
     import io
     import investor_rules as R
@@ -225,13 +230,15 @@ def check_news_build() -> list[str]:
     full = {"items": [dict(_item((i,), t, n, w), views=[_v(p["id"]) for p in R.INVESTORS[k::4]]) for k, (i, t, n, w) in enumerate((
         (1, "에너지·원자재", "국제유가 급등", "중동 충돌로 뉴욕유가가 급등했습니다."), (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다."),
         (3, "경기·고용", "미국 소비 심리 하락", "소비자 신뢰지수가 92.2로 내려갔습니다."), (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.")))]}
-    if len(asked) != 2 or len(checked) != 2 or "빠진 거장" not in asked[1] or "뉴스가 2개뿐" not in asked[1]:
-        out.append(f"  [다시 묻기] 덜 찬 답이면 고칠 점을 적어 한 번만 다시 물어야 합니다: {len(asked)}번")
+    if len(asked) != 2 or len(checked) != 1 or "뉴스 2개만 더" not in asked[1] or "이미 씀: 국제유가 급등" not in asked[1] or "graham" not in asked[1].split("아직 나오지 않은 거장")[-1]:
+        out.append(f"  [더 묻기] 뉴스가 모자라면 이미 쓴 것과 아직 안 나온 거장을 알려 주고 모자란 것만 한 번 더 물어야 합니다: {len(asked)}번 · 대조 {len(checked)}번")
     for answers, want in (([two, full], 4), ([full, two], 4), ([two, None], 2)):
         asked.clear()
         res = build(answers)
         if len(res["items"]) != want or len(asked) != (1 if answers[0] is full else 2):
-            out.append(f"  [다시 묻기] 더 채워진 답을 쓰고, 다 찼으면 더 묻지 않아야 합니다: 뉴스 {len(res['items'])}개 · {len(asked)}번")
+            out.append(f"  [더 묻기] 쓴 것에 모자란 것을 보태고, 다 찼으면 더 묻지 않아야 합니다: 뉴스 {len(res['items'])}개 · {len(asked)}번")
+        if len({x["src"][0]["url"] for x in res["items"]}) != want or max(collections.Counter(v["who"] for x in res["items"] for v in x["views"]).values()) > 2:
+            out.append("  [더 묻기] 보탠 뉴스가 이미 쓴 기사를 되풀이하거나 한 사람이 세 번 나오면 안 됩니다")
     # 기사와 맞대어 보기 — 틀렸다는 뉴스는 빼고, 까닭을 적어 다시 묻고, 다시 쓴 것도 맞대어 본다
     asked.clear()
     checked.clear()

@@ -4,9 +4,10 @@
 흐름
   1. 모으기 — 구글 뉴스와 언론사 열 곳의 경제 피드(RSS)에서 최근 이틀의 기사를 받아, 같은 일을 다룬 기사를 묶고
      여러 매체가 다룬 순으로 고른다. 이 사이트의 최근 리포트 요약도 더한다. 몇 곳이 막혀도 나머지로 이어진다.
-  2. 정리 — Gemini(한도 소진 시 NVIDIA) 호출 한 번, 뉴스나 사람이 빠지면 고칠 점을 적어 한 번 더. 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
+  2. 정리 — Gemini(한도 소진 시 NVIDIA)가 서로 다른 주제 네 개를 고르고, 뉴스마다 학파가 다른 거장 서너 명이
      '원칙대로라면' 어떻게 볼지를 쓴다. 13명이 모두 한 번은 나온다.
   3. 거르기 — 근거 기사에 없는 숫자, 근거 기사와 겹치는 말이 없는 요약, 매매 지시, 정치인 평가, 따옴표 인용이 든 문장은 버린다.
+     남은 글은 근거 기사와 한 문장씩 맞대어 보게 해, 방향·주어·까닭이 다른 뉴스를 뺀다. 모자란 뉴스는 한 번만 더 쓴다.
      모델을 못 쓰거나 남는 것이 적으면 거시 요약(macro.signals)에 거장의 원칙을 적은 기본 문장으로 바꾼다.
 
 실존 인물이다 — 실제 발언처럼 보이면 안 된다. 그래서 1인칭 대사가 아니라 '버핏이라면 …볼 겁니다'로 쓰고,
@@ -138,9 +139,11 @@ _QUOTED = re.compile(r"[\"“”][^\"“”]{6,}[\"“”]|[‘'][^’']{12,}[�
 def _nums(s: str) -> set[str]:
     """글에 나온 수를 값으로 — '6천690억'과 '6,690억', '24만3천'과 '24만 3000', '$8.7bn'과 '87억'이 같은 수가 되게 한다."""
     out: list[Decimal] = []
+    quarters = {f"{m[1]}분기" for m in re.finditer(r"(\d)\s?분기", s or "")}         # '1분기'는 작은 수가 아니라 사실이라 따로 센다
+    s = re.sub(r"\d\s?분기", " ", s or "")
     total = part = Decimal(0)
     end = -9                                    # 앞 토막이 단위로 끝난 자리 — 바로 이어지면('7조 2142억') 한 수다
-    for m in _NUM.finditer(s or ""):
+    for m in _NUM.finditer(s):
         n, en, small, big = Decimal(m[1].replace(",", "")), (m[2] or "").lower(), m[3], m[4]
         if m.start() - end > 1 or s[end:m.start()].strip():
             total = part = Decimal(0)
@@ -153,16 +156,15 @@ def _nums(s: str) -> set[str]:
             part += n
         out.append(total + part)
         end = m.end() if small or big else -9
-    return {format(x.normalize(), "f") for x in out}
+    return {format(x.normalize(), "f") for x in out} | quarters
 
 
 def _rounded(n: str, nums: set[str]) -> bool:
     """'7조 2142억'을 '7조 2천억'으로 줄여 적은 것 — 만이 넘는 수를 두 자리 이상 맞게 올리거나 버렸으면 같은 수로 본다."""
-    v = Decimal(n)
-    if v < 10_000:
+    if "분기" in n or (v := Decimal(n)) < 10_000:
         return False
     digits = max(2, len(v.normalize().as_tuple().digits))
-    for e in map(Decimal, nums):
+    for e in (Decimal(x) for x in nums if "분기" not in x):
         if e >= 10_000 and e.adjusted() - v.adjusted() in (-1, 0):
             step = Decimal(1).scaleb(e.adjusted() - digits + 1)
             if v in (e.quantize(step, ROUND_HALF_UP), e.quantize(step, ROUND_DOWN)):
@@ -174,10 +176,12 @@ _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
 
 
 def _evidence(src: list[dict]) -> tuple[str, set[str]]:
-    """근거 기사의 글과, 거기서 나올 수 있는 숫자 — 제목의 숫자, 영어 달 이름(December → 12월), 기사 날짜."""
+    """근거 기사의 글과, 거기서 나올 수 있는 숫자 — 제목의 숫자, 영어 달·분기 이름(December → 12월, Q3 → 3분기), 기사 날짜."""
     text = " ".join(f"{x['title']} {x['text']}" for x in src)
-    months = {str(_MONTHS.index(m[:3].lower()) + 1) for m in re.findall(r"\b(?:" + "|".join(_MONTHS) + r")[a-z]*\b", text, re.I)}
-    return text, _nums(text) | months | {n for x in src for n in _nums(str(x.get("date", "")).replace("-", " "))}
+    names = {str(_MONTHS.index(m[:3].lower()) + 1) for m in re.findall(r"\b(?:" + "|".join(_MONTHS) + r")[a-z]*\b", text, re.I)}
+    names |= {f"{n}분기" for n in re.findall(r"\bQ([1-4])\b", text)}
+    names |= {f"{n}분기" for n, w in enumerate(("first", "second", "third", "fourth"), 1) if re.search(rf"\b{w}[- ]quarter", text, re.I)}
+    return text, _nums(text) | names | {n for x in src for n in _nums(str(x.get("date", "")).replace("-", " "))}
 
 
 def _words(s: str) -> set[str]:
@@ -327,7 +331,7 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "너는 경제를 쉽게 풀어 주는 해설가다. 아래 목록(최근 이틀의 경제 뉴스 제목·요약과 이 사이트 리포트 요약)만 근거로, 투자 거장 13명이 "
         "알려진 원칙대로라면 오늘의 경제를 어떻게 볼지 정리해라. 종목 이야기가 아니라 <경제를 보는 눈>을 비교하는 글이다.\n\n"
         f"[뉴스 고르기] 서로 다른 주제 {N_ITEMS}개. 살림살이와 시장 전체에 영향이 큰 것을 고른다(금리·물가·환율·고용·성장·통상·에너지·AI 산업·부동산·재정). "
-        "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 주가·실적, 행사·홍보, 사건·사고, 체납자 명단, 노사 갈등, 정치 공방, 연예 기사는 고르지 않는다.\n"
+        "여러 매체가 함께 다룬 것을 먼저 고르고, 한국과 해외를 섞는다. 한 회사의 일(주가·실적·신용등급·인사), 행사·홍보, 사건·사고, 체납자 명단, 노사 갈등, 정치 공방, 연예 기사는 고르지 않는다.\n"
         "· 한 뉴스에는 한 가지 일만 다룬다. 따로 일어난 두 가지 일을 '~과'나 '한편'으로 한 뉴스에 묶지 않는다. 같은 일을 다룬 기사가 여럿이면 하나로 합친다.\n"
         "[뉴스마다 쓸 것]\n"
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
@@ -338,10 +342,10 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "- views: 학파가 다른 거장 3~4명. who(id), stance(기회 / 지켜봄 / 경계), text\n"
         "- split: 이 뉴스에서 의견이 갈리는 지점 한 문장, 80자 이내(누구와 누구가 왜 다른지)\n"
         "- easy: 쉽게 말하면 — 전문 용어 없이 생활 속 비유 한 문장, 60자 이내\n"
-        "[views.text 쓰는 법] 화면에는 'OO이라면'이라는 이름표 뒤에 붙는다. 이름을 다시 쓰지 말고 바로 이어지는 문장을 쓴다. 110자 이내.\n"
+        "[views.text 쓰는 법] 화면에는 'OO이라면'이라는 이름표가 따로 붙는다. 이름이나 '이라면'으로 시작하지 않는다. 두 문장, 90자 이내.\n"
         "· 그 거장의 원칙 → 이 뉴스에 대 보면 → 그래서 무엇을 확인하거나 어떻게 움직일지, 셋이 드러나야 한다. 이 뉴스에만 있는 사정이나 숫자를 하나는 넣는다"
         "(어느 뉴스에나 붙일 수 있는 말은 쓰지 않는다). stance 는 글의 결론과 맞아야 한다.\n"
-        "· 실제로 한 말이 아니다. '~볼 겁니다', '~따져 볼 듯합니다', '~라고 여길 만합니다'처럼 짐작으로 쓰고, 문장 끝을 골고루 섞는다. 따옴표로 인용하지 않는다.\n"
+        "· 실제로 한 말이 아니다. '~볼 겁니다', '~부터 물을 겁니다', '~따져 볼 듯합니다', '~쪽을 택할 만합니다'처럼 짐작으로 쓰고, 문장 끝을 골고루 섞는다. 따옴표로 인용하지 않는다.\n"
         "· 정치인·정당 이름과 평가는 쓰지 않는다. 정책은 경제에 주는 영향만 말한다.\n"
         "· '사라·팔아라' 같은 매매 지시, 종목 추천, 목표주가는 쓰지 않는다.\n"
         f"[13명 배분] {N_ITEMS}개 뉴스에 걸쳐 13명이 모두 한 번 이상 나온다. 한 사람은 두 번까지.\n"
@@ -452,16 +456,18 @@ def _ref(x: dict) -> dict:
     return {"kind": x["kind"], "title": x.get("title", ""), "url": x.get("url", ""), "source": x.get("source") or "뉴스", "date": x.get("date", "")}
 
 
-def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] | None = None) -> dict[str, Any]:
+def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] | None = None, have: list[dict] | None = None) -> dict[str, Any]:
     """근거가 확인되는 것만 남긴다. {"items": [...], "wrap": {...}, "dropped": ["까닭: 문장", …]}
 
     companies: 상장사 이름들. 근거 기사에 없는 회사를 예로 들면 종목 추천처럼 읽히고 지어낸 사례일 수 있어 버린다.
+    have: 이미 쓴 뉴스 — 같은 기사를 또 쓰거나 한 사람이 세 번 나오지 않게 함께 센다.
     """
     out: list[dict] = []
     drop: list[str] = []
     base = _nums(facts) | {"1", "2", "3", "10"}         # 지표와, 원칙을 말할 때 쓰는 작은 수(두 배·10년)
     firms = {c for c in companies or () if len(c) >= 3}
-    used, cited, allnums = Counter(), set(), set(base)
+    used = Counter(v["who"] for it in have or [] for v in it["views"])
+    cited, allnums = {x["url"] for it in have or [] for x in it["src"]}, set(base)
 
     def toss(why: str, text: str) -> None:
         drop.append(f"{why}: {text[:60]}")
@@ -504,7 +510,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             who, stance = v.get("who"), _clean(v.get("stance"))
             line = _polite(v.get("text"))
             if who in R.BY_ID:          # 이름표 뒤에 붙으므로 이름으로 시작하면 떼어 낸다
-                line = re.sub(rf"^{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?[,\s]+", "", line)
+                line = re.sub(rf"^(?:{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?|이라면|라면)[,\s]+", "", line)
             why = ("모르는 사람" if who not in R.BY_ID else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] >= 2
                    else "태도 표시" if stance not in STANCES else _wrong(line, 150, nums | _nums(LENS[who][0]))
                    or ("기사에 없는 회사" if any(c in line and not _firm_in(c, text) for c in firms) else ""))
@@ -528,21 +534,15 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
     return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": drop}
 
 
-def _full(got: dict[str, Any]) -> tuple[int, int, int]:
-    """얼마나 채워졌나 — (뉴스 수, 나온 거장 수, 의견 수)."""
-    views = [v["who"] for it in got["items"] for v in it["views"]]
-    return len(got["items"]), len(set(views)), len(views)
-
-
-def to_fix(got: dict[str, Any]) -> str:
-    """첫 답에서 고칠 점. 뉴스가 다 차고 13명이 모두 나왔으면 빈 문자열."""
-    have = {v["who"] for it in got["items"] for v in it["views"]}
-    missing = [f"{p['id']}({p['short']})" for p in R.INVESTORS if p["id"] not in have]
-    if len(got["items"]) >= N_ITEMS and not missing:
-        return ""
-    return "\n\n[앞선 답에서 고칠 점] 같은 규칙으로 처음부터 다시 쓴다.\n" + "\n".join(
-        [f"- 쓸 수 있는 뉴스가 {len(got['items'])}개뿐이었다. {N_ITEMS}개를 채운다."] * (len(got["items"]) < N_ITEMS)
-        + ([f"- 빠진 거장: {', '.join(missing)}"] if missing else []) + [f"- 버린 까닭 — {x}" for x in got["dropped"][:8]])
+def more_note(got: dict[str, Any]) -> str:
+    """뉴스가 모자랄 때 덧붙일 말 — 쓴 것은 두고 모자란 것만, 버린 까닭을 알려 준다."""
+    seen = {v["who"] for it in got["items"] for v in it["views"]}
+    left = ", ".join(p["id"] for p in R.INVESTORS if p["id"] not in seen)
+    k = N_ITEMS - len(got["items"])
+    return ("\n\n[이번에 쓸 것] " + (f"아래 뉴스는 이미 썼다. 이것들과 다른 일을 다룬 뉴스 {k}개만 더 쓴다('13명이 모두 한 번 이상'은 이번에는 지키지 않아도 된다).\n"
+                              + "\n".join(f"- 이미 씀: {it['title']}" for it in got["items"]) if got["items"] else f"앞선 답은 쓸 수 없었다. 뉴스 {k}개를 다시 쓴다.")
+            + (f"\n- 아직 나오지 않은 거장에게 먼저 맡긴다: {left}" if left and got["items"] else "")
+            + "".join(f"\n- 앞선 답에서 버린 까닭: {x}" for x in got["dropped"][:8]))
 
 
 def fill_masters(items: list[dict]) -> list[dict]:
@@ -580,23 +580,18 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
     if facts and f.get("date"):
         facts += f" ({f['date'][5:].replace('-', '/')} 기준)"
     got: dict[str, Any] = {"items": [], "wrap": {}, "dropped": []}
-
-    def write(prompt: str) -> dict[str, Any] | None:
-        """쓰고, 근거 기사와 한 번 더 맞대어 본다."""
-        if (raw := ask(prompt)) is None:
-            return None
-        res = validate(raw, items, facts, companies)
-        return drop_wrong(res, ask(fact_prompt(res["items"], items))) if res["items"] else res
-    if stat["news"] >= 5 and (first := write(prompt := prompt_for(items, facts))):
-        got = first
-        if (fix := to_fix(first)):                      # 빠지거나 틀린 것이 있으면 고칠 점을 적어 한 번만 다시 — 더 채워진 쪽을 쓴다
-            print(f"  경제 뉴스 토론 — 고칠 점이 있어 다시 묻습니다(뉴스 {len(first['items'])}개 · 거장 {_full(first)[1]}명)")
-            for line in first["dropped"][:8]:
-                print(f"    · {line}")
-            got = max(first, write(prompt + fix) or first, key=_full)
+    prompt = prompt_for(items, facts)
+    for turn in range(2):                           # 모자라면 한 번만 더 — 쓴 것은 두고 모자란 뉴스만
+        if stat["news"] < 5 or len(got["items"]) >= N_ITEMS or (raw := ask(prompt + (more_note(got) if turn else ""))) is None:
+            break
+        new = validate(raw, items, facts, companies, got["items"])
+        if new["items"]:                            # 쓴 글을 근거 기사와 한 번 더 맞대어 본다
+            new = drop_wrong(new, ask(fact_prompt(new["items"], items)))
+        got = {"items": (got["items"] + new["items"])[:N_ITEMS], "wrap": got["wrap"] or new["wrap"], "dropped": got["dropped"] + new["dropped"]}
     stamp = (now or dt.datetime.now(KST)).astimezone(KST)
     out = {"date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}
-    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · 거장 {_full(got)[1]}명 · 버린 문장 {len(got['dropped'])}개")
+    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 → 뉴스 {len(got['items'])}개 · "
+          f"거장 {len({v['who'] for it in got['items'] for v in it['views']})}명 · 버린 문장 {len(got['dropped'])}개")
     for line in got["dropped"][:8]:
         print(f"    · {line}")
     if len(got["items"]) >= 2:
@@ -627,13 +622,15 @@ def _when(at: str) -> str:
 
 
 def _links(src: list[dict]) -> str:
+    """근거 기사 — 읽는 사람이 바로 견주어 볼 수 있게 기사 제목을 그대로 보여 준다."""
     out = []
     for x in src:
-        day = str(x.get("date", ""))[5:].replace("-", "/")
+        day, title = str(x.get("date", ""))[5:].replace("-", "/"), _clean(x.get("title"))
+        title = E(title if len(title) <= 90 else title[:89] + "…")
         if x.get("kind") == "report" and re.fullmatch(r"\.\./news/[^\"'<>]+\.html", x.get("url", "")):
-            out.append(f'<a class="own" href="{E(x["url"])}" title="{E(x["title"])}">우리 리포트 {E(day)}</a>')
+            out.append(f'<li><a class="own" href="{E(x["url"])}">{title}</a> <small>우리 리포트 {E(day)}</small></li>')
         elif str(x.get("url", "")).startswith("https://"):
-            out.append(f'<a href="{E(x["url"])}" target="_blank" rel="noopener" title="{E(x["title"])}">{E(_source(x["source"]))} {E(day)}</a>')
+            out.append(f'<li><a href="{E(x["url"])}" target="_blank" rel="noopener">{title}</a> <small>{E(_source(x["source"]))} {E(day)}</small></li>')
     return "".join(out)
 
 
@@ -652,7 +649,7 @@ def render(news: dict | None, avatar) -> str:
             f'<ul class="nt-views">{rows}</ul>'
             + (f'<p class="nt-split"><b>갈리는 지점</b> {E(it["split"])}</p>' if it.get("split") else "")
             + (f'<p class="nt-easy"><b>💡 쉽게 말하면</b> {E(it["easy"])}</p>' if it.get("easy") else "")
-            + f'<p class="nt-src"><b>근거</b>{_links(it["src"])}</p></li>')
+            + f'<div class="nt-src"><b>근거 기사</b><ul>{_links(it["src"])}</ul></div></li>')
     board = []
     for stance, cls in STANCES.items():
         who = [f'<li>{E(R.BY_ID[v["who"]]["short"])} <small>{E(it["topic"])}</small></li>'
