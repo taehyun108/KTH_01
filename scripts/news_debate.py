@@ -349,7 +349,7 @@ def prompt_for(items: list[dict], facts: str = "") -> str:
         "· 정치인·정당 이름과 평가는 쓰지 않는다. 정책은 경제에 주는 영향만 말한다.\n"
         "· '사라·팔아라' 같은 매매 지시, 종목 추천, 목표주가는 쓰지 않는다.\n"
         f"[13명 배분] {N_ITEMS}개 뉴스에 걸쳐 13명이 모두 한 번 이상 나온다. 한 사람은 두 번까지.\n"
-        "[wrap] same: 여러 거장의 생각이 모이는 점 한 문장. differ: 크게 갈리는 점 한 문장. ask: 읽는 사람이 자기 살림이나 투자에 대고 던져 볼 질문 한 문장('당신'이라고 부르지 않는다). 각 80자 이내.\n"
+        "[wrap] same: 여러 거장의 생각이 모이는 점 한 문장. differ: 크게 갈리는 점 한 문장. ask: 읽는 사람이 자기 살림이나 투자에 대고 던져 볼 질문 한 문장(물음표로 끝낸다. '당신'이라고 부르지 않는다). 각 80자 이내.\n"
         "[숫자] 고른 뉴스의 제목·요약(과 아래 지표)에 적힌 숫자만 쓴다. 새 숫자·전망치를 만들지 않고, 달러 금액을 원화나 조·억 단위로 바꾸지 않는다.\n"
         "모두 '했습니다·입니다'로 끝나는 합니다체 한국어로 쓴다('했다·이다'로 쓰지 않는다).\n"
         '출력: {"items": [{"topic": "…", "title": "…", "what": "…", "src": [1, 5], "views": [{"who": "buffett", "stance": "지켜봄", "text": "…"}], '
@@ -530,7 +530,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         out.append({"topic": topic, "title": title, "what": what, "src": [_ref(x) for x in src], "views": views,
                     "split": "" if _wrong(split, 120, nums) else split, "easy": "" if _wrong(easy, 100, nums) else easy})
     wrap = raw.get("wrap") if isinstance(raw, dict) and isinstance(raw.get("wrap"), dict) else {}
-    wrap = {k: t for k in ("same", "differ", "ask") if not _wrong(t := _polite(wrap.get(k)), 120, allnums)}
+    wrap = {k: t for k in ("same", "differ", "ask") if not _wrong(t := _polite(wrap.get(k)), 120, allnums) and (k != "ask" or t.endswith("?"))}
     return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": drop}
 
 
@@ -545,12 +545,20 @@ def more_note(got: dict[str, Any]) -> str:
             + "".join(f"\n- 앞선 답에서 버린 까닭: {x}" for x in got["dropped"][:8]))
 
 
+# 기본 문장을 붙일 때 어울리는 주제 — 피셔의 '10년 뒤에도 성장할 회사'가 공공기관 이전 뉴스에 붙으면 뜬금없다(2026-12-23)
+FIT = {"graham": ("금리·물가", "환율·금융"), "buffett": ("금리·물가", "산업·기업"), "munger": ("산업·기업", "통상·관세"), "lynch": ("경기·고용", "부동산·가계"),
+       "fisher": ("AI·반도체", "산업·기업"), "klarman": ("부동산·가계", "환율·금융"), "marks": ("환율·금융", "AI·반도체"), "templeton": ("경기·고용", "통상·관세"),
+       "dalio": ("에너지·원자재", "금리·물가"), "soros": ("환율·금융", "부동산·가계"), "druckenmiller": ("금리·물가", "정책·재정"), "simons": ("환율·금융", "에너지·원자재"),
+       "bogle": ("환율·금융", "경기·고용")}
+
+
 def fill_masters(items: list[dict]) -> list[dict]:
-    """검사에서 빠졌거나 모델이 빠뜨린 거장은 기본 문장으로 — 13명이 모두 한 번은 나온다. 말한 사람이 적은 뉴스부터 채운다."""
+    """검사에서 빠졌거나 모델이 빠뜨린 거장은 기본 문장으로 — 13명이 모두 한 번은 나온다. 어울리는 주제에, 없으면 말한 사람이 적은 뉴스에 붙인다."""
     have = {v["who"] for it in items for v in it["views"]}
     for p in R.INVESTORS:
         if p["id"] not in have and items:
-            min(items, key=lambda it: len(it["views"]))["views"].append(
+            fit = FIT[p["id"]]
+            min(items, key=lambda it: (len(it["views"]) >= 5, fit.index(it["topic"]) if it["topic"] in fit else 9, len(it["views"])))["views"].append(
                 {"who": p["id"], "stance": "지켜봄", "text": LENS[p["id"]][1], "basic": True})
     return items
 

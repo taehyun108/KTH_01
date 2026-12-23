@@ -158,8 +158,8 @@ def check_news_validation() -> list[str]:
     if N.validate({"items": three}, ITEMS)["items"][2:]:
         out.append("  [뉴스] 한 사람이 세 번 나오면 안 됩니다")
     w = N.validate({"items": [_item()], "wrap": {"same": "모두 값부터 봅니다.", "differ": "유가는 120달러로 갈 겁니다.", "ask": "내 살림은 괜찮을까요?"}}, ITEMS)["wrap"]
-    if set(w) != {"same", "ask"}:
-        out.append(f"  [정리] 근거 없는 숫자가 든 정리는 빼야 합니다: {w}")
+    if set(w) != {"same", "ask"} or N.validate({"items": [_item()], "wrap": {"ask": "내 살림을 점검해야 합니다."}}, ITEMS)["wrap"]:
+        out.append(f"  [정리] 근거 없는 숫자가 든 정리와 질문이 아닌 '물어볼 것'은 빼야 합니다: {w}")
     for junk in (None, [], {"items": "x"}, {"items": [1, {"src": "a"}]}, {"items": [_item(views=["x", {"who": None}])]}):
         try:
             if N.validate(junk, ITEMS)["items"]:
@@ -197,6 +197,11 @@ def check_news_build() -> list[str]:
     import news_debate as N
     out = []
     everyone = {p["id"] for p in R.INVESTORS}
+    spots = N.fill_masters([dict(_item(), topic=t, views=[_v(w) for w in who.split()]) for t, who in (
+        ("정책·재정", "buffett graham"), ("AI·반도체", "munger lynch dalio"), ("환율·금융", "soros druckenmiller simons bogle klarman"))])
+    # 피셔는 어울리는 AI·반도체에, 막스는 환율·금융이 다 차서 다음으로 어울리는 AI·반도체에, 템플턴은 어울리는 주제가 없어 사람이 적은 곳에
+    if [{v["who"] for v in x["views"] if v.get("basic")} for x in spots] != [{"templeton"}, {"fisher", "marks"}, set()] or set(N.FIT) != everyone or not {t for f in N.FIT.values() for t in f} <= set(N.TOPICS):
+        out.append(f"  [빈자리] 기본 문장은 어울리는 주제에 붙이되 한 뉴스에 몰리지 않아야 합니다: {[len(x['views']) for x in spots]}")
     if set(N.LENS) != everyone or {w for _, _, vs in N.FALLBACK.values() for w, _, _ in vs} != everyone:
         out.append("  [원칙] 13명 모두 뉴스를 읽는 눈과 기본 문장이 있어야 합니다")
     for text in [b for _, b in N.LENS.values()] + [t for _, _, vs in N.FALLBACK.values() for _, _, t in vs]:
