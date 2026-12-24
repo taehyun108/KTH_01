@@ -253,6 +253,9 @@ def check_news_build() -> list[str]:
     res = build([full, full], marks=[wrong])
     if len(asked) != 2 or "일본이 앞섰는데" not in asked[1] or len(checked) != 2 or len(res["items"]) != 4:
         out.append(f"  [대조] 기사와 어긋난 뉴스는 까닭을 적어 다시 쓰게 해야 합니다: 물음 {len(asked)}번 · 대조 {len(checked)}번 · 뉴스 {len(res['items'])}개")
+    # 2026-12-24 아침: '당장 공격 계획은 없다'는 기사를 '공격 연기'·'철회'·'유예'로 옮겨 적었다
+    if any("'당장 계획 없다'를" not in p for p in (asked[0], checked[0])):
+        out.append("  [말의 세기] 근거보다 세게 말하지 말라는 지시가 글쓰기와 대조에 모두 있어야 합니다")
     if ITEMS[0]["title"] not in checked[0] or "중동 충돌로 뉴욕유가가 급등했습니다." not in checked[0]:
         out.append("  [대조] 정리한 글과 근거 기사를 나란히 보여 줘야 합니다")
     res = build([full, None], marks=[wrong])

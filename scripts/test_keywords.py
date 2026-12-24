@@ -149,7 +149,11 @@ def check_name_fix_actually_fixes() -> list[str]:
     이 테스트는 find_outdated 가 위반으로 보는 문장을 fix() 가 실제로
     고쳐서, 고친 뒤에는 find_outdated 가 깨끗하다고 판정하는지를 확인한다.
     """
-    from org_names import find_outdated, is_still_outdated
+    import inspect
+    import re as _re
+    import check_names as cn
+    import generate_report as g
+    from org_names import find_outdated, fix_misheard, with_new_name
 
     out = []
     # '새 이름도 이미 섞여 있는' 실제 사고 문장 그대로
@@ -157,29 +161,24 @@ def check_name_fix_actually_fixes() -> list[str]:
     if not find_outdated(broken):
         out.append("  [전제 오류] 이 문장은 find_outdated 가 위반으로 잡아야 재현이 됩니다")
         return out
-
-    old, new = find_outdated(broken)[0]
-    if not is_still_outdated(broken, old, new):
-        out.append("  [is_still_outdated 가 find_outdated 와 다른 결론을 냅니다]")
-
-    # check_names.fix() 와 동일한 치환을 적용해 실제로 깨끗해지는지 확인
-    import re as _re
-    fixed = _re.sub(rf"{_re.escape(old)}(?!\s*\(현)", f"{old}(현 {new})", broken)
+    fixed = with_new_name(broken)
     if find_outdated(fixed):
         out.append(f"  [고친 뒤에도 위반이 남습니다] {fixed!r} → {find_outdated(fixed)}")
-
-    # fix() 안에서 이 판정을 실제로 쓰는지 — 'new in h' 로 되돌아가면 재발한다.
-    # 주석 속 설명 문구까지 코드로 오인하지 않도록 주석을 걷어내고 검사한다.
-    import inspect
-    import check_names as cn
-    src = inspect.getsource(cn.fix)
-    code_only = "\n".join(
-        line for line in src.splitlines() if not line.strip().startswith("#")
-    )
-    if "is_still_outdated" not in code_only:
-        out.append("  [check_names.fix() 가 is_still_outdated 를 쓰지 않습니다]")
-    if "new in h" in code_only:
-        out.append("  [check_names.fix() 에 'new in h' 지레짐작 조건이 되돌아왔습니다]")
+    # 2026-12-24: 기획재정부는 둘로 나뉘었다 — '현 재정경제부'만 적으면 기획예산처의 기금 이야기가 틀린 설명이 된다
+    if "기획예산처" not in fixed:
+        out.append(f"  [둘로 나뉜 곳] 두 이름을 모두 적어야 합니다: {fixed}")
+    for fine in ("기획재정부(현 재정경제부)가", "재정경제부(옛 기획재정부)가", "기후에너지환경부가", "국가통계청이", "이영일 교수가"):
+        if with_new_name(fix_misheard(fine)) != fine:
+            out.append(f"  [맞는 이름을 건드림] {fine} → {with_new_name(fix_misheard(fine))}")
+    if fix_misheard("이영일 재정경제부 장관") != "이형일 재정경제부 장관":
+        out.append("  [잘못 들은 이름] 직함이 붙은 '이영일'은 이형일 부총리입니다")
+    # 발행물 전체를 훑는 교정 — 화면 글자만 바꾸고 주소와 새 이름은 그대로 둔다
+    page = cn.fix_text_only(f'<p>{broken}</p><a href="../news/기획재정부.html">기후에너지환경부와 환경부</a>')
+    if find_outdated(_re.sub(r"<[^>]+>", " ", page)) or '"../news/기획재정부.html"' not in page or "기후에너지환경부(현" in page:
+        out.append(f"  [발행물 교정] {page}")
+    # 글을 만들 때 바로 적어야 이름 검사가 실행을 실패로 만들지 않는다(2026-12-24)
+    if "with_new_name" not in inspect.getsource(g.process_video):
+        out.append("  [발행 전] 새 글을 만들 때 옛 이름을 고치지 않습니다")
     return out
 
 

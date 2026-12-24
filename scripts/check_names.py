@@ -16,7 +16,7 @@ import re
 import sys
 
 from config import NEWS_DIR, REPORTS_JSON
-from org_names import RENAMED, find_outdated, fix_misheard, is_still_outdated
+from org_names import RENAMED, find_outdated, fix_misheard, with_new_name
 
 
 def _text_of(path) -> str:
@@ -45,13 +45,11 @@ def scan() -> list[tuple[str, str, str]]:
 
 
 def fix_text_only(page: str) -> str:
-    """잘못 들은 이름을 고치되 화면에 보이는 글자(본문·제목·설명)만 바꾼다 — 주소에 든 이름을 바꾸면 링크가 끊긴다."""
+    """이름을 고치되(잘못 들은 이름은 바른 표기로, 옛 이름은 새 이름과 함께) 화면에 보이는 글자(본문·제목·설명)만 바꾼다 — 주소에 든 이름을 바꾸면 링크가 끊긴다."""
     parts = re.split(r"(<(?:script|style)\b[\s\S]*?</(?:script|style)>|<[^>]+>)", page)
     for i, part in enumerate(parts):
-        if not part.startswith("<"):
-            parts[i] = fix_misheard(part)
-        elif re.match(r"<meta\b[^>]*(?:description|title)", part):
-            parts[i] = fix_misheard(part)
+        if not part.startswith("<") or re.match(r"<meta\b[^>]*(?:description|title)", part):
+            parts[i] = with_new_name(fix_misheard(part))
     return "".join(parts)
 
 
@@ -63,19 +61,13 @@ def fix() -> int:
             continue
         h = f.read_text(encoding="utf-8")
         orig = h
-        for old, new, _, _ in RENAMED:
-            # "new in h 면 이미 괜찮다"는 예전 가정이 틀렸다 — find_outdated 와
-            # 같은 병기·안전문맥 판정(is_still_outdated)만 믿는다.
-            if not is_still_outdated(h, old, new):
-                continue
-            h = re.sub(rf"{re.escape(old)}(?!\s*\(현)", f"{old}(현 {new})", h)
         h = fix_text_only(h)
         if h != orig:
             f.write_text(h, encoding="utf-8")
             n += 1
     import report_archive
     reports = report_archive.load()
-    fixed = [{**r, "title": fix_misheard(r.get("title", "")), "summary": fix_misheard(r.get("summary", ""))} for r in reports]
+    fixed = [{**r, **{k: with_new_name(fix_misheard(r.get(k, ""))) for k in ("title", "summary")}} for r in reports]
     if fixed != reports:
         report_archive.save(fixed)
     print(f"[명칭] {n}개 파일 · 목록 {sum(a != b for a, b in zip(fixed, reports))}건 교정")

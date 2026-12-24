@@ -30,7 +30,7 @@ import gh_models
 from config import (GEMINI_MODEL, GEMINI_MODEL_PIN, NEWS_DIR, DRAFTS_DIR,
                     CATEGORIES, normalize_category, normalize_relation)
 import figures
-from org_names import fix_misheard, prompt_block
+from org_names import fix_misheard, prompt_block, with_new_name
 
 # 리포트 말투/프롬프트 버전. 이 값이 바뀌면 regenerate.py 가 옛 버전 리포트를 새로 만든다.
 #   1 = 초기 문어체, 2 = 친근한 ~해요체, 3 = 성인 대상 설명체
@@ -1967,16 +1967,17 @@ def trim_generic_tail(text: str, has_watch: bool) -> str:
 
 # 지시문에서 축을 가리키던 이름표('[공급 측]')를 글에 그대로 옮겨 오는 일이 있다 — 말로 풀어 쓴다.
 _AXES = {"공급 측": "공급 측", "ESS 수요": "ESS 수요", "EV 수요": "전기차 수요", "AIDC 수요": "AI 데이터센터 수요"}
-_AXIS_TAG = re.compile(r"\[(" + "|".join(_AXES) + r")\](\s*)(측면|관점|쪽|차원|영향|부문)?")
+_AXIS_TAG = re.compile(r"(^|[.!?]\s+|\n\s*)?\[(" + "|".join(_AXES) + r")\](\s*)(축|측면|관점|쪽|차원|영향|부문|분야|확대|증가|감소|둔화|위축|회복|성장|전망)?")
 
 
 def untag(text: str) -> str:
-    """'[EV 수요] 측면에서' → '전기차 수요 측면에서' · '[공급 측] 가동률이' → '공급 측을 보면 가동률이'"""
+    """'[EV 수요] 측면에서' → '전기차 수요 측면에서' · 문장 맨 앞의 '[공급 측] 가동률이' → '공급 측을 보면 가동률이'"""
     def put(m: re.Match) -> str:
-        name, gap, word = _AXES[m[1]], m[2], m[3]
-        if word or not gap:             # 이름표 뒤에 말이 이어진다 — 괄호만 벗긴다
-            return name + gap + (word or "")
-        return name + ("을" if name.endswith("측") else "를") + " 보면 "
+        head, name, gap, word = m[1], _AXES[m[2]], m[3], m[4]
+        # 문장 맨 앞에 이름표만 던져 둔 것이 아니면 괄호만 벗긴다 — 가운데서 바꾸면 'ESS 수요를 보면 축에서'가 된다(2026-12-24 두 편)
+        if head is None or word or not gap:
+            return (head or "") + name + gap + (word or "")
+        return head + name + ("을" if name.endswith("측") else "를") + " 보면 "
     return _AXIS_TAG.sub(put, text)
 
 
@@ -2314,7 +2315,7 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
     normalize_fields(data)
     if (blank := blank_part(data)):
         raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음")
-    data = figures.fix_units(figures.korean_units(fix_misheard(data)))
+    data = with_new_name(figures.fix_units(figures.korean_units(fix_misheard(data))))
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
         data = figures.drop_conversion(data, bad)

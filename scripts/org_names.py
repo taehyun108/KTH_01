@@ -64,6 +64,11 @@ _SAFE_CONTEXT: dict[str, tuple[str, ...]] = {
 }
 
 
+# 한 곳이 둘로 나뉜 경우 — 어느 쪽 일인지 기계로는 가릴 수 없으니, 옛 이름 옆에는 둘 다 적는다.
+#   2026-12-24: 기획예산처가 맡은 기금 이야기에 '기획재정부'가 나왔다. '현 재정경제부'만 적으면 틀린 설명이 된다.
+_SPLIT = {"기획재정부": "재정경제부·기획예산처"}
+
+
 # 자동 자막이 소리대로 잘못 적는 이름 → 바른 표기. <뜻이 하나뿐인 것>만 넣는다.
 #   2026-12-22: 자막으로 만든 글 72건의 회사 이름 121개 중 4개가 이랬고, 예전 글에도 '엔트로픽'이 35건 있었다.
 MISHEARD: tuple[tuple[str, str], ...] = (
@@ -86,6 +91,8 @@ MISHEARD: tuple[tuple[str, str], ...] = (
     (r"뉴욕\s?타임즈", "뉴욕타임스"),
     (r"옥스포드", "옥스퍼드"),
     (r"캠브리지", "케임브리지"),
+    # 2026-12-24: 같은 이름의 다른 사람이 있을 수 있어 직함이 붙을 때만
+    (r"이영일(?=\s?(?:경제부총리|부총리|재정경제부|재경부))", "이형일"),
 )
 
 
@@ -112,7 +119,7 @@ def _both_names_forms(old: str, new: str) -> tuple[str, ...]:
     check_names.py --fix 도 이 형태로 고친다). 그러니 병기는 오류로 잡으면 안 된다.
     """
     return (
-        f"{old}(현 {new})", f"{old}(현재 {new})", f"{old}(지금 {new})",
+        f"{old}(현 {new})", f"{old}(현재 {new})", f"{old}(지금 {new})", f"{old}(현 {_SPLIT.get(old, new)})",
         f"{new}(옛 {old})", f"{new}(구 {old})", f"{new}(전 {old})",
     )
 
@@ -141,6 +148,20 @@ def is_still_outdated(text: str, old: str, new: str) -> bool:
     return old in masked
 
 
+def with_new_name(obj):
+    """옛 이름만 적힌 곳을 '옛이름(현 새이름)'으로 바꾼 새 값(문자열·목록·사전 모두). 이미 함께 적었거나 새 이름의 일부면 그대로 둔다."""
+    if isinstance(obj, str):
+        for old, new, _, _ in RENAMED:
+            if is_still_outdated(obj, old, new):
+                keep = (*_both_names_forms(old, new), *(s for s in (*_SAFE_CONTEXT.get(old, ()), new) if old in s))
+                either = re.compile("|".join(map(re.escape, sorted(keep, key=len, reverse=True))) + "|" + re.escape(old))
+                obj = either.sub(lambda m, o=old, n=_SPLIT.get(old, new): f"{o}(현 {n})" if m[0] == o else m[0], obj)
+        return obj
+    if isinstance(obj, dict):
+        return {k: with_new_name(v) for k, v in obj.items()}
+    return [with_new_name(v) for v in obj] if isinstance(obj, list) else obj
+
+
 def find_outdated(text: str) -> list[tuple[str, str]]:
     """본문에서 옛 명칭을 찾아 (옛 이름, 현재 이름) 목록으로 돌려준다."""
     return [(old, new) for old, new, _, _ in RENAMED if is_still_outdated(text, old, new)]
@@ -155,6 +176,7 @@ def prompt_block() -> str:
         "· 아래는 이름이 바뀐 기관·기업이다. 현재 명칭으로 쓴다.\n"
         + "\n".join(lines) + "\n"
         "· 영상이 옛 명칭으로 말했다면 '옛이름(현 새이름)' 형태로 병기한다.\n"
+        "· 기획재정부는 2026년 1월 둘로 나뉘었다. 경제정책·세금·국채·환율은 재정경제부, 예산·기금은 기획예산처다. 하는 일에 맞는 쪽을 쓴다.\n"
         "· 위 목록에 없는 기관·기업의 명칭은 <영상에서 언급된 그대로> 쓴다.\n"
         "  확실하지 않은 이름을 임의로 바꾸거나 새로 만들어 내지 않는다.\n"
     )
