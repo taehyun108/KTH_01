@@ -145,7 +145,7 @@ def quote_figures(ids: list[str]) -> None:
 
 
 def several_check(groups: list[list[str]]) -> None:
-    """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델).
+    """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델~생각하는 깊이).
 
     이미 한 편씩 보고 올린 영상으로 해 보고, 찍어 낸 글을 올린 글과 견준다. 발행은 하지 않는다.
     """
@@ -160,14 +160,18 @@ def several_check(groups: list[list[str]]) -> None:
     except Exception:  # noqa: BLE001 — 채널 이름은 없어도 된다
         pass
 
+    named = {grp[-1].partition("@")[2].partition("~")[0] for grp in groups} - {""}
+    if named:                   # 적어 준 모델의 한도가 끝나면 거기서 멈춘다 — 말없이 주력 모델의 몫을 쓰지 않는다
+        g._MODEL_BLOCKED |= {*g.TRANSCRIPT_MODELS, *g.LITE_MODELS} - named
+
     def one(grp: list[str]) -> str:
-        model = grp[-1].partition("@")[2]
+        model, _, think = grp[-1].partition("@")[2].partition("~")
         grp = [v.partition("@")[0] for v in grp]
         metas = [{"video_id": v, "channel": names.get(v, ""), **info.get(v, {})} for v in grp]
         t = time.time()
-        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분) {model}"
+        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분) {model} {think}"
         try:
-            got = g.analyze_several(metas, model=model)
+            got = g.analyze_several(metas, model=model, think=think)
         except Exception as exc:  # noqa: BLE001
             return f"{head}\n    실패 {time.time() - t:.0f}s — {_safe(exc)[:260]}"
         lines = [f"{head} {time.time() - t:.0f}s"]

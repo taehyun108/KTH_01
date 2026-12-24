@@ -1167,7 +1167,7 @@ def _video_budget_left() -> bool:
 
 
 # 이번 실행에서 실제로 쓴 토큰 — '토큰을 줄였다'는 말을 로그의 숫자로 확인하기 위한 집계.
-_usage = {"calls": 0, "in": 0, "out": 0}
+_usage = {"calls": 0, "in": 0, "out": 0, "think": 0}
 
 
 def note_usage(resp: Any) -> None:
@@ -1176,11 +1176,13 @@ def note_usage(resp: Any) -> None:
         _usage["calls"] += 1
         _usage["in"] += int(getattr(u, "prompt_token_count", 0) or 0)
         _usage["out"] += int(getattr(u, "candidates_token_count", 0) or 0)
+        _usage["think"] += int(getattr(u, "thoughts_token_count", 0) or 0)
 
 
 def usage_line() -> str:
     n = max(1, _usage["calls"])
-    return (f"요청 {sum(_sent.values())}회 중 응답 {_usage['calls']}회 · 입력 {_usage['in']:,} · 출력 {_usage['out']:,}토큰 "
+    think = f"· 생각 {_usage['think']:,}토큰 " if _usage["think"] else ""
+    return (f"요청 {sum(_sent.values())}회 중 응답 {_usage['calls']}회 · 입력 {_usage['in']:,} · 출력 {_usage['out']:,}토큰 {think}"
             f"(호출당 입력 {_usage['in'] // n:,})")
 
 
@@ -1249,12 +1251,13 @@ def video_usage() -> tuple[int, int]:
 
 
 def _generate_from_video(client, model: str, types, prompt: str, video_url: str | list[tuple[str, str]],
-                         max_retries: int = 3, layer: str = "av", force: bool = False, schema=None):
+                         max_retries: int = 3, layer: str = "av", force: bool = False, schema=None, think: str = ""):
     """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다.
 
     과부하는 세 번까지만 해 본다(모델·키를 바꾸는 것은 세지 않는다). 그래도 못 본 영상은 부르는 쪽이 맨 뒤로 보내
     한 번 더 본다(run_pipeline).
     video_url: 주소 하나, 또는 여러 편을 한 요청으로 볼 때 [(영상 소개, 주소), …](analyze_several). schema: 응답의 틀.
+    think: 답하기 전에 생각하는 깊이(minimal·low·medium·high). 비우면 모델의 기본값이다 — Lite 는 minimal, 곧 거의 생각하지 않는다.
     """
     # 자막 레이어에는 구간(end_offset)을 붙이지 않는다 — 함께 주면 300초 매달린 끝에 500 을 돌려줬다(2026-12-22).
     if layer == "transcript":
@@ -1272,8 +1275,9 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
     contents = [types.Content(role="user", parts=parts)]
     cfg = types.GenerateContentConfig(
         response_mime_type="application/json", response_schema=schema, temperature=0.4,
-        max_output_tokens=8192 if isinstance(video_url, str) else 24576,
-        media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW)
+        max_output_tokens=(8192 if isinstance(video_url, str) else 24576) * (2 if think else 1),    # 생각한 몫도 여기서 빠진다
+        media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW,
+        **({"thinking_config": types.ThinkingConfig(thinking_level=think)} if think else {}))
     # 자막은 보통 10초 안팎이면 끝난다. 매달린 요청을 5분씩 기다리지 않고 다시 건다.
     patience = REQUEST_TIMEOUT_SEC if layer != "transcript" else TRANSCRIPT_TIMEOUT_SEC * (1 if isinstance(video_url, str) else 2)
     delay, attempt = 10.0, 0
@@ -1428,7 +1432,7 @@ def several_schema(types, n: int):
         evidence=obj(last_times=many(text, 3), last_words=text)), n, n))
 
 
-def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "") -> list[dict[str, Any] | None]:
+def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "", think: str = "") -> list[dict[str, Any] | None]:
     """영상 여러 편을 <요청 하나로> 본다(자막 레이어만). 준 순서대로 결과를 돌려주고, 답에 없는 영상은 None 이다.
 
     무료 등급은 길이가 아니라 요청 수를 센다(하루 500회, 과부하로 실패한 것까지). 한 요청에 두 편을 담으면 같은 한도로 두 배를 본다.
@@ -1450,7 +1454,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
     mins = [video_budget.cost_minutes(m.get("duration"), VIDEO_MAX_MINUTES) for m in metas]
     print(f"  [영상분석] 자막으로 {len(metas)}편을 함께 확인합니다 ({' + '.join(f'{x:.0f}' for x in mins)}분) — "
           + " · ".join(url for _, url in films), file=sys.stderr)
-    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", schema=several_schema(types, len(metas)))
+    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", schema=several_schema(types, len(metas)), think=think)
     out = parse_several(resp.text, len(metas))
     with _count_lock:
         for cost, data in zip(mins, out):
