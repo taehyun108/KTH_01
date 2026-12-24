@@ -166,6 +166,44 @@ def raw_lines(ids: list[str], model: str) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
+CHECK_ASK = """아래는 위 영상(시각이 붙은 자막으로 주어진다)을 보고 쓴 글이다. 글에 나온 수치·단위·날짜·이름·인과를 자막과 하나씩 견주어 <틀린 곳만> 찾아라.
+· 틀린 곳: 자막과 다른 값, 단위나 000 이 빠진 금액, 앞뒤가 맞지 않는 비교(절반이라면서 더 크다고 한 것 등), 다른 사람·회사의 말로 옮긴 것, 끝낸 일과 검토하는 일을 바꾼 것.
+· 표현이 다르거나 줄여 쓴 것, 빠뜨린 내용은 틀린 것이 아니다. 자막에서 근거를 찾지 못하면 적지 않는다. 자동 자막이 소리를 잘못 적은 곳은 글이 맞을 수 있다.
+JSON 하나만 출력: {"fixes": [{"wrong": "글에 적힌 문장 그대로", "at": "자막의 시각", "quote": "근거가 되는 자막 그대로", "right": "바로잡은 문장"}]}  틀린 곳이 없으면 {"fixes": []}
+
+--- 글 ---
+"""
+
+
+def proofread(ids: list[str], spec: str) -> None:
+    """올린 글을 같은 영상의 자막과 다시 견주게 하면 틀린 곳을 찾아내는가(BENCH_ONLY=check:아이디,아이디@모델~깊이). 글은 고치지 않는다."""
+    import html
+    from concurrent.futures import ThreadPoolExecutor
+    from google.genai import types
+    from build_index import load_existing
+    from config import NEWS_DIR
+    model, _, think = spec.partition("~")
+    g._MODEL_BLOCKED |= {*g.TRANSCRIPT_MODELS, *g.LITE_MODELS} - {model}
+    posts, client = {r["video_id"]: r for r in load_existing() if r.get("video_id")}, g._get_client()
+
+    def one(v: str) -> str:
+        page = (NEWS_DIR / posts[v]["url"]).read_text(encoding="utf-8")
+        body = re.sub(r"<iframe.*?</iframe>|<(script|style).*?</\1>", " ", re.search(r"<main.*?</main>", page, re.S)[0], flags=re.S)
+        text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", body))).split("08 용어 사전")[0].strip()
+        t = time.time()
+        try:
+            resp = g._generate_from_video(client, model, types, CHECK_ASK + text, f"https://www.youtube.com/watch?v={v}", layer="transcript", think=think)
+            fixes = g.parse_json(resp.text).get("fixes") or []
+        except Exception as exc:  # noqa: BLE001
+            return f"■ {v} 실패 {time.time() - t:.0f}s — {_safe(exc)[:160]}"
+        return "\n".join([f"■ {v} {posts[v].get('by', '주력')} {time.time() - t:.0f}s 고칠 곳 {len(fixes)}",
+                          *(f"    글: {_safe(x.get('wrong'))[:150]}\n      자막 {x.get('at')}: {_safe(x.get('quote'))[:150]}\n      → {_safe(x.get('right'))[:150]}" for x in fixes if isinstance(x, dict))])
+    with ThreadPoolExecutor(3) as ex:
+        for block in ex.map(one, [v for v in ids if v in posts]):
+            print(block, flush=True)
+    print("토큰:", g.usage_line())
+
+
 def several_check(groups: list[list[str]]) -> None:
     """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델~생각하는 깊이).
 
@@ -294,6 +332,10 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
         probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
+        return
+    if os.getenv("BENCH_ONLY", "").startswith("check:"):
+        ids, _, spec = os.environ["BENCH_ONLY"][6:].partition("@")
+        proofread(ids.split(","), spec or f"{g.PAST_MODEL}~{g.PAST_THINK}")
         return
     if os.getenv("BENCH_ONLY", "").startswith("raw:"):
         ids, _, model = os.environ["BENCH_ONLY"][4:].partition("@")
