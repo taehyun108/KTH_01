@@ -26,7 +26,7 @@
     function set(i) {
       each(btns, function (b, k) { b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
       each(fig.querySelectorAll('.im'), function (box) { var st = box.querySelectorAll('.st'); if (st.length > 1) each(st, function (m) { m.classList.toggle('off', !m.classList.contains('st-' + i)); }); });
-      each(fig.querySelectorAll('[data-on]'), function (m) { m.hidden = m.dataset.on !== String(i); });
+      each(fig.querySelectorAll('[data-on]'), function (m) { m.hidden = m.dataset.on.indexOf(i) < 0; });
       dir = i === 1 ? -1 : 1;
     }
     each(btns, function (b, i) { b.addEventListener('click', function () { set(i); if (flows.length && !calm && !on) { on = true; requestAnimationFrame(step); } }); });

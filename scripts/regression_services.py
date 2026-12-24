@@ -1047,6 +1047,10 @@ def check_glossary_built() -> list[str]:
         for m in re.finditer(r'<svg viewBox="0 0 (\d+) \d+" aria-hidden="true">(?=<line|<rect|<text)', t):
             if int(m[1]) > 460:
                 out.append(f"  [용어집 그래프] {n}: 폭 {m[1]} 그래프에 휴대폰용(both)이 없습니다 — 글씨가 6px 로 줄어듭니다")
+        for d in re.findall(r'<details class="dp".*?</details>', t, re.S):              # 칸마다 태그 짝이 맞아야 옆 칸이 말려 들어가지 않는다
+            for tag in ("div", "table", "ul", "p"):
+                if len(re.findall(rf"<{tag}[\s>]", d)) != d.count(f"</{tag}>"):
+                    out.append(f"  [용어집 더 깊이] {n}: <{tag}> 짝이 안 맞는 칸이 있습니다 — {re.sub(r'<[^>]+>', '', d)[:30]}")
         for href in re.findall(r'href="([\w-]+)\.html(?:#[\w-]*)?"', t):
             if href + ".html" not in pages:
                 out.append(f"  [용어집 링크] {n} → {href}.html 이 없습니다")

@@ -27,7 +27,7 @@ NAV = """<nav class="top-nav">
       <a class="home-btn" href="../news/" title="홈으로">홈</a>
       <a class="home-btn" href="https://t.me/+xHVz_9GJpXVhZGU1" target="_blank" rel="noopener" title="텔레그램 채널 참여">텔레그램</a>
     </nav>"""
-VER = "2"
+VER = "3"
 
 
 def esc(s: str) -> str:
@@ -123,7 +123,9 @@ def panel(letter: str, spec: str, lines: list[str], states: list[str]) -> str:
         if text:                                                   # 그림 위아래로 삐져나온 이름표만큼 자리를 비운다(높이는 글줄 수로 안다)
             h = 17 * (text.count(" // ") + 1); up, dn = {"t": (h, 0), "b": (0, h)}.get(side, (h / 2 + 1, h / 2 + 1))
             over[up] = max(over.get(up, -999), -y * H / W); under_[dn] = max(under_.get(dn, -999), (y - 100) * H / W)
-            labels.append(f'<span class="lb{DIR[side]}{" " + opt[0] if opt else ""}" style="left:{x}%;top:{y}%">{md(text).replace(" // ", "<br>")}</span>')
+            on = opt.pop()[2:] if opt and re.fullmatch(r"on\d+", opt[-1]) else ""      # on12 = 1·2번 상태에서만 보이는 이름표
+            on = f' data-on="{on}"' + ("" if "0" in on else " hidden") if on else ""
+            labels.append(f'<span class="lb{DIR[side]}{" " + opt[0] if opt else ""}"{on} style="left:{x}%;top:{y}%">{md(text).replace(" // ", "<br>")}</span>')
     gap = lambda d, extra: [f"calc({v:.1f}% + {k + extra:.0f}px)" for k, v in sorted(d.items()) if v * 3 + k + extra > 0]      # 좁은 폭(300px)에서도 안 삐져나오면 뺀다
     room = "".join(f"margin-{w}:max(0px,{','.join(g)});" for w, g in (("top", gap(over, 2)), ("bottom", gap(under_, 4))) if g); room = f' style="{room}"' if room else ""
     svg = (f'<svg class="leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{"".join(leads)}</svg>' if leads else "") + (
@@ -145,7 +147,9 @@ def figure(no: str, arg: str, lines: list[str]) -> str:
     area = " ".join(f'"{r.strip()}"' for r in grid.split("/")) if grid else " ".join(f'"{p[0]}"' for p in panels)
     btn = f'<div class="sw" role="group" aria-label="상태 고르기">{"".join(f"<button type=button data-s={i}>{esc(s)}</button>" for i, s in enumerate(states))}</div>' if states else ""
     leg = f'<ul class="lg">{"".join(f"<li><i class=c-{x.split()[0]}></i>{md(x.split(None, 1)[1])}</li>" for x in legend)}</ul>' if legend else ""
-    ps = "".join(panel(a, b, c, states) for a, b, c in panels)
+    rows = [r.split() for r in grid.split("/")] if grid else []
+    wide = {c for r in rows for c in set(r) if r.count(c) * 2 > len(r)}                                    # 넓은 화면에서 반보다 넓게 앉는 그림은 태블릿에서도 한 줄을 다 쓴다
+    ps = "".join(panel(a, b, c, states).replace('<div class="pn"', '<div class="pn wd"' if a in wide else '<div class="pn"', 1) for a, b, c in panels)
     return (f'<figure class="nf" id="fig-{fid}">{btn}<div class="nf-g" style="--area:{esc(area)}">{ps}</div>{leg}'
             f'<figcaption><b>그림 {no} | {md(title)}.</b> {md(" ".join(cap))}</figcaption></figure>')
 

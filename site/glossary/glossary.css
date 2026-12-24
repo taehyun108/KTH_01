@@ -125,8 +125,12 @@
   .tm { grid-template-columns: 1fr 1fr; } .pn-nav { grid-template-columns: 1fr 1fr; } .pn-nav .nx { order: 2; }
   .eps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 36px; } .nf { padding: 34px 40px 32px; margin-bottom: 40px; } .fh { padding: 0 40px; } .tx { max-width: 1080px; padding: 0 40px; } .tx p { max-width: 70ch; } .say { font-size: 1.24rem; }
 }
-@media (min-width: 640px) { .pl svg.w { display: block; } .pl svg.n { display: none; } .sp { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sp li { display: block; } .sp li div { padding: 8px 4px 0; } }
-@media (min-width: 900px) { .sp { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sp.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .sp.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 640px) { .pl svg.w { display: block; } .pl svg.n { display: none; } .sp { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sp.n5, .sp.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sp li { display: block; align-self: start; } .sp li div { padding: 8px 4px 0; } }
+@media (min-width: 640px) and (max-width: 899px) {
+  .nf-g:has(> .pn + .pn) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 28px; } .nf-g > .pn.wd { grid-column: 1 / -1 !important; }
+  .nf-g > .pn:not(.wd):last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1 !important; width: calc(50% - 14px); justify-self: center; } .nf-g > .pn.wd ~ .pn:last-child:nth-child(odd) { grid-column: auto !important; width: auto; justify-self: stretch; }
+}
+@media (min-width: 900px) { .sp.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .nf-g { grid-template-areas: var(--area); grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); gap: 30px 34px; }
   .cast { max-width: none; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0 8px; }
   .hub { padding-top: 26px; } .hub > img { width: 100%; margin: 0; border: 3px solid var(--ink); border-radius: 8px; } .hub-r { grid-template-columns: 1.15fr 1fr; gap: 44px; margin-top: 34px; } .eps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
