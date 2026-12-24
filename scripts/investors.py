@@ -1791,13 +1791,14 @@ def render_tech(res: dict) -> str:
         body = "".join(card(m, x) for x in tech.get(m) or []) or f'<p class="empty">{none_of(m)}</p>'
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
     return (f'<section aria-labelledby="tech-h"><h2 id="tech-h">거장들의 눈으로 본 최근 상장 기술 스타트업 — 저평가 후보</h2>'
-            f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한, 설립 {R.STARTUP_AGE}년 이내의 창업 기업(대기업 분사·합작은 제외, 한국은 코스닥 기술성장·벤처기업부 '
-            f'소속도 포함) 가운데 매출이 1년 새 {R.STARTUP_MIN_GROWTH:.0f}% 넘게 늘고, AI 기업 소개에서 기술 해자가 '
-            f'<b>독보적·강함</b>으로 평가됐고, 실적 대비 싸다는 근거(① PEG 1 미만 또는 ② PSR 이 매출성장률÷10 이하 — 성장률은 '
-            f'50%까지만 세어 많아야 5배)가 있는 곳을 골랐습니다. ③ 상장 첫날 종가보다 20% 넘게 내린 것은 덧붙는 근거로만 셉니다'
-            f'(신규 상장주는 대개 첫날 뒤 내려갑니다). 근거가 많은 곳이 먼저입니다. 그리고 거장 13명이 각자의 기준(오늘 금리·'
-            f'이슈 반영)으로 보면 어떤지 붙였습니다 — 대부분의 가치파는 이익 이력이 짧은 신생 기업을 사지 않습니다. '
-            f'투자 권유가 아니라 관찰입니다.</p>'
+            f'<p class="comic-note">최근 {IPO_YEARS}년 안에 상장한 창업 기업(설립 {R.STARTUP_AGE}년 이내, 대기업 분사·합작은 제외. 한국은 코스닥 기술성장·'
+            f'벤처기업부 소속도 포함) 가운데 아래 세 가지를 모두 채운 곳입니다.</p>'
+            f'<ol class="rule-list"><li>매출이 1년 새 <b>{R.STARTUP_MIN_GROWTH:.0f}% 넘게</b> 늘었습니다</li>'
+            f'<li>AI 기업 소개에서 기술 해자가 <b>독보적·강함</b>으로 평가됐습니다</li>'
+            f'<li>실적 대비 싸다는 근거가 있습니다 — <b>PEG 1 미만</b>이거나 <b>PSR이 매출성장률÷10 이하</b>(성장률은 50%까지만 세어 많아야 5배)</li></ol>'
+            f'<p class="comic-note">상장 첫날 종가보다 20% 넘게 내린 것은 덧붙는 근거로만 셉니다(신규 상장주는 대개 첫날 뒤 내려갑니다). '
+            f'근거가 많은 곳이 먼저이고, 거장 13명이 각자의 기준(오늘 금리·이슈 반영)으로 보면 어떤지도 붙였습니다. '
+            f'대부분의 가치파는 이익 이력이 짧은 신생 기업을 사지 않습니다. 투자 권유가 아니라 관찰입니다.</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -1920,7 +1921,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=19" />
+  <link rel="stylesheet" href="../assets/investors.css?v=20" />
 </head>
 <body class="investors">
   <header class="report-hero">

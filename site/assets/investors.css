@@ -42,6 +42,14 @@
 
 /* ---------- 만화 칸 (이 페이지에서 유일하게 큰 목소리를 내는 곳) ---------- */
 .comic-note { margin: -4px 0 14px; color: var(--text-dim); font-size: 0.86rem; }
+/* 순서가 있는 기준은 한 줄에 하나씩 */
+.rule-list { list-style: none; counter-reset: rule; margin: -4px 0 14px; padding: 0; font-size: 0.92rem; }
+.rule-list li { counter-increment: rule; position: relative; padding-left: 30px; line-height: 1.65; }
+.rule-list li + li { margin-top: 6px; }
+.rule-list li::before {
+  content: counter(rule); position: absolute; left: 0; top: 0.18em; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--ink); color: #fff; font-size: 0.74rem; font-weight: 700; line-height: 20px; text-align: center;
+}
 .panel {
   display: flex; flex-direction: column; gap: 14px;
   padding: 24px clamp(12px, 3vw, 30px) 28px;
