@@ -131,12 +131,12 @@ def check_who_goes_together() -> list[str]:
     from regression_yield import _keep_limits, _limits
     out: list[str] = []
     back = _keep_limits(g)
-    pin, layer = g.GEMINI_MODEL_PIN, g.VIDEO_LAYER
+    pin, layer, ready = g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY
     boxes = (g._resting, g._lent)
     held = [set(b) for b in boxes]
     main, (s1, s2) = g.TRANSCRIPT_MODELS[0], g.SPARE_MODELS
     try:
-        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER = "", "transcript"
+        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY = "", "transcript", True
         for b in boxes:
             b.clear()
         _limits(g)
@@ -154,8 +154,9 @@ def check_who_goes_together() -> list[str]:
             out.append("  [자막이 확인되지 않던 영상] 함께 담으면 다른 편까지 헛돕니다")
         # 예비 모델은 하나에 묶음 하나씩, 새 영상·투자 거장 몫은 남긴다
         _limits(g)
-        if g.together_models(False) != [s1, main] or g.together_models(True) != [s1]:
-            out.append(f"  [맡길 순서] 예비 모델이 먼저고, 붐비는 때에는 주력 모델을 쓰지 않아야 합니다: {g.together_models(False)} {g.together_models(True)}")
+        order = [g.together_models(held, prime) for held, prime in ((False, False), (True, False), (False, True), (True, True))]
+        if order != [[s1, g.PAST_MODEL, main], [s1, g.PAST_MODEL], [s1, main], [s1]]:
+            out.append(f"  [맡길 순서] 예비 → 지난 영상용 → 주력. 붐비면 주력을 빼고, 배터리를 직접 다룬 영상은 지난 영상용에게 맡기지 않습니다: {order}")
         g.lend(s1)
         if g.spare_model() != s2 or not g.spare_soon():
             out.append("  [한 번에 하나씩] 일하는 모델에게 또 맡기면 붐빌 때 한꺼번에 잃습니다")
@@ -167,8 +168,9 @@ def check_who_goes_together() -> list[str]:
         _limits(g, {m: vb.OTHER_DAILY - vb.RESERVED[m] for m in g.SPARE_MODELS})
         if g.spare_model() or min(vb.RESERVED[m] for m in g.SPARE_MODELS) < 4 or vb.RESERVED[s1] < 8:
             out.append("  [남기는 몫] 투자 거장의 경제 뉴스가 쓸 횟수는 남겨야 합니다")
-        # 줄에서 꺼내기
+        # 줄에서 꺼내기 — 지난 영상용 모델은 아래 check_past_model 에서 본다
         _limits(g)
+        g._MODEL_SPENT.add(g.PAST_MODEL)
         line = lambda: deque([_video("같은날", 20), _video("B", 20, channel="나"), _video("김", 95, channel="다"), _video("C", 20, channel="다"),      # noqa: E731
                               _video("D", 9, channel="라")])
         q = line()
@@ -190,7 +192,114 @@ def check_who_goes_together() -> list[str]:
         if model != main or sum(m["duration"] for m in team) > g.SHORT_SUM_MIN * 60:
             out.append(f"  [짧은 영상 묶기] 주력 모델은 한 시간 안쪽으로만 묶어야 합니다: {model} {[m['video_id'] for m in team]}")
     finally:
-        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER = pin, layer
+        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY = pin, layer, ready
+        back()
+        for b, old in zip(boxes, held):
+            b.clear()
+            b.update(old)
+    return out
+
+
+def check_past_model() -> list[str]:
+    """지난 영상만 한 편씩 맡기는 모델 — 끝까지 본 것이 확인된 글만 쓰고, 어긋난 영상은 다른 모델에게 넘긴다."""
+    import contextlib
+    import io
+    import generate_report as g
+    import run_pipeline as R
+    import video_budget as vb
+    from regression_yield import _keep_limits, _limits
+    out: list[str] = []
+    back = _keep_limits(g)
+    saved = {n: getattr(g, n) for n in ("_get_client", "MIN_CALL_GAP_SEC", "_retry_delay", "GEMINI_MODEL_PIN", "VIDEO_LAYER", "PAST_READY")}
+    boxes = (g._resting, g._lent)
+    held = [set(b) for b in boxes]
+    past, sent = g.PAST_MODEL, []
+    g.PAST_READY = True
+
+    def run(answer):
+        _limits(g)
+        sent.clear()
+
+        def call(model, contents, config):
+            sent.append((model, config))
+            if isinstance(answer, Exception):
+                raise answer
+            return NS(text=json.dumps({"videos": [answer]}, ensure_ascii=False), usage_metadata=None, model_version=model)
+        g._get_client = lambda: NS(models=NS(generate_content=call))
+        meta = _video("A", 40)
+        try:
+            got = g.look_together([meta], past)[0]
+        except g.NotAttempted as exc:
+            got = exc
+        return meta, got
+    try:
+        g.MIN_CALL_GAP_SEC, g._retry_delay, g.GEMINI_MODEL_PIN, g.VIDEO_LAYER = 0, (lambda msg, default: 0), "", "transcript"
+        for b in boxes:
+            b.clear()
+        g._MODEL_BLOCKED.clear()
+        lines = ["엔비디아와 SK그룹이 5억 달러 규모로 손을 잡았습니다.", "뒤이어 배경을 차근차근 설명하죠.", "시장은 이 소식을 반겼는데요.", "다음 분기 실적까지 지켜볼 필요가 있습니다."] * 2
+        good = {**_report(1, "39:30", "SK그룹 5억 달러(713조 원) 협력"), "sections": [{"heading": f"소제목 {i}", "body": lines} for i in range(3)],
+                "amounts": [{"said": "5,억 달러 713조원", "means": "5억 달러(713조 원)"}]}
+        with contextlib.redirect_stderr(io.StringIO()):
+            meta, got = run(good)
+            cfg = sent[0][1]
+            level = str(getattr(cfg.thinking_config.thinking_level, "value", cfg.thinking_config.thinking_level)).lower() if cfg.thinking_config else ""
+            item = cfg.response_schema.properties["videos"].items.properties
+            if sent[0][0] != past or level != "high" or "amounts" not in item or not item["sections"].items.properties["body"].min_items:
+                out.append(f"  [묻는 방식] 깊이 생각하게 하고, 본문은 문장 목록·금액은 자막 그대로 받아야 합니다: {sent[0][0]} {level!r} {sorted(item)}")
+            if not isinstance(got, dict) or got["sections"][0]["body"].count("5,000억 달러") != 2 or "amounts" in got or got.get("_with") or got["_by"] != past:
+                out.append(f"  [자막이 빠뜨린 000] '5,억 달러'는 5,000억 달러로 올려야 합니다: {got if not isinstance(got, dict) else got['sections'][0]['body'][:60]}")
+            # 이 모델에게는 시각 없는 음성 인식본이 갈 때가 있다 — 날짜·이름을 잘못 들은 곳이 섞여 쓰지 않는다
+            for times in ([], ["04:18"], ["N/A"]):
+                meta, got = run({**good, "evidence": {"last_times": times, "last_words": "감사합니다"}})
+                if not isinstance(got, g.TryAgain) or meta.get("alone") or g.fits_past(meta) or not g.goes_with([], meta, g.SPARE_MODELS[0]):
+                    out.append(f"  [시각이 맞지 않는 답 {times}] 버리고, 오늘은 다른 모델에게 넘겨야 합니다: {got}")
+            meta, got = run({**good, "amounts": [{"said": "100억 달러 136조원", "means": "100억 달러(136조 원)"}]})
+            if not isinstance(got, g.TryAgain):
+                out.append("  [맞지 않는 두 금액] 바로잡았다는 값끼리 어긋나면 올리지 않아야 합니다")
+            meta, got = run(RuntimeError("503 UNAVAILABLE"))
+            if not isinstance(got, g.TryAgain) or not g.fits_past(meta) or g._crowd or g._recent or len(g._past_tries) != len(sent):
+                out.append(f"  [붐빔] 주력 모델이 쉴지 정하는 데 섞지 말고, 영상 탓으로 남기지도 않아야 합니다: {len(sent)}번 {list(g._crowd)}")
+            meta, got = run(RuntimeError("400 not accessible"))
+            if not isinstance(got, g.TryAgain) or g.fits_past(meta):
+                out.append("  [열리지 않는 영상] 다른 모델에게 넘겨야 합니다")
+        # 맡겨도 되는 영상
+        for what, m, want in (("지난 영상", _video("A", 40), True), ("새 영상", {**_video("A", 40), "late": False}, False),
+                              ("아주 긴 영상", _video("A", g.PAST_MAX_MIN + 1), False), ("길이를 모름", _video("A", 0), False)):
+            _limits(g)
+            if g.fits_past(m) is not want:
+                out.append(f"  [{what}] 지난 영상용 모델에게 {'맡겨야' if want else '맡기지 말아야'} 합니다")
+        _limits(g, missed=1)
+        if g.fits_past(_video("V", 40)):
+            out.append("  [자막이 확인되지 않던 영상] 다시 맡겨도 헛돕니다")
+        # 줄에서 꺼내기: 한 편씩, 배터리를 직접 다룬 것은 빼고, 못 맡길 한 편 때문에 뒤가 서지 않게
+        _limits(g)
+        g._lent.update(g.SPARE_MODELS)
+        a, line = _video("A", 25), deque([_video("B", 20, channel="나")])
+        if R._team_up(line, a, True, lambda v: False) != ([a], past) or len(line) != 1:
+            out.append("  [한 편씩] 주력 모델이 쉬는 때에도 지난 영상용 모델에게 한 편을 맡겨야 합니다")
+        for m in ({**a, "prime": True}, _video("김", 90)):
+            if R._team_up(line, m, True, lambda v: False) != ([m], ""):
+                out.append("  [맡기지 못할 영상] 예비 모델이 끝나기를 기다리지 말고 지나쳐야 뒤의 영상이 이어집니다")
+        # 언제까지 맡기나
+        for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.RESERVED[past]})),
+                            ("붐빔", lambda: g._past_tries.extend([True] * 7 + [False] * 3)), ("화면·음성으로 볼 때", lambda: setattr(g, "VIDEO_LAYER", "av"))):
+            _limits(g)
+            setup()
+            if g.past_model() or g.past_share()[0]:
+                out.append(f"  [{what}] 더 맡기지 않아야 합니다")
+            g.VIDEO_LAYER = "transcript"
+        _limits(g)
+        g._past_tries.extend([True] * 6 + [False] * 4)
+        if g.past_model() != past or vb.RESERVED[past] < 20:
+            out.append("  [평소] 열에 여섯까지는 이어 가고, 투자 거장·선별이 쓸 몫은 남겨야 합니다")
+        # 어긋난 영상은 하루 동안 기억한다
+        vb.note_no_text(g.day_budget(), "A", "not_past")
+        if vb.no_text(g.day_budget(), "A") or g.past_share()[1] != {"A"}:
+            out.append("  [하루 기억] 자막이 없다는 기록과 섞지 말아야 합니다 — 주력 모델은 그 영상을 볼 수 있습니다")
+    finally:
+        for n, v in saved.items():
+            setattr(g, n, v)
         back()
         for b, old in zip(boxes, held):
             b.clear()
@@ -254,6 +363,16 @@ def check_teams_in_queue() -> list[str]:
     got, _ = drive(line, lambda *a: None, hold="붐빔")
     if got:
         out.append("  [기다렸다 잇기] 기다릴 것이 없으면 멈추지 말고 지나쳐야 합니다")
+    # 주력 모델의 하루 몫이 끝나면 새 영상은 다음 실행으로 넘기고, 지난 영상은 다른 모델 몫으로 이어 간다
+    opened: list = []
+    stop: dict = {}
+    line = [{"video_id": "새1"}, {"video_id": "옛1", "late": True}, {"video_id": "새2"}, {"video_id": "옛2", "late": True, "prime": True}, {"video_id": "옛3", "late": True}]
+    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: False, has_text=lambda v: False, time_left=lambda: True, stop=stop,
+                                     workers=1, why=lambda: "한도 소진", team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
+                                     together=lambda team, model: opened.append(team[0]["video_id"]) or [team[0]["video_id"]]):
+        looked()
+    if opened != ["옛1", "옛3"] or stop.get("why") != "한도 소진":
+        out.append(f"  [주력 모델의 몫이 끝난 뒤] 지난 영상만 다른 모델로 이어 가야 합니다: {opened} {stop}")
     return out
 
 
@@ -273,4 +392,27 @@ def check_axis_tags() -> list[str]:
     data = g.normalize_fields({"title": "t", "battery_implication": "[공급 측]에서는 여유롭죠.", "sections": [{"heading": "h", "body": "[EV 수요] 관점입니다."}]})
     if "[" in data["battery_implication"] + data["sections"][0]["body"]:
         out.append(f"  [이름표] 발행 직전에 풀어야 합니다: {data['battery_implication']} {data['sections'][0]['body']}")
+    return out
+
+
+def check_long_body() -> list[str]:
+    """긴 본문은 문장 끝에서 두 문단으로 나누고, 자막이 000 을 빠뜨린 금액은 채운다."""
+    import figures
+    import generate_report as g
+    out = []
+    long = " ".join(f"{i}번째로 기준금리는 연 3.75%에서 멈췄고 시장은 그 뒤를 차분히 지켜보고 있습니다." for i in range(1, 9))
+    html = g._paras(long)
+    if html.count("<p>") != 2 or html.replace("</p><p>", " ") != f"<p>{long}</p>":
+        out.append(f"  [두 문단] 문장 끝에서 둘로 나누고 글자는 그대로여야 합니다: {html[:120]}")
+    if g._paras("짧은 글입니다. 두 문장이죠.") != "<p>짧은 글입니다. 두 문장이죠.</p>" or "&lt;b&gt;" not in g._paras("<b>굵게</b>입니다."):
+        out.append("  [두 문단] 짧은 글은 그대로 두고, 태그 글자는 풀어 적어야 합니다")
+    for text, said, want in (
+            ("협력은 5억 달러 규모입니다.", ["5,억 달러 713조원"], "협력은 5,000억 달러 규모입니다."),
+            ("투자금은 1조 5억 원이죠.", ["1조 5,억 원"], "투자금은 1조 5,000억 원이죠."),
+            ("35억 달러와 5억 달러", ["5,억 달러"], "35억 달러와 5,000억 달러"),
+            ("5,000억 달러 규모입니다.", ["5,억 달러"], "5,000억 달러 규모입니다."),
+            ("5억 달러를 들였습니다.", ["5,억 달러", "5억 달러"], "5억 달러를 들였습니다."),       # 온전한 '5억'도 따로 말했다
+            ("10억 달러를 넣었습니다.", ["10억 달러"], "10억 달러를 넣었습니다.")):
+        if figures.fill_zeros(text, said) != want:
+            out.append(f"  [빠진 000] {text!r} + {said} → {figures.fill_zeros(text, said)!r} (기대 {want!r})")
     return out

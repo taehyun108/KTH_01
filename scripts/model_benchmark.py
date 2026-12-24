@@ -210,6 +210,11 @@ def several_check(groups: list[list[str]]) -> None:
                 continue
             ok = g.transcript_seen(d, m.get("duration"))
             lines.append(f"  · {m['video_id']} {'확인됨' if ok else '✗ 확인 안 됨'} 시각 {g.evidence_times(d)} 길이 {m.get('duration')}")
+            if deep:            # 실제로 올릴 때처럼 금액을 바로잡고 미심쩍은 곳을 본다
+                said = d.get("amounts") or []
+                d = g._right_amounts(d)
+                lines.append(f"    올려도 되는가: {g._doubt(d, m, []) or '예'}")
+                lines += [f"    금액 {_safe(x.get('said'))[:60]!r} → {_safe(x.get('means'))[:50]!r} → {now[:50]!r}" for x, now in zip(said, d.get("amounts") or [])]
             lines.append("@@ " + json.dumps({"v": m["video_id"], "d": {k: x for k, x in d.items() if k != "evidence"}}, ensure_ascii=False))
         return "\n".join(lines)
 

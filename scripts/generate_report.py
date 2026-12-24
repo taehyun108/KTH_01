@@ -456,6 +456,12 @@ LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 #   3.7·3.5 flash 도 되지만 한도를 각각 3.8·3.6 과 함께 쓴다(3.7 을 부르면 '3.8 한도 20회 초과'라고 답한다) — 넣어도 늘지 않는다.
 TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash")
 SPARE_MODELS = TRANSCRIPT_MODELS[1:]
+# 지난 영상만 한 편씩 맡기는 모델. 하루 한도가 주력 모델과 따로다(2026-12-24 에 마흔 번 넘게 보내도 막히지 않았다).
+#   평소처럼 물으면 자막은 읽고도 시각을 엉뚱하게 옮겨 끝까지 봤는지 확인되지 않는다(위 11건). 깊이 생각하게 하고(PAST_THINK)
+#   시각을 단 메모부터 적게 하면 확인을 통과한다 — 그래서 늘 look_together 로만 부르고, 새 영상에는 쓰지 않는다.
+PAST_MODEL, PAST_THINK = "gemini-3.1-flash-lite", "high"
+PAST_MAX_MIN = 60
+PAST_READY = False          # 실제 영상으로 확인하기 전에는 켜지 않는다
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1001,7 +1007,8 @@ VIDEO_MAX_MINUTES = int(os.getenv("VIDEO_MAX_MINUTES", "0"))
 # 2026-12-22: 자막 레이어로 바꾸면서 한 건이 가벼워져 15 → 60. 실행 시간(PIPELINE_BUDGET_MIN)이 다음 방파제다.
 # 2026-12-23: 60 → 200. 하루 요청 한도를 실행마다 나눠 쓰는 장치(video_budget.share · 첫 실행 약 146회)가 생겨
 #   건수 상한은 폭주를 막는 비상용이면 된다. 60 이면 밀린 94편을 저녁 첫 실행에서 다 못 끝낸다.
-VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "200"))
+# 2026-12-24: 200 → 400. 지난 영상용 모델(PAST_MODEL)이 더해져 한 실행에서 볼 수 있는 편수가 늘었다.
+VIDEO_ANALYSIS_MAX = int(os.getenv("VIDEO_ANALYSIS_MAX", "400"))
 _video_used = 0
 _video_fails = 0            # 서버 쪽 오류로 못 본 영상 수(결산용)
 
@@ -1054,10 +1061,16 @@ CROWD_UNTIL_H = 5.5             # 초기화까지 이보다 덜 남았으면 붐
 _crowd: deque = deque(maxlen=CROWD_OF)
 
 
+_past_tries: deque = deque(maxlen=10)   # 지난 영상용 모델(PAST_MODEL)의 최근 요청이 과부하로 실패했는가
+
+
 def _note_result(failed: bool, model: str = "") -> None:
     if model in SPARE_MODELS:       # 하루 20회짜리 예비 모델은 따로 붐빈다 — 주력 모델이 쉴지 정하는 데 섞지 않는다
         return
     with _count_lock:
+        if model == PAST_MODEL:     # 이 모델도 따로 붐빈다
+            _past_tries.append(failed)
+            return
         _recent.append(failed)
         _crowd.append(failed)
 
@@ -1113,14 +1126,28 @@ def spare_soon() -> bool:
     return any(m in _lent for m in _spares())
 
 
+def past_model() -> str:
+    """지난 영상을 한 편씩 맡길 모델 — 오늘 몫이 남았고 붐비지 않으면 PAST_MODEL, 아니면 빈 문자열."""
+    if not PAST_READY or GEMINI_MODEL_PIN or VIDEO_LAYER != "transcript" or PAST_MODEL in _MODEL_BLOCKED or PAST_MODEL in _MODEL_SPENT or requests_left(PAST_MODEL) <= 0:
+        return ""
+    with _count_lock:
+        last = list(_past_tries)
+    return "" if len(last) == _past_tries.maxlen and sum(last) >= 7 else PAST_MODEL      # 붐비면 이번 실행에서는 그만 맡긴다
+
+
 def lend(model: str) -> None:
     """예비 모델에게 묶음 하나를 맡긴다 — look_together 가 끝나면 풀린다."""
     if model in SPARE_MODELS:
         _lent.add(model)
 
 
+def past_share() -> tuple[int, set[str], int]:
+    """지난 영상용 모델이 이번 실행에서 볼 수 있는 편수, 오늘은 그 모델에게 맡기지 않을 영상들, 맡길 수 있는 길이(초)."""
+    return (requests_left(PAST_MODEL) if past_model() else 0), set(day_budget().get("not_past") or {}), PAST_MAX_MIN * 60
+
+
 def past_capacity() -> int:
-    """이번 실행에서 지난 영상을 많아야 몇 편 볼 수 있는가 — 줄 세울 편수."""
+    """이번 실행에서 주력·예비 모델이 지난 영상을 많아야 몇 편 볼 수 있는가 — 줄 세울 편수. 지난 영상용 모델 몫은 past_share."""
     return TOGETHER * (past_room() + sum(requests_left(m) for m in _spares()))
 
 
@@ -1411,7 +1438,8 @@ SEVERAL_RULES = """
 
 DEEP_RULES = """
 · 이번에는 notes 를 16~24줄로 더 촘촘히 적는다. 금액·비율·물량·날짜·지수와 기업·인물 이름이 나오는 대목은 빠뜨리지 않는다.
-· sections 의 body 는 <문장 목록>이다. 소제목 4개 안팎, 소제목마다 문장 4~7개를 하나씩 담는다. 무슨 일이 있었고, 왜 그렇고, 그래서 어떻게 되는지를 notes 의 수치·이름·사례를 넣어 이어 쓴다. 같은 말을 되풀이하거나 영상에 없는 말로 채우지 않는다."""
+· amounts 에는 글에 쓸 금액을 하나씩 적는다. said 는 <자막에 적힌 글자 그대로>(예: "5,억 달러 713조원"), means 는 바로잡은 값(예: "5,000억 달러(713조 원)")이다. 쉼표 뒤가 비어 있는 숫자는 000 이 빠진 것이고, 두 통화의 크기가 서로 맞지 않으면 어느 한쪽이 잘못 적힌 것이다. 글에는 means 의 값만 쓴다.
+· sections 의 body 는 <문장 목록>이다. 소제목 3~4개, 소제목마다 문장 4~7개를 하나씩 담는다. 무슨 일이 있었고, 왜 그렇고, 그래서 어떻게 되는지를 notes 의 수치·이름·사례를 넣어 이어 쓴다. 같은 말을 되풀이하거나 영상에 없는 말로 채우지 않는다."""
 
 
 def several_schema(types, n: int, deep: bool = False):
@@ -1432,11 +1460,12 @@ def several_schema(types, n: int, deep: bool = False):
         return S(type=T.STRING, enum=list(names))
 
     return obj(videos=many(obj(
-        n=S(type=T.INTEGER), notes=many(text, 24, 14) if deep else many(text, 14), relevant=S(type=T.BOOLEAN),
+        n=S(type=T.INTEGER), notes=many(text, 24, 14) if deep else many(text, 14),
+        **({"amounts": many(obj(said=text, means=text), 14)} if deep else {}), relevant=S(type=T.BOOLEAN),
         category=one_of("macro", "global-policy", "global-market", "korea-policy", "korea-market"),
         relation=one_of("direct", "indirect", "context"), meta_description=text, title=text,
         overview=obj(topic=text, channel=text, key_figures=text, impact=text, tickers=text),
-        summary=text, sections=many(obj(heading=text, body=many(text, 7, 4)), 5, 3) if deep else many(obj(heading=text, body=text), 4),
+        summary=text, sections=many(obj(heading=text, body=many(text, 7, 4)), 4, 3) if deep else many(obj(heading=text, body=text), 4),
         battery_implication=text,
         implication=obj(chain=many(text, 4), segments=many(one_of("광물", "소재", "셀", "장비", "전기차", "ESS", "데이터센터", "재활용"), 3),
                         direction=one_of("긍정", "부정", "엇갈림", "중립"), counterpoint=text, watch=many(obj(what=text, why=text), 3)),
@@ -1491,9 +1520,20 @@ SHORT_MIN, SHORT_SUM_MIN = 30, 60   # 주력 모델은 이보다 짧은 영상�
 SAME_SHOW_DAYS = 3                  # 같은 채널의 며칠 안 방송은 이야기가 닮아 섞일 수 있어 함께 담지 않는다
 
 
-def together_models(held: bool) -> list[str]:
-    """지금 지난 영상 여러 편을 맡길 수 있는 모델 — 예비 모델 먼저. held: 주력 모델로는 더 열지 않는 때인가(past_hold)."""
-    return [m for m in (spare_model(), "" if held or GEMINI_MODEL_PIN else TRANSCRIPT_MODELS[0]) if m]
+def together_models(held: bool, prime: bool = False) -> list[str]:
+    """지금 지난 영상을 맡길 수 있는 모델 — 예비 모델, 지난 영상용 모델, 주력 모델 순.
+
+    held: 주력 모델로는 더 열지 않는 때인가(past_hold). prime: 배터리·전력·통상을 직접 다룬 영상 — 글을 더 충실하게 쓰는 모델에게만 맡긴다.
+    """
+    return [m for m in (spare_model(), "" if prime else past_model(), "" if held or GEMINI_MODEL_PIN else TRANSCRIPT_MODELS[0]) if m]
+
+
+def fits_past(m: dict[str, Any]) -> bool:
+    """영상 m 을 지난 영상용 모델(PAST_MODEL)에게 맡겨도 되는가 — 오늘 한 번 어긋난 영상과 아주 긴 영상은 다른 모델이 본다."""
+    import video_budget
+    vid = m["video_id"]
+    return bool(m.get("late") and m.get("duration") and m["duration"] <= PAST_MAX_MIN * 60
+                and not video_budget.no_text(day_budget(), vid) and not video_budget.no_text(day_budget(), vid, "not_past"))
 
 
 def goes_with(team: list[dict[str, Any]], m: dict[str, Any], model: str) -> bool:
@@ -1531,6 +1571,15 @@ def _memo(data: dict[str, Any] | None) -> str:
     return "\n".join(re.sub(r"^\W*\d[\d:]*\W", " ", _as_text(x)) for x in (data or {}).get("notes") or [])
 
 
+def _right_amounts(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    """자막에 적힌 그대로 옮겨 온 금액(amounts)과 견줘, 000 이 빠진 채 읽은 금액을 바로잡는다."""
+    if not data or not data.get("amounts"):
+        return data
+    said = [_as_text(x.get("said")) for x in data["amounts"] if isinstance(x, dict)]
+    return figures.fill_zeros({k: v for k, v in data.items() if k != "amounts"}, said) | {
+        "amounts": [_as_text(x.get("means")) for x in figures.fill_zeros(data["amounts"], said) if isinstance(x, dict)]}
+
+
 def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str]) -> str:
     """함께 본 글을 그대로 올려도 되는가. 미심쩍으면 그 까닭, 괜찮으면 빈 문자열. others: 함께 본 다른 영상의 메모."""
     if data is None:
@@ -1539,8 +1588,8 @@ def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str])
         return f"자막을 끝까지 본 것이 확인되지 않음(적어 낸 시각 {', '.join(evidence_times(data)) or '없음'} · 영상 {meta.get('duration')}초)"
     if not data.get("relevant"):        # 영영 보지 않게 되는 판정이라 한 편만 놓고 다시 묻는다
         return "관련 없다고 함"
-    body = {k: v for k, v in data.items() if k not in ("notes", "evidence") and not k.startswith("_")}
-    if (odd := figures.mismatched(body) or figures.jumps(body)):
+    body = {k: v for k, v in data.items() if k not in ("notes", "evidence", "amounts") and not k.startswith("_")}
+    if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body)):
         return f"금액이 이상함({odd[0]})"
     secs = [x for x in data.get("sections") or [] if isinstance(x, dict)]
     if len(secs) < 3 or sum(len(_as_text(x.get("body"))) for x in secs) < 350:
@@ -1556,12 +1605,22 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
     """지난 영상 여러 편을 model 에게 한 요청으로 맡긴다. 준 순서대로 편마다 결과 또는 예외를 돌려준다.
 
     미심쩍은 편은 버리고 <한 편씩 다시> 보게 표시한다(meta["alone"]) — 요청을 더 쓰는 편이 틀린 글을 올리는 것보다 낫다.
+    PAST_MODEL 이 어긋난 영상은 다른 모델이 보게 오늘 하루 적어 둔다.
     """
     global _video_fails
+    import video_budget
+    past = model == PAST_MODEL
+
+    def elsewhere(m: dict[str, Any]) -> None:
+        if past:
+            with _count_lock:
+                video_budget.note_no_text(day_budget(), m["video_id"], "not_past")
+        else:
+            m["alone"] = True
     try:
         if _video_used >= VIDEO_ANALYSIS_MAX or requests_left(model) <= 0:
             raise TryAgain("함께 볼 모델의 이번 몫을 다 썼습니다")
-        got = analyze_several(metas, scope, model)
+        got = analyze_several(metas, scope, model, **({"think": PAST_THINK, "deep": True} if past else {}))
     except NotAttempted:
         raise
     except VideoQuotaExhausted as exc:
@@ -1575,18 +1634,19 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
                     _resting.add(model)
             raise TryAgain(f"{model} 일시 오류: {brief}") from exc
         for m in metas:                 # 답이 깨졌거나, 그중 하나가 열리지 않는 영상이다 — 어느 것인지 모르니 따로 본다
-            m["alone"] = True
+            elsewhere(m)
         raise TryAgain(f"함께 보지 못함: {brief}") from exc
     finally:
         _lent.discard(model)
+    got = [_right_amounts(d) for d in got]
     memos = [_memo(d) for d in got]
     out: list[dict[str, Any] | Exception] = []
     for i, (m, d) in enumerate(zip(metas, got)):
         if (why := _doubt(d, m, memos[:i] + memos[i + 1:])):
-            m["alone"] = True
-            out.append(TryAgain(f"함께 본 글이 미심쩍음 — {why}"))
+            elsewhere(m)
+            out.append(TryAgain(f"{'지난 영상용 모델이 쓴' if past else '함께 본'} 글이 미심쩍음 — {why}"))
             continue
-        for k in ("notes", "evidence"):
+        for k in ("notes", "evidence", "amounts"):
             d.pop(k, None)
         out.append({**d, "_with": [x["video_id"] for x in metas if x is not m]})
     return out
@@ -2081,6 +2141,16 @@ def _sec_card(num: str, heading: str, body_html: str, full: bool = False) -> str
             f'<span class="sec-num">{num}</span><h2>{heading}</h2></div>{body_html}</section>')
 
 
+def _paras(text: str) -> str:
+    """본문 → 문단. 긴 것은 가운데쯤의 문장 끝에서 둘로 나눈다 — 문장 대여섯 개가 한 덩어리면 휴대폰에서 읽기 힘들다."""
+    sents = re.split(r"(?<=[가-힣][.?!])\s+", text.strip())
+    parts = [sents]
+    if len(text) > 320 and len(sents) >= 4:
+        at = min(range(2, len(sents) - 1), key=lambda i: abs(len(" ".join(sents[:i])) - len(text) / 2))
+        parts = [sents[:at], sents[at:]]
+    return "".join(f"<p>{html.escape(' '.join(x))}</p>" for x in parts)
+
+
 def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> str:
     e = html.escape
     ov = data["overview"]
@@ -2105,7 +2175,7 @@ def render_html(data: dict[str, Any], meta: dict[str, Any], the_date: str) -> st
     cards = [_sec_card("01", "핵심 개요", overview_table),
              _sec_card("02", "핵심 내용 구조", f"<p>{e(data['summary'])}</p>")]
     for i, s in enumerate(data["sections"][:4]):
-        cards.append(_sec_card(f"{i + 3:02d}", e(s["heading"]), f"<p>{e(s['body'])}</p>"))
+        cards.append(_sec_card(f"{i + 3:02d}", e(s["heading"]), _paras(s["body"])))
     # 07 이차전지 시사점 · 08 용어 사전은 고정 번호
     battery_num, gloss_num = "07", "08"
     # 모델이 본문에 '07 …' 머리말을 붙여 보내는 경우 제거

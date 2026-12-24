@@ -15,6 +15,10 @@
   1  제목만으로는 모르겠음 (인물 인터뷰, 날짜만 적힌 방송 등)
   0  명백히 무관 (요리·종교·연예·스포츠·여행·예술·순수 과학·개인 신변)
 
+누가 매기나 (2026-12-24)
+  한도가 따로인 3.1 Lite(generate_report.PAST_MODEL)에게 먼저 묻고, 막히면 주력 모델이 받는다. 이미 점수가 있는 80편을 둘에게
+  다시 물었더니 74편이 같았고, 주력 모델이 제 점수와 다시 맞은 것은 67편이었다 — 모델 차이가 평소 흔들림보다 작다.
+
 0 만 뒤로 미룬다. 확신이 없으면 1 이므로 영상을 열어 보고 판단한다.
 호출이 실패하면 빈 결과를 돌려주고, 파이프라인은 점수 없이 예전 순서대로 돈다.
 """
@@ -76,7 +80,7 @@ def rank(cands: list[dict]) -> dict[str, int]:
         prompt = build_prompt(part)
         try:
             client = g._get_client()
-            resp = g._generate(client, g._resolve_model(client), types, prompt, max_retries=3)
+            resp = g._generate(client, g.past_model() or g._resolve_model(client), types, prompt, max_retries=3)
         except Exception as exc:  # noqa: BLE001 — 선별은 거들 뿐이다. 실패해도 수집은 계속한다.
             print(f"  [선별] 실패 — {exc.__class__.__name__}: 점수 없이 진행합니다", file=sys.stderr)
             break

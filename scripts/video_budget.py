@@ -53,12 +53,15 @@ AV_MAX_MINUTES = 90
 NO_TEXT_MAX = 2
 
 # 모델마다 하루에 보낼 수 있는 요청 수(무료 등급) — 한도에 걸렸을 때 구글이 알려 준 값.
-DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500}
+#   3.1 Lite 는 아직 한도에 닿아 본 적이 없다(2026-12-24 에 하루 쉰 번까지 확인). 같은 Lite 계열로 보고 잡았다 — 실제로 더 적으면
+#   구글이 알려 주는 그때부터 그날은 다 쓴 것으로 친다(mark_spent).
+DAILY_REQUESTS = {"gemini-3.5-flash-lite": 500, "gemini-3.1-flash-lite": 500}
 OTHER_DAILY = 20            # 그 밖의 flash 모델
 # 남겨 두는 몫 — 사용자가 직접 넣은 URL 요약과 투자 거장이 같은 한도를 쓴다. 3.8 flash 는 투자 거장의 경제 뉴스 정리가 쓴다
 # (하루 두 번, 한 번에 많아야 네 번. Lite 는 '한국 다시 앞선 일본'을 거꾸로 읽었다 — news_debate.MODELS). 남는 flash 는 지난 영상이 쓴다.
 #   Lite 는 2026-12-24 에 60 → 35. 투자 거장이 하루에 쓰는 것은 과부하 재시도까지 스무 번 안팎이고, 직접 넣은 URL 은 한도가 끝난 모델을 건너뛰어 본다.
-RESERVED = {"gemini-3.5-flash-lite": 35, "gemini-3.8-flash": 8, "gemini-3.6-flash": 4}
+#   3.1 Lite 는 투자 거장·선별이 주력 모델 대신 물어볼 때 쓴다.
+RESERVED = {"gemini-3.5-flash-lite": 35, "gemini-3.8-flash": 8, "gemini-3.6-flash": 4, "gemini-3.1-flash-lite": 40}
 # 새 영상(하루 스무댓 편)과 제목 선별이 하루에 쓰는 요청 수 — 넉넉히 잡은 값이다.
 #   지난 영상은 수천 편이라 그냥 두면 새벽에 하루치를 다 써 버리고, 아침 방송이 오후 5시까지 밀린다.
 #   그래서 한도가 초기화될 때까지 남은 시간만큼은 항상 떼어 둔다(past_room).
@@ -93,14 +96,14 @@ def load() -> dict:
         data = json.loads(BUDGET_JSON.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         data = {}
-    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}, "no_text": {}}
+    fresh = {"date": _today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}, "no_text": {}, "not_past": {}}
     if data.get("date") != fresh["date"]:
         return fresh
     return {"date": data["date"],
             "minutes": float(data.get("minutes") or 0.0),
             "count": int(data.get("count") or 0),
             "transcripts": int(data.get("transcripts") or 0),
-            **{name: {str(k): int(v) for k, v in (data.get(name) or {}).items()} for name in ("requests", "no_text")}}
+            **{name: {str(k): int(v) for k, v in (data.get(name) or {}).items()} for name in ("requests", "no_text", "not_past")}}
 
 
 def save(state: dict) -> None:
@@ -111,7 +114,8 @@ def save(state: dict) -> None:
                     "count": state["count"],
                     "transcripts": state.get("transcripts", 0),
                     "requests": state.get("requests") or {},
-                    "no_text": state.get("no_text") or {}}, ensure_ascii=False, indent=1),
+                    "no_text": state.get("no_text") or {},
+                    "not_past": state.get("not_past") or {}}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
 
@@ -141,13 +145,13 @@ def can_afford(state: dict, minutes: float) -> bool:
     return left(state) > 0
 
 
-def no_text(state: dict, video_id: str) -> int:
-    """오늘 자막을 끝까지 봤는지 확인하지 못한 실행 수."""
-    return (state.get("no_text") or {}).get(video_id, 0)
+def no_text(state: dict, video_id: str, kind: str = "no_text") -> int:
+    """오늘 자막을 끝까지 봤는지 확인하지 못한 실행 수. kind="not_past" 면 지난 영상용 모델이 어긋난 횟수(generate_report.PAST_MODEL)."""
+    return (state.get(kind) or {}).get(video_id, 0)
 
 
-def note_no_text(state: dict, video_id: str) -> None:
-    seen = state.setdefault("no_text", {})
+def note_no_text(state: dict, video_id: str, kind: str = "no_text") -> None:
+    seen = state.setdefault(kind, {})
     seen[video_id] = seen.get(video_id, 0) + 1
 
 

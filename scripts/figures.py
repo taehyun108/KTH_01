@@ -107,6 +107,31 @@ def jumps(obj: Any, times: float = 100) -> list[str]:
     return out
 
 
+# 자막이 000 을 빠뜨린 금액 — '5,억 달러'는 5,000억 달러, '1조 5,억 원'은 1조 5,000억 원이다
+_HOLLOW = re.compile(r"(?<![\d,.])(\d{1,3}),\s*(조|억|만)")
+
+
+def fill_zeros(obj: Any, said: list[str]) -> Any:
+    """자막에 '5,억'이라고 적힌 금액을 글이 '5억'으로 옮겼으면 '5,000억'으로 바로잡는다. said: 자막에 적힌 그대로 옮긴 금액들.
+
+    2026-12-24 시험에서 '5,억 달러 713조원'이 '5억 달러'가 됐다. 자막 다른 곳에 온전한 '5억'이 따로 있으면 어느 쪽인지 알 수 없어 두고 본다.
+    """
+    for n, unit in {(m[1], m[2]) for s in said for m in _HOLLOW.finditer(s)}:
+        bare = re.compile(rf"(?<![\d,.]){n}(\s*){unit}")
+        if not any(bare.search(s) for s in said):
+            obj = _each(obj, lambda t, bare=bare, n=n, unit=unit: bare.sub(rf"{n},000\1{unit}", t))
+    return obj
+
+
+def _each(obj: Any, fn) -> Any:
+    """안에 든 문자열마다 fn 을 씌운 새 값."""
+    if isinstance(obj, str):
+        return fn(obj)
+    if isinstance(obj, dict):
+        return {k: _each(v, fn) for k, v in obj.items()}
+    return [_each(v, fn) for v in obj] if isinstance(obj, list) else obj
+
+
 # 킬로그램이나 톤으로 값을 매기는 광물(금·은·백금·게르마늄처럼 그램으로도 말하는 것은 뺀다)
 _BULK = re.compile("텅스텐|구리|리튬|니켈|코발트|알루미늄|아연|주석|망간|몰리브덴|흑연|안티모니|안티몬")
 _PER_GRAM = re.compile(r"(?<![가-힣])그램당(?=\s*(?:약\s*)?(\d[\d,.]*)\s*달러)")

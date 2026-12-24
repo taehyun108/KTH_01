@@ -180,7 +180,11 @@ def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict]
     held: 주력 모델로는 더 열지 않는 때. 그때 예비 모델이 다른 묶음을 보고 있으면 None — 끝나기를 기다렸다 이어서 맡긴다.
     """
     g = generate_report
-    for model in g.together_models(held):
+    for model in g.together_models(held, bool(meta.get("prime"))):
+        if model == g.PAST_MODEL:           # 한 편씩만 맡긴다 — 여러 편을 묶으면 본문이 절반으로 얇아졌다
+            if g.fits_past(meta):
+                return [meta], model
+            continue
         team, at = [meta], []
         for i, m in enumerate(islice(queue, TEAM_WITHIN)):
             if len(team) < g.TOGETHER and not has_text(m["video_id"]) and g.goes_with(team, m, model):
@@ -191,7 +195,8 @@ def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict]
                 del queue[i]
             g.lend(model)
             return team, model
-    return None if held and g.spare_soon() else ([meta], "")
+    # 지난 영상용 모델이 일할 수 있는 동안에는 기다리지 않는다 — 맡기지 못할 한 편 때문에 뒤에 선 영상들까지 선다
+    return None if held and g.spare_soon() and not g.past_model() else ([meta], "")
 
 
 def _one_of(done, i: int):
@@ -211,7 +216,8 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
     더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
     late 표시가 있는 지난 영상은 late_hold() 가 비었을 때만 연다. 까닭이 있으면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
-    team_up·together: 지난 영상을 한 요청에 묶는 함수와 묶은 것을 여는 함수. 주력 모델이 쉬는 때에도 예비 모델 몫으로는 이어서 본다.
+    team_up·together: 지난 영상을 다른 모델에게 맡기거나 한 요청에 묶는 함수와 그것을 여는 함수. 주력 모델이 쉬거나 하루 몫을 다 쓴
+    뒤에도(stop["why"]) 다른 모델 몫으로는 이어서 본다.
     """
     running: dict = {}
     with ThreadPoolExecutor(workers or WORKERS) as pool:
@@ -224,23 +230,24 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                 meta = queue.popleft()
                 if has_text(meta["video_id"]):
                     yield meta, None
-                elif not stop.get("why") and (can_open() or (rest and rest())):
-                    if meta.get("late"):
-                        hold = late_hold()
-                        got = team_up(queue, meta, bool(hold), has_text) if team_up else ([meta], "")
-                        if got is None and running:
-                            queue.appendleft(meta)
-                            break
-                        team, model = got or ([meta], "")
-                        if model:
-                            running[pool.submit(together, team, model)] = team
-                            continue
-                        if hold:
-                            stop["late"] = hold
-                            continue
+                    continue
+                if meta.get("late"):
+                    hold = stop.get("why") or late_hold() or ("" if can_open() else why())
+                    got = team_up(queue, meta, bool(hold), has_text) if team_up else ([meta], "")
+                    if got is None and running:
+                        queue.appendleft(meta)
+                        break
+                    team, model = got or ([meta], "")
+                    if model:
+                        running[pool.submit(together, team, model)] = team
+                        continue
+                    if (hold := late_hold()):
+                        stop.setdefault("late", hold)
+                        continue
+                if not stop.get("why") and (can_open() or (rest and rest())):
                     running[pool.submit(look, meta)] = meta
                 else:
-                    stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것만 이어 간다
+                    stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것과, 다른 모델이 볼 지난 영상만 이어 간다
             if running:
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for f in done:
@@ -493,7 +500,7 @@ def main() -> int:
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
         more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
-                            generate_report.past_room(), _round_robin, generate_report.past_capacity())
+                            generate_report.past_room(), _round_robin, generate_report.past_capacity(), generate_report.past_share())
     except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
         print(f"  [지난 영상] 고르지 못했습니다 — {exc.__class__.__name__}: {str(exc)[:80]}", file=sys.stderr)
         more = []
@@ -506,6 +513,7 @@ def main() -> int:
     for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
         day = (c.get("published") or "")[:10]
         c["late"] = day < recent and day not in empty
+        c["prime"] = scores.get(c["video_id"]) == 3     # 배터리·전력·통상을 직접 다룬 것 — 지난 영상용 모델에게 맡기지 않는다
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
                                     empty_dates=empty, scores=scores, since=recent)
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)

@@ -200,9 +200,12 @@ def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
     return describe(state, ids)
 
 
-def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread, most: int = 0) -> list[dict]:
+def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread, most: int = 0,
+         more: tuple[int, set[str], int] = (0, set(), 0)) -> list[dict]:
     """이번 실행에서 볼 지난 영상. room: 지난 영상에 쓸 수 있는 주력 모델 요청 수 · most: 많아야 몇 편까지 줄 세울지(예비 모델 몫까지, 비우면 room).
 
+    more: 지난 영상용 모델이 더 볼 수 있는 편수 · 그 모델에게는 맡기지 않을 영상들 · 맡길 수 있는 길이(초). generate_report.past_share 가 정한다.
+    주력 모델의 몫이 끝난 낮에도 이만큼은 이어서 채운다.
     known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것). 둘 다 0 이면 목록만 챙긴다.
     """
     import yt_meta
@@ -211,9 +214,12 @@ def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, sp
     if (added := refresh(state, since, known)):
         print(f"  [지난 영상] {since} 이후 올라온 영상 {added}편을 목록에 더했습니다 (유튜브 API {units}유닛)")
     skip = skip | known
-    n = score(state, skip, min(SCORE_CALLS, room // 15))
+    n = score(state, skip, min(SCORE_CALLS, max(room, more[0]) // 15))
     most = max(room, most)
     got = pick(state, skip, most, spread) if most > 0 else []
+    if more[0] > 0:             # 너무 긴 영상을 걸러 낼 몫까지 넉넉히 고른다
+        rest = pick(state, skip | more[1] | {c["video_id"] for c in got}, more[0] * 3 // 2, spread)
+        got += [c for c in rest if 0 < (c.get("duration") or 0) <= more[2]][:more[0]]
     print(f"  [지난 영상] 점수 {n}편 새로 매김 · 이번 실행에서 최대 {len(got)}편까지 이어서 봅니다")
     return got
 

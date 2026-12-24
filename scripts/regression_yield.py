@@ -156,16 +156,22 @@ def check_triage() -> list[str]:
     cands = [{"video_id": f"v{i}", "channel": "삼프로TV", "title": f"제목{i}",
               "description": "구독과 좋아요 부탁드립니다"} for i in range(t.CHUNK + 3)]
     saved = (g._generate, g._get_client, g._resolve_model, t.LAST)
-    calls = []
+    past, calls, asked = g.past_model, [], []
     try:
         g._get_client = lambda: None
         g._resolve_model = lambda c: "m"
-        g._generate = lambda c, m, ty, p, max_retries=6: calls.append(p) or g._TextResp('{"1": 3, "2": 0}')
+        g._generate = lambda c, m, ty, p, max_retries=6: calls.append(p) or asked.append(m) or g._TextResp('{"1": 3, "2": 0}')
+        g.past_model = lambda: ""
         got = t.rank(cands)
         if len(calls) != 2 or got.get("v0") != 3 or got.get("v1") != 0 or got.get(f"v{t.CHUNK}") != 3:
             out.append(f"  [선별] {t.CHUNK}건씩 묶어 불러야 합니다: 호출 {len(calls)}회 {got}")
         if "구독" in calls[0].split("--- 목록 ---")[1]:
             out.append("  [선별] 홍보 문구까지 보내 토큰을 씁니다")
+
+        g.past_model = lambda: "따로"
+        t.rank(cands[:2])
+        if asked[0] != "m" or asked[-1] != "따로":
+            out.append(f"  [선별 모델] 한도가 따로인 모델에게 먼저 묻고, 없으면 주력 모델이 받아야 합니다: {asked}")
 
         def boom(*a, **k):
             raise RuntimeError("x")
@@ -174,6 +180,7 @@ def check_triage() -> list[str]:
             out.append("  [선별 실패] 빈 결과를 돌려줘야 합니다")
     finally:
         g._generate, g._get_client, g._resolve_model, t.LAST = saved
+        g.past_model = past
     return out
 
 
@@ -313,7 +320,7 @@ def _limits(g, requests: dict | None = None, minutes: float = 0.0, missed: int =
     import video_budget as vb
     g._video_used = g._video_fails = g._pauses = 0
     g._window = 10
-    for box in (g._sent, g._share, g._recent, g._crowd, g._MODEL_SPENT):
+    for box in (g._sent, g._share, g._recent, g._crowd, g._past_tries, g._MODEL_SPENT):
         box.clear()
     g._day_budget = {"date": vb._today(), "minutes": minutes, "count": 0, "transcripts": 0, "requests": dict(requests or {}),
                      "no_text": {"V": missed} if missed else {}}
@@ -324,7 +331,7 @@ def _keep_limits(g):
     names = ("_video_used", "_video_fails", "_pauses", "_window", "_day_budget", "DEADLINE", "PAUSE_SEC", "_usage", "_MODEL",
              "_CLIENT", "_last_call_at")
     kept = {n: getattr(g, n) for n in names}
-    boxes = [(b, b.copy()) for b in (g._sent, g._share, g._recent, g._crowd, g._MODEL_SPENT, g._MODEL_BLOCKED)]
+    boxes = [(b, b.copy()) for b in (g._sent, g._share, g._recent, g._crowd, g._past_tries, g._MODEL_SPENT, g._MODEL_BLOCKED)]
     g._usage = dict(g._usage)
 
     def back() -> None:
@@ -452,11 +459,11 @@ def check_look_at_video_flow() -> list[str]:
             kept = vb.BUDGET_JSON, vb.DATA_DIR
             vb.BUDGET_JSON, vb.DATA_DIR = Path(tmp) / "b.json", Path(tmp)
             try:
-                vb.save({"date": vb._today(), "minutes": 1.0, "count": 1, "requests": {"m": 3}, "no_text": {"V": 2}})
+                vb.save({"date": vb._today(), "minutes": 1.0, "count": 1, "requests": {"m": 3}, "no_text": {"V": 2}, "not_past": {"W": 1}})
                 again = vb.load()
             finally:
                 vb.BUDGET_JSON, vb.DATA_DIR = kept
-        if vb.no_text(again, "V") != 2 or again["requests"] != {"m": 3}:
+        if vb.no_text(again, "V") != 2 or vb.no_text(again, "W", "not_past") != 1 or again["requests"] != {"m": 3}:
             out.append(f"  [자막 기록] 다음 실행으로 이어지지 않습니다: {again}")
         # 자막 레이어는 분 예산을 쓰지 않는다
         st = {"date": vb._today(), "minutes": 0.0, "count": 0}

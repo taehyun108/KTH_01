@@ -102,12 +102,17 @@ def check_backlog_choice() -> list[str]:
             got = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
             again = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
             none = B.fill(st, "2026-07-01", set(), {"wait"}, 0, R._round_robin)
+            # 주력 모델 몫이 없어도 지난 영상용 모델의 몫만큼은 — 오늘 어긋난 영상과 너무 긴 영상은 빼고
+            more = [[c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, room, R._round_robin, room, (n, {"bat"}, sec))]
+                    for room, n, sec in ((0, 2, 3600), (0, 9, 600), (1, 2, 3600))]
         if got != ["bat", "eco", "eco2", "close"] or again != got:
             out.append(f"  [고르는 순서] 배터리 → 경제(최신부터) → 지난 시황이어야 합니다: {got} {again}")
         if len(asked) != 1 or asked[0][0] != "bat":
             out.append(f"  [점수] 배터리 낱말이 있는 것부터, 한 번만 물어야 합니다: {asked}")
         if none:
             out.append(f"  [한도] 쓸 요청이 없으면 아무것도 고르지 않아야 합니다: {none}")
+        if more != [["eco", "eco2"], [], ["bat", "eco", "eco2"]]:
+            out.append(f"  [지난 영상용 모델의 몫] 주력 모델이 고른 것 뒤에 겹치지 않게 이어야 합니다: {more}")
         if {"short", "gone"} & set(st["items"]) or st["items"]["cook"][1] != 0:
             out.append(f"  [빼기] 쇼츠·지워진 영상은 빼고 무관한 것은 0점으로 남겨야 합니다: {st['items']}")
         if triage.LAST != "새 영상 줄":
