@@ -37,7 +37,8 @@ TIME_BUDGET_MIN = int(os.getenv("PIPELINE_BUDGET_MIN", "35"))
 
 # 영상을 몇 편씩 함께 열지. 걸리는 시간의 대부분은 구글 응답과 과부하(503) 재시도를 <기다리는> 시간이라,
 # 한 편씩 열면 35분에 33편이 고작이었다(2026-12-22). 분당 요청 간격은 generate_report._pace 가 따로 지킨다.
-WORKERS = max(1, int(os.getenv("PIPELINE_WORKERS", "4")))
+# 2026-12-24: 4 → 6. 지난 영상을 3.1 Lite 에게도 맡기면서 한 실행의 요청이 두 배가 됐고, 이 모델은 한 편에 20~30초를 생각한다.
+WORKERS = max(1, int(os.getenv("PIPELINE_WORKERS", "6")))
 # 시간 상한이 지났을 때 이미 열어 둔 영상을 기다려 줄 여유(초). 넘으면 접고 다음 실행에 넘긴다.
 FINISH_SEC = 300
 # 새 글이 이만큼 쌓일 때마다 목록에 넣는다. 끝에 한 번만 넣으면 실행이 중간에 끊겼을 때 다 잃는다.

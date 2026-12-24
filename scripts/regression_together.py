@@ -285,16 +285,16 @@ def check_past_model() -> list[str]:
                 out.append("  [맡기지 못할 영상] 예비 모델이 끝나기를 기다리지 말고 지나쳐야 뒤의 영상이 이어집니다")
         # 언제까지 맡기나
         for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.RESERVED[past]})),
-                            ("붐빔", lambda: g._past_tries.extend([True] * 7 + [False] * 3)), ("화면·음성으로 볼 때", lambda: setattr(g, "VIDEO_LAYER", "av"))):
+                            ("붐빔", lambda: g._past_tries.extend([True] * g.PAST_BAD + [False] * (g.PAST_OF - g.PAST_BAD))), ("화면·음성으로 볼 때", lambda: setattr(g, "VIDEO_LAYER", "av"))):
             _limits(g)
             setup()
             if g.past_model() or g.past_share()[0]:
                 out.append(f"  [{what}] 더 맡기지 않아야 합니다")
             g.VIDEO_LAYER = "transcript"
         _limits(g)
-        g._past_tries.extend([True] * 6 + [False] * 4)
+        g._past_tries.extend([True] * (g.PAST_BAD - 1) + [False] * (g.PAST_OF - g.PAST_BAD + 1))
         if g.past_model() != past or vb.RESERVED[past] < 20:
-            out.append("  [평소] 열에 여섯까지는 이어 가고, 투자 거장·선별이 쓸 몫은 남겨야 합니다")
+            out.append("  [평소] 몇 번 실패한 것으로는 멈추지 말고, 투자 거장·선별이 쓸 몫은 남겨야 합니다")
         # 어긋난 영상은 따로 기억한다(실행이 끝나면 backlog.json 에 남는다)
         vb.note_no_text(g.day_budget(), "A", "not_past")
         if vb.no_text(g.day_budget(), "A") or g.past_share()[1] != {"A"}:

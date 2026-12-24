@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "nvidia·gemini 하나만 · video 또는 video:영상아이디,영상아이디(자막 레이어 검증 — 발행 안 함) · quote:영상아이디(자막의 수치 줄 그대로) · probe:영상아이디(예비 모델 점검) · triage:모델,모델(제목 선별 견주기) · nvidia-long(:모델id). 비우면 전부"
+        description: "nvidia·gemini 하나만 · video 또는 video:영상아이디,영상아이디(자막 레이어 검증 — 발행 안 함) · quote:영상아이디(자막의 수치 줄 그대로) · find:영상아이디/낱말|낱말(자막에서 그 대목 찾기) · raw:영상아이디(자막이 어떤 모양으로 가는지) — 셋 다 뒤에 @모델 · several:아이디+아이디@모델~깊이:deep(글 써 보기) · probe:영상아이디(예비 모델 점검) · triage:모델,모델(제목 선별 견주기) · nvidia-long(:모델id). 비우면 전부"
         required: false
         default: ""
 

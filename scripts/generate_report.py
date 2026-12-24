@@ -1063,7 +1063,8 @@ CROWD_UNTIL_H = 5.5             # 초기화까지 이보다 덜 남았으면 붐
 _crowd: deque = deque(maxlen=CROWD_OF)
 
 
-_past_tries: deque = deque(maxlen=10)   # 지난 영상용 모델(PAST_MODEL)의 최근 요청이 과부하로 실패했는가
+PAST_BAD, PAST_OF = 9, 12       # 지난 영상용 모델은 몫이 넉넉해 더 참는다 — 열두 번 가운데 아홉 번이 실패하면 이번 실행에서는 그만 맡긴다
+_past_tries: deque = deque(maxlen=PAST_OF)      # 지난 영상용 모델(PAST_MODEL)의 최근 요청이 과부하로 실패했는가
 
 
 def _note_result(failed: bool, model: str = "") -> None:
@@ -1134,7 +1135,7 @@ def past_model() -> str:
         return ""
     with _count_lock:
         last = list(_past_tries)
-    return "" if len(last) == _past_tries.maxlen and sum(last) >= 7 else PAST_MODEL      # 붐비면 이번 실행에서는 그만 맡긴다
+    return "" if len(last) == PAST_OF and sum(last) >= PAST_BAD else PAST_MODEL
 
 
 def lend(model: str) -> None:
