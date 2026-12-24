@@ -27,7 +27,7 @@ NAV = """<nav class="top-nav">
       <a class="home-btn" href="../news/" title="홈으로">홈</a>
       <a class="home-btn" href="https://t.me/+xHVz_9GJpXVhZGU1" target="_blank" rel="noopener" title="텔레그램 채널 참여">텔레그램</a>
     </nav>"""
-VER = "3"
+VER = "4"
 
 
 def esc(s: str) -> str:
@@ -133,6 +133,26 @@ def panel(letter: str, spec: str, lines: list[str], states: list[str]) -> str:
     return f'<div class="pn" style="grid-area:{letter}"><b class="ltr">{letter}</b><div class="im"{room}>{im}{svg}{"".join(labels)}</div>{under(note)}</div>'
 
 
+ITEM = re.compile(r"^([a-z]|\d{1,2})(–(?:[a-z]|\d{1,2}))? \| (.+)$")
+
+
+def caption(no: str, title: str, cap: list[str]) -> str:
+    """그림 설명. 'a | 이름 | 설명'(그림에 번호를 매겼으면 '1 | …') 줄은 하나씩 줄을 바꿔 목록으로, 나머지 줄은 문단으로 적는다."""
+    out, items = [], []
+
+    def flush():
+        if items: out.append(f'<ol class="ci{" n" if items[0][0].isdigit() else ""}">{"".join(h for _, h in items)}</ol>'); items.clear()
+    for l in cap:
+        if m := ITEM.match(l):
+            name, _, text = m[3].rpartition(" | "); k = m[1] + (m[2] or "")
+            items.append((k, f"<li><i>{k}</i><span>" + (f"<b>{md(name)}</b> " if name else "") + f"{md(text)}</span></li>"))
+        elif l: flush(); out.append(f"<p>{md(l)}</p>")
+    flush(); head = f"<b>그림 {no} | {md(title)}.</b>"
+    if out and out[0].startswith("<p>"): out[0] = f"<p>{head} {out[0][3:]}"
+    else: out.insert(0, f"<p>{head}</p>")
+    return f'<figcaption>{"".join(out)}</figcaption>'
+
+
 def figure(no: str, arg: str, lines: list[str]) -> str:
     fid, _, title = (x.strip() for x in arg.partition("|"))
     grid, states, cap, panels, legend, cur = "", [], [], [], [], None
@@ -151,7 +171,7 @@ def figure(no: str, arg: str, lines: list[str]) -> str:
     wide = {c for r in rows for c in set(r) if r.count(c) * 2 > len(r)}                                    # 넓은 화면에서 반보다 넓게 앉는 그림은 태블릿에서도 한 줄을 다 쓴다
     ps = "".join(panel(a, b, c, states).replace('<div class="pn"', '<div class="pn wd"' if a in wide else '<div class="pn"', 1) for a, b, c in panels)
     return (f'<figure class="nf" id="fig-{fid}">{btn}<div class="nf-g" style="--area:{esc(area)}">{ps}</div>{leg}'
-            f'<figcaption><b>그림 {no} | {md(title)}.</b> {md(" ".join(cap))}</figcaption></figure>')
+            f'{caption(no, title, cap)}</figure>')
 
 
 def steps(no: str, arg: str, lines: list[str]) -> str:
@@ -172,7 +192,7 @@ def steps(no: str, arg: str, lines: list[str]) -> str:
             if not opened: out.append(f'<ol class="{sp}">'); opened = True
             pic, name, text = (x.strip() for x in l.split("|", 2)); n += 1
             out.append(f'<li>{img(pic, name)}<div><b>{n}. {md(name)}</b><span>{md(text)}</span></div></li>')
-    return (f'<figure class="nf" id="fig-{fid}">{"".join(out)}</ol><figcaption><b>그림 {no} | {md(title)}.</b> {md(" ".join(cap))}</figcaption></figure>')
+    return (f'<figure class="nf" id="fig-{fid}">{"".join(out)}</ol>{caption(no, title, cap)}</figure>')
 
 
 def terms(lines: list[str], pid: str) -> tuple[str, list[dict]]:
@@ -287,7 +307,7 @@ def hub(eps: list[dict], n_terms: int, h: dict) -> str:
     {img(h["hero"], h["heroalt"], False)}
     <div class="hub-r">
       <div class="hub-t"><h1>{esc(h["title"])}</h1><p>{md(h["lead"])}</p><a class="go1" href="{eps[0]["id"]}.html">1화부터 읽기</a></div>
-      <form class="fd" role="search" onsubmit="return false"><label for="q">용어 찾기</label><input id="q" type="search" autocomplete="off" placeholder="예: 전구체, LFP, 열폭주, SOC" /><p id="qn" aria-live="polite">낱말 {n_terms}개가 들어 있습니다.</p><ol id="qr"></ol></form>
+      <form class="fd" role="search" onsubmit="return false"><label for="q">용어 찾기</label><input id="q" type="search" autocomplete="off" placeholder="예: 전구체, LFP, 열폭주, AMPC" /><p id="qn" aria-live="polite">낱말 {n_terms}개가 들어 있습니다.</p><ol id="qr"></ol></form>
     </div>
     <section class="grp"><h2>나오는 친구들</h2><ul class="cast">{cast}</ul></section>
     {"".join(groups)}

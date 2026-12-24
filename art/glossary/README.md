@@ -16,7 +16,7 @@ python scripts/build_glossary.py
 | `kit.py` | 재질·도형·조명·카메라·렌더링. `KIT_OUT`(저장 폴더) `KIT_Q`(크기·품질) |
 | `cast.py` `props.py` `sets.py` | 등장인물, 소품, 배경 |
 | `crystal.py` `parts.py` `cells.py` `plant.py` | 결정 구조, 셀 부품, 전지 단면, 공장 설비 |
-| `epNN.py` | NN화의 만화 컷 |
+| `epNN.py` | NN화의 만화 컷(`ep18.py` 는 부록 통상 말의 컷과 AMPC 단계 그림) |
 | `figNN.py` | NN화의 논문식 그림. `mark(이름, 자리)` 로 이름표가 가리킬 곳을 남깁니다 |
 | `jua/` `font.py` | 만화 글씨체(배달의민족 주아체, SIL OFL 1.1)와 글자 추리기 |
 

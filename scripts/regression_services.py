@@ -1048,9 +1048,17 @@ def check_glossary_built() -> list[str]:
             if int(m[1]) > 460:
                 out.append(f"  [용어집 그래프] {n}: 폭 {m[1]} 그래프에 휴대폰용(both)이 없습니다 — 글씨가 6px 로 줄어듭니다")
         for d in re.findall(r'<details class="dp".*?</details>', t, re.S):              # 칸마다 태그 짝이 맞아야 옆 칸이 말려 들어가지 않는다
-            for tag in ("div", "table", "ul", "p"):
+            for tag in ("div", "table", "ul", "ol", "li", "p"):
                 if len(re.findall(rf"<{tag}[\s>]", d)) != d.count(f"</{tag}>"):
                     out.append(f"  [용어집 더 깊이] {n}: <{tag}> 짝이 안 맞는 칸이 있습니다 — {re.sub(r'<[^>]+>', '', d)[:30]}")
+        # a·b·c, 1·2·3, ①②③ 처럼 순서가 있는 설명은 한 줄에 하나씩(2026-12-24 사용자: '순서로 되어 있는 건 줄을 바꿔서')
+        for cap in re.findall(r"<figcaption>.*?</figcaption>", t, re.S):
+            if len(re.findall(r"<b>(?:[a-z]|\d{1,2})</b>", cap)) > 1:
+                out.append(f"  [용어집 그림 설명] {n}: 기호를 한 문단에 이어 적었습니다 — 'a | 이름 | 설명' 으로 줄을 나눠 주세요: {re.sub(r'<[^>]+>', '', cap)[:40]}")
+        for para in re.findall(r"<p[^>]*>((?:(?!</p>).)*)</p>|<td[^>]*>((?:(?!</td>).)*)</td>", t, re.S):
+            text = "".join(para)
+            if len(re.findall("[①②③④⑤⑥⑦⑧⑨]", text)) > 2 and "<br" not in text and "<li" not in text:
+                out.append(f"  [용어집 순서] {n}: ①②③ 을 한 문단에 이어 적었습니다 — <ol class=\"seq\"> 로 나눠 주세요: {re.sub(r'<[^>]+>', '', text)[:40]}")
         for href in re.findall(r'href="([\w-]+)\.html(?:#[\w-]*)?"', t):
             if href + ".html" not in pages:
                 out.append(f"  [용어집 링크] {n} → {href}.html 이 없습니다")
@@ -1062,6 +1070,31 @@ def check_glossary_built() -> list[str]:
     js = (G / "glossary.js").read_text(encoding="utf-8")
     if "id + '.html'" not in js:
         out.append("  [용어집] 예전 주소(glossary/#cathode)를 새 쪽으로 보내는 길이 없습니다")
+    return out
+
+
+# 용어집 부록 '통상 말'의 숫자는 통상현황과 같아야 한다 — 관세가 바뀌면 통상현황만 고치고 용어집을 잊기 쉽다(2026-12-24)
+def check_trade_words_match() -> list[str]:
+    import re
+    from pathlib import Path
+    import glossary_plots as gp
+    root = Path(__file__).resolve().parent.parent
+    page = re.sub(r"\s+", " ", (root / "site/trade/index.html").read_text(encoding="utf-8"))
+    words = re.sub(r"<[^>]+>", "", (root / "content/glossary/deep/trade.html").read_text(encoding="utf-8")) + (root / "content/glossary/18-trade.txt").read_text(encoding="utf-8")
+    out = []
+    for name, seg in gp.DUTY:
+        if seg and (f"합계 {sum(v for _, v, _ in seg):g}%" not in re.sub(r"<[^>]+>", "", page) or f"{name} 합계 {sum(v for _, v, _ in seg):g}%" not in words):
+            out.append(f"  [통상 말] {name} 관세 합계가 통상현황·용어집 글·그래프에서 서로 다릅니다 — glossary_plots.DUTY 와 content/glossary/deep/trade.html 을 함께 고쳐 주세요")
+    if f"${gp.AMPC['cell']} / kWh" not in page or f"${gp.AMPC['module']} / kWh" not in page or f"1kWh에 {gp.AMPC['cell']}달러" not in words or f"1kWh에 {gp.AMPC['module']}달러" not in words:
+        out.append("  [통상 말] AMPC 단가가 통상현황과 용어집에서 다릅니다")
+    for year, k in gp.AMPC["phase"][1:4]:
+        if f"{year}년 {k:.0%}" not in page or f"{year}년 {k:.0%}" not in re.sub(r"\*\*", "", words):
+            out.append(f"  [통상 말] 45X 가 {year}년에 {k:.0%} 로 준다는 내용이 통상현황이나 용어집에 없습니다")
+    rows = re.findall(r'<tr><td class="k">(20\d\d)(?: 이후)?</td> ?<td>(.*?)</td> ?<td>(.*?)</td>', page)
+    num = lambda x: int(re.search(r"(\d+)%", re.sub(r"<[^>]+>", "", x))[1])
+    macr = {int(y): (num(a), num(b)) for y, a, b in rows if "%" in a and "%" in b}
+    if macr != {2026 + i: (gp.MACR["part"][i], gp.MACR["ore"][i]) for i in range(8)}:
+        out.append(f"  [통상 말] 연도별 조달 비율(MACR)이 통상현황 표와 용어집 그래프에서 다릅니다: {macr}")
     return out
 
 

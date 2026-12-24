@@ -315,3 +315,72 @@ def aims():
     for a, b, n in ((0, 34, "실험실 셀"), (34, 72, "시제품(파일럿)"), (72, 100, "양산")): n_ += [t((Z(a) + Z(b)) / 2, 14, n, "middle", k=12, b=True)] + ([ln(Z(b), 4, Z(b), 306, "#cfd6de", 1, "3 3")] if b < 100 else [])
     for i, (n, w, a, b, c) in enumerate(rows): y = 42 + i * 47; n_ += [rect(Z(a), y + 6, Z(b) - Z(a), 16, c, .92, 8), rect(6, y - 13, 7 + 12.6 * len(n) + 11 * len(w), 17, "#ffffff"), t(8, y, n, k=12.5, b=True), t(14 + 12.6 * len(n), y, w, c=DIM, k=11.5)]
     return both(svg(700, 256, *o), svg(360, 312, *n_))
+
+
+# ── 부록 경제 말 ──────────────────────────────────────────────────
+def _cols(rows, unit, mx, c, hot, w=360, h=250):
+    """세로 막대 몇 개 — 값은 막대 위에, 견줄 막대(hot)만 진하게."""
+    o, S, W = [], (h - 84) / mx, (w - 40) / len(rows)
+    for i, (n, v, lab) in enumerate(rows):
+        x = 30 + i * W + W / 2; y = h - 48 - v * S
+        o += [f'<path d="M{x - 22:.1f} {h - 48} V{y + 4:.1f} q0 -4 4 -4 H{x + 18:.1f} q4 0 4 4 V{h - 48} Z" fill="{c}" fill-opacity="{1 if i in hot else .42}"/>', t(x, y - 7, lab, "middle", k=12.5, b=True), t(x, h - 31, n, "middle", k=12)]
+    return svg(w, h, *o, ln(26, h - 48, w - 8, h - 48), t(w / 2, h - 8, unit, "middle", k=12))
+
+
+def loan():
+    """4,000만 원을 60개월로 나눠 갚을 때 다달이 내는 돈(원리금 균등)"""
+    pay = lambda r: 4000 * (r / 1200) / (1 - (1 + r / 1200) ** -60)
+    return _cols([(f"{r}%", pay(r), f"{pay(r):.1f}만 원") for r in (3, 5, 7, 9)], "할부 금리", 92, COL["na"], (1, 2))
+
+
+def pv():
+    """10년 뒤에 벌 100억 원의 지금 값 = 100 ÷ (1 + 금리)^10"""
+    return _cols([(f"{r}%", 100 / (1 + r / 100) ** 10, f"{100 / (1 + r / 100) ** 10:.0f}억 원") for r in (3, 4, 5, 6)], "장기 금리(할인율)", 82, COL["ncm"], (1, 2))
+
+
+# ── 부록 통상 말 ──────────────────────────────────────────────────
+#   금액·연도·비율은 법에 적힌 값이다: 26 U.S.C. §45X(b)(1)(K)(L)·(b)(3), §7701(a)(52). 관세는 통상현황 4장과 같은 값(regression_services 가 견준다).
+AMPC = dict(cell=35, module=10, car=60, phase=(("2026~2029", 1), ("2030", .75), ("2031", .5), ("2032", .25), ("2033~", 0)))
+MACR = dict(part=(60, 65, 70, 80, 85, 85, 85, 85), ess=(55, 60, 65, 70, 75, 75, 75, 75), ore=(0, 0, 0, 0, 25, 30, 40, 50))
+DUTY = (("중국산 셀", (("기본", 3.4, "#aab4c0"), ("기존 301조", 25, "#8f55c7"), ("강제노동 301조", 12.5, COL["red"]))), ("한국산 셀", (("기본", 3.4, "#aab4c0"), ("강제노동 301조", 9.1, COL["red"]))), ("미국에서 만든 셀", ()))
+
+
+def ampc_car():
+    """전기차 한 대(60kWh)분을 미국에서 만들면 받는 돈 — 해마다 얼마로 줄어드나"""
+    o, y, S = [rect(86, 6, 11, 11, COL["ncm"], r=2), t(102, 16, "셀 1kWh에 35달러", k=12), rect(214, 6, 11, 11, COL["na"], r=2), t(230, 16, "모듈 1kWh에 10달러", k=12)], 32, 206 / (45 * 60)
+    for n, k in AMPC["phase"]:
+        a, b = AMPC["cell"] * AMPC["car"] * k, AMPC["module"] * AMPC["car"] * k; o += [t(78, y + 15, n, "end", k=12)]
+        if k: o += [rect(86, y, a * S - 2, 22, COL["ncm"]), rect(86 + a * S, y, b * S, 22, COL["na"], r=2)]
+        if k == 1: o += [t(86 + a * S / 2, y + 15, f"{a:,.0f}", "middle", "#ffffff", 12), t(86 + (a + b / 2) * S, y + 15, f"{b:,.0f}", "middle", INK, 12)]
+        o += [t(92 + (a + b) * S, y + 15, f"{a + b:,.0f}달러" if k else "0", k=12.5, b=True)]; y += 34
+    return svg(360, y + 26, *o, ln(86, 28, 86, y - 6), t(180, y + 16, "한 대분(60kWh)에 받는 돈", "middle", k=12))
+
+
+def macr():
+    """중국 쪽이 아닌 곳에서 산 재료비의 최소 비율"""
+    p = Plot(360, 290, (2025.7, 2033.4, list(range(2026, 2034)), [f"'{y % 100}" for y in range(2026, 2034)]), (0, 100, [0, 25, 50, 75, 100]), "파는 해(ESS는 짓기 시작한 해)", "넘겨야 하는 비율 (%)", l=46, r=10)
+    for k, c in (("ore", COL["na"]), ("ess", COL["li"]), ("part", COL["ncm"])):
+        pts = list(zip(range(2026, 2034), MACR[k])); p.line(pts, c, 2.4)
+        for a, b in pts: p.raw(f'<circle cx="{p.X(a):.1f}" cy="{p.Y(b):.1f}" r="4" fill="{c}" stroke="#fff" stroke-width="1.6"/>')
+    p.text(2026, 60, "60", "middle", COL["ncm"], 12, True, dy=-9).text(2033, 85, "배터리 부품 85", "end", COL["ncm"], 12, True, dx=4, dy=-9).text(2026, 55, "55", "middle", COL["li"], 12, True, dy=17).text(2033, 75, "ESS 75", "end", COL["li"], 12, True, dx=4, dy=18)
+    p.text(2033, 50, "핵심광물 50", "end", COL["na"], 12, True, dx=4, dy=-10).text(2026, 0, "광물은 2029년까지 없음", "start", DIM, 11, dx=-5, dy=-10); return p.out()
+
+
+def macr_ex():
+    """재료비 100달러를 어디에 썼나 — 60%를 넘으면 전액, 못 넘으면 0"""
+    o, X = [t(12, 16, "재료비 100달러를 쓴 곳", c=DIM, k=12), rect(12, 28, 11, 11, COL["li"], r=2), t(28, 38, "그 밖의 나라", k=12), rect(116, 28, 11, 11, "#aab4c0", r=2), t(132, 38, "중국 쪽(우려기관)", k=12)], lambda v: 12 + v * 3.3
+    for i, (n, v, r, c) in enumerate((("가 회사", 65, "AMPC 전액", COL["li"]), ("나 회사", 55, "AMPC 0원", COL["red"]))):
+        y = 92 + i * 84; o += [t(12, y - 10, n, k=13, b=True), t(342, y - 10, r, "end", c, 13, True), rect(X(0), y, v * 3.3 - 2, 24, COL["li"], r=2), rect(X(v), y, (100 - v) * 3.3, 24, "#aab4c0", r=2), t(X(0) + 9, y + 17, f"{v}달러", c="#ffffff", k=12.5, b=True), t(X(100) - 8, y + 17, f"{100 - v}달러", "end", INK, 12.5)]
+    x = X(60); o += [ln(x, 62, x, 216, INK, 1.5, "6 4"), t(x, 234, "2026년 기준선 60%", "middle", k=12, b=True)]
+    return svg(360, 244, *o)
+
+
+def duty():
+    """미국에 들어갈 때 붙는 관세 합계"""
+    o, S, y = [], 6.2, 40; seen = ((8, "기본", "#aab4c0"), (66, "기존 301조", "#8f55c7"), (156, "강제노동 301조", COL["red"]))
+    for x, n, c in seen: o += [rect(x, 6, 11, 11, c, r=2), t(x + 16, 16, n, k=12)]
+    for n, seg in DUTY:
+        tot = sum(v for _, v, _ in seg); o += [t(8, y + 12, n, k=13, b=True)]; x = 8
+        for i, (m, v, c) in enumerate(seg): o += [rect(x, y + 20, v * S - (2 if i < len(seg) - 1 else 0), 22, c, r=0 if i < len(seg) - 1 else 2)] + ([t(x + v * S / 2, y + 35, f"{v:g}", "middle", "#ffffff" if i else INK, 12)] if v > 5 else []); x += v * S
+        o += [t(x + 8 if seg else 8, y + 36, f"{tot:.1f}%" if seg else "0% (국내 생산이라 관세가 없음)", k=13 if seg else 12.5, b=bool(seg))]; y += 66
+    return svg(360, y - 8, *o)
