@@ -419,6 +419,9 @@ def parse_several(text: str, n: int) -> list[dict[str, Any] | None]:
     for k, row in enumerate(rows, 1):
         if not isinstance(row, dict):
             continue
+        for sec in row.get("sections") or []:
+            if isinstance(sec, dict) and isinstance(sec.get("body"), list):     # 문장 목록으로 받은 본문(DEEP_RULES)
+                sec["body"] = " ".join(t for x in sec["body"] if (t := str(x).strip()))
         at = row.pop("n", None)
         at = int(at) if str(at).isdigit() else k
         if 1 <= at <= n and out[at - 1] is None:
@@ -1406,8 +1409,16 @@ SEVERAL_RULES = """
 · evidence 도 영상마다 <그 영상의> 자막에서 적는다."""
 
 
-def several_schema(types, n: int):
-    """여러 편을 한 번에 볼 때 응답의 틀. 틀 없이 받으면 여섯 번에 두 번은 JSON 이 깨지고, 본문을 엉뚱한 이름(desc)에 담아 오기도 했다(2026-12-24)."""
+DEEP_RULES = """
+· 이번에는 notes 를 16~24줄로 더 촘촘히 적는다. 금액·비율·물량·날짜·지수와 기업·인물 이름이 나오는 대목은 빠뜨리지 않는다.
+· sections 의 body 는 <문장 목록>이다. 소제목 4개 안팎, 소제목마다 문장 4~7개를 하나씩 담는다. 무슨 일이 있었고, 왜 그렇고, 그래서 어떻게 되는지를 notes 의 수치·이름·사례를 넣어 이어 쓴다. 같은 말을 되풀이하거나 영상에 없는 말로 채우지 않는다."""
+
+
+def several_schema(types, n: int, deep: bool = False):
+    """여러 편을 한 번에 볼 때 응답의 틀. 틀 없이 받으면 여섯 번에 두 번은 JSON 이 깨지고, 본문을 엉뚱한 이름(desc)에 담아 오기도 했다(2026-12-24).
+
+    deep: 본문을 <문장 목록>으로 받고 메모·문장의 최소 개수를 정한다 — 짧게 쓰는 버릇이 있는 모델(3.1 Lite)에게 쓴다(DEEP_RULES).
+    """
     S, T = types.Schema, types.Type
     text = S(type=T.STRING)
 
@@ -1421,18 +1432,20 @@ def several_schema(types, n: int):
         return S(type=T.STRING, enum=list(names))
 
     return obj(videos=many(obj(
-        n=S(type=T.INTEGER), notes=many(text, 14), relevant=S(type=T.BOOLEAN),
+        n=S(type=T.INTEGER), notes=many(text, 24, 14) if deep else many(text, 14), relevant=S(type=T.BOOLEAN),
         category=one_of("macro", "global-policy", "global-market", "korea-policy", "korea-market"),
         relation=one_of("direct", "indirect", "context"), meta_description=text, title=text,
         overview=obj(topic=text, channel=text, key_figures=text, impact=text, tickers=text),
-        summary=text, sections=many(obj(heading=text, body=text), 4), battery_implication=text,
+        summary=text, sections=many(obj(heading=text, body=many(text, 7, 4)), 5, 3) if deep else many(obj(heading=text, body=text), 4),
+        battery_implication=text,
         implication=obj(chain=many(text, 4), segments=many(one_of("광물", "소재", "셀", "장비", "전기차", "ESS", "데이터센터", "재활용"), 3),
                         direction=one_of("긍정", "부정", "엇갈림", "중립"), counterpoint=text, watch=many(obj(what=text, why=text), 3)),
         glossary=many(obj(term=text, desc=text, analogy=text), 3),
         evidence=obj(last_times=many(text, 3), last_words=text)), n, n))
 
 
-def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "", think: str = "") -> list[dict[str, Any] | None]:
+def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "", think: str = "",
+                    deep: bool = False) -> list[dict[str, Any] | None]:
     """영상 여러 편을 <요청 하나로> 본다(자막 레이어만). 준 순서대로 결과를 돌려주고, 답에 없는 영상은 None 이다.
 
     무료 등급은 길이가 아니라 요청 수를 센다(하루 500회, 과부하로 실패한 것까지). 한 요청에 두 편을 담으면 같은 한도로 두 배를 본다.
@@ -1445,7 +1458,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
     if not (model := model or _transcript_model(client)):
         raise NotAttempted("오늘 쓸 수 있는 요청을 다 썼습니다 — 다음 실행에서 이어서")
     sys_p, spec = ((SYSTEM_PROMPT_GENERAL, JSON_SPEC_GENERAL) if scope == "general" else (SYSTEM_PROMPT, JSON_SPEC))
-    prompt = (f"{sys_p}\n\n{spec}\n{TRANSCRIPT_RULES}\n{SEVERAL_RULES.format(n=len(metas))}\n\n"
+    prompt = (f"{sys_p}\n\n{spec}\n{TRANSCRIPT_RULES}\n{SEVERAL_RULES.format(n=len(metas))}{DEEP_RULES if deep else ''}\n\n"
               "영상에서 실제로 말한 내용만 쓰고, 확인되지 않은 사실은 절대 추가하지 마라.")
     films = [(f"\n\n=== 영상 {i} ===\n채널: {m.get('channel', '')}\n제목: {m.get('title', '')}\n"
               f"설명(이름·용어 표기 참고용): {_meaningful(m.get('description'))[:500]}"
@@ -1454,7 +1467,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
     mins = [video_budget.cost_minutes(m.get("duration"), VIDEO_MAX_MINUTES) for m in metas]
     print(f"  [영상분석] 자막으로 {len(metas)}편을 함께 확인합니다 ({' + '.join(f'{x:.0f}' for x in mins)}분) — "
           + " · ".join(url for _, url in films), file=sys.stderr)
-    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", schema=several_schema(types, len(metas)), think=think)
+    resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", schema=several_schema(types, len(metas), deep), think=think)
     out = parse_several(resp.text, len(metas))
     with _count_lock:
         for cost, data in zip(mins, out):

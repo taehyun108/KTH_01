@@ -168,13 +168,14 @@ def several_check(groups: list[list[str]]) -> None:
 
     def one(grp: list[str]) -> str:
         model, _, think = grp[-1].partition("@")[2].partition("~")
+        think, _, deep = think.partition("+")       # 깊이+deep: 본문을 문장 목록으로 받는 틀
         grp = [v.partition("@")[0] for v in grp]
         metas = [{"video_id": v, "channel": names.get(v, ""), **info.get(v, {})} for v in grp]
         t = time.time()
-        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분) {model} {think}"
+        head = f"■ {'+'.join(grp)} ({' + '.join(str(round((m.get('duration') or 0) / 60)) for m in metas)}분) {model} {think} {deep}"
         try:
             got = ([g.analyze_video_direct(metas[0], layer="transcript", model=model[1:], think=think)] if model.startswith("=")
-                   else g.analyze_several(metas, model=model, think=think))
+                   else g.analyze_several(metas, model=model, think=think, deep=bool(deep)))
         except Exception as exc:  # noqa: BLE001
             return f"{head}\n    실패 {time.time() - t:.0f}s — {_safe(exc)[:260]}"
         lines = [f"{head} {time.time() - t:.0f}s"]
