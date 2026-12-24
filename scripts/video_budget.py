@@ -62,10 +62,18 @@ OTHER_DAILY = 20            # 그 밖의 flash 모델
 #   Lite 는 2026-12-24 에 60 → 35. 투자 거장이 하루에 쓰는 것은 과부하 재시도까지 스무 번 안팎이고, 직접 넣은 URL 은 한도가 끝난 모델을 건너뛰어 본다.
 #   3.1 Lite 는 투자 거장·선별이 주력 모델 대신 물어볼 때 쓴다.
 RESERVED = {"gemini-3.5-flash-lite": 35, "gemini-3.8-flash": 8, "gemini-3.6-flash": 4, "gemini-3.1-flash-lite": 40}
-# 새 영상(하루 스무댓 편)과 제목 선별이 하루에 쓰는 요청 수 — 넉넉히 잡은 값이다.
+# 새 영상(하루 서른 편 안팎)과 제목 선별이 하루에 쓰는 요청 수 — 넉넉히 잡은 값이다.
 #   지난 영상은 수천 편이라 그냥 두면 새벽에 하루치를 다 써 버리고, 아침 방송이 오후 5시까지 밀린다.
-#   그래서 한도가 초기화될 때까지 남은 시간만큼은 항상 떼어 둔다(past_room).
+#   그래서 한도가 초기화될 때까지 올라올 새 영상의 몫은 항상 떼어 둔다(new_room · past_room).
 NEW_PER_DAY = 100
+# 새 영상이 언제 올라오는가 — (한국 시각, 17시부터 센 누적 비율). 자정을 넘긴 시각은 24를 더했다. 2026년 12월 2주치 실행 기록에서 쟀다.
+#   저녁 27% · 밤 7% · 출근 시간 17% · 오전 20% · 오후 29%.
+#   예전에는 남은 시간에 견줘 고르게 떼어 두었다. 그러면 오전 11시 반에는 스물세 번만 남는데, 새 영상 열에 넷이 그 뒤에 올라온다.
+#   2026-12-24 낮에 지난 영상이 한도를 다 써 버려, 새 영상 다섯 편 가운데 넷이 오후 6시까지 밀렸다.
+ARRIVE = ((17, 0.0), (21.7, 0.27), (31, 0.34), (33.7, 0.51), (36.7, 0.71), (41, 1.0))
+SLACK = 30                  # 그 밖에 남겨 두는 요청 — 붐빌 때의 재시도와, 여기서 세지 못한 요청(그날 실제 사용량이 우리 계산보다 마흔 번 남짓 많았다)
+SLACK_UNTIL_H = 4           # 초기화가 이만큼 가까워지면 조금씩 풀어 쓴다 — 남긴 한도는 사라진다
+LAST_CALL_H = 3.5           # 초기화까지 이보다 덜 남았으면 실행마다 나누지 않고 남은 것을 다 쓴다(share)
 
 
 def _pacific(now: datetime | None = None) -> datetime:
@@ -89,6 +97,29 @@ def hours_to_reset(now: datetime | None = None) -> float:
     """하루 한도가 초기화될 때까지 남은 시간."""
     t = _pacific(now)
     return 24 - (t.hour + t.minute / 60)
+
+
+def _arrived(h: float) -> float:
+    """한국 시각 h시까지 올라온 새 영상의 누적 비율 — 17시부터 세고, 하루가 지날 때마다 1씩 는다."""
+    days, h = divmod(h - 17, 24)
+    h += 17
+    for (a, x), (b, y) in zip(ARRIVE, ARRIVE[1:]):
+        if h <= b:
+            return days + x + (y - x) * (h - a) / (b - a)
+    return days + 1
+
+
+def still_to_come(now: datetime | None = None) -> float:
+    """하루에 올라오는 새 영상 가운데, 한도가 초기화되기 전에 앞으로 올라올 몫(0~1)."""
+    now = now or datetime.now(timezone.utc)
+    kst = now.astimezone(timezone(timedelta(hours=9)))
+    h = kst.hour + kst.minute / 60
+    return _arrived(h + hours_to_reset(now)) - _arrived(h)
+
+
+def new_room(now: datetime | None = None) -> int:
+    """초기화될 때까지 새 영상 몫으로 떼어 둘 요청 수. 지난 영상은 이만큼을 남기고만 쓴다."""
+    return round(NEW_PER_DAY * still_to_come(now) + SLACK * min(1.0, hours_to_reset(now) / SLACK_UNTIL_H))
 
 
 def load() -> dict:
@@ -172,21 +203,22 @@ def count_request(state: dict, model: str) -> None:
     sent[model] = sent.get(model, 0) + 1
 
 
-def share(state: dict, model: str) -> int:
+def share(state: dict, model: str, now: datetime | None = None) -> int:
     """이번 실행이 이 모델로 보낼 수 있는 요청 수 — 오늘 남은 것의 3분의 1.
 
     밀린 영상이 많은 날에도 뒤따르는 실행(아침 방송)과 사용자 요청이 쓸 몫이 남는다. 너무 잘게 나뉘지 않게 바닥을 둔다.
+    초기화가 코앞이면 남은 것을 다 쓴다 — 뒤따를 실행이 없으면 그냥 사라진다.
     """
     daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
     left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
-    return max(0, min(left, max(daily // 10, left // 3)))
+    return max(0, left if hours_to_reset(now) < LAST_CALL_H else min(left, max(daily // 10, left // 3)))
 
 
 def past_room(state: dict, model: str, now: datetime | None = None) -> int:
     """지난 영상에 써도 되는 요청 수 — 오늘 남은 것에서, 초기화될 때까지 올라올 새 영상의 몫을 뺀 나머지."""
     daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
     left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
-    return max(0, int(left - NEW_PER_DAY * hours_to_reset(now) / 24))
+    return max(0, left - new_room(now))
 
 
 def mark_spent(state: dict, model: str) -> None:

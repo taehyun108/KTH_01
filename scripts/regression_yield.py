@@ -268,17 +268,20 @@ def check_open_ahead() -> list[str]:
 
 
 def check_recent_first() -> list[str]:
-    """요청 한도가 빠듯해도 오늘 방송이 지난주 영상에 밀리지 않는다."""
+    """요청 한도가 빠듯해도 오늘 방송이 지난주 영상에 밀리지 않는다 — 최신 날짜부터, 같은 날이면 배터리 → 경제."""
     import run_pipeline as R
     cand = [{"video_id": v, "channel": "C", "published": p, "description": "", "duration": 600}
-            for v, p in (("오늘경제", "2026-12-23T01:00:00Z"), ("어제직접", "2026-12-22"), ("지난주직접", "2026-12-15"),
-                         ("지난주경제", "2026-12-14"), ("날짜모름", ""))]
-    scores = {"오늘경제": 2, "어제직접": 3, "지난주직접": 3, "지난주경제": 2, "날짜모름": 3}
-    got = [c["video_id"] for c in R.order_candidates(cand, float("inf"), lambda v: False, scores=scores, since="2026-12-22")]
-    if got[:2] != ["어제직접", "오늘경제"] or set(got[2:4]) != {"지난주직접", "날짜모름"} or len(got) != 5:
-        return [f"  [최근 먼저] 최근 이틀 → 그 안에서 점수순이어야 합니다: {got}"]
-    if len(R.order_candidates(cand, 2, lambda v: False, scores=scores, since="2026-12-22")) != 2:
-        return ["  [최근 먼저] 상한을 지켜야 합니다"]
+            for v, p in (("지난주경제", "2026-12-15"), ("오늘경제", "2026-12-23T01:00:00Z"), ("오늘시황", "2026-12-23"), ("어제직접", "2026-12-22"), ("지난주시황", "2026-12-16"),
+                         ("지난주직접", "2026-12-15"), ("여름직접", "2026-07-15"), ("빈날", "2026-12-19"), ("날짜모름", ""))]
+    scores = {"오늘경제": 2, "오늘시황": 1, "어제직접": 3, "지난주직접": 3, "지난주경제": 2, "지난주시황": 1, "여름직접": 3, "빈날": 2, "날짜모름": 3}
+    want = ["오늘경제", "오늘시황", "어제직접", "빈날", "지난주직접", "지난주경제", "여름직접", "날짜모름", "지난주시황"]
+    got, n = R.order_candidates(cand, float("inf"), lambda v: False, scores=scores, since="2026-12-21", report=True, empty_dates={"2026-12-19"})
+    if (order := [c["video_id"] for c in got]) != want or n != (0, 0, 8, 1):
+        return [f"  [최신 먼저] 새 영상 → 빈 날 → 지난 영상, 셋 다 최신 날짜부터여야 합니다: {order} {n}"]
+    if [c["video_id"] for c in R.order_candidates(cand, 2, lambda v: False, scores=scores, since="2026-12-21")] != want[:1] + ["오늘시황"]:
+        return ["  [최신 먼저] 상한을 지켜야 합니다"]
+    if R.NEW_DAYS != __import__("telegram_notify").ALERT_DAYS:
+        return ["  [새 영상] 먼저 보는 날수와 텔레그램이 알리는 날수가 다릅니다"]
     return []
 
 
@@ -878,6 +881,7 @@ def check_request_budget() -> list[str]:
     import contextlib
     import io
     import time
+    from datetime import datetime, timezone
     from types import SimpleNamespace as NS
     import generate_report as g
     import video_budget as vb
@@ -885,17 +889,18 @@ def check_request_budget() -> list[str]:
     main, spare = g.TRANSCRIPT_MODELS[:2]
     st: dict = {"requests": {}}
     shares = []
+    dawn = datetime(2026, 12, 23, 18, 0, tzinfo=timezone.utc)           # 한국 시각 새벽 3시 — 초기화까지 열네 시간. 코앞일 때는 regression_backlog 가 본다
     for _ in range(12):                 # 밀린 영상이 많아 실행마다 몫을 다 쓰는 날
-        n = vb.share(st, main)
+        n = vb.share(st, main, dawn)
         shares.append(n)
         st["requests"][main] = st["requests"].get(main, 0) + n
     keep = vb.RESERVED[main]
     if sum(shares) != vb.DAILY_REQUESTS[main] - keep or keep < 30 or shares[0] > 200 or min(shares[:5]) < 30:
         out.append(f"  [나눠 쓰기] 하루 500회 중 {keep}회(30회 이상)를 남기고 여러 실행이 나눠 써야 합니다: {shares}")
     # 건수 상한이 요청 몫보다 먼저 걸리면, 요청이 남아 있는데도 밀린 영상을 두고 끝난다(2026-12-22 밤 '60편 상한'으로 67건이 밀렸다)
-    if g.VIDEO_ANALYSIS_MAX < vb.share({"requests": {}}, main):
-        out.append(f"  [실행당 상한] {g.VIDEO_ANALYSIS_MAX}편이 첫 실행 몫 {vb.share({'requests': {}}, main)}회보다 작습니다 — 요청이 남아도 멈춥니다")
-    if vb.share({"requests": {}}, spare) > 10:
+    if g.VIDEO_ANALYSIS_MAX < vb.share({"requests": {}}, main, dawn):
+        out.append(f"  [실행당 상한] {g.VIDEO_ANALYSIS_MAX}편이 첫 실행 몫 {vb.share({'requests': {}}, main, dawn)}회보다 작습니다 — 요청이 남아도 멈춥니다")
+    if vb.share({"requests": {}}, spare, dawn) > 10:
         out.append("  [나눠 쓰기] 하루 20회짜리 모델을 한 실행이 다 쓰면 안 됩니다")
     back = _keep_limits(g)
     pace, gap = g._retry_delay, g.MIN_CALL_GAP_SEC

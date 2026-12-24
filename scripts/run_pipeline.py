@@ -46,6 +46,10 @@ SAVE_EVERY = 5
 # 지난 영상을 한 요청에 묶을 때 함께 볼 영상을 줄 앞쪽 이만큼에서만 찾는다 — 뒤로 갈수록 덜 급한 영상이다.
 TEAM_WITHIN = 40
 
+# 오늘까지 이 날수 안에 올라온 것이 <새 영상>이다. 새 영상은 최신 날짜부터 먼저 보고, 지난 영상은 남는 요청으로만 본다.
+#   2026-12-24: 2 → 3. 한도가 끝난 날 밀린 새 영상이 하루 반 만에 '지난 영상'이 되어 수천 편 뒤에 섰다. 텔레그램이 알리는 날수(ALERT_DAYS)와도 같다.
+NEW_DAYS = 3
+
 # 빈 날이 있으면 재시도 기한을 무시하고 이만큼 다시 집어 든다.
 # 하루 한 건이라도 반드시 올라오게 하기 위한 바닥선이다.
 DAILY_FLOOR_THAW = int(os.getenv("DAILY_FLOOR_THAW", "12"))
@@ -289,15 +293,25 @@ def _short_first(items: list, cap: float) -> list:
     return out
 
 
+def turn(c: dict, since: str, empty: set[str], scores: dict[str, int]) -> tuple:
+    """볼 차례(큰 것부터) — 새 영상 → 빈 날을 메울 영상 → 지난 영상. 셋 다 최신 날짜부터, 같은 날이면 점수가 높은 것부터.
+
+    지난 시황·전체보기(1점)는 날짜와 상관없이 맨 뒤다. 새 영상일 때는 그날 시황도 그날 몫으로 본다.
+    """
+    day, s = (c.get("published") or "")[:10], max(1, scores.get(c["video_id"], 1))
+    new = day >= since
+    return new, day in empty, new or s > 1, day, s
+
+
 def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
                      empty_dates: set[str] | None = None, scores: dict[str, int] | None = None, since: str = ""):
     """근거가 좋은 후보부터 오도록 정렬한다.
 
-    since(날짜)가 있으면 그날 이후 올라온 영상을 통째로 앞에 세운다. 하루 요청 한도가 빠듯한 날에는 뒤쪽이 다음 날로
-    밀리는데, 밀려도 되는 것은 지난주 영상이지 오늘 방송이 아니다(2026-12-23).
+    since(날짜)가 있으면 <최신 날짜부터> 세운다(turn). 하루 요청 한도가 빠듯한 날에는 뒤쪽이 다음 날로 밀리는데,
+    밀려도 되는 것은 지난주 영상이지 오늘 방송이 아니다(2026-12-24 사용자: '최신 영상부터 분석하고 지난 영상은 사용량이 남으면').
 
     scores(triage.rank)가 있으면 3점(배터리·전력·통상 직접) → 2점(경제 일반) → 1점(모름) 묶음 순으로 세우고,
-    각 묶음 안에서 아래 순서를 따른다.
+    각 묶음 안에서 아래 순서를 따른다. since 와 함께 쓰면 같은 날 영상끼리만 이렇게 가른다.
 
     하루 쿼터가 빠듯해 뒤쪽 후보는 손도 못 대고 실행이 끝난다.
     즉 <어느 것을 먼저 두느냐>가 곧 그날의 발행량이다.
@@ -318,11 +332,12 @@ def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
         return len((c.get("description") or "").strip()) >= MIN_CONTEXT_CHARS
 
     if since:
+        groups: dict[tuple, list] = defaultdict(list)
+        for c in fresh:
+            groups[turn(c, since, empty_dates or set(), scores or {})].append(c)
         out, counts = [], [0, 0, 0, 0]
-        for new in (True, False):
-            group = [c for c in fresh if ((c.get("published") or "")[:10] >= since) == new]
-            got, n = order_candidates(group, max(0, cap - len(out)), has_cache, report=True,
-                                      empty_dates=empty_dates, scores=scores)
+        for key in sorted(groups, reverse=True):
+            got, n = order_candidates(groups[key], max(0, cap - len(out)), has_cache, report=True, empty_dates=empty_dates)
             out += got
             counts = [a + b for a, b in zip(counts, n)]
         return (out, tuple(counts)) if report else out
@@ -515,8 +530,8 @@ def main() -> int:
     backlog.save(past)          # 실행이 중간에 끊겨도 받아 둔 목록과 점수는 남긴다
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
-    recent = (date.today() - timedelta(days=1)).isoformat()
-    for c in fresh:             # 최근 이틀 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
+    recent = (date.today() - timedelta(days=NEW_DAYS - 1)).isoformat()
+    for c in fresh:             # 최근 사흘 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
         day = (c.get("published") or "")[:10]
         c["late"] = day < recent and day not in empty
         c["prime"] = scores.get(c["video_id"]) == 3     # 배터리·전력·통상을 직접 다룬 것 — 지난 영상용 모델에게 맡기지 않는다
@@ -524,8 +539,9 @@ def main() -> int:
                                     empty_dates=empty, scores=scores, since=recent)
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
     n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
-    print(f"  처리 순서: 최근 이틀 {n_new}건 먼저 · 이어서 지난 영상 {len(fresh) - n_new}건 · 각각 배터리·전력·통상 직접 {n3}건 → 경제 일반 {n2}건 → 제목으로 모름 {len(fresh) - n3 - n2}건"
-          + (f" (빈 날 영상 {tiers[3]}건은 각 묶음의 맨 앞)" if tiers[3] else "")
+    print(f"  처리 순서: 최근 {NEW_DAYS}일 영상 {n_new}건 먼저 · 이어서 지난 영상 {len(fresh) - n_new}건을 최신 날짜부터"
+          f" (배터리·전력·통상 직접 {n3} · 경제 일반 {n2} · 제목으로 모름 {len(fresh) - n3 - n2})"
+          + (f" (빈 날 영상 {tiers[3]}건은 맨 앞)" if tiers[3] else "")
           + (f" · 집 PC 자막 {tiers[0]}건" if tiers[0] else ""))
 
     # 근거(자막·설명) 게이트에 전부 걸려 '신규 0건'이 나올 때 원인을 바로 알 수 있게,
@@ -651,7 +667,8 @@ def main() -> int:
         why = "일일 쿼터 소진" if quota_hit else stop.get("why", "알 수 없음")
         print(f"  멈춘 이유: {why} — {n_left}건 미처리 (다음 실행에서 이어서)")
     else:
-        print("  멈춘 이유: 없음 — 새 영상을 끝까지 처리했습니다")
+        print("  멈춘 이유: 없음 — 새 영상을 끝까지 처리했습니다"
+              + (f". {n_defer}건은 열어 봤지만 다 확인하지 못해 다음 실행이 다시 봅니다" if n_defer else ""))
     print(f"  지난 영상: {backlog.summary(past)}"
           + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({(stop.get('late') or stop.get('why') or '한도').split('(')[0]})" if n_late else ""))
     print(f"  영상 직접 분석: 성공 {v_ok}건 / 실패 {v_fail}건 (실행당 상한 {VIDEO_ANALYSIS_MAX}건)")

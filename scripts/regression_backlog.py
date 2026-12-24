@@ -68,7 +68,7 @@ def check_backlog_listing() -> list[str]:
 
 
 def check_backlog_choice() -> list[str]:
-    """점수는 한 번만 매기고, 배터리 → 경제 → 지난 시황 순으로 고르고, 끝난 영상은 목록에서 뺀다."""
+    """점수는 한 번만 매기고, 최신 날짜부터(지난 시황은 맨 뒤) 고르고, 끝난 영상은 목록에서 뺀다."""
     import contextlib
     import io
     import json
@@ -105,13 +105,26 @@ def check_backlog_choice() -> list[str]:
             # 주력 모델 몫이 없어도 지난 영상용 모델의 몫만큼은 — 오늘 어긋난 영상과 너무 긴 영상은 빼고
             more = [[c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, room, R._round_robin, room, (n, {"bat"}, sec))]
                     for room, n, sec in ((0, 2, 3600), (0, 9, 600), (1, 2, 3600))]
-        if got != ["bat", "eco", "eco2", "close"] or again != got:
-            out.append(f"  [고르는 순서] 배터리 → 경제(최신부터) → 지난 시황이어야 합니다: {got} {again}")
+        if got != ["eco", "eco2", "bat", "close"] or again != got:
+            out.append(f"  [고르는 순서] 점수가 아니라 최신 날짜부터, 지난 시황만 맨 뒤여야 합니다: {got} {again}")
+        days = {"a3": ["2026-11-02", 3, "가"], "a2": ["2026-11-02", 2, "가"], "b2": ["2026-11-02", 2, "나"], "a2b": ["2026-11-02", 2, "가"],
+                "old3": ["2026-07-05", 3, "다"], "mid": ["2026-10-01", 2, "가"], "brief": ["2026-11-03", 1, "가"]}
+        with contextlib.redirect_stdout(io.StringIO()):
+            title.update(dict.fromkeys(days, "금리 이야기"))
+            line = [c["video_id"] for c in B.pick(_fresh_state() | {"items": days}, set(), 9, R._round_robin)]
+            two = [c["video_id"] for c in B.pick(_fresh_state() | {"items": days}, {"a3"}, 2, R._round_robin)]
+        if line[0] != "a3" or set(line[1:3]) != {"a2", "b2"} or line[3:] != ["a2b", "mid", "old3", "brief"] or len(two) != 2 or "mid" in two:
+            out.append(f"  [같은 날] 같은 날이면 점수가 높은 것부터 채널을 번갈아, 다음은 그 전날이어야 합니다: {line} {two}")
+        # 파이프라인이 다시 세우는 순서도 같아야 한다
+        queue = [c["video_id"] for c in R.order_candidates([{"video_id": v, "published": d, "channel": ch, "description": ""} for v, (d, _, ch) in days.items()],
+                                                           float("inf"), lambda v: False, scores={v: r[1] for v, r in days.items()}, since="2026-12-01")]
+        if queue[0] != "a3" or set(queue[1:3]) != {"a2", "b2"} or queue[3:] != line[3:]:
+            out.append(f"  [같은 순서] 고른 순서와 줄 세운 순서가 다릅니다: {line} {queue}")
         if len(asked) != 1 or asked[0][0] != "bat":
             out.append(f"  [점수] 배터리 낱말이 있는 것부터, 한 번만 물어야 합니다: {asked}")
         if none:
             out.append(f"  [한도] 쓸 요청이 없으면 아무것도 고르지 않아야 합니다: {none}")
-        if more != [["eco", "eco2"], [], ["bat", "eco", "eco2"]]:
+        if more != [["eco", "eco2"], [], ["eco", "eco2", "close"]]:
             out.append(f"  [지난 영상용 모델의 몫] 주력 모델이 고른 것 뒤에 겹치지 않게 이어야 합니다: {more}")
         if {"short", "gone"} & set(st["items"]) or st["items"]["cook"][1] != 0:
             out.append(f"  [빼기] 쇼츠·지워진 영상은 빼고 무관한 것은 0점으로 남겨야 합니다: {st['items']}")
@@ -143,25 +156,43 @@ def check_backlog_choice() -> list[str]:
 
 
 def check_new_videos_keep_room() -> list[str]:
-    """지난 영상은 앞으로 올라올 새 영상의 몫을 남긴다 — 하루 여덟 번 실행이 모두 지난 영상으로 꽉 차도."""
+    """지난 영상은 앞으로 올라올 새 영상의 몫을 남긴다 — 하루 종일 지난 영상으로 꽉 차도, 새 영상이 몰리는 낮에 한도가 남아 있다."""
     from datetime import datetime, timedelta, timezone
     import video_budget as vb
     out = []
     model = "gemini-3.5-flash-lite"
     most = vb.DAILY_REQUESTS[model] - vb.RESERVED[model]
-    now = datetime(2026, 12, 23, 9, 0, tzinfo=timezone.utc)             # 한국 시각 18시 — 초기화 한 시간 뒤
+    kst = timezone(timedelta(hours=9))
+    start = datetime(2026, 12, 23, 17, 50, tzinfo=kst)                  # 초기화 50분 뒤 첫 실행
     st: dict = {"requests": {}}
-    for gap in (0, 3, 3, 3, 3, 3, 3, 3):
-        now += timedelta(hours=gap)
+    came = 0.0                      # 그때까지 올라온 새 영상의 몫
+    for h in (0, 3.8, 6, 8.5, 11.5, 14, 16, 18.8, 20.5, 22.3):          # 12월 23~24일에 실제로 돈 시각 + 새로 건 낮 두 번
+        now = start + timedelta(hours=h)
+        fresh = round((1 - vb.still_to_come(now) - came) * 70)          # 새 영상과 선별이 실제로 쓰는 만큼(하루 일흔 번)
+        came = 1 - vb.still_to_come(now)
         left = most - st["requests"].get(model, 0)
-        keep = vb.NEW_PER_DAY * vb.hours_to_reset(now) / 24
-        if left < keep - 1:
-            out.append(f"  [새 영상 몫] {vb.hours_to_reset(now):.0f}시간 남았는데 {left}회뿐입니다 — {keep:.0f}회는 남겨야 합니다")
-        st["requests"][model] = st["requests"].get(model, 0) + min(vb.share(st, model), vb.past_room(st, model, now))
+        if left < fresh + vb.SLACK * min(1, vb.hours_to_reset(now) / 4) - 2:
+            out.append(f"  [새 영상 몫] {now:%H:%M} 에 새 영상이 {fresh}회 필요한데 {left}회뿐입니다")
+        st["requests"][model] = st["requests"].get(model, 0) + fresh
+        st["requests"][model] += min(max(0, vb.share(st, model, now)), vb.past_room(st, model, now))
+        if most - st["requests"][model] < vb.new_room(now) - 1 and vb.past_room(st, model, now) > 0:
+            out.append(f"  [새 영상 몫] {now:%H:%M} 에 지난 영상이 새 영상 몫({vb.new_room(now)}회)까지 썼습니다")
     if not most - 25 <= st["requests"][model] <= most:
         out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/{most}")
+    # 새 영상의 절반은 아침 9시 반에서 오후 5시 사이에 올라온다 — 남은 시간에 견줘 고르게 떼어 두면 이때 모자란다(2026-12-24)
+    noon = datetime(2026, 12, 24, 11, 26, tzinfo=kst)
+    if vb.new_room(noon) < 60 or vb.new_room(start) < vb.NEW_PER_DAY or vb.new_room(noon + timedelta(hours=5.4)) > 8:
+        out.append(f"  [시간대] 낮에도 넉넉히 남기고 초기화 직전에는 풀어야 합니다: {[vb.new_room(noon + timedelta(hours=x)) for x in (-17, 0, 5.4)]}")
+    for day in ("2026-12-23T17:00:00+09:00", "2026-07-01T16:00:00+09:00"):          # 미국 서머타임이면 한국 시각 16시에 초기화한다
+        t0 = datetime.fromisoformat(day)
+        come = [vb.still_to_come(t0 + timedelta(minutes=30 * k)) for k in range(48)]
+        if abs(come[0] - 1) > .01 or any(a < b - 1e-9 for a, b in zip(come, come[1:])) or not 0 <= come[-1] < .06:
+            out.append(f"  [올라올 몫] 초기화 직후 1에서 0까지 줄어들어야 합니다({day[:10]}): {come[0]:.2f} … {come[-1]:.2f}")
     if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
         out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
+    late, early = (vb.share({"requests": {model: most - 120}}, model, noon + timedelta(hours=x)) for x in (3, -4))
+    if (late, early) != (120, 50):
+        out.append(f"  [마지막 실행] 초기화가 코앞이면 남은 것을 다 쓰고, 그 전에는 나눠 써야 합니다: {late} {early}")
     return out
 
 

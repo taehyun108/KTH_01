@@ -1,4 +1,4 @@
-"""아직 보지 않은 지난 영상 목록 — 새 영상을 다 보고 남은 한도로 이어서 채운다.
+"""아직 보지 않은 지난 영상 목록 — 새 영상을 다 보고 남은 한도로, 최신 날짜부터 이어서 채운다.
 
 왜 필요한가 (2026-12-23 사용자 요청: 새 채널을 늘리는 대신 지금 채널의 지난 영상으로 채운다)
   파이프라인이 보는 것은 채널마다 최신 120편, 그중 최근 30일이다. 그래서
@@ -194,12 +194,20 @@ def score(state: dict, skip: set[str], calls: int) -> int:
 
 
 def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
-    """점수가 높은 것부터, 같은 점수면 채널을 번갈아 최신부터 n편. spread: run_pipeline._round_robin."""
-    rows = [{"video_id": v, "published": day, "channel": name, "s": s}
-            for v, (day, s, name) in state["items"].items() if s > 0 and v not in skip]
+    """최신 날짜부터 n편(run_pipeline.turn 과 같은 순서). 같은 날이면 점수가 높은 것부터 채널을 번갈아(spread: run_pipeline._round_robin).
+
+    2026-12-24 까지는 점수 → 채널 번갈아였다. 그러면 영상이 적은 채널은 7월까지 내려가는 동안, 하루 열 편 넘게 올리는 채널은
+    지난주 영상이 뒤에서 기다린다(사용자: '최신 영상부터 분석하고 지난 영상은 사용량이 남으면').
+    """
+    days: dict[tuple, list[dict]] = defaultdict(list)
+    for v, (day, s, name) in state["items"].items():
+        if s > 0 and v not in skip:
+            days[(s > 1, day, s)].append({"video_id": v, "published": day, "channel": name})      # 지난 시황(1점)은 맨 뒤
     ids: list[str] = []
-    for k in (3, 2, 1):
-        ids += [r["video_id"] for r in spread([r for r in rows if r["s"] == k], max(0, n - len(ids)))]
+    for key in sorted(days, reverse=True):
+        if len(ids) >= n:
+            break
+        ids += [r["video_id"] for r in spread(days[key], n - len(ids))]
     return describe(state, ids)
 
 
