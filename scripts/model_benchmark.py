@@ -154,6 +154,9 @@ def several_check(groups: list[list[str]]) -> None:
     from concurrent.futures import ThreadPoolExecutor
     import yt_meta
     ids = [v.partition("@")[0] for grp in groups for v in grp]
+    if (odd := [v for v in ids if len(v) != 11]):       # 표기가 어긋나면 엉뚱한 모델의 몫을 쓴다(2026-12-24)
+        print(f"영상 아이디가 아닙니다: {odd} — 아무것도 묻지 않았습니다")
+        return
     info = yt_meta.fetch(ids)
     names = {}
     try:
@@ -168,7 +171,7 @@ def several_check(groups: list[list[str]]) -> None:
 
     def one(grp: list[str]) -> str:
         model, _, think = grp[-1].partition("@")[2].partition("~")
-        think, _, deep = think.partition("+")       # 깊이+deep: 본문을 문장 목록으로 받는 틀
+        think, _, deep = think.partition(":")       # 깊이:deep — 본문을 문장 목록으로 받는 틀
         grp = [v.partition("@")[0] for v in grp]
         metas = [{"video_id": v, "channel": names.get(v, ""), **info.get(v, {})} for v in grp]
         t = time.time()
