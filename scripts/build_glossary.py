@@ -27,7 +27,7 @@ NAV = """<nav class="top-nav">
       <a class="home-btn" href="../news/" title="홈으로">홈</a>
       <a class="home-btn" href="https://t.me/+xHVz_9GJpXVhZGU1" target="_blank" rel="noopener" title="텔레그램 채널 참여">텔레그램</a>
     </nav>"""
-VER = "1"
+VER = "2"
 
 
 def esc(s: str) -> str:
@@ -295,7 +295,7 @@ def build() -> dict[str, str]:
     eps = [parse(p) for p in sorted(SRC.glob("[0-9][0-9]-*.txt"))]
     out, idx = {}, []
     for e in eps:
-        out[f"{e['id']}.html"], i = episode(e, eps); idx += i
+        out[f"{e['id']}.html"], i = episode(e, eps); idx += [{**t, "n": f"{e['no']}화" if e.get("no") else "부록"} for t in i]      # 같은 낱말이 여러 화에 나온다 — 몇 화인지 함께 보인다
     seen, uniq = set(), []
     for t in sorted(idx, key=lambda t: {1: 0, None: 1, 2: 2}[t.get("k")]):
         key = (t["t"], t["u"].split("#")[0])

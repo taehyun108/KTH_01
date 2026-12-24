@@ -41,7 +41,7 @@
     var el = document.getElementById(id);
     if (!el) { if (document.querySelector('.hub') && document.querySelector('a[href="' + CSS.escape(id) + '.html"]')) location.replace(id + '.html'); return; }
     var d = el.closest('details'); if (d) d.open = true;
-    requestAnimationFrame(function () { el.scrollIntoView({ block: 'start' }); });
+    requestAnimationFrame(function () { el.scrollIntoView({ block: 'start', behavior: 'instant' }); });
   }
   window.addEventListener('hashchange', go); go();
 
@@ -60,7 +60,7 @@
     var hit = list.map(function (x) { var s = x.a === k || x.b === k ? 0 : x.a.indexOf(k) === 0 || x.b.indexOf(k) === 0 ? 1 : x.a.indexOf(k) > 0 || x.b.indexOf(k) > 0 ? 2 : x.c.indexOf(k) >= 0 ? 4 : 9; return [s + (x.k === 1 ? 0 : x.k === 2 ? .6 : .3), x]; }).filter(function (h) { return h[0] < 9; }).sort(function (a, b) { return a[0] - b[0]; });
     note.textContent = hit.length ? hit.length + '개를 찾았습니다' + (hit.length > 12 ? '. 가까운 것부터 12개만 보입니다.' : '.') : '"' + q.value + '"에 맞는 낱말이 없습니다. 짧게 줄이거나 영문 약자로 찾아 보십시오.';
     hit.slice(0, 12).forEach(function (h) {
-      var x = h[1], li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'); a.href = x.u; b.textContent = x.t; a.appendChild(b);
+      var x = h[1], li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'); a.href = x.u; if (x.n) { var n = document.createElement('i'); n.textContent = x.n; a.appendChild(n); } b.textContent = x.t; a.appendChild(b);
       if (x.e) { var s = document.createElement('small'); s.textContent = x.e; a.appendChild(s); }
       if (x.d) { var d = document.createElement('span'); d.textContent = x.d; a.appendChild(d); }
       li.appendChild(a); out.appendChild(li);

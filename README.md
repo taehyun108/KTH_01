@@ -25,6 +25,7 @@ kth_01/
 │  ├─ news/
 │  │  ├─ index.html              #   아카이브 인덱스(카테고리 탭 + 카드)
 │  │  └─ YYYY-MM-DD-*.html        #   개별 리포트
+│  ├─ glossary/                  #   만화로 보는 배터리 용어집(content/glossary 로 지음 — 직접 고치지 않음)
 │  ├─ data/reports.json          #   클라이언트 필터링용 인덱스
 │  └─ assets/                     #   style.css, app.js
 ├─ scripts/                      # ← 파이프라인
@@ -37,6 +38,8 @@ kth_01/
 │  ├─ telegram_notify.py         #   신규 리포트 알림(제목·요약) → 텔레그램
 │  ├─ send_report.py             #   리포트 전문(01~08) + 영상 링크 → 텔레그램
 │  └─ run_pipeline.py            #   오케스트레이터
+├─ content/glossary/             # ← 용어집 글감(쓰는 법은 안의 README.md)
+├─ art/glossary/                 # ← 용어집 그림 도구(블렌더 파이썬 · 그림을 고칠 때만)
 ├─ .github/workflows/
 │  ├─ pages.yml                  #   site/ → GitHub Pages 배포
 │  ├─ archive.yml                #   하루 8회(3시간 간격) 파이프라인 실행 + 커밋 + 텔레그램 알림
@@ -341,6 +344,14 @@ Actions 탭에서 각각 수동 실행해 보세요 — 리포트를 만들지 �
 - **종목 토론** — Gemini(한도 소진 시 NVIDIA)가 위 숫자만으로 대사를 씁니다. 데이터 밖 숫자·종목·매매 지시가 든 대사는 버리고,
   남는 게 적으면 규칙 대사로 바꿉니다. 페이지에 **가상 대화 · 투자 권유 아님**을 밝힙니다.
 - 수동 실행: Actions → **Investor debate** → Run workflow(`news_only` 를 켜면 경제 뉴스만 1분 안에). 회귀 검사: `check_investor_*`, `check_stock_issue_rules`.
+
+## 📖 만화로 보는 배터리 용어집 — `site/glossary/` (2026-12-24)
+
+- **한 화의 순서** — 만화 → 한 줄 정리 → 논문식 그림 → 이번 화 낱말 → 더 깊이 보기(예전 설명과 표). 16화와 부록 2편입니다.
+- **고치는 법** — `content/glossary/` 의 글감을 고치고 `python scripts/build_glossary.py` 로 짓습니다. HTML 은 직접 고치지 않습니다.
+- **그림** — 결정 구조는 논문에 실린 격자 상수와 원자 자리로 그렸고, 나머지는 모식도라고 적었습니다. 그림 도구는 `art/glossary/` 에 있습니다.
+- **용어 찾기** — 낱말과 표의 용어를 `terms.json` 에 모아 첫 화면에서 찾습니다. 예전 주소(`glossary/#cathode`)는 해당 화로 넘어갑니다.
+- **검사** — 글감과 올라간 쪽이 같은지, 빠진 그림·글자가 없는지 회귀 검사가 봅니다(`check_glossary_built`). 화면 겹침은 `node scripts/audit_glossary.js`.
 
 ## 🗞 통상현황 주간 점검 — 페이지는 사람이 고칩니다
 
