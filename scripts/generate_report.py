@@ -1346,10 +1346,10 @@ TRANSCRIPT_RULES = """
 
 
 def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str = "battery",
-                         layer: str = "av", note: str = "", model: str = "") -> dict[str, Any]:
+                         layer: str = "av", note: str = "", model: str = "", think: str = "") -> dict[str, Any]:
     """유튜브 영상 자체를 근거로 리포트를 만든다. layer: transcript(자막만) · av(화면+음성).
 
-    note: 다시 물을 때 덧붙일 말. model: 이 모델로 본다(비우면 알아서 고른다).
+    note: 다시 물을 때 덧붙일 말. model: 이 모델로 본다(비우면 알아서 고른다). think: 생각하는 깊이(_generate_from_video).
     """
     global _video_used
     from google.genai import types
@@ -1380,7 +1380,7 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
     cost = video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES)
     how = "자막" if layer == "transcript" else "화면·음성"
     print(f"  [영상분석] {how}으로 확인합니다 ({cost:.0f}분) — {url}", file=sys.stderr)
-    resp = _generate_from_video(client, model, types, prompt, url, layer=layer, force=force)
+    resp = _generate_from_video(client, model, types, prompt, url, layer=layer, force=force, think=think)
     with _count_lock:
         _video_used += 1
         # 성공한 것만 예산에서 뺀다. 실패는 영상을 실제로 처리하지 않은 것이다.
