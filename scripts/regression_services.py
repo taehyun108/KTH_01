@@ -562,8 +562,8 @@ def check_workflow_push_retry() -> list[str]:
     if "steps.commit.outputs.committed == 'true'" not in notify.split("run:", 1)[0]:
         out.append("  [알림] 실제로 올라간 실행만 텔레그램을 보내야 합니다")
     # 예약이 걸러졌을 때를 대비해 하루 여러 번 돌아야 한다
-    if wf.count("- cron:") < 8:
-        out.append("  [예약을 넉넉히] GitHub 는 예약을 건너뛸 수 있어 3시간 간격(8회)이어야 합니다")
+    if wf.count("- cron:") < 10:
+        out.append("  [예약을 넉넉히] GitHub 는 예약을 건너뛸 수 있어 하루 10회(새 영상이 몰리는 낮에는 두 시간 간격)여야 합니다")
     return out
 
 
