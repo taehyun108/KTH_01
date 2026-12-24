@@ -67,7 +67,7 @@ def c3(n):   # NCM811 = 니켈 8, 코발트 1, 망간 1
     for i, (x, y) in enumerate(P): metal((x, y, -.98), C["ni"], .47, "band", arms="up" if i % 2 else "hips", mouth="open" if i % 3 == 0 else "smile", brows="angry" if i % 3 == 0 else None)
     metal((1.55, .2, -.98), C["co"], .5, "crown", arms="hips", mouth="smile"); metal((2.95, .1, -.98), C["mn"], .5, "helmet", arms="wave", mouth="open")
     poni((4.25, -.9, -.78), yaw=-24, s=.46, arms="chin", eyes="wide", mouth="o", bat=.7)
-    camera((.1, 0, .1), 19.6, 0, 11, 60); render(n)
+    camera((.1, 0, .05), 18.6, 0, 10, 60); render(n, 1280, 720)
 
 
 def c4(n):   # 올리빈 — 외길 터널

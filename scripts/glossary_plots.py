@@ -8,9 +8,13 @@ INK, DIM = "#262b33", "#5b6573"
 COL = dict(li="#2fa873", ncm="#3563d8", lfp="#b8782a", gr="#3a3f47", si="#b98a55", na="#e07f1f", mn="#8f55c7", red="#d8453b", e="#e0a800", aq="#2f9fb3", pink="#d9628a", lit="#b9c2cd")
 
 
+# 선·막대 색을 그대로 글씨에 쓰면 흰 바탕에서 흐리다(대비 3:1) — 글씨는 같은 색의 진한 쪽을 쓴다(4.5:1 이상)
+DEEP = {COL["li"]: "#1a7a4e", COL["na"]: "#a95608", COL["aq"]: "#1b7688", COL["lfp"]: "#8c5a14", COL["red"]: "#c2372d", COL["pink"]: "#b23f68", COL["mn"]: "#7d45b5", COL["e"]: "#8a6700"}
+
+
 def t(x, y, s, a="start", c=INK, k=11.5, b=False, r=0, i=False) -> str:
     """글자 하나. 아래첨자는 H_2_O, 위첨자는 Li^+^ 로 쓴다."""
-    out, on = "", None
+    out, on, c = "", None, DEEP.get(c, c)
     for part in __import__("re").split(r"(_[0-9A-Za-z.+−]+_|\^[0-9A-Za-z+−·]+\^)", s):
         if len(part) > 2 and part[0] in "_^" and part[-1] == part[0]:
             d = 3 if part[0] == "_" else -4; out += f'<tspan dy="{d}" font-size="{k * .74:.1f}">{html.escape(part[1:-1])}</tspan>'; on = -d

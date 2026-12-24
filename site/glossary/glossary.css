@@ -1,9 +1,9 @@
 /* 만화로 보는 배터리 용어집 — 만화(둥근 글씨·먹선)와 논문 그림(흰 종이·가는 선)이 한 화 안에서 번갈아 나온다. */
 @font-face { font-family: Jua; src: url(jua.woff2) format("woff2"); font-display: swap; }
 .gx {
-  --pool: #e5f4f3; --ink: #262b33; --dim: #55606e; --li: #1b8f61; --e: #ffd34d; --cu: #b45f2a; --line: #c5d9d8;
+  --pool: #e5f4f3; --ink: #262b33; --dim: #55606e; --li: #14754e; --e: #ffd34d; --cu: #b45f2a; --line: #c5d9d8;
   --sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
-  --accent: #262b33; --accent-strong: #1b8f61; --text: #262b33; --text-dim: #55606e; --text-faint: #66717f; --border: #d9e4e4; --surface-2: #f1f7f6;   /* 공용 표·상자도 이 용어집 색으로 */
+  --accent: #262b33; --accent-strong: #14754e; --text: #262b33; --text-dim: #55606e; --text-faint: #5c6675; --border: #d9e4e4; --surface-2: #f1f7f6;   /* 공용 표·상자도 이 용어집 색으로 */
   background: var(--pool); color: var(--ink);
 }
 .gx h1, .gx h2, .gx-brand, .say, .nar, .mid, .one, .tm dt, .ep-no, .eps b, .cast b, .fd label, .pn-nav, .gx summary, .sw button { font-family: Jua, var(--sans); font-weight: 400; }

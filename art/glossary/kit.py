@@ -170,6 +170,8 @@ def camera(to=(0, 0, 0), dist=14, az=0, el=12, lens=70, ortho=None, roll=0):
     """az 0 = 정면(-y 쪽), 양수면 오른쪽에서 본다."""
     s = bpy.context.scene; c = bpy.data.cameras.new("c"); c.lens = lens; c.clip_end = 500
     if ortho: c.type = "ORTHO"; c.ortho_scale = ortho
+    if ortho and ortho > 11:                                       # 결정처럼 큰 장면에서는 빛판이 물체를 뚫고 지나가 모서리가 잘린 듯 보였다 — 장면 크기만큼 물리고, 반짝임이 살도록 판은 줄인다
+        for l in [o for o in s.objects if o.type == "LIGHT"]: f = ortho / 7.6; l.location = V(to) + l.location * f; l.data.size *= f * .5; l.data.energy *= f * f * 1.3
     o = bpy.data.objects.new("c", c); s.collection.objects.link(o); s.camera = o; to = V(to)
     o.location = to + V((math.sin(rad(az)) * math.cos(rad(el)), -math.cos(rad(az)) * math.cos(rad(el)), math.sin(rad(el)))) * dist
     q = (to - o.location).to_track_quat("-Z", "Y"); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = q @ Quaternion((0, 0, 1), rad(roll)); return o
