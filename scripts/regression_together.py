@@ -427,7 +427,7 @@ def check_long_body() -> list[str]:
             ("10억 달러를 넣었습니다.", ["10억 달러"], "10억 달러를 넣었습니다.")):
         if figures.fill_zeros(text, said) != want:
             out.append(f"  [빠진 000] {text!r} + {said} → {figures.fill_zeros(text, said)!r} (기대 {want!r})")
-    for text, odd in (("1,500달러 규모의 자사주 매입", True), ("1,500억 달러 규모의 자사주 매입", False), ("5만 달러 규모의 후원", True), ("300만 달러 규모의 투자", False),
+    for text, odd in (("1,500달러 규모의 자사주 매입", True), ("1,500억 달러 규모의 자사주 매입", False), ("5만 달러 규모의 후원", True), ("40% 하향, 1,500달러 자사주 매입", True), ("3조 원 자사주 매입", False), ("300만 달러 규모의 투자", False),
                       ("2억 원 규모의 계약", False), ("100원어치를 팔면", False), ("비트코인 45,000달러를 지켰다", False)):
         if bool(figures.tiny(text)) is not odd:
             out.append(f"  [단위가 빠진 금액] {text!r} 를 {'이상하다고' if odd else '그대로'} 보아야 합니다")
