@@ -186,6 +186,43 @@ def several_check(groups: list[list[str]]) -> None:
     print("토큰:", g.usage_line())
 
 
+def triage_check(models: list[str]) -> None:
+    """제목 선별을 다른 모델에 맡겨도 되는가(BENCH_ONLY=triage:모델,모델). 이미 점수가 있는 지난 영상 80편을 한 번씩만 다시 묻는다.
+
+    실제로 묻는 모양 그대로(유튜브 제목·설명·채널)다. 주력 모델에게도 다시 물어, 같은 모델끼리도 얼마나 흔들리는지를 함께 본다.
+    """
+    import random
+    from google.genai import types
+    import backlog
+    import triage
+    rnd, state = random.Random(24), backlog.load()
+    ids: list[str] = []
+    for k, n in ((3, 15), (2, 35), (1, 10), (0, 20)):
+        have = sorted(v for v, row in state["items"].items() if row[1] == k)
+        ids += rnd.sample(have, min(n, len(have)))
+    rnd.shuffle(ids)
+    before = {v: state["items"][v][1] for v in ids}
+    rows = backlog.describe(state, ids)[:triage.CHUNK]
+    client, got = g._get_client(), {}
+    for m in models:
+        t = time.time()
+        try:
+            resp = g._generate(client, m, types, triage.build_prompt(rows), max_retries=3)
+        except Exception as exc:  # noqa: BLE001
+            print(f"■ {m} 실패 {time.time() - t:.0f}s — {_safe(exc)[:160]}")
+            continue
+        ans = triage.parse(resp.text or "", len(rows))
+        got[m] = [1 if ans.get(i) == 2 and backlog.BRIEF.search(r["title"]) else ans.get(i) for i, r in enumerate(rows, 1)]
+        was = [before[r["video_id"]] for r in rows]
+        print(f"■ {m}(답한 모델 {g.ANSWERED_BY}) {time.time() - t:.0f}s · {len(ans)}/{len(rows)}건 답 · 저장된 점수와 같음 {sum(a == b for a, b in zip(got[m], was))}건")
+        for k in (3, 2, 1, 0):
+            print(f"    전에 {k}점 {was.count(k)}편 → 지금 3·2·1·0점", [sum(1 for a, b in zip(got[m], was) if b == k and a == j) for j in (3, 2, 1, 0)])
+    for i, r in enumerate(rows):
+        now = [got[m][i] for m in got]
+        if len({before[r["video_id"]], *now}) > 1:
+            print("   ", before[r["video_id"]], "→", *now, "|", r["channel"], "|", r["title"][:70])
+
+
 # 하루 한도가 따로 있는 다른 모델들 — 주력 모델의 하루 500회가 끝났을 때 이어받을 만한지 본다.
 SPARES = ("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-4-hydrogen",
           "gemini-4-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-4-argon", "gemini-2.5-flash")
@@ -219,6 +256,9 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
         probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
+        return
+    if os.getenv("BENCH_ONLY", "").startswith("triage:"):
+        triage_check([x for x in os.environ["BENCH_ONLY"][7:].split(",") if x])
         return
     if os.getenv("BENCH_ONLY", "").startswith("several:"):
         several_check([grp.split("+") for grp in os.environ["BENCH_ONLY"][8:].split(",") if grp])
