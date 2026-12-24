@@ -1,5 +1,5 @@
 {
-"date": "2026-12-23",
+"date": "2026-12-24",
 "rows": [
 {
 "t": "ANT",
@@ -44,6 +44,13 @@
 "listed": "2026-10-16"
 },
 {
+"t": "IAM",
+"code": "IAM",
+"name": "Iambic Therapeutics",
+"mkt": "US",
+"listed": "2026-10-15"
+},
+{
 "t": "ACCV",
 "code": "ACCV",
 "name": "Accelevation Holdings",
@@ -63,13 +70,6 @@
 "name": "ADARx Pharmaceuticals",
 "mkt": "US",
 "listed": "2026-09-25"
-},
-{
-"t": "RML",
-"code": "RML",
-"name": "Resolution Minerals",
-"mkt": "US",
-"listed": "2026-09-09"
 },
 {
 "t": "LYNX",
@@ -378,13 +378,6 @@
 "name": "Versigent",
 "mkt": "US",
 "listed": "2026-03-27"
-},
-{
-"t": "XNDU",
-"code": "XNDU",
-"name": "Xanadu Quantum Technologies",
-"mkt": "US",
-"listed": "2026-03-23"
 },
 {
 "t": "JAN",
