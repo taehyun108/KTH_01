@@ -131,12 +131,12 @@ def check_who_goes_together() -> list[str]:
     from regression_yield import _keep_limits, _limits
     out: list[str] = []
     back = _keep_limits(g)
-    pin, layer, ready = g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY
+    pin, layer = g.GEMINI_MODEL_PIN, g.VIDEO_LAYER
     boxes = (g._resting, g._lent)
     held = [set(b) for b in boxes]
     main, (s1, s2) = g.TRANSCRIPT_MODELS[0], g.SPARE_MODELS
     try:
-        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY = "", "transcript", True
+        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER = "", "transcript"
         for b in boxes:
             b.clear()
         _limits(g)
@@ -192,7 +192,7 @@ def check_who_goes_together() -> list[str]:
         if model != main or sum(m["duration"] for m in team) > g.SHORT_SUM_MIN * 60:
             out.append(f"  [짧은 영상 묶기] 주력 모델은 한 시간 안쪽으로만 묶어야 합니다: {model} {[m['video_id'] for m in team]}")
     finally:
-        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER, g.PAST_READY = pin, layer, ready
+        g.GEMINI_MODEL_PIN, g.VIDEO_LAYER = pin, layer
         back()
         for b, old in zip(boxes, held):
             b.clear()
@@ -210,11 +210,10 @@ def check_past_model() -> list[str]:
     from regression_yield import _keep_limits, _limits
     out: list[str] = []
     back = _keep_limits(g)
-    saved = {n: getattr(g, n) for n in ("_get_client", "MIN_CALL_GAP_SEC", "_retry_delay", "GEMINI_MODEL_PIN", "VIDEO_LAYER", "PAST_READY")}
+    saved = {n: getattr(g, n) for n in ("_get_client", "MIN_CALL_GAP_SEC", "_retry_delay", "GEMINI_MODEL_PIN", "VIDEO_LAYER")}
     boxes = (g._resting, g._lent)
     held = [set(b) for b in boxes]
     past, sent = g.PAST_MODEL, []
-    g.PAST_READY = True
 
     def run(answer):
         _limits(g)
@@ -367,7 +366,9 @@ def check_teams_in_queue() -> list[str]:
     opened: list = []
     stop: dict = {}
     line = [{"video_id": "새1"}, {"video_id": "옛1", "late": True}, {"video_id": "새2"}, {"video_id": "옛2", "late": True, "prime": True}, {"video_id": "옛3", "late": True}]
-    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: False, has_text=lambda v: False, time_left=lambda: True, stop=stop,
+    asked: list = []                    # 한도가 끝났다고 접은 뒤에는, 다시 열 수 있다고 나와도 이번 실행에서는 주력 모델로 돌아가지 않는다
+    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: asked.append(1) or len(asked) > 1,
+                                     has_text=lambda v: False, time_left=lambda: True, stop=stop,
                                      workers=1, why=lambda: "한도 소진", team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
                                      together=lambda team, model: opened.append(team[0]["video_id"]) or [team[0]["video_id"]]):
         looked()
@@ -415,4 +416,8 @@ def check_long_body() -> list[str]:
             ("10억 달러를 넣었습니다.", ["10억 달러"], "10억 달러를 넣었습니다.")):
         if figures.fill_zeros(text, said) != want:
             out.append(f"  [빠진 000] {text!r} + {said} → {figures.fill_zeros(text, said)!r} (기대 {want!r})")
+    for text, odd in (("신규 30곳을 포함해 총 9곳이 대상입니다.", True), ("신규 30개와 기존 6개를 포함해 총 36개 기업이죠.", False),
+                      ("5조 원을 포함해 모두 30조 원을 씁니다.", False), ("1,200억 원을 포함해 총 3조 원입니다.", False), ("2조 원을 포함한 총 3,000억 원", True)):
+        if bool(figures.part_over_whole(text)) is not odd:
+            out.append(f"  [일부와 전체] {text!r} 를 {'이상하다고' if odd else '그대로'} 보아야 합니다")
     return out

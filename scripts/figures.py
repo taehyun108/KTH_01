@@ -107,6 +107,24 @@ def jumps(obj: Any, times: float = 100) -> list[str]:
     return out
 
 
+# '30곳을 포함해 총 9곳' — 일부가 전체보다 많을 수는 없다
+_PART = re.compile(rf"(?P<a>\d[\d,.]*\s*{_UNIT}?)\s*(?P<u>곳|개국|개사|개|명|건|편|종목|가구|대|톤|%|{_CUR})(?:여)?(?:을|를)?\s*포함(?:해서|해|한|하여|하면)\s*"
+                   rf"(?:총|모두|전체|합계|약|\s)*(?P<b>\d[\d,.]*\s*{_UNIT}?)\s*(?P=u)")
+
+
+def part_over_whole(obj: Any) -> list[str]:
+    """일부가 전체보다 큰 표현들(글에 적힌 그대로)."""
+    out: list[str] = []
+    for text in _strings(obj):
+        for m in _PART.finditer(text):
+            try:
+                if amount(m["a"]) > amount(m["b"]) > 0:
+                    out.append(m.group(0))
+            except ValueError:
+                continue
+    return out
+
+
 # 자막이 000 을 빠뜨린 금액 — '5,억 달러'는 5,000억 달러, '1조 5,억 원'은 1조 5,000억 원이다
 _HOLLOW = re.compile(r"(?<![\d,.])(\d{1,3}),\s*(조|억|만)")
 

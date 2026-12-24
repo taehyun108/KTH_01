@@ -456,12 +456,13 @@ LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 #   3.7·3.5 flash 도 되지만 한도를 각각 3.8·3.6 과 함께 쓴다(3.7 을 부르면 '3.8 한도 20회 초과'라고 답한다) — 넣어도 늘지 않는다.
 TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash")
 SPARE_MODELS = TRANSCRIPT_MODELS[1:]
-# 지난 영상만 한 편씩 맡기는 모델. 하루 한도가 주력 모델과 따로다(2026-12-24 에 마흔 번 넘게 보내도 막히지 않았다).
-#   평소처럼 물으면 자막은 읽고도 시각을 엉뚱하게 옮겨 끝까지 봤는지 확인되지 않는다(위 11건). 깊이 생각하게 하고(PAST_THINK)
-#   시각을 단 메모부터 적게 하면 확인을 통과한다 — 그래서 늘 look_together 로만 부르고, 새 영상에는 쓰지 않는다.
+# 지난 영상만 한 편씩 맡기는 모델. 하루 한도가 주력 모델과 따로다(2026-12-24 에 일흔 번 넘게 보내도 막히지 않았다).
+#   이 모델에게는 자막이 두 가지로 간다. 유튜브 자막(시각이 붙은 것)이면 정확하고, 시각 없는 음성 인식본이면 날짜·이름을 잘못 들은 곳이
+#   섞인다. 어느 쪽인지는 영상마다 정해져 있다(시험한 스물네 편 가운데 열한 편이 앞쪽 — 다시 물어도 같았다). 그래서 끝 시각이 확인된 글만 쓴다.
+#   그냥 물으면 한 편을 서너 줄로 얇게 쓴다. 깊이 생각하게 하고(PAST_THINK), 메모부터 적고 본문을 문장 목록으로 쓰게 하면(DEEP_RULES)
+#   주력 모델이 한 편씩 본 글만큼 자세하다. 주력 모델은 깊이를 올려도 나아지지 않아 그대로 둔다.
 PAST_MODEL, PAST_THINK = "gemini-3.1-flash-lite", "high"
 PAST_MAX_MIN = 60
-PAST_READY = False          # 실제 영상으로 확인하기 전에는 켜지 않는다
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1128,7 +1129,7 @@ def spare_soon() -> bool:
 
 def past_model() -> str:
     """지난 영상을 한 편씩 맡길 모델 — 오늘 몫이 남았고 붐비지 않으면 PAST_MODEL, 아니면 빈 문자열."""
-    if not PAST_READY or GEMINI_MODEL_PIN or VIDEO_LAYER != "transcript" or PAST_MODEL in _MODEL_BLOCKED or PAST_MODEL in _MODEL_SPENT or requests_left(PAST_MODEL) <= 0:
+    if GEMINI_MODEL_PIN or VIDEO_LAYER != "transcript" or PAST_MODEL in _MODEL_BLOCKED or PAST_MODEL in _MODEL_SPENT or requests_left(PAST_MODEL) <= 0:
         return ""
     with _count_lock:
         last = list(_past_tries)
@@ -1592,7 +1593,7 @@ def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str])
     if not data.get("relevant"):        # 영영 보지 않게 되는 판정이라 한 편만 놓고 다시 묻는다
         return "관련 없다고 함"
     body = {k: v for k, v in data.items() if k not in ("notes", "evidence", "amounts") and not k.startswith("_")}
-    if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body)):
+    if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body) or figures.part_over_whole(body)):
         return f"금액이 이상함({odd[0]})"
     secs = [x for x in data.get("sections") or [] if isinstance(x, dict)]
     if len(secs) < 3 or sum(len(_as_text(x.get("body"))) for x in secs) < (500 if "amounts" in data else 350):
