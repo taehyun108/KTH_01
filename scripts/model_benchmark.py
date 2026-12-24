@@ -144,6 +144,28 @@ def quote_figures(ids: list[str]) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
+def raw_lines(ids: list[str], model: str) -> None:
+    """이 모델에게 자막이 어떤 모양으로 주어지는가(BENCH_ONLY=raw:아이디,아이디@모델) — 맨 앞·가운데·맨 끝 몇 줄을 적힌 그대로 옮기게 한다."""
+    from google.genai import types
+    import yt_meta
+    ask = ("위 영상의 자막이 텍스트로 주어진다. 자막의 <맨 앞 4줄>, <한가운데 3줄>, <맨 끝 5줄>을 한 글자도 바꾸지 말고 그대로 옮겨라. "
+           "줄마다 붙은 시각·기호·괄호가 있으면 그것까지 똑같이 적고, 시각이 없으면 없는 대로 적어라. 시각을 지어내지 마라.\n"
+           'JSON 하나만 출력: {"has_time": 줄마다 시각이 붙어 있는가(true/false), "first": ["…"], "middle": ["…"], "last": ["…"]}')
+    g._MODEL_BLOCKED |= {*g.TRANSCRIPT_MODELS, *g.LITE_MODELS} - {model}
+    info, client = yt_meta.fetch(ids), g._get_client()
+    for v in ids:
+        print(f"■ {v} {info.get(v, {}).get('duration')}초 {model}")
+        try:
+            resp = g._generate_from_video(client, model, types, ask, f"https://www.youtube.com/watch?v={v}", layer="transcript")
+            d = g.parse_json(resp.text)
+            print("    시각이 붙어 있는가:", d.get("has_time"))
+            for k in ("first", "middle", "last"):
+                for ln in d.get(k) or []:
+                    print(f"    {k:6s} {_safe(ln)[:130]}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"    실패 — {_safe(exc)[:200]}")
+
+
 def several_check(groups: list[list[str]]) -> None:
     """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델~생각하는 깊이).
 
@@ -267,6 +289,10 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
         probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
+        return
+    if os.getenv("BENCH_ONLY", "").startswith("raw:"):
+        ids, _, model = os.environ["BENCH_ONLY"][4:].partition("@")
+        raw_lines([v for v in ids.split(",") if len(v) == 11], model or g.TRANSCRIPT_MODELS[0])
         return
     if os.getenv("BENCH_ONLY", "").startswith("triage:"):
         triage_check([x for x in os.environ["BENCH_ONLY"][7:].split(",") if x])
