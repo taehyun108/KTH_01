@@ -1,7 +1,7 @@
 // 페이지 가독성 자동 점검(로컬 전용 · node + playwright 필요) — 2026-12-08
 //   휴대폰(390px)·PC(1280px) 폭에서 ① 화면 밖으로 나간 요소 ② 부모보다 넓은 표
 //   ③ SVG 그림 속 글자 겹침·그림 밖으로 나간 글자·9px 미만 글씨를 찾는다.
-//   쓰는 법: node scripts/audit_layout.js $PWD/site/trade/index.html $PWD/site/glossary/index.html
+//   쓰는 법: node scripts/audit_layout.js $PWD/site/trade/index.html   (용어집은 scripts/audit_glossary.js)
 //   움직이는 이온 표시(Li⁺ 등)는 애니메이션 위치 때문에 '밖·겹침'으로 잡힐 수 있다 — 무시해도 된다.
 const { chromium } = require('playwright');
 const pages = process.argv.slice(2);

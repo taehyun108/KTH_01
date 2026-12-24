@@ -1014,9 +1014,50 @@ def check_handwritten_tone() -> list[str]:
     import check_tone as ct
     root = Path(__file__).resolve().parent.parent / "site"
     out = []
-    for folder in ("glossary", "trade"):
-        for bad in ct.verdict(ct.measure(ct._prose(root / folder / "index.html"))):
-            out.append(f"  [말투] {folder}/index.html: {bad}")
+    for page in [*sorted((root / "glossary").glob("*.html")), root / "trade/index.html"]:
+        for bad in ct.verdict(ct.measure(ct._prose(page))):
+            out.append(f"  [말투] {page.parent.name}/{page.name}: {bad}")
+    return out
+
+
+# 용어집(2026-12-24 만화책으로 새로 만듦) — 글감(content/glossary)을 고치고 다시 짓지 않으면 사이트에는 옛 글이 남고,
+# 그림 이름을 틀리면 그 자리가 빈 칸으로 나가며, 처음 쓰는 글자는 만화 글씨체에 없어 그 글자만 다른 모양이 된다.
+def check_glossary_built() -> list[str]:
+    import re
+    from pathlib import Path
+    import build_glossary as bg
+    root = Path(__file__).resolve().parent.parent
+    G, out = root / "site/glossary", []
+    made = bg.build()
+    for name, text in made.items():
+        p = G / name
+        if not p.exists() or p.read_text(encoding="utf-8") != text:
+            out.append(f"  [용어집] {name} 이 글감과 다릅니다 — python scripts/build_glossary.py 로 다시 지어 주세요")
+    pages = {n: t for n, t in made.items() if n.endswith(".html")}
+    all_html = "".join(pages.values())
+    used = set(re.findall(r"img/([\w-]+)\.webp", all_html)) | {"sp_li", "sp_e", "sp_na"}      # sp_* 는 glossary.js 가 부른다
+    have = {p.stem for p in (G / "img").glob("*.webp")}
+    out += [f"  [용어집 그림] {n}.webp 이 없습니다" for n in sorted(used - have)]
+    out += [f"  [용어집 그림] {n}.webp 은 아무 데서도 쓰지 않습니다" for n in sorted(have - used)]
+    chars = set((root / "art/glossary/jua/chars.txt").read_text(encoding="utf-8"))
+    new = sorted({c for c in re.sub(r"<[^>]+>", "", all_html) if "가" <= c <= "힣"} - chars)
+    if new:
+        out.append(f"  [용어집 글꼴] 만화 글씨체에 없는 글자: {''.join(new)[:40]} — python art/glossary/font.py 를 돌려 주세요")
+    for n, t in pages.items():
+        for m in re.finditer(r'<svg viewBox="0 0 (\d+) \d+" aria-hidden="true">(?=<line|<rect|<text)', t):
+            if int(m[1]) > 460:
+                out.append(f"  [용어집 그래프] {n}: 폭 {m[1]} 그래프에 휴대폰용(both)이 없습니다 — 글씨가 6px 로 줄어듭니다")
+        for href in re.findall(r'href="([\w-]+)\.html(?:#[\w-]*)?"', t):
+            if href + ".html" not in pages:
+                out.append(f"  [용어집 링크] {n} → {href}.html 이 없습니다")
+        if 'class="cut"' in t and t.count('class="cut"') != len(re.findall(r'<figure class="cut">.*?alt="[^"]{8,}"', t)):
+            out.append(f"  [용어집 만화] {n}: 그림 설명(alt)이 빠진 컷이 있습니다 — 화면을 읽어 주는 기기에서 내용을 알 수 없습니다")
+    for need in ("jua-LICENSE.txt", "glossary.css", "glossary.js"):
+        if not (G / need).exists():
+            out.append(f"  [용어집] {need} 이 없습니다")
+    js = (G / "glossary.js").read_text(encoding="utf-8")
+    if "id + '.html'" not in js:
+        out.append("  [용어집] 예전 주소(glossary/#cathode)를 새 쪽으로 보내는 길이 없습니다")
     return out
 
 
@@ -1043,7 +1084,7 @@ def check_mobile_readability() -> list[str]:
     js = (root / "assets/tables.js").read_text(encoding="utf-8")
     if "classList.contains('num')" not in js or "rowspan" not in js or "data-label" not in js:
         out.append("  [표] tables.js 가 숫자 비교표·합친 칸을 건너뛰고 머리글을 붙이지 않습니다")
-    for page in ("trade/index.html", "glossary/index.html"):
+    for page in ["trade/index.html", *(f"glossary/{p.name}" for p in sorted((root / "glossary").glob("*.html")))]:
         html = (root / page).read_text(encoding="utf-8")
         if "assets/tables.js" not in html:
             out.append(f"  [표] {page} 가 tables.js 를 불러오지 않습니다")

@@ -133,10 +133,9 @@ def main() -> int:
             print(f"[말투] 옛 말투(pv<{PROMPT_VERSION}) {skipped}건은 재생성 대기 — 검사 제외")
         # 손으로 쓴 문서는 재생성 대상이 아니다. 항상, 엄격한 기준으로 본다.
         #   (2026-08-18: 통상현황을 추가했다. 새 손글씨 페이지는 여기 한 줄만 더하면 된다)
+        #   (2026-12-24: 용어집은 화마다 쪽이 나뉘었다 — 폴더 안의 쪽을 모두 본다)
         for folder in ("glossary", "trade"):
-            hand = NEWS_DIR.parent / folder / "index.html"
-            if hand.exists():
-                targets.append((hand, False))
+            targets += [(hand, False) for hand in sorted((NEWS_DIR.parent / folder).glob("*.html"))]
 
     def _label(path, generated: bool) -> str:
         # 손으로 쓴 문서는 전부 index.html 이라 파일명만으로는 어느 쪽인지 알 수 없다.

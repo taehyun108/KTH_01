@@ -446,8 +446,9 @@ def links() -> None:
     site = Path(__file__).resolve().parent.parent / "site"
     where: dict[str, list[str]] = {}
     for page in ("trade", "glossary"):
-        for u in re.findall(r'href="(https?://[^"]+)"', (site / page / "index.html").read_text(encoding="utf-8")):
-            where.setdefault(html.unescape(u), []).append(page)
+        for f in sorted((site / page).glob("*.html")):             # 용어집은 화마다 쪽이 나뉘어 있다(출처는 src.html)
+            for u in re.findall(r'href="(https?://[^"]+)"', f.read_text(encoding="utf-8")):
+                where.setdefault(html.unescape(u), []).append(page)
 
     def look(u: str) -> tuple[str, str]:
         for _ in range(2):

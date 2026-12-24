@@ -5,9 +5,11 @@
   실제로 표를 두 개 늘리자마자 배지가 '표 4' 로 남아 틀린 값이 됐다.
   틀린 숫자는 없느니만 못하므로, 본문을 세어 다시 써 넣는다.
 
-  대상은 용어집과 통상현황처럼 <손으로 쓰는> 페이지 전부다.
+  대상은 통상현황처럼 <손으로 쓰는> 페이지다.
   페이지를 새로 만들 때 여기 PAGES 에 한 줄만 더하면 같은 검사를 받는다.
   (2026-08-18: 통상현황을 만들면서 배지 4곳이 곧바로 어긋났다. 손으로는 못 맞춘다.)
+  (2026-12-24: 용어집은 만화책으로 바뀌어 scripts/build_glossary.py 가 표 개수까지 세어 짓는다.
+   배지 검사는 필요 없고, 표의 열 폭만 모든 화에서 본다.)
 
   실행: python scripts/sync_glossary_badges.py          (검사만, 어긋나면 실패)
         python scripts/sync_glossary_badges.py --fix    (실제로 고침)
@@ -20,9 +22,10 @@ import sys
 from config import SITE_DIR
 
 PAGES = {
-    "용어집": SITE_DIR / "glossary" / "index.html",
     "통상현황": SITE_DIR / "trade" / "index.html",
 }
+# 열 폭을 보는 쪽 — 용어집은 화마다 파일이 따로다
+TABLE_PAGES = {**PAGES, **{f"용어집 {p.stem}": p for p in sorted((SITE_DIR / "glossary").glob("*.html"))}}
 
 # 장 하나 = <details id="..."> ... 다음 <details> 직전까지
 SEC_OPEN = re.compile(r'<details class="sec-card full" id="([\w-]+)"[^>]*>')
@@ -157,7 +160,7 @@ def main() -> int:
         total_secs += n_secs
 
     layout = check_css()
-    for name, path in PAGES.items():
+    for name, path in TABLE_PAGES.items():
         layout += check_tables(name, path, fix)
 
     if not total_wrong and not layout:
