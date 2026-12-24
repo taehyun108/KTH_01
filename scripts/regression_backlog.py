@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "not_past": [], "items": {}}
+    return {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "items": {}}
 
 
 def check_backlog_listing() -> list[str]:
@@ -141,8 +141,9 @@ def check_backlog_choice() -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
             B.BACKLOG_JSON = Path(tmp) / "b.json"
             st["not_past"] = ["new", "이미 올린 영상"]       # 지난 영상용 모델이 못 보는 영상 — 목록에 남은 것만 적어 둔다
+            st["alone"] = ["이미 올린 영상", "close"]        # 묶어 보다 어긋난 영상도 같다
             B.save(st)
-            st["not_past"] = ["new"]
+            st["not_past"], st["alone"] = ["new"], ["close"]
             if B.load() != st or json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8"))["items"]["new"] != "2026-12-22|2|다":
                 out.append(f"  [저장] 그대로 다시 읽혀야 합니다: {B.load()}")
             B.BACKLOG_JSON.write_text("{깨짐", encoding="utf-8")
@@ -197,7 +198,7 @@ def check_new_videos_keep_room() -> list[str]:
 
 
 def check_late_videos_in_queue() -> list[str]:
-    """줄 세우기 — 몫이 떨어지면 지난 영상은 지나치고 새 영상은 이어서 보고, 다시 볼 새 영상은 지난 영상 더미 뒤로 밀리지 않는다."""
+    """줄 세우기 — 몫이 떨어지면 지난 영상은 지나치고 새 영상은 이어서 보고, 다시 볼 영상은 지난 영상 더미 뒤로 밀리지 않는다."""
     import contextlib
     import io
     import os
@@ -227,9 +228,15 @@ def check_late_videos_in_queue() -> list[str]:
     settled: list = []
     state: dict = {}
 
+    single: list = []
+    kept: list = []
+
     def look(meta):
         opened.append(meta["video_id"])
-        if meta["video_id"] == "BUSY" and opened.count("BUSY") == 1:
+        if meta.get("alone"):
+            single.append(meta["video_id"])
+        if meta["video_id"] in ("BUSY", "L03") and opened.count(meta["video_id"]) == 1:
+            meta["alone"] = meta["video_id"] == "L03"       # 묶어 보다 어긋난 지난 영상
             raise R.TryAgain("503")
         return {}
     items = {c["video_id"]: [old, 2, c["channel"]] for c in lates} | {"KNOWN": [day, 3, "C"]}
@@ -239,7 +246,8 @@ def check_late_videos_in_queue() -> list[str]:
         (fetch_history, "collect_history"): lambda *a, **k: [], (yt_meta, "enrich"): lambda *a, **k: (0, 0),
         (R, "load_existing"): lambda: [{"id": "x", "video_id": "x", "date": (today - __import__("datetime").timedelta(days=i)).isoformat()} for i in range(9)],
         (ss, "load"): lambda: {}, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
-        (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "items": items}, (backlog, "save"): lambda s: None,
+        (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "alone": ["L05", "L29"], "items": items},
+        (backlog, "save"): lambda s: kept.append(sorted(s["alone"])),
         (backlog, "fill"): lambda *a: [dict(c) for c in lates], (backlog, "note"): lambda s, c, k: noted.append(dict(k)),
         (backlog, "settle"): lambda s, done, st: settled.append(done),
         (triage, "rank"): lambda c: {x["video_id"]: 2 for x in c if not asked.append(x["video_id"])},
@@ -269,6 +277,10 @@ def check_late_videos_in_queue() -> list[str]:
         out.append(f"  [순서] 새 영상 셋(배터리 먼저) 다음에 지난 영상이어야 합니다: {opened[:5]}")
     if opened.count("BUSY") != 2 or opened.index("BUSY", opened.index("BUSY") + 1) > 6:
         out.append(f"  [다시 보기] 붐벼서 못 본 새 영상은 지난 영상 몇 편 뒤에 바로 다시 봐야 합니다: {opened}")
+    if opened.count("L03") != 2 or opened.index("L03", opened.index("L03") + 1) - opened.index("L03") > 4:
+        out.append(f"  [다시 보기] 어긋난 지난 영상도 줄 맨 끝이 아니라 몇 편 뒤에 다시 봐야 최신 날짜부터 채워집니다: {opened}")
+    if single != ["L05", "L03"] and single != ["L03", "L05"] or not kept or kept[-1] != ["L03", "L05", "L29"]:
+        out.append(f"  [한 편씩] 묶어 보다 어긋난 영상은 다음 실행에서도 한 편씩 보게 적어 두어야 합니다: {single} {kept[-1:]}")
     if sum(v.startswith("L") for v in opened) != 20 or state.get("left") != 0:
         out.append(f"  [몫] 지난 영상은 스무 편에서 멈추고, 못 본 지난 영상을 '남은 새 영상'으로 세면 안 됩니다: {len(opened)}편 {state}")
     if sorted(asked) != ["BUSY", "NEW"] or not noted or noted[0].get("KNOWN") != 3:
@@ -276,7 +288,7 @@ def check_late_videos_in_queue() -> list[str]:
     if not settled or not {"BUSY", "L00"} <= settled[-1]:
         out.append(f"  [정리] 발행한 영상을 목록에서 빼야 합니다: {settled}")
     log = buf.getvalue()
-    if "그중 지난 영상 20건" not in log or "새 영상 몫을 남김" not in log:
+    if "그중 지난 영상 19건" not in log or "새 영상 몫을 남김" not in log:
         out.append("  [결산] 지난 영상을 따로 세고, 못 본 까닭을 적어야 합니다: " + " / ".join(l for l in log.split("\n") if "지난 영상" in l or "완료" in l))
     return out
 

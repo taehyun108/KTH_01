@@ -215,7 +215,7 @@ def check_past_model() -> list[str]:
     held = [set(b) for b in boxes]
     past, sent = g.PAST_MODEL, []
 
-    def run(answer):
+    def run(answer, late=True):
         _limits(g)
         sent.clear()
 
@@ -225,10 +225,10 @@ def check_past_model() -> list[str]:
                 raise answer
             return NS(text=json.dumps({"videos": [answer]}, ensure_ascii=False), usage_metadata=None, model_version=model)
         g._get_client = lambda: NS(models=NS(generate_content=call))
-        meta = _video("A", 40)
+        meta = {**_video("A", 40), "late": late}
         try:
             got = g.look_together([meta], past)[0]
-        except g.NotAttempted as exc:
+        except g.InsufficientContext as exc:
             got = exc
         return meta, got
     try:
@@ -262,6 +262,13 @@ def check_past_model() -> list[str]:
             meta, got = run(RuntimeError("400 not accessible"))
             if not isinstance(got, g.TryAgain) or g.fits_past(meta):
                 out.append("  [열리지 않는 영상] 다른 모델에게 넘겨야 합니다")
+            # 회원 전용 영상 — 2026-12-24 에는 다른 모델에게 또 물었고, 묶음에 섞여 다른 두 편까지 실행마다 헛돌게 했다
+            meta, got = run(RuntimeError("403 PERMISSION_DENIED. The caller does not have permission"))
+            if isinstance(got, g.NotAttempted) or not isinstance(got, g.InsufficientContext) or len(sent) != 1:
+                out.append(f"  [회원 전용] 어느 모델로도 열리지 않으니 한 번 묻고 기록으로 남겨야 합니다: {got!r} 요청 {len(sent)}번")
+            meta, got = run(RuntimeError("403 PERMISSION_DENIED. The caller does not have permission"), late=False)
+            if not isinstance(got, g.TryAgain):
+                out.append(f"  [회원 전용] 새 영상은 설명글로라도 볼 수 있게 주력 모델에게 넘겨야 합니다: {got!r}")
         # 맡겨도 되는 영상
         for what, m, want in (("지난 영상", _video("A", 40), True), ("새 영상", {**_video("A", 40), "late": False}, True),
                               ("아주 긴 영상", _video("A", g.PAST_MAX_MIN + 1), False), ("길이를 모름", _video("A", 0), False)):

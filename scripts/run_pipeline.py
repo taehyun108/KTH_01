@@ -531,10 +531,12 @@ def main() -> int:
 
     cap = float("inf") if MAX_CANDIDATES_PER_RUN is None else MAX_CANDIDATES_PER_RUN
     recent = (date.today() - timedelta(days=NEW_DAYS - 1)).isoformat()
+    single = set(past.get("alone") or [])       # 앞 실행에서 묶어 보다 어긋난 영상 — 이번에도 한 편씩 본다
     for c in fresh:             # 최근 사흘 것(과 빈 날을 메울 것)만 새 영상이다. 나머지는 새 영상 몫을 남기고 본다
         day = (c.get("published") or "")[:10]
         c["late"] = day < recent and day not in empty
         c["prime"] = scores.get(c["video_id"]) == 3     # 배터리·전력·통상을 직접 다룬 것 — 지난 영상용 모델에게 맡기지 않는다
+        c["alone"] = c["video_id"] in single
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
                                     empty_dates=empty, scores=scores, since=recent)
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
@@ -582,9 +584,12 @@ def main() -> int:
     queue, again = deque(fresh), set()
 
     def put_back(meta: dict) -> None:
-        """이번 실행에서 다시 볼 영상을 뒤로 보낸다. 새 영상은 지난 영상 수십 편 뒤로 밀리지 않게 몇 편 뒤에만 끼운다."""
+        """이번 실행에서 다시 볼 영상을 남은 새 영상 뒤, 지난 영상 몇 편 다음에 끼운다.
+
+        2026-12-24 까지 지난 영상은 맨 끝으로 보냈다. 줄이 수백 편이라 그 실행에서는 다시 차례가 오지 않아, 최신 날짜인데도 뒤 날짜에 밀렸다.
+        """
         first_late = next((i for i, m in enumerate(queue) if m.get("late")), len(queue))
-        queue.insert(len(queue) if meta.get("late") else min(len(queue), first_late + WORKERS * 2), meta)
+        queue.insert(min(len(queue), first_late + WORKERS * 2), meta)
 
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
                         time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped,
@@ -651,6 +656,7 @@ def main() -> int:
 
     save_progress()
     past["not_past"] = list(given_up)
+    past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다

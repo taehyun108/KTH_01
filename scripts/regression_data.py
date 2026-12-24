@@ -319,6 +319,15 @@ def check_hallucination_guards() -> list[str]:
         out.append("  [코스피 2,500 vs 최근 중앙값 6,400] 기각되지 않았습니다")
     if raises(dict(gem, title="코스피 5,300선 하회", meta_description="5,300"), ref=ref):
         out.append("  [코스피 5,300 (중앙값 -17%)] 잘못 기각됐습니다")
+    # 2026-12-24: 제목의 '코스피…2027년'을 지수 2,027 로 읽어 멀쩡한 영상을 버렸다. 시가총액·거래대금·계좌 수도 지수가 아니다.
+    for title in ("포모 사이클의 끝자락에 놓인 코스피…2027년에도 이어질 AI 사이클", "코스피 시가총액 4,000조 원 시대", "코스피 거래대금 12,000억 원",
+                  "코스피 투자자 1,400만 명의 선택", "코스피에서 뛴 1,200개 종목"):
+        if (lv := g.kospi_levels(title)) or raises(dict(gem, title=title, meta_description=""), ref=ref):
+            out.append(f"  [지수가 아닌 숫자] '{title}' 을 코스피 {lv} 로 읽었습니다")
+    for title, want in (("코스피 5,000 개인이 떠받쳤다", 5000), ("코스피 2,027선", 2027), ("코스피 5,000 조정 국면", 5000), ("코스피가 5,000만 지키면", 5000),
+                        ("코스피 7000을 향한 시장", 7000), ("코스피 5,000주변에서 멈춘 까닭", 5000)):
+        if g.kospi_levels(title) != [want]:
+            out.append(f"  [지수] '{title}' 에서 {want:,} 를 읽지 못했습니다({g.kospi_levels(title)})")
     src = open(g.__file__, encoding="utf-8").read()
     if 'transcript_source in WEAK_SOURCES' not in src:
         out.append("  [source_note] unavailable 이 약한 출처로 취급되지 않습니다")

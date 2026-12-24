@@ -1610,7 +1610,7 @@ def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str])
 def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery") -> list[dict[str, Any] | Exception]:
     """지난 영상 여러 편을 model 에게 한 요청으로 맡긴다. 준 순서대로 편마다 결과 또는 예외를 돌려준다.
 
-    미심쩍은 편은 버리고 <한 편씩 다시> 보게 표시한다(meta["alone"]) — 요청을 더 쓰는 편이 틀린 글을 올리는 것보다 낫다.
+    미심쩍은 편은 버리고 <한 편씩 다시> 보게 표시한다(meta["alone"], 다음 실행까지 backlog.json 에 남는다) — 요청을 더 쓰는 편이 틀린 글을 올리는 것보다 낫다.
     PAST_MODEL 이 어긋난 영상은 다른 모델이 보게 적어 둔다.
     """
     global _video_fails
@@ -1639,6 +1639,8 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
                 if model in SPARE_MODELS:
                     _resting.add(model)
             raise TryAgain(f"{model} 일시 오류: {brief}") from exc
+        if len(metas) == 1 and metas[0].get("late") and _is_denied(str(exc)):       # 회원 전용·비공개 — 어느 모델에게 물어도 같다
+            raise InsufficientContext(f"영상을 열 수 없음: {brief}") from exc
         for m in metas:                 # 답이 깨졌거나, 그중 하나가 열리지 않는 영상이다 — 어느 것인지 모르니 따로 본다
             elsewhere(m)
         raise TryAgain(f"함께 보지 못함: {brief}") from exc
@@ -1754,7 +1756,8 @@ def analyze(meta: dict[str, Any], transcript: str, transcript_source: str,
 
 _NUM_UNIT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(?:선|%|퍼센트|원|조|억|만|달러|포인트|p\b)")
 _NUM_ANY = re.compile(r"\d[\d,]*(?:\.\d+)?")
-_KOSPI_LEVEL = re.compile(r"코스피[^\d\n]{0,12}(\d[\d,]{3,})")
+# 연도(코스피…2027년)와 시가총액·거래대금·계좌 수는 지수가 아니다. 붙여 쓴 단위만 본다 — '5,000 개인', '5,000 조정'은 지수다.
+_KOSPI_LEVEL = re.compile(r"코스피[^\d\n]{0,12}(\d[\d,]{3,})(?![\d,]*(?:년|조|억|만\s?(?:원|명|개|주(?!변))|원|명|배|개|건|곳|달러|종목|%))")
 
 
 def _norm_num(s: str) -> str:
