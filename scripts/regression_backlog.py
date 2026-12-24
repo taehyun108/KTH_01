@@ -216,6 +216,7 @@ def check_late_videos_in_queue() -> list[str]:
         (R, "look_at_video"): look, (R, "merge"): lambda rs: None, (R, "WORKERS"): 1, (R, "wait_out_overload"): lambda: False,
         (R, "write_state"): lambda **k: state.update(k), (R, "video_left"): lambda: True,
         (g, "past_room"): lambda: 20 - sum(1 for v in opened if v.startswith("L")),
+        (g, "requests_left"): lambda m: 50, (g, "past_model"): lambda: "", (g, "_day_budget"): {"requests": {}},      # 저장소에 있는 오늘 사용량에 흔들리지 않게
     }
     asked: list = []
     saved = {k: getattr(*k) for k in patches}

@@ -456,7 +456,8 @@ LITE_MODELS = ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 #   3.7·3.5 flash 도 되지만 한도를 각각 3.8·3.6 과 함께 쓴다(3.7 을 부르면 '3.8 한도 20회 초과'라고 답한다) — 넣어도 늘지 않는다.
 TRANSCRIPT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash")
 SPARE_MODELS = TRANSCRIPT_MODELS[1:]
-# 지난 영상만 한 편씩 맡기는 모델. 하루 한도가 주력 모델과 따로다(2026-12-24 에 일흔 번 넘게 보내도 막히지 않았다).
+# 지난 영상을 한 편씩 맡기는 모델. 하루 한도가 주력 모델과 따로다(2026-12-24 에 이백 번 넘게 보내도 막히지 않았다).
+#   새 영상은 주력 모델이 먼저 보고, 주력 모델의 하루 몫이 끝났거나 붐빌 때만 이 모델에게 맡긴다(run_pipeline._team_up) — 오후 5시까지 기다리지 않게.
 #   이 모델에게는 자막이 두 가지로 간다. 유튜브 자막(시각이 붙은 것)이면 정확하고, 시각 없는 음성 인식본이면 날짜·이름을 잘못 들은 곳이
 #   섞인다. 어느 쪽인지는 영상마다 정해져 있다(시험한 스물네 편 가운데 열한 편이 앞쪽 — 다시 물어도 같았다). 그래서 끝 시각이 확인된 글만 쓴다.
 #   그냥 물으면 한 편을 서너 줄로 얇게 쓴다. 깊이 생각하게 하고(PAST_THINK), 메모부터 적고 본문을 문장 목록으로 쓰게 하면(DEEP_RULES)
@@ -1536,7 +1537,7 @@ def fits_past(m: dict[str, Any]) -> bool:
     """영상 m 을 지난 영상용 모델(PAST_MODEL)에게 맡겨도 되는가 — 한 번 어긋난 영상과 아주 긴 영상은 다른 모델이 본다."""
     import video_budget
     vid = m["video_id"]
-    return bool(m.get("late") and m.get("duration") and m["duration"] <= PAST_MAX_MIN * 60
+    return bool(m.get("duration") and m["duration"] <= PAST_MAX_MIN * 60
                 and not video_budget.no_text(day_budget(), vid) and not video_budget.no_text(day_budget(), vid, "not_past"))
 
 
@@ -1593,7 +1594,7 @@ def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str])
     if not data.get("relevant"):        # 영영 보지 않게 되는 판정이라 한 편만 놓고 다시 묻는다
         return "관련 없다고 함"
     body = {k: v for k, v in data.items() if k not in ("notes", "evidence", "amounts") and not k.startswith("_")}
-    if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body) or figures.part_over_whole(body)):
+    if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body) or figures.part_over_whole(body) or figures.tiny(body)):
         return f"금액이 이상함({odd[0]})"
     secs = [x for x in data.get("sections") or [] if isinstance(x, dict)]
     if len(secs) < 3 or sum(len(_as_text(x.get("body"))) for x in secs) < (500 if "amounts" in data else 350):

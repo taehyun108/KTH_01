@@ -263,7 +263,7 @@ def check_past_model() -> list[str]:
             if not isinstance(got, g.TryAgain) or g.fits_past(meta):
                 out.append("  [열리지 않는 영상] 다른 모델에게 넘겨야 합니다")
         # 맡겨도 되는 영상
-        for what, m, want in (("지난 영상", _video("A", 40), True), ("새 영상", {**_video("A", 40), "late": False}, False),
+        for what, m, want in (("지난 영상", _video("A", 40), True), ("새 영상", {**_video("A", 40), "late": False}, True),
                               ("아주 긴 영상", _video("A", g.PAST_MAX_MIN + 1), False), ("길이를 모름", _video("A", 0), False)):
             _limits(g)
             if g.fits_past(m) is not want:
@@ -277,6 +277,9 @@ def check_past_model() -> list[str]:
         a, line = _video("A", 25), deque([_video("B", 20, channel="나")])
         if R._team_up(line, a, True, lambda v: False) != ([a], past) or len(line) != 1:
             out.append("  [한 편씩] 주력 모델이 쉬는 때에도 지난 영상용 모델에게 한 편을 맡겨야 합니다")
+        new = {**_video("새", 12), "late": False, "prime": True}
+        if R._team_up(line, new, True, lambda v: False) != ([new], past) or len(line) != 1:
+            out.append("  [새 영상] 주력 모델이 볼 수 없을 때는 배터리 영상이라도 지난 영상용 모델이 한 편씩 바로 보아야 합니다")
         for m in ({**a, "prime": True}, _video("김", 90)):
             if R._team_up(line, m, True, lambda v: False) != ([m], ""):
                 out.append("  [맡기지 못할 영상] 예비 모델이 끝나기를 기다리지 말고 지나쳐야 뒤의 영상이 이어집니다")
@@ -362,18 +365,26 @@ def check_teams_in_queue() -> list[str]:
     got, _ = drive(line, lambda *a: None, hold="붐빔")
     if got:
         out.append("  [기다렸다 잇기] 기다릴 것이 없으면 멈추지 말고 지나쳐야 합니다")
-    # 주력 모델의 하루 몫이 끝나면 새 영상은 다음 실행으로 넘기고, 지난 영상은 다른 모델 몫으로 이어 간다
+    # 주력 모델의 하루 몫이 끝나면 새 영상도 지난 영상도 다른 모델 몫으로 이어 간다. 한 번 접은 뒤에는 다시 열 수 있다고 나와도 돌아가지 않는다
     opened: list = []
     stop: dict = {}
-    line = [{"video_id": "새1"}, {"video_id": "옛1", "late": True}, {"video_id": "새2"}, {"video_id": "옛2", "late": True, "prime": True}, {"video_id": "옛3", "late": True}]
-    asked: list = []                    # 한도가 끝났다고 접은 뒤에는, 다시 열 수 있다고 나와도 이번 실행에서는 주력 모델로 돌아가지 않는다
-    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: asked.append(1) or len(asked) > 1,
-                                     has_text=lambda v: False, time_left=lambda: True, stop=stop,
-                                     workers=1, why=lambda: "한도 소진", team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
+    line = [{"video_id": "새2", "prime": True}, {"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True, "prime": True},
+            {"video_id": "옛3", "late": True}]
+    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: bool(opened), has_text=lambda v: False,
+                                     time_left=lambda: True, stop=stop, workers=1, why=lambda: "한도 소진",
+                                     team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
                                      together=lambda team, model: opened.append(team[0]["video_id"]) or [team[0]["video_id"]]):
         looked()
-    if opened != ["옛1", "옛3"] or stop.get("why") != "한도 소진":
-        out.append(f"  [주력 모델의 몫이 끝난 뒤] 지난 영상만 다른 모델로 이어 가야 합니다: {opened} {stop}")
+    if opened != ["옛1", "새1", "옛3"] or stop.get("why") != "한도 소진":
+        out.append(f"  [주력 모델의 몫이 끝난 뒤] 다른 모델이 볼 수 있는 것은 이어 가야 합니다: {opened} {stop}")
+    # 주력 모델이 열 수 있으면 새 영상은 다른 모델에게 묻지 않는다
+    asked: list = []
+    for meta, looked in R.open_ahead(deque([{"video_id": "새1"}, {"video_id": "옛1", "late": True}]), lambda m: None, can_open=lambda: True, has_text=lambda v: False,
+                                     time_left=lambda: True, stop={}, workers=1, team_up=lambda q, m, held, h: asked.append(m["video_id"]) or ([m], ""),
+                                     together=None):
+        looked()
+    if asked != ["옛1"]:
+        out.append(f"  [평소의 새 영상] 주력 모델이 바로 보아야 합니다: {asked}")
     return out
 
 
@@ -416,6 +427,10 @@ def check_long_body() -> list[str]:
             ("10억 달러를 넣었습니다.", ["10억 달러"], "10억 달러를 넣었습니다.")):
         if figures.fill_zeros(text, said) != want:
             out.append(f"  [빠진 000] {text!r} + {said} → {figures.fill_zeros(text, said)!r} (기대 {want!r})")
+    for text, odd in (("1,500달러 규모의 자사주 매입", True), ("1,500억 달러 규모의 자사주 매입", False), ("5만 달러 규모의 후원", True), ("300만 달러 규모의 투자", False),
+                      ("2억 원 규모의 계약", False), ("100원어치를 팔면", False), ("비트코인 45,000달러를 지켰다", False)):
+        if bool(figures.tiny(text)) is not odd:
+            out.append(f"  [단위가 빠진 금액] {text!r} 를 {'이상하다고' if odd else '그대로'} 보아야 합니다")
     for text, odd in (("신규 30곳을 포함해 총 9곳이 대상입니다.", True), ("신규 30개와 기존 6개를 포함해 총 36개 기업이죠.", False),
                       ("5조 원을 포함해 모두 30조 원을 씁니다.", False), ("1,200억 원을 포함해 총 3조 원입니다.", False), ("2조 원을 포함한 총 3,000억 원", True)):
         if bool(figures.part_over_whole(text)) is not odd:

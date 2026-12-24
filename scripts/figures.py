@@ -125,6 +125,23 @@ def part_over_whole(obj: Any) -> list[str]:
     return out
 
 
+# '1,500달러 규모의 자사주 매입' — '규모'를 붙여 말할 금액이 1억 원(7만 달러)도 안 되면 단위가 빠진 것이다
+_SIZE = re.compile(rf"(?P<a>{_AMOUNT})\s*(?P<c>달러|유로|원)\s*(?:이상\s*)?규모")
+
+
+def tiny(obj: Any) -> list[str]:
+    """단위가 빠진 듯한 금액(글에 적힌 그대로)."""
+    out: list[str] = []
+    for text in _strings(obj):
+        for m in _SIZE.finditer(text):
+            try:
+                if 0 < amount(m["a"]) * WON_PER[m["c"]][0] < 6e7:
+                    out.append(m.group(0))
+            except ValueError:
+                continue
+    return out
+
+
 # 자막이 000 을 빠뜨린 금액 — '5,억 달러'는 5,000억 달러, '1조 5,억 원'은 1조 5,000억 원이다
 _HOLLOW = re.compile(r"(?<![\d,.])(\d{1,3}),\s*(조|억|만)")
 
