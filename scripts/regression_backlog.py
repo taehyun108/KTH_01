@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "items": {}}
+    return {"since": "", "checked": "", "through": {}, "not_past": [], "items": {}}
 
 
 def check_backlog_listing() -> list[str]:
@@ -127,7 +127,9 @@ def check_backlog_choice() -> list[str]:
             out.append(f"  [끝난 영상] 발행·무관·세 번 실패만 빼야 합니다: {sorted(st['items'])}")
         with tempfile.TemporaryDirectory() as tmp:
             B.BACKLOG_JSON = Path(tmp) / "b.json"
+            st["not_past"] = ["new", "이미 올린 영상"]       # 지난 영상용 모델이 못 보는 영상 — 목록에 남은 것만 적어 둔다
             B.save(st)
+            st["not_past"] = ["new"]
             if B.load() != st or json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8"))["items"]["new"] != "2026-12-22|2|다":
                 out.append(f"  [저장] 그대로 다시 읽혀야 합니다: {B.load()}")
             B.BACKLOG_JSON.write_text("{깨짐", encoding="utf-8")

@@ -245,7 +245,7 @@ def check_past_model() -> list[str]:
             cfg = sent[0][1]
             level = str(getattr(cfg.thinking_config.thinking_level, "value", cfg.thinking_config.thinking_level)).lower() if cfg.thinking_config else ""
             item = cfg.response_schema.properties["videos"].items.properties
-            if sent[0][0] != past or level != "high" or "amounts" not in item or not item["sections"].items.properties["body"].min_items:
+            if sent[0][0] != past or level != "high" or "amounts" not in item or item["sections"].min_items != 4 or not item["sections"].items.properties["body"].min_items:
                 out.append(f"  [묻는 방식] 깊이 생각하게 하고, 본문은 문장 목록·금액은 자막 그대로 받아야 합니다: {sent[0][0]} {level!r} {sorted(item)}")
             if not isinstance(got, dict) or got["sections"][0]["body"].count("5,000억 달러") != 2 or "amounts" in got or got.get("_with") or got["_by"] != past:
                 out.append(f"  [자막이 빠뜨린 000] '5,억 달러'는 5,000억 달러로 올려야 합니다: {got if not isinstance(got, dict) else got['sections'][0]['body'][:60]}")
@@ -253,7 +253,7 @@ def check_past_model() -> list[str]:
             for times in ([], ["04:18"], ["N/A"]):
                 meta, got = run({**good, "evidence": {"last_times": times, "last_words": "감사합니다"}})
                 if not isinstance(got, g.TryAgain) or meta.get("alone") or g.fits_past(meta) or not g.goes_with([], meta, g.SPARE_MODELS[0]):
-                    out.append(f"  [시각이 맞지 않는 답 {times}] 버리고, 오늘은 다른 모델에게 넘겨야 합니다: {got}")
+                    out.append(f"  [시각이 맞지 않는 답 {times}] 버리고, 다른 모델에게 넘겨야 합니다: {got}")
             meta, got = run({**good, "amounts": [{"said": "100억 달러 136조원", "means": "100억 달러(136조 원)"}]})
             if not isinstance(got, g.TryAgain):
                 out.append("  [맞지 않는 두 금액] 바로잡았다는 값끼리 어긋나면 올리지 않아야 합니다")
@@ -293,10 +293,10 @@ def check_past_model() -> list[str]:
         g._past_tries.extend([True] * 6 + [False] * 4)
         if g.past_model() != past or vb.RESERVED[past] < 20:
             out.append("  [평소] 열에 여섯까지는 이어 가고, 투자 거장·선별이 쓸 몫은 남겨야 합니다")
-        # 어긋난 영상은 하루 동안 기억한다
+        # 어긋난 영상은 따로 기억한다(실행이 끝나면 backlog.json 에 남는다)
         vb.note_no_text(g.day_budget(), "A", "not_past")
         if vb.no_text(g.day_budget(), "A") or g.past_share()[1] != {"A"}:
-            out.append("  [하루 기억] 자막이 없다는 기록과 섞지 말아야 합니다 — 주력 모델은 그 영상을 볼 수 있습니다")
+            out.append("  [기억] 자막이 없다는 기록과 섞지 말아야 합니다 — 주력 모델은 그 영상을 볼 수 있습니다")
     finally:
         for n, v in saved.items():
             setattr(g, n, v)

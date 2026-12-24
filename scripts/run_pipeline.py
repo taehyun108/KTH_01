@@ -475,6 +475,8 @@ def main() -> int:
     #   지난 실행에서 이미 점수를 받은 영상은 다시 묻지 않는다 — 밀린 100여 편을 매 실행 두 번씩 다시 묻고 있었다.
     import triage
     past = backlog.load()
+    given_up = generate_report.day_budget().setdefault("not_past", {})      # 지난 영상용 모델이 못 보는 영상 — 다시 묻지 않는다
+    given_up.update(dict.fromkeys(past.get("not_past") or [], 1))
     scores = {c["video_id"]: past["items"][c["video_id"]][1] for c in fresh
               if past["items"].get(c["video_id"], ["", -1])[1] >= 0}
     if (ask := [c for c in fresh if c["video_id"] not in scores]):
@@ -628,6 +630,7 @@ def main() -> int:
         print(f"  ! 여기서 마무리합니다 — 남은 후보 {n_left}건은 다음 실행이 이어서 봅니다", file=sys.stderr)
 
     save_progress()
+    past["not_past"] = list(given_up)
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다

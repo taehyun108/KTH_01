@@ -459,11 +459,11 @@ def check_look_at_video_flow() -> list[str]:
             kept = vb.BUDGET_JSON, vb.DATA_DIR
             vb.BUDGET_JSON, vb.DATA_DIR = Path(tmp) / "b.json", Path(tmp)
             try:
-                vb.save({"date": vb._today(), "minutes": 1.0, "count": 1, "requests": {"m": 3}, "no_text": {"V": 2}, "not_past": {"W": 1}})
+                vb.save({"date": vb._today(), "minutes": 1.0, "count": 1, "requests": {"m": 3}, "no_text": {"V": 2}})
                 again = vb.load()
             finally:
                 vb.BUDGET_JSON, vb.DATA_DIR = kept
-        if vb.no_text(again, "V") != 2 or vb.no_text(again, "W", "not_past") != 1 or again["requests"] != {"m": 3}:
+        if vb.no_text(again, "V") != 2 or again["requests"] != {"m": 3}:
             out.append(f"  [자막 기록] 다음 실행으로 이어지지 않습니다: {again}")
         # 자막 레이어는 분 예산을 쓰지 않는다
         st = {"date": vb._today(), "minutes": 0.0, "count": 0}

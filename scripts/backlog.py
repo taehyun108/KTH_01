@@ -7,6 +7,8 @@
   여기서는 채널의 업로드 목록을 공식 API 로 끝까지 받아 두고, 아직 안 본 것만 남긴다.
 
 남기는 것 (site/data/backlog.json)
+  not_past 는 지난 영상용 모델(generate_report.PAST_MODEL)이 끝까지 봤는지 확인되지 않은 영상들이다. 그 모델에게 시각 없는 자막이 가는 것은
+  영상마다 정해져 있어 다시 물어도 같다 — 주력·예비 모델이 본다.
   영상마다 [게시일, 채널, 점수] 셋뿐이다. 제목·설명은 볼 차례가 왔을 때 공식 API 로 다시 받는다(50편에 1유닛).
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
 
@@ -98,7 +100,7 @@ def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple
 # ── 목록 파일 ────────────────────────────────────────────────────────────
 def load() -> dict:
     """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "items"{영상: [게시일, 점수, 채널]}}"""
-    empty = {"since": "", "checked": "", "through": {}, "items": {}}
+    empty = {"since": "", "checked": "", "through": {}, "not_past": [], "items": {}}
     try:
         data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
         items = {}
@@ -115,6 +117,7 @@ def save(state: dict) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     BACKLOG_JSON.write_text(json.dumps(
         {"since": state["since"], "checked": state["checked"], "through": state["through"],
+         "not_past": sorted(set(state.get("not_past") or []) & set(state["items"])),
          "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

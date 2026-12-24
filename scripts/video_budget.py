@@ -103,7 +103,7 @@ def load() -> dict:
             "minutes": float(data.get("minutes") or 0.0),
             "count": int(data.get("count") or 0),
             "transcripts": int(data.get("transcripts") or 0),
-            **{name: {str(k): int(v) for k, v in (data.get(name) or {}).items()} for name in ("requests", "no_text", "not_past")}}
+            **{name: {str(k): int(v) for k, v in (data.get(name) or {}).items()} for name in ("requests", "no_text")}, "not_past": {}}
 
 
 def save(state: dict) -> None:
@@ -114,8 +114,7 @@ def save(state: dict) -> None:
                     "count": state["count"],
                     "transcripts": state.get("transcripts", 0),
                     "requests": state.get("requests") or {},
-                    "no_text": state.get("no_text") or {},
-                    "not_past": state.get("not_past") or {}}, ensure_ascii=False, indent=1),
+                    "no_text": state.get("no_text") or {}}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
 
@@ -146,7 +145,10 @@ def can_afford(state: dict, minutes: float) -> bool:
 
 
 def no_text(state: dict, video_id: str, kind: str = "no_text") -> int:
-    """오늘 자막을 끝까지 봤는지 확인하지 못한 실행 수. kind="not_past" 면 지난 영상용 모델이 어긋난 횟수(generate_report.PAST_MODEL)."""
+    """오늘 자막을 끝까지 봤는지 확인하지 못한 실행 수.
+
+    kind="not_past" 는 지난 영상용 모델이 어긋난 영상(generate_report.PAST_MODEL) — 하루가 지나도 같으므로 backlog.json 에 적어 두고 이어 쓴다.
+    """
     return (state.get(kind) or {}).get(video_id, 0)
 
 
