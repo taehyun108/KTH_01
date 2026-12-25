@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T07:16:18",
+  "generated_at": "2026-12-25T09:40:07",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,23 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-25-미중-무역-휴전-6개월-연장-반도체-규제와-상급병원-개편의-영향은",
+      "date": "2026-12-25",
+      "channel": "손에 잡히는 경제",
+      "title": "미중 무역 휴전 6개월 연장… 반도체 규제와 상급병원 개편의 영향은",
+      "summary": "미중 무역 휴전 연장과 반도체 수출 통제 강화, 상급종합병원 재지정 소식을 전해 드립니다.",
+      "category": "global-policy",
+      "relation": "indirect",
+      "url": "2026-12-25-미중-무역-휴전-6개월-연장-반도체-규제와-상급병원-개편의-영향은.html",
+      "video": "https://www.youtube.com/watch?v=9XmV9qXjQOM",
+      "video_id": "9XmV9qXjQOM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:36"
+    },
     {
       "id": "2026-12-24-손에-잡히는-경제-기준금리-인상과-집값-효과-ai-결제-책임-대법원-판결-취소-재판소원",
       "date": "2026-12-24",
@@ -392,6 +409,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-24T21:49"
+    },
+    {
+      "id": "2026-12-24-2027년-증시-대전망-변동성은-줄고-중형주가-움직일까요",
+      "date": "2026-12-24",
+      "channel": "삼프로TV",
+      "title": "2027년 증시 대전망, 변동성은 줄고 중형주가 움직일까요",
+      "summary": "2026년 증시 변동성을 되돌아보고, 2027년 시장의 흐름과 연초 효과 가능성을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-24-2027년-증시-대전망-변동성은-줄고-중형주가-움직일까요.html",
+      "video": "https://www.youtube.com/watch?v=g9JVfiyqeBE",
+      "video_id": "g9JVfiyqeBE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:36"
     },
     {
       "id": "2026-12-23-반도체-규제-넘어서는-진짜-위기-1월-미-중-무역-전쟁-재발할까",
@@ -1759,6 +1793,23 @@
         "rf83_DBlGcQ",
         "oZS0MvM2fFc"
       ]
+    },
+    {
+      "id": "2026-12-21-연말-국내-증시-반등-기대감과-수급-환경-점검",
+      "date": "2026-12-21",
+      "channel": "삼프로TV",
+      "title": "연말 국내 증시 반등 기대감과 수급 환경 점검",
+      "summary": "뉴욕 증시의 긍정적인 흐름과 수급 개선에 힘입어 연말 국내 시장의 반등 기대감이 커지고 있습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-21-연말-국내-증시-반등-기대감과-수급-환경-점검.html",
+      "video": "https://www.youtube.com/watch?v=ReExoUGOGM4",
+      "video_id": "ReExoUGOGM4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:36"
     },
     {
       "id": "2026-12-20-미국의-중국차-규제와-대미-투자-압박-그리고-새벽배송-규제-논란",
@@ -12252,6 +12303,23 @@
       "at": "2026-12-25T07:14"
     },
     {
+      "id": "2026-11-22-햄버거-팔아선-남는-게-없다-세계-최대-소매-부동산-회사가-된-맥도날드-신화",
+      "date": "2026-11-22",
+      "channel": "언더스탠딩",
+      "title": "햄버거 팔아선 남는 게 없다. 세계 최대 소매 부동산 회사가 된 맥도날드 신화",
+      "summary": "햄버거 가게가 세계 최대 소매 부동산 회사가 된 비결과 맥도날드 창업 과정의 교훈을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-11-22-햄버거-팔아선-남는-게-없다-세계-최대-소매-부동산-회사가-된-맥도날드-신화.html",
+      "video": "https://www.youtube.com/watch?v=w4caae8NrHQ",
+      "video_id": "w4caae8NrHQ",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:38"
+    },
+    {
       "id": "2026-11-21-위기를-맞은-위키피디아-정보-플랫폼의-신뢰-흔들리나",
       "date": "2026-11-21",
       "channel": "슈카월드",
@@ -12466,6 +12534,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-25T07:15"
+    },
+    {
+      "id": "2026-11-21-비만약-시장의-다음-단계는-어디로-향할까요",
+      "date": "2026-11-21",
+      "channel": "삼프로TV",
+      "title": "비만약 시장의 다음 단계는 어디로 향할까요?",
+      "summary": "한미약품과 디앤디파마텍이 전하는 비만약 개발 이야기와 시장의 흐름입니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-11-21-비만약-시장의-다음-단계는-어디로-향할까요.html",
+      "video": "https://www.youtube.com/watch?v=mzcwjT8qpXE",
+      "video_id": "mzcwjT8qpXE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:38"
     },
     {
       "id": "2026-11-20-ai-버블-우려-속-반도체주-주가-조정과-향후-대응-전략",
@@ -12826,6 +12911,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-25T07:14"
+    },
+    {
+      "id": "2026-11-20-시장이-바뀌었다-올-겨울-증시-대응-어떻게-해야-할까",
+      "date": "2026-11-20",
+      "channel": "손에 잡히는 경제",
+      "title": "시장이 바뀌었다, 올 겨울 증시 대응 어떻게 해야 할까",
+      "summary": "반도체와 AI 실적이 좋아도 주가가 내리는 이유와 겨울철 투자 전략",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-11-20-시장이-바뀌었다-올-겨울-증시-대응-어떻게-해야-할까.html",
+      "video": "https://www.youtube.com/watch?v=913-8nxBk-k",
+      "video_id": "913-8nxBk-k",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T09:40"
     },
     {
       "id": "2026-11-19-외국인-매도-속-코스피-반등-지수-5-000선-전후의-핵심-투자-포인트",
