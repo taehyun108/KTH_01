@@ -2310,9 +2310,12 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
 def _allow_av(meta: dict[str, Any], missed: int) -> None:
     """자막으로 확인되지 않은 영상을 화면·음성으로 봐도 되는가. 안 되면 까닭을 담아 예외를 던진다. missed: 오늘 확인하지 못한 실행 수."""
     import video_budget
-    if video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES) <= video_budget.AV_MAX_MINUTES:
+    cost = video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES)
+    if cost <= video_budget.AV_MAX_MINUTES:
         if not _video_budget_left():
             raise NotAttempted("자막으로 확인되지 않았고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도")
+        if meta.get("late") and cost > video_budget.av_room(day_budget()):
+            raise NotAttempted("자막으로 확인되지 않았고, 남은 화면·음성 분은 앞으로 올라올 새 영상 몫입니다 — 남으면 이어서")
         return
     # 긴 방송은 자막만 기다린다. 올라온 지 얼마 안 됐으면 자막이 늦게 열리기도 하므로 판정을 남기지 않는다
     recent = (meta.get("published") or "")[:10] >= (date.today() - timedelta(days=1)).isoformat()

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "items": {}}
+    return {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
 
 
 def check_backlog_listing() -> list[str]:
@@ -14,8 +14,9 @@ def check_backlog_listing() -> list[str]:
     import contextlib
     import io
     import backlog as B
+    import yt_meta
     out = []
-    saved = B.CHANNELS
+    saved, can = B.CHANNELS, yt_meta.available
     B.CHANNELS = [{"name": "가", "channel_id": "UCaaa"}, {"name": "나", "channel_id": "UCbbb"}]
     asked: list = []
     broken: set = set()
@@ -24,7 +25,8 @@ def check_backlog_listing() -> list[str]:
         return [{"snippet": {"title": title}, "contentDetails": {"videoId": f"{tag}{d}", "videoPublishedAt": d + "T01:00:00Z"}} for d in days]
     books = {"UULFaaa": [rows("2026-12-23", "2026-12-20", tag="a"), rows("2026-06-30", "2026-07-02", tag="a"),
                          rows("2026-05-01", tag="a"), rows("2026-04-01", tag="a")],
-             "UUbbb": [rows("2026-12-22", tag="b", title="전고체 배터리")]}       # 나 채널에는 본편 목록(UULF)이 없다
+             "UUbbb": [rows("2026-12-22", tag="b", title="전고체 배터리")],        # 나 채널에는 본편 목록(UULF)이 없다
+             "UUMObbb": [rows("2026-12-21", tag="m"), rows("2026-07-02", "2026-06-01", tag="m")]}      # 가 채널에는 회원제가 없다
 
     def page(playlist, token=""):
         i = int(token or 0)
@@ -62,8 +64,16 @@ def check_backlog_listing() -> list[str]:
             B.refresh(st, "2026-04-15", set(), page=page, today="2026-12-24")
             if "a2026-05-01" not in st["items"]:
                 out.append("  [더 거슬러 가기] 시작일을 앞당기면 같은 날이라도 그만큼 더 받아야 합니다")
+            yt_meta.available = lambda: True
+            if (got := B.members_only("2026-07-01", page=page)) != {"m2026-12-21", "m2026-07-02"}:
+                out.append(f"  [회원 전용 목록] 회원제가 있는 채널에서 기준일까지 받아야 합니다: {sorted(got)}")
+            if B.members_only("2026-07-01", page=lambda p, t="": (500, {})):
+                out.append("  [회원 전용 목록] 받지 못하면 비워 두어야 합니다")
+            yt_meta.available = lambda: False
+            if B.members_only("2026-07-01", page=page):
+                out.append("  [회원 전용 목록] 키가 없으면 부르지 않아야 합니다")
     finally:
-        B.CHANNELS = saved
+        B.CHANNELS, yt_meta.available = saved, can
     return out
 
 
@@ -142,8 +152,9 @@ def check_backlog_choice() -> list[str]:
             B.BACKLOG_JSON = Path(tmp) / "b.json"
             st["not_past"] = ["new", "이미 올린 영상"]       # 지난 영상용 모델이 못 보는 영상 — 목록에 남은 것만 적어 둔다
             st["alone"] = ["이미 올린 영상", "close"]        # 묶어 보다 어긋난 영상도 같다
+            st["no_text"] = {"이미 올린 영상": 1, "new": 2}
             B.save(st)
-            st["not_past"], st["alone"] = ["new"], ["close"]
+            st["not_past"], st["alone"], st["no_text"] = ["new"], ["close"], {"new": 2}
             if B.load() != st or json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8"))["items"]["new"] != "2026-12-22|2|다":
                 out.append(f"  [저장] 그대로 다시 읽혀야 합니다: {B.load()}")
             B.BACKLOG_JSON.write_text("{깨짐", encoding="utf-8")
@@ -238,16 +249,19 @@ def check_late_videos_in_queue() -> list[str]:
         if meta["video_id"] in ("BUSY", "L03") and opened.count(meta["video_id"]) == 1:
             meta["alone"] = meta["video_id"] == "L03"       # 묶어 보다 어긋난 지난 영상
             raise R.TryAgain("503")
+        if meta["video_id"] in ("L04", "NEW"):
+            vb.note_no_text(g.day_budget(), meta["video_id"])       # 주력 모델이 자막을 확인하지 못했다
         return {}
-    items = {c["video_id"]: [old, 2, c["channel"]] for c in lates} | {"KNOWN": [day, 3, "C"]}
+    items = {c["video_id"]: [old, 2, c["channel"]] for c in lates} | {"KNOWN": [day, 3, "C"], "MEMBERS2": [old, 2, "C"]}
     patches = {
         (R, "collect_candidates"): lambda: [{"video_id": v, "title": f"관세 {v}", "channel": "C", "description": "", "published": day,
-                                             "matched_keywords": ["관세"]} for v in ("BUSY", "KNOWN", "NEW")],
+                                             "matched_keywords": ["관세"]} for v in ("BUSY", "KNOWN", "NEW", "MEMBERS")],
+        (backlog, "members_only"): lambda since: {"MEMBERS", "MEMBERS2"},
         (fetch_history, "collect_history"): lambda *a, **k: [], (yt_meta, "enrich"): lambda *a, **k: (0, 0),
         (R, "load_existing"): lambda: [{"id": "x", "video_id": "x", "date": (today - __import__("datetime").timedelta(days=i)).isoformat()} for i in range(9)],
         (ss, "load"): lambda: {}, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
-        (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "alone": ["L05", "L29"], "items": items},
-        (backlog, "save"): lambda s: kept.append(sorted(s["alone"])),
+        (backlog, "load"): lambda: {"since": "", "checked": "", "through": {}, "alone": ["L05", "L29"], "no_text": {"L29": 2}, "items": items},
+        (backlog, "save"): lambda s: kept.append((sorted(s["alone"]), dict(s["no_text"]))),
         (backlog, "fill"): lambda *a: [dict(c) for c in lates], (backlog, "note"): lambda s, c, k: noted.append(dict(k)),
         (backlog, "settle"): lambda s, done, st: settled.append(done),
         (triage, "rank"): lambda c: {x["video_id"]: 2 for x in c if not asked.append(x["video_id"])},
@@ -279,7 +293,11 @@ def check_late_videos_in_queue() -> list[str]:
         out.append(f"  [다시 보기] 붐벼서 못 본 새 영상은 지난 영상 몇 편 뒤에 바로 다시 봐야 합니다: {opened}")
     if opened.count("L03") != 2 or opened.index("L03", opened.index("L03") + 1) - opened.index("L03") > 4:
         out.append(f"  [다시 보기] 어긋난 지난 영상도 줄 맨 끝이 아니라 몇 편 뒤에 다시 봐야 최신 날짜부터 채워집니다: {opened}")
-    if single != ["L05", "L03"] and single != ["L03", "L05"] or not kept or kept[-1] != ["L03", "L05", "L29"]:
+    if "MEMBERS" in opened or "MEMBERS2" in items or "회원 전용이라 열 수 없는 1건" not in buf.getvalue():
+        out.append(f"  [회원 전용] 열리지 않는 영상은 열어 보기 전에 빼야 합니다: {opened[:6]}")
+    if not kept or kept[-1][1] != {"L04": 1, "L29": 2}:
+        out.append(f"  [자막 없는 지난 영상] 지난 영상만, 날이 바뀌어도 이어서 세야 합니다: {kept[-1:]}")
+    if single != ["L05", "L03"] and single != ["L03", "L05"] or not kept or kept[-1][0] != ["L03", "L05", "L29"]:
         out.append(f"  [한 편씩] 묶어 보다 어긋난 영상은 다음 실행에서도 한 편씩 보게 적어 두어야 합니다: {single} {kept[-1:]}")
     if sum(v.startswith("L") for v in opened) != 20 or state.get("left") != 0:
         out.append(f"  [몫] 지난 영상은 스무 편에서 멈추고, 못 본 지난 영상을 '남은 새 영상'으로 세면 안 됩니다: {len(opened)}편 {state}")

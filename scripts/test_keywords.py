@@ -328,34 +328,27 @@ def check_daily_floor() -> list[str]:
     if got2 != ["CACHED", "DESC", "GAP"]:
         out.append(f"  [빈 날이 없으면 기존 순서 유지] → {got2}")
 
-    # ③ 기한 전 해제는 <오래된 것부터>, 재시도 대상만, 상한을 지켜야 한다
+    # ③ 기한 전 해제는 <빈 날에 올라온 영상만>, 오래된 판정부터, 재시도 대상만, 상한을 지켜야 한다
     store = {
         "OLD": {"reason": seen_store.REASON_NO_CONTEXT, "date": "2026-08-11"},
         "NEW": {"reason": seen_store.REASON_IRRELEVANT_WEAK, "date": "2026-08-14"},
         "PERM": {"reason": seen_store.REASON_IRRELEVANT, "date": "2026-08-10"},
         "SHORT": {"reason": seen_store.REASON_SHORTS, "date": "2026-08-10"},
     }
-    blocked = set(store)
-    thawed = seen_store.thaw_oldest(store, blocked, 2)
-    if thawed != ["OLD", "NEW"]:
-        out.append(f"  [오래된 재시도 대상부터 2건 풀어야 함] → {thawed}")
-    if seen_store.thaw_oldest(store, blocked, 99) != ["OLD", "NEW"]:
-        out.append("  [영구 배제(무관·쇼츠)는 절대 풀리면 안 됨]")
-    if seen_store.thaw_oldest(store, blocked, 0) != []:
-        out.append("  [상한 0 이면 아무것도 풀지 않아야 함]")
+    blocked, gap = set(store), {"2026-08-16"}
+    came = dict.fromkeys(store, "2026-08-16T09:00:00Z")
+    if (got3 := seen_store.thaw(store, blocked, 99, gap, came)) != ["OLD", "NEW"]:
+        out.append(f"  [오래된 재시도 대상부터 풀고, 영구 배제(무관·쇼츠)는 절대 풀리면 안 됨] → {got3}")
+    if (got3 := seen_store.thaw(store, blocked, 1, gap, came)) != ["OLD"] or seen_store.thaw(store, blocked, 0, gap, came):
+        out.append(f"  [상한을 지켜야 함] → {got3}")
 
-    # ③-b 빈 날을 <메울 수 있는> 기록이 오래된 것보다 먼저 와야 한다.
-    #     판정일은 영상 게시일보다 하루 늦을 수 있으므로 다음 날 기록도 후보다.
-    store2 = dict(store, LATE={"reason": seen_store.REASON_NO_CONTEXT,
-                               "date": "2026-08-17"})
-    got3 = seen_store.thaw_oldest(store2, set(store2), 1,
-                                  prefer_dates={"2026-08-16"})
-    if got3 != ["LATE"]:
-        out.append(f"  [빈 날(08-16) 다음 날 기록이 먼저 풀려야 함] → {got3}")
-    got4 = seen_store.thaw_oldest(store2, set(store2), 1,
-                                  prefer_dates={"2026-08-14"})
-    if got4 != ["NEW"]:
-        out.append(f"  [빈 날 당일 기록이 먼저 풀려야 함] → {got4}")
+    # ③-b 빈 날을 메우는 것은 <그날 올라온> 영상뿐이다. 새벽에 판정한 지난 영상을 '오늘 것'으로 잡아 아침마다 열두 건씩 다시 열었다(2026-12-25).
+    got4 = seen_store.thaw({"PAST": {"reason": seen_store.REASON_NO_CONTEXT, "date": "2026-12-25"},
+                            "LATE": {"reason": seen_store.REASON_NO_CONTEXT, "date": "2026-12-26"},
+                            "UNKNOWN": {"reason": seen_store.REASON_NO_CONTEXT, "date": "2026-12-25"}},
+                           {"PAST", "LATE", "UNKNOWN"}, 12, {"2026-12-25"}, {"PAST": "2026-11-30", "LATE": "2026-12-25"})
+    if got4 != ["LATE"]:
+        out.append(f"  [판정한 날이 아니라 올라온 날로 골라야 함] → {got4}")
 
     # ④ 빈 날 계산이 '리포트가 있는 날'을 빈 날로 세면 안 된다
     today = _dt.date.today()

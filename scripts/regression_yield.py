@@ -138,10 +138,11 @@ def check_judge_version() -> list[str]:
     # 같은 이유로 거듭 실패하면 빈 날 메우기에서도 그만 두드린다
     for _ in range(ss.MAX_EARLY_TRIES):
         ss.record(store, "NEW", ss.REASON_NO_CONTEXT, "t")
-    if ss.thaw_oldest(store, {"NEW"}, 9):
+    came = dict.fromkeys(("NEW", "OFF"), today)
+    if ss.thaw(store, {"NEW"}, 9, {today}, came):
         out.append("  [거듭 실패] 열리지 않는 영상을 매 실행 다시 두드립니다")
     ss.record(store, "OFF", ss.REASON_OFFTOPIC, "김치찌개")
-    if ss.thaw_oldest(store, {"OFF"}, 9):
+    if ss.thaw(store, {"OFF"}, 9, {today}, came):
         out.append("  [제목 선별] 명백히 무관한 영상으로 빈 날을 메우려 합니다")
     return out
 
@@ -447,6 +448,19 @@ def check_look_at_video_flow() -> list[str]:
             out.append(f"  [오늘 여러 번 확인 못 함] 자막은 건너뛰고 화면·음성으로 봐야 합니다: {calls} {r}")
         if run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX, minutes=9999.0) != "보류" or calls:
             out.append(f"  [오늘 여러 번 확인 못 함 + 예산 없음] 요청을 쓰지 말고 보류여야 합니다: {calls}")
+        # 화면·음성 분도 새 영상이 먼저다(2026-12-25: 새벽에 지난 영상 일곱 편이 351분을 써서 낮의 새 영상 몫이 남지 않았다)
+        come, last = vb.still_to_come, {"missed": vb.NO_TEXT_MAX, "minutes": vb.DAILY_MINUTES - 100}
+        try:
+            vb.still_to_come = lambda now=None: 0.5         # 새 영상 절반이 아직 안 올라온 새벽 — 남은 100분 중 90분은 새 영상 몫이다
+            if run({"transcript": good, "av": good}, late=True, **last) != "보류" or calls:
+                out.append(f"  [지난 영상의 화면·음성] 새 영상 몫을 남겨야 합니다: {calls}")
+            if not isinstance(run({"transcript": good, "av": good}, late=False, **last), dict) or calls != ["av"]:
+                out.append(f"  [새 영상의 화면·음성] 남은 분이 있으면 바로 봐야 합니다: {calls}")
+            vb.still_to_come = lambda now=None: 0.0         # 초기화 직전 — 남긴 분은 사라진다
+            if not isinstance(run({"transcript": good, "av": good}, late=True, **last), dict) or calls != ["av"]:
+                out.append(f"  [남은 화면·음성] 새 영상이 더 오지 않으면 지난 영상이 써야 합니다: {calls}")
+        finally:
+            vb.still_to_come = come
         # 긴 방송 하나가 화면·음성 하루치를 다 쓰지 않는다
         tape = {"duration": 5 * 3600, "published": "2026-10-01"}
         if run({"transcript": blind, "av": good}, **tape) != "보류" or calls != ["transcript"]:
@@ -690,7 +704,7 @@ def check_deleted_stays_deleted() -> list[str]:
     if store.get("V1", {}).get("reason") != ss.REASON_DELETED:
         out.append(f"  [삭제 기록] 지운 영상이 판정 기록에 남지 않았습니다: {store}")
     old = {"V1": {"reason": ss.REASON_DELETED, "date": "2020-01-01", "v": 1}}
-    if "V1" not in ss.blocked_ids(old) or ss.thaw_oldest(old, {"V1"}, 5):
+    if "V1" not in ss.blocked_ids(old) or ss.thaw(old, {"V1"}, 5, {"2020-01-01"}, {"V1": "2020-01-01"}):
         out.append("  [삭제 기록] 시간이 지나거나 빈 날이 있어도 풀리면 안 됩니다")
     return out
 

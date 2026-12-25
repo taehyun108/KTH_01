@@ -9,6 +9,7 @@
 남기는 것 (site/data/backlog.json)
   not_past 는 지난 영상용 모델(generate_report.PAST_MODEL)이 끝까지 봤는지 확인되지 않은 영상들이다. 그 모델에게 시각 없는 자막이 가는 것은
   영상마다 정해져 있어 다시 물어도 같다 — 주력·예비 모델이 본다.
+  no_text 는 주력 모델이 자막을 끝까지 봤는지 확인하지 못한 횟수다. 두 번이면 자막은 그만 묻고 남는 화면·음성 분으로만 본다.
   alone 은 다른 영상과 묶어 보다 어긋난 영상들이다. 회원 전용 영상 하나가 섞이면 묶음이 통째로 열리지 않으므로 다음 실행에서도 한 편씩 본다.
   영상마다 [게시일, 채널, 점수] 셋뿐이다. 제목·설명은 볼 차례가 왔을 때 공식 API 로 다시 받는다(50편에 1유닛).
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
@@ -105,10 +106,23 @@ def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple
     return [], False
 
 
+def members_only(since: str, page=_page) -> set[str]:
+    """회원 전용 영상의 id. 구글도 열지 못하는데 채널 목록(yt-dlp)에는 섞여 나오므로 열어 보기 전에 뺀다.
+
+    세 편 묶음에 하나만 섞여도 묶음이 통째로 실패한다 — 2026-12-25 새벽 실행에서 열세 번 가운데 네 번이 그랬다.
+    UUMO 로 시작하는 목록이 채널의 회원 전용 영상만 담는다. 공식 문서에는 없지만, 그때까지 '권한 없음'으로 확인된 15편이 모두 들어 있었다.
+    회원제가 없는 채널은 404 다. 받지 못하면 빈 채로 둔다 — 예전처럼 열어 보고 안다.
+    """
+    import yt_meta
+    if not yt_meta.available():
+        return set()
+    return {row[0] for ch in CHANNELS for row in _walk("UUMO" + ch["channel_id"][2:], since, page)[0]}
+
+
 # ── 목록 파일 ────────────────────────────────────────────────────────────
 def load() -> dict:
     """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "items"{영상: [게시일, 점수, 채널]}}"""
-    empty = {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "items": {}}
+    empty = {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
     try:
         data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
         items = {}
@@ -126,6 +140,7 @@ def save(state: dict) -> None:
     BACKLOG_JSON.write_text(json.dumps(
         {"since": state["since"], "checked": state["checked"], "through": state["through"],
          **{k: sorted(set(state.get(k) or []) & set(state["items"])) for k in ("not_past", "alone")},
+         "no_text": {vid: n for vid, n in sorted((state.get("no_text") or {}).items()) if vid in state["items"]},
          "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
@@ -299,12 +314,7 @@ def count(since: str) -> int:
         days = sorted({v[1] for v in vids})
         print(f"COUNT|{ch['name']}|올림 {len(vids)}|안 봄 {len(rest)}|배터리·전력 낱말 {len(direct)}|키워드 {len(econ)}|"
               f"{days[0] if days else '-'}~{days[-1] if days else '-'}|{'끝까지' if ok else '중간까지'}")
-    for ch in CHANNELS:                 # 회원 전용 목록이 읽히는가
-        for prefix in ("UUMO", "UUMF"):
-            rows, ok, code = _walk(prefix + ch["channel_id"][2:], since, _page)
-            print(f"MEMBERS|{prefix}|{ch['name']}|HTTP {code}|{len(rows)}편|{'끝까지' if ok else '중간까지'}")
-            for vid, day, title in rows if prefix == "UUMO" else []:
-                print(f"MEMBER|{vid}|{day}|{ch['name']}|{title[:60]}")
+    print(f"MEMBERS|회원 전용(열 수 없음) {len(members_only(since))}편")
     for month in sorted(left, reverse=True):
         print(f"MONTH|{month}|{sum(left[month].values())}|" + ", ".join(f"{k} {n}" for k, n in left[month].most_common()))
     for name, rows in sample.items():

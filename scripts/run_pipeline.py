@@ -447,6 +447,14 @@ def main() -> int:
     if (undated := sum(1 for c in candidates if not (c.get("published") or ""))):
         print(f"  게시일을 모르는 {undated}건은 이번에 보지 않습니다" + ("" if yt_meta.available() else " — 공식 API 를 쓸 수 없습니다"))
         candidates = [c for c in candidates if c.get("published")]
+    # 회원 전용 영상은 열리지 않는다. 목록이 이상하게 길면(후보의 5분의 1 넘게) 믿지 않고 예전처럼 열어 본다.
+    closed = backlog.members_only(since)
+    if (n_closed := sum(1 for c in candidates if c["video_id"] in closed)) > max(20, len(candidates) // 5):
+        print(f"  회원 전용 목록에 후보 {n_closed}건이 들어 있어 쓰지 않습니다 — 목록이 바뀌었는지 확인하세요", file=sys.stderr)
+        closed = set()
+    elif n_closed:
+        print(f"  회원 전용이라 열 수 없는 {n_closed}건을 뺍니다")
+    candidates = [c for c in candidates if c["video_id"] not in closed]
     # 아카이브를 여기서 한 번만 읽는다 — _seen_video_ids·_empty_dates 둘 다 이
     # 리스트가 필요한데, 예전에는 각자 호출해 같은 reports.json
     # (지금 580KB대)을 실행마다 두 번 읽고 파싱했다.
@@ -470,15 +478,14 @@ def main() -> int:
     blocked -= freed
 
     # 최근에 <통째로 빈 날>이 있으면 재시도 기한을 기다리지 않고 다시 집어 든다.
-    # (2026-08-16 이 이 경우였다 — seen_store.thaw_oldest 주석 참고)
+    # (2026-08-16 이 이 경우였다 — seen_store.thaw 주석 참고)
     empty = _empty_dates(existing_reports)
     thawed: set[str] = set()
     if empty:
-        thawed = set(seen_store.thaw_oldest(skip_store, blocked, DAILY_FLOOR_THAW,
-                                            prefer_dates=empty))
+        thawed = set(seen_store.thaw(skip_store, blocked, DAILY_FLOOR_THAW, empty,
+                                     {c["video_id"]: c.get("published") or "" for c in candidates}))
         blocked -= thawed
-        print(f"  빈 날 {len(empty)}일({', '.join(sorted(empty))}) — "
-              f"기한 전이라도 다시 봅니다")
+        print(f"  빈 날 {len(empty)}일({', '.join(sorted(empty))}) — 그날 영상이면 기한 전이라도 다시 봅니다")
 
     print(f"  {seen_store.summary(skip_store)} → 이번 실행 제외 {len(blocked)}건"
           + (f" · 자막이 새로 생겨 {len(freed)}건 해제" if freed else "")
@@ -494,8 +501,12 @@ def main() -> int:
     #   지난 실행에서 이미 점수를 받은 영상은 다시 묻지 않는다 — 밀린 100여 편을 매 실행 두 번씩 다시 묻고 있었다.
     import triage
     past = backlog.load()
+    for vid in closed & set(past["items"]):
+        del past["items"][vid]
     given_up = generate_report.day_budget().setdefault("not_past", {})      # 지난 영상용 모델이 못 보는 영상 — 다시 묻지 않는다
     given_up.update(dict.fromkeys(past.get("not_past") or [], 1))
+    blind = generate_report.day_budget().setdefault("no_text", {})          # 주력 모델도 자막을 확인하지 못한 지난 영상 — 날이 바뀌어도 이어서 센다
+    blind.update({v: max(n, blind.get(v, 0)) for v, n in (past.get("no_text") or {}).items()})
     scores = {c["video_id"]: past["items"][c["video_id"]][1] for c in fresh
               if past["items"].get(c["video_id"], ["", -1])[1] >= 0}
     if (ask := [c for c in fresh if c["video_id"] not in scores]):
@@ -520,7 +531,7 @@ def main() -> int:
     # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 앞으로 올라올 새 영상의 몫을 빼고 남은 요청으로만 본다.
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
-        more = backlog.fill(past, since, seen | judged, blocked | {c["video_id"] for c in candidates},
+        more = backlog.fill(past, since, seen | judged | closed, blocked | {c["video_id"] for c in candidates},
                             generate_report.past_room(), _round_robin, generate_report.past_capacity(), generate_report.past_share())
     except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
         print(f"  [지난 영상] 고르지 못했습니다 — {exc.__class__.__name__}: {str(exc)[:80]}", file=sys.stderr)
@@ -656,6 +667,7 @@ def main() -> int:
 
     save_progress()
     past["not_past"] = list(given_up)
+    past["no_text"] = {v: n for v, n in blind.items() if v in late_ids or v in (past.get("no_text") or {})}
     past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     backlog.save(past)
