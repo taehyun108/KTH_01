@@ -1,5 +1,5 @@
 {
-"date": "2026-12-24",
+"date": "2026-12-25",
 "rows": [
 {
 "t": "ANT",
@@ -254,6 +254,13 @@
 "listed": "2026-05-21"
 },
 {
+"t": "LCLN",
+"code": "LCLN",
+"name": "Lincoln International",
+"mkt": "US",
+"listed": "2026-05-20"
+},
+{
 "t": "CBRS",
 "code": "CBRS",
 "name": "Cerebras Systems",
@@ -378,6 +385,13 @@
 "name": "Versigent",
 "mkt": "US",
 "listed": "2026-03-27"
+},
+{
+"t": "XNDU",
+"code": "XNDU",
+"name": "Xanadu Quantum Technologies",
+"mkt": "US",
+"listed": "2026-03-23"
 },
 {
 "t": "JAN",
