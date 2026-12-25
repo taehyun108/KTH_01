@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-25T09:40:07",
+  "generated_at": "2026-12-25T11:05:28",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -34,6 +34,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-25T09:36"
+    },
+    {
+      "id": "2026-12-25-여기-건드리면-핵-쏜다-유럽과-러시아의-일촉즉발-위기",
+      "date": "2026-12-25",
+      "channel": "삼프로TV",
+      "title": "여기 건드리면 핵 쏜다... 유럽과 러시아의 일촉즉발 위기",
+      "summary": "러시아와 유럽의 긴장이 고조되는 가운데 세르비아 폭약 공장 폭발 사고의 배후를 두고 갈등이 깊어지고 있습니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-25-여기-건드리면-핵-쏜다-유럽과-러시아의-일촉즉발-위기.html",
+      "video": "https://www.youtube.com/watch?v=ySAI_xjHUyk",
+      "video_id": "ySAI_xjHUyk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T11:05"
+    },
+    {
+      "id": "2026-12-25-집이-부족한데-집값이-떨어진-이유-금리에-숨겨진-비밀",
+      "date": "2026-12-25",
+      "channel": "박종훈의 지식한방",
+      "title": "집이 부족한데 집값이 떨어진 이유, 금리에 숨겨진 비밀",
+      "summary": "집이 부족해도 금리가 오르면 집값이 떨어질 수 있다는 분석입니다",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-25-집이-부족한데-집값이-떨어진-이유-금리에-숨겨진-비밀.html",
+      "video": "https://www.youtube.com/watch?v=2hcFnH_f2aA",
+      "video_id": "2hcFnH_f2aA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-25T11:05"
     },
     {
       "id": "2026-12-24-손에-잡히는-경제-기준금리-인상과-집값-효과-ai-결제-책임-대법원-판결-취소-재판소원",
