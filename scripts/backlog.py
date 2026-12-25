@@ -67,30 +67,37 @@ def _page(playlist: str, token: str = "") -> tuple[int, dict]:
         return 0, {}
 
 
+def _walk(playlist: str, since: str, page) -> tuple[list[tuple[str, str, str]], bool, int]:
+    """목록 하나를 since(날짜)까지 거슬러 올라간 [(id, 게시일, 제목)] · 끝까지 받았는가 · 마지막 상태 코드."""
+    out: list[tuple[str, str, str]] = []
+    token, code = "", 0
+    for _ in range(MAX_PAGES):
+        code, data = page(playlist, token)
+        if code != 200:
+            break
+        rows = []
+        for it in data.get("items") or []:
+            d, s = it.get("contentDetails") or {}, it.get("snippet") or {}
+            day = (d.get("videoPublishedAt") or s.get("publishedAt") or "")[:10]
+            if d.get("videoId") and day:
+                rows.append((d["videoId"], day, s.get("title") or ""))
+        out += [r for r in rows if r[1] >= since]
+        token = data.get("nextPageToken") or ""
+        # 예약 공개한 영상은 순서가 며칠 어긋나기도 한다 — 한 쪽이 통째로 기준일보다 오래됐을 때 멈춘다
+        if not token or (rows and all(r[1] < since for r in rows)):
+            return out, True, code
+    return out, False, code
+
+
 def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple[str, str, str]], bool]:
     """since(날짜)까지 거슬러 올라간 본편 목록 [(id, 게시일, 제목)] 과, 끝까지 받았는가.
 
     UULF 로 시작하는 목록은 쇼츠와 라이브를 뺀 본편만 담는다. 없는 채널이면 전체 업로드(UU)로 받는다 — 쇼츠는 뒤에서 길이로 거른다.
     """
-    tail = channel["channel_id"][2:]
     for prefix in ("UULF", "UU"):
-        out: list[tuple[str, str, str]] = []
-        token = ""
-        for _ in range(MAX_PAGES):
-            code, data = page(prefix + tail, token)
-            if code != 200:
-                break
-            rows = []
-            for it in data.get("items") or []:
-                d, s = it.get("contentDetails") or {}, it.get("snippet") or {}
-                day = (d.get("videoPublishedAt") or s.get("publishedAt") or "")[:10]
-                if d.get("videoId") and day:
-                    rows.append((d["videoId"], day, s.get("title") or ""))
-            out += [r for r in rows if r[1] >= since]
-            token = data.get("nextPageToken") or ""
-            # 예약 공개한 영상은 순서가 며칠 어긋나기도 한다 — 한 쪽이 통째로 기준일보다 오래됐을 때 멈춘다
-            if not token or (rows and all(r[1] < since for r in rows)):
-                return out, True
+        out, ok, code = _walk(prefix + channel["channel_id"][2:], since, page)
+        if ok:
+            return out, True
         if code == 404 and not out:
             continue                    # 이 채널에는 본편 목록이 없다 → 전체 업로드로
         print(f"  [지난 영상] {channel['name']}: 목록을 끝까지 받지 못했습니다(HTTP {code}) — {len(out)}편까지", file=sys.stderr)
@@ -292,6 +299,12 @@ def count(since: str) -> int:
         days = sorted({v[1] for v in vids})
         print(f"COUNT|{ch['name']}|올림 {len(vids)}|안 봄 {len(rest)}|배터리·전력 낱말 {len(direct)}|키워드 {len(econ)}|"
               f"{days[0] if days else '-'}~{days[-1] if days else '-'}|{'끝까지' if ok else '중간까지'}")
+    for ch in CHANNELS:                 # 회원 전용 목록이 읽히는가
+        for prefix in ("UUMO", "UUMF"):
+            rows, ok, code = _walk(prefix + ch["channel_id"][2:], since, _page)
+            print(f"MEMBERS|{prefix}|{ch['name']}|HTTP {code}|{len(rows)}편|{'끝까지' if ok else '중간까지'}")
+            for vid, day, title in rows if prefix == "UUMO" else []:
+                print(f"MEMBER|{vid}|{day}|{ch['name']}|{title[:60]}")
     for month in sorted(left, reverse=True):
         print(f"MONTH|{month}|{sum(left[month].values())}|" + ", ".join(f"{k} {n}" for k, n in left[month].most_common()))
     for name, rows in sample.items():
