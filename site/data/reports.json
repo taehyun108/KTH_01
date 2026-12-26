@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T04:58:38",
+  "generated_at": "2026-12-26T09:30:07",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -136,6 +136,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-25T20:34"
+    },
+    {
+      "id": "2026-12-25-크리스마스-노래방과-지나온-겨울-이야기",
+      "date": "2026-12-25",
+      "channel": "손에 잡히는 경제",
+      "title": "크리스마스 노래방과 지나온 겨울 이야기",
+      "summary": "진년, 정호, 현우, 세훈 네 출연자가 모여 한 해를 마무리하며 음악과 일상 이야기를 나눴죠.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-12-25-크리스마스-노래방과-지나온-겨울-이야기.html",
+      "video": "https://www.youtube.com/watch?v=7hhvcgw2GGo",
+      "video_id": "7hhvcgw2GGo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video",
+      "at": "2026-12-26T09:28"
     },
     {
       "id": "2026-12-24-손에-잡히는-경제-기준금리-인상과-집값-효과-ai-결제-책임-대법원-판결-취소-재판소원",
@@ -18981,6 +18998,23 @@
       "at": "2026-12-25T21:48"
     },
     {
+      "id": "2026-11-04-인공지능이-바꾸는-소프트웨어-개발과-창업의-미래",
+      "date": "2026-11-04",
+      "channel": "CNBC International",
+      "title": "인공지능이 바꾸는 소프트웨어 개발과 창업의 미래",
+      "summary": "인공지능 소프트웨어 개발 플랫폼 러버블의 안톤 오시카 대표가 전하는 AI 창업과 제품 개발의 변화.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-11-04-인공지능이-바꾸는-소프트웨어-개발과-창업의-미래.html",
+      "video": "https://www.youtube.com/watch?v=q9E6iT5HYdk",
+      "video_id": "q9E6iT5HYdk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video",
+      "at": "2026-12-26T09:28"
+    },
+    {
       "id": "2026-11-03-공중제비-도는-테슬라-로드스터-그-안에-숨은-로켓-기술과-배터리",
       "date": "2026-11-03",
       "channel": "언더스탠딩",
@@ -26456,6 +26490,40 @@
       "at": "2026-12-26T04:56"
     },
     {
+      "id": "2026-10-14-포모에서-퍼드로-ai-투자-열풍-뒤에-가려진-시장의-의심",
+      "date": "2026-10-14",
+      "channel": "삼프로TV",
+      "title": "포모에서 퍼드로… AI 투자 열풍 뒤에 가려진 시장의 의심",
+      "summary": "AI 투자 열풍에 쏠렸던 시장의 시선이 이제는 '정말 돈을 벌 수 있을까' 하는 의심으로 바뀌고 있다는 분석입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-10-14-포모에서-퍼드로-ai-투자-열풍-뒤에-가려진-시장의-의심.html",
+      "video": "https://www.youtube.com/watch?v=UMIka6hqIEc",
+      "video_id": "UMIka6hqIEc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-26T09:28"
+    },
+    {
+      "id": "2026-10-14-눈이-가려운데-코를-치료하라고요-비염과-결막염의-연결고리",
+      "date": "2026-10-14",
+      "channel": "언더스탠딩",
+      "title": "눈이 가려운데 코를 치료하라고요? 비염과 결막염의 연결고리",
+      "summary": "가을철 눈 가려움증의 주원인이 비염일 수 있으며, 코와 눈을 함께 치료해야 한다는 서울아산병원 권혁수 교수의 조언을 정리했습니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-10-14-눈이-가려운데-코를-치료하라고요-비염과-결막염의-연결고리.html",
+      "video": "https://www.youtube.com/watch?v=HE7nsSm_UH0",
+      "video_id": "HE7nsSm_UH0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-26T09:29"
+    },
+    {
       "id": "2026-10-13-타랑-아민-앨프-뷰티-ceo가-말하는-기업의-성장과-호기심의-힘",
       "date": "2026-10-13",
       "channel": "CNBC International",
@@ -26893,6 +26961,23 @@
         "uXIuuSazoAg",
         "Q9n4MPD1vUE"
       ]
+    },
+    {
+      "id": "2026-10-13-코스피-6-000선이-흔들리는-이유와-주목할-만한-탐방-기업들",
+      "date": "2026-10-13",
+      "channel": "삼프로TV",
+      "title": "코스피 6,000선이 흔들리는 이유와 주목할 만한 탐방 기업들",
+      "summary": "국내 증시가 급락세를 보인 가운데 NH투자증권 전문가들이 QRT, 아스테라시스, TMC 등 주목할 만한 기업 탐방 결과를 전해 드립니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-10-13-코스피-6-000선이-흔들리는-이유와-주목할-만한-탐방-기업들.html",
+      "video": "https://www.youtube.com/watch?v=oCdGN001nZk",
+      "video_id": "oCdGN001nZk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-26T09:28"
     },
     {
       "id": "2026-10-12-메모리-반도체-중심의-국내-증시-흐름과-투자-전략-점검",
@@ -28175,6 +28260,23 @@
         "bL2q1ZfwdJA",
         "YTU7rE9cEnQ"
       ]
+    },
+    {
+      "id": "2026-10-08-나스닥은-신고가인데-한국-반도체만-왜-증시-디커플링-만든-수급의-정체",
+      "date": "2026-10-08",
+      "channel": "삼프로TV",
+      "title": "나스닥은 신고가인데 한국 반도체만 왜?…증시 디커플링 만든 수급의 정체",
+      "summary": "나스닥은 사상 최고가를 달리는데 삼성전자와 SK하이닉스가 주춤하는 이유를 수급과 제도의 관점에서 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-10-08-나스닥은-신고가인데-한국-반도체만-왜-증시-디커플링-만든-수급의-정체.html",
+      "video": "https://www.youtube.com/watch?v=bshkOr2fJgk",
+      "video_id": "bshkOr2fJgk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-26T09:30"
     },
     {
       "id": "2026-10-07-외국인-이탈과-환율-부담에-하락한-코스피-증시-격차의-이유",
