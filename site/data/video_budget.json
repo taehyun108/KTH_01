@@ -1,15 +1,16 @@
 {
  "date": "2026-12-26",
- "minutes": 18.5,
- "count": 1,
- "transcripts": 165,
+ "minutes": 53.4,
+ "count": 2,
+ "transcripts": 312,
  "requests": {
-  "gemini-3.1-flash-lite": 160,
-  "gemini-3.5-flash-lite": 32,
-  "gemini-3.8-flash": 2,
-  "gemini-3.6-flash": 5
+  "gemini-3.1-flash-lite": 261,
+  "gemini-3.5-flash-lite": 102,
+  "gemini-3.8-flash": 6,
+  "gemini-3.6-flash": 7
  },
  "no_text": {
-  "0ZCVKL_PDsg": 2
+  "0ZCVKL_PDsg": 2,
+  "jgStSQNvJ5I": 1
  }
 }
