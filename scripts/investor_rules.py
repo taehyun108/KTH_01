@@ -672,35 +672,16 @@ def s_druckenmiller(rows: list[Row], ctx: dict, n: int = 2) -> list[dict]:
     return _top(c, n, "druckenmiller", ctx)
 
 
-def _z(vals: list[float]) -> tuple[float, float]:
-    if len(vals) < 3:
-        return 0.0, 1.0
-    return statistics.fmean(vals), (statistics.pstdev(vals) or 1.0)
-
-
 def s_simons(rows: list[Row], ctx: dict, n: int = 3) -> list[dict]:
-    factors = {
-        "mom": lambda r: r.get("chg52"),
-        "trend": lambda r: r.get("vs200"),
-        "value": lambda r: (100.0 / r["per"]) if ok(r.get("per")) and r["per"] > 0 else None,
-        "quality": lambda r: r.get("roe"),
-        "lowvol": lambda r: -r["beta"] if ok(r.get("beta")) else None,
-    }
-    stats = {}
-    for k, f in factors.items():
-        vals = [min(max(v, -300), 300) for v in (f(r) for r in rows) if ok(v)]
-        stats[k] = _z(vals)
-    c = []
+    """다섯 신호(오르는 흐름·평균선 위·이익 대비 싼 값·돈 버는 힘·작은 흔들림)의 평균. 한 신호가 점수를 독차지하지 않게 ±2.5 에서 자른다
+    (2026-12-27: 1년 +751% 인 적자 회사가 한 신호만으로 1위였다). 신호 계산은 market_base 한 곳에만 둔다."""
+    from market_base import zscores
+    z, c = zscores(rows), []
     for r in rows:
-        zs = []
-        for k, f in factors.items():
-            v = f(r)
-            if ok(v):
-                mu, sd = stats[k]
-                zs.append((min(max(v, -300), 300) - mu) / sd)
-        if len(zs) < 4:
+        v = z.get(r["t"]) or {}
+        if len(v) < 4:
             continue
-        score = statistics.fmean(zs)
+        score = statistics.fmean(v.values())
         c.append((score, r, [f"합산 점수 {fx(score, '', 2)}", f"52주 {fp(r.get('chg52'), 0, True)}",
                              f"ROE {fp(r.get('roe'))}", f"PER {fx(r.get('per'))}"], ""))
     return _top(c, n, "simons", ctx)
@@ -1217,9 +1198,10 @@ def _same_company(a: Row, b: Row) -> bool:
     return bool(na) and na == nb
 
 
-def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str, list[dict]],
-                  ctx: dict, n: int = BIG_N) -> list[dict[str, Any]]:
-    """시가총액 상위 n곳 × 거장 13명 판정. rows 는 그 시장 전체(순위 계산에 쓴다)."""
+def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str, list[dict]], ctx: dict, n: int = BIG_N,
+                  order: dict[str, list[str]] | None = None, deep: Callable[[str, str], tuple[bool, str] | None] | None = None) -> list[dict[str, Any]]:
+    """시가총액 상위 n곳 × 거장 13명 판정. rows 는 그 시장 전체(순위 계산에 쓴다).
+    order: 여러 해 실적까지 보고 매긴 순서(deep_view.rerank), deep(거장, 종목) → (여러 해 기준을 통과했나, 한 줄 까닭)."""
     big: list[Row] = []
     for r in sorted((r for r in rows if ok(r.get("mcap"))), key=lambda r: r["mcap"], reverse=True):
         if any(_same_company(r, b) for b in big):
@@ -1231,7 +1213,7 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
         return []
     vctx = dict(ctx)
     vctx["simons_top"] = {p["t"] for p in s_simons(rows, ctx, n=max(1, len(rows) // 10))}
-    ranks = {pid: {x["t"]: i for i, x in enumerate(fn(rows, vctx, n=len(rows)), 1)} for pid, fn in SCREENS.items()}
+    ranks = {pid: {t: i for i, t in enumerate((order or {}).get(pid) or [x["t"] for x in fn(rows, vctx, n=len(rows))], 1)} for pid, fn in SCREENS.items()}
     out = []
     for r in big:
         verdicts = []
@@ -1251,7 +1233,10 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
                                  "rank": rank})
             else:
                 passed, why = verdict(pid, r, vctx)
-                if passed:
+                far = deep(pid, r["t"]) if passed and deep else None
+                if far and not far[0]:
+                    verdicts.append({"pid": pid, "state": "fail", "why": f"최근 1년 숫자는 통과 — 그러나 {far[1]}", "kind": "여러 해로 보면"})
+                elif passed:
                     k = len(got) or SCREEN_N.get(pid, 3)
                     why = (f"기준은 통과했어요 — 다만 점수 {rank}위라, 점수 순으로 {k}곳만 고르는 데서 밀렸어요"
                            if rank else "기준은 통과했지만 다른 후보가 앞섰어요")
@@ -1274,13 +1259,14 @@ PLAN_NOTE = ("거장의 알려진 원칙을 오늘 숫자에 대입한 가상의
              "세금·수수료·분할 매매와 본인의 위험 감수 수준이 먼저입니다.")
 
 
-def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | None:
+def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = None) -> dict[str, Any] | None:
     """거장 한 명의 원칙으로 본 '언제 사고 언제 파나' — {'entry','target','stop','rr','levels'}. 숫자가 모자라면 그 줄은 뺀다.
-    t: technicals.analyze() 결과(없어도 된다 — 추세파의 ATR 손절만 빠진다)."""
+    t: technicals.analyze() 결과(없어도 된다 — 추세파의 ATR 손절만 빠진다). f: 여러 해 사실(company_facts) — 있으면 그레이엄 수와 PEG 를
+    한 해가 아니라 여러 해 이익으로 계산해 카드의 글과 같은 숫자를 쓴다."""
     px, mkt = r.get("price"), r.get("mkt", "")
     if not ok(px) or px <= 0 or pid in ("dalio", "bogle"):
         return None
-    t = t or {}
+    t, long = t or {}, f or {}
 
     def f(v: float) -> str:
         return price_text(v, mkt)
@@ -1291,7 +1277,9 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | 
     plan: dict[str, Any] = {"levels": {}}
     lv = plan["levels"]
     if pid == "graham":
-        gn = graham_number(r)
+        gn, avg = graham_number(r), long.get("avg_per")
+        if ok(avg, pbr) and avg > 0 and pbr > 0:
+            gn = px * math.sqrt(22.5 / (avg * pbr))
         if gn:
             buy = gn * 2 / 3
             lv.update(buy_below=buy, target=min(gn, px * 1.5))
@@ -1314,12 +1302,14 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict) -> dict[str, Any] | 
     elif pid == "lynch":
         # 가격으로 바꾸지 않는다 — 한 해 이익 급증(+97%)을 성장률로 넣으면 'PEG 2 = +935%' 같은 숫자가 나왔다(2026-12-08)
         eg, pg = r.get("eps_g"), peg(r)
+        if ok(long.get("ni_cagr"), long.get("core_per")) and long["ni_cagr"] > 0:
+            eg, pg = long["ni_cagr"], long["core_per"] / min(long["ni_cagr"], 50.0)
         if pg is not None:
             plan["entry"] = (f"PEG 1 이하일 때 — 지금 PEG {pg:.2f}"
                              + (" (이익 크는 속도보다 값이 낮다)" if pg <= 1 else " (아직 비싸다)"))
             plan["target"] = "PEG 이 2를 넘으면(성장보다 값이 너무 앞서면) 나눠 판다"
         if ok(eg):
-            plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — 지금 이익성장 {eg:+.0f}%"
+            plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — {'여러 해 평균' if long.get('ni_cagr') == eg else '지금'} 이익성장 {eg:+.0f}%"
     elif pid == "fisher":
         lv["add_at"] = px * 0.9
         plan["entry"] = f"성장이 확인됐으니 지금 사고, 시장 조정 때({f(px * 0.9)}, -10%) 더 산다"

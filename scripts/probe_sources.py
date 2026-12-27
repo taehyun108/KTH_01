@@ -455,7 +455,7 @@ def history() -> None:
         for r in rows:
             print("DUMP|row|" + json.dumps({k: v for k, v in r.items() if k != "biz"}, ensure_ascii=False, separators=(",", ":")))
         t0 = time.time()
-        st = H.refresh(cache, [b["t"] for b in base], today, limit=2000)
+        st = H.refresh(cache, [b["t"] for b in base], today, budget_sec=2400)
         print(f"  [{m}] 여러 해 실적 {st} · {time.time() - t0:.0f}s", flush=True)
     for t, v in cache.items():
         print(f"DUMP|hist|{t}|" + json.dumps(v, ensure_ascii=False, separators=(",", ":")))

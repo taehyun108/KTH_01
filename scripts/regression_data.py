@@ -795,49 +795,6 @@ def check_investor_rows() -> list[str]:
     return out
 
 
-def check_investor_debate_guard() -> list[str]:
-    """토론 대사 — 데이터 밖 숫자·종목, 매매 지시, 모르는 화자는 버리고 기본 대사로 대신할 수 있어야 한다."""
-    import investors as I
-    import investor_rules as R
-    out = []
-    payload = '{"date": "2026-12-07", "x": "PER 6.0배 · ROE 41.6%", "m": "+1,234.5%"}'
-    lines = [
-        {"who": "graham", "to": "soros", "text": "PER 6배면 안전마진이 있다네."},          # 6.0 → 6 허용
-        {"who": "buffett", "to": None, "text": "ROE 41.6% 라네, 허허."},
-        {"who": "lynch", "to": None, "text": "이건 PEG 0.3 이거든요!"},                     # 데이터에 없는 숫자
-        {"who": "soros", "to": None, "text": "목표주가는 두 배죠."},                         # 매매 지시류
-        {"who": "nobody", "to": None, "text": "안녕"},                                       # 모르는 화자
-        {"who": "simons", "to": "simons", "text": "데이터상 12월 7일 기준입니다."},           # 07 → 7 허용, 자기 자신에게는 to 없음
-        {"who": "munger", "to": None, "text": "카카오뱅크 같은 건 안 봐."},                  # 목록 밖 종목
-        {"who": "host", "to": None, "text": "1,234.5% 라니 놀랍군요."},
-    ]
-    got = I.validate_lines(lines, payload, {"삼성전자"}, {"삼성전자", "카카오뱅크"})
-    whos = [x["who"] for x in got]
-    if whos != ["graham", "buffett", "simons", "host"]:
-        out.append(f"  [대사 거르기] 남은 화자가 {whos} 입니다(기대 graham·buffett·simons·host)")
-    if got and got[2]["to"] is not None:
-        out.append("  [대사 거르기] 자기 자신에게 하는 반박 표시는 지워야 합니다")
-    res = {"market": {"코스피": {"d1": 1.2}, "S&P500": {"d1": -0.4}},
-           "picks": {"KR": {"graham": [{"name": "삼성전자"}]}, "US": {}}}
-    tmpl = I.template_debate(res)
-    speakers = {x["who"] for x in tmpl}
-    if speakers != {p["id"] for p in R.INVESTORS} | {"host"}:
-        out.append(f"  [기본 대사] 13명+사회자가 모두 나오지 않습니다: {sorted(speakers)}")
-    if any(I._BANNED.search(x["text"]) for x in tmpl):
-        out.append("  [기본 대사] 매매 지시 표현이 들어 있습니다")
-    if not any("삼성전자" in x["text"] for x in tmpl if x["who"] == "graham"):
-        out.append("  [기본 대사] 그레이엄의 픽이 대사에 없습니다")
-    # AI 대사에서 빠진 거장은 기본 대사로 채우고, 마지막 사회자 줄은 그대로 끝에 둔다
-    ai = [{"who": "host", "to": None, "text": "시작"}, {"who": "graham", "to": None, "text": "가"},
-          {"who": "host", "to": None, "text": "끝"}]
-    filled = I.fill_missing(ai, res)
-    if {x["who"] for x in filled} != {p["id"] for p in R.INVESTORS} | {"host"} or filled[-1]["text"] != "끝":
-        out.append("  [빠진 거장 채우기] 13명이 모두 말하지 않거나 마지막 사회자 줄이 밀렸습니다")
-    if sum(1 for x in filled if x["who"] == "graham") != 1:
-        out.append("  [빠진 거장 채우기] 이미 말한 거장의 대사를 또 넣었습니다")
-    return out
-
-
 def check_investor_page_wiring() -> list[str]:
     """페이지 면책 문구·카드·네비게이션, 매일 워크플로·배포 연결."""
     from pathlib import Path
@@ -848,12 +805,13 @@ def check_investor_page_wiring() -> list[str]:
     empty = {"KR": [], "US": []}
     res = {"date": "2026-12-07", "generated_at": "t", "market": {}, "themes": empty,
            "picks": {"KR": {}, "US": {}}, "ctx": {"KR": {}, "US": {}},
-           "etf": {"dalio": empty, "bogle": empty}, "debate": [{"who": "host", "to": None, "text": "시작"}],
-           "debate_source": "rule"}
+           "etf": {"dalio": empty, "bogle": empty},
+           "dive": {"date": "2026-12-07", "m": "KR", "t": "A", "code": "1", "name": "가", "by": "ai", "title": "쟁점", "lead": "이야기", "stances": [], "table": [],
+                    "rounds": [{"q": "물음", "lines": [{"who": "buffett", "to": None, "text": "말"}, {"who": "graham", "to": "buffett", "text": "답"}]}]}}
     page = I.render_page(res)
     for need in ("투자 권유가 아닙니다", "가상 대화", "실제 인물의 발언이 아닙니다", "investors.css", 'href="../news/"',
                  'class="camp-legend"', 'class="style-pill"', "투자 성향, 쉽게 말하면", "숫자 읽는 법",
-                 "이렇게 생각하게 된 계기", 'href="#styles-h"'):
+                 "이렇게 생각하게 된 계기", 'href="#styles-h"', "오늘의 한 종목"):
         if need not in page:
             out.append(f"  [페이지] '{need}' 가 없습니다")
     # 2026-12-08: ETF 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 목록으로 바꿨다. 표가 되살아나면 실패
@@ -862,15 +820,21 @@ def check_investor_page_wiring() -> list[str]:
     etf_page = I.render_page(etf_res)
     if 'class="etf-list"' not in etf_page or "<table" in etf_page or "경기가 좋아질 때" not in etf_page:
         out.append("  [ETF] 줄바꿈되는 목록(etf-list)과 몫별 설명이 아닙니다")
-    pick = {"t": "A", "name": "가", "code": "1", "why": ["PER 8.0배"], "tag": "", "reason": "싸서 고릅니다",
-            "sell": "비싸지면 팝니다"}
+    lens = {"head": "평소 이익으로도 싸다", "tone": "good", "read": [{"t": "읽은 까닭", "s": "good", "k": "avg"}, {"t": "빚이 많다", "s": "bad", "k": "cr"}],
+            "checks": [["적자 없는 해", "4/4년", True], ["유동비율", "94%", False]], "lines": [["사는 값", "9,000원"]], "chart": None, "tag": ""}
+    pick = {"t": "A", "name": "가", "code": "1", "why": ["PER 8.0배"], "tag": "", "lens": lens, "since": "2026-12-07", "days": 1}
     pick_page = I.render_page(dict(res, picks={"KR": {"graham": [pick], "buffett": [pick], "munger": [pick]}, "US": {}},
                                    consensus={"KR": [{"t": "A", "name": "가", "code": "1",
                                                       "who": ["graham", "buffett", "munger"], "camps": 1}], "US": []}))
-    if pick_page.count("싸서 고릅니다") < 4 or "왜 함께 골랐나" not in pick_page:
-        out.append("  [왜 사나] 거장 카드·함께 고른 종목에 이유 문장이 나오지 않습니다")
-    if pick_page.count("비싸지면 팝니다") < 3 or "이럴 때 판다" not in pick_page:
-        out.append("  [이럴 때 판다] 거장 카드의 픽 아래에 매도 신호가 나오지 않습니다")
+    if pick_page.count("평소 이익으로도 싸다") < 4 or "왜 함께 골랐나" not in pick_page:
+        out.append("  [한 줄 결론] 거장 카드·함께 고른 종목에 그 회사만의 결론이 나오지 않습니다")
+    for need in ("읽은 까닭", "걸리는 점", "4/4년", "9,000원", "새로 들어옴", "파는 때"):
+        if need not in pick_page:
+            out.append(f"  [거장 카드] '{need}' 가 없습니다")
+    # 상장한 지 얼마 안 돼 여러 해 실적이 없는 회사 — 1년 숫자로만 봤다고 밝히고 이유를 적는다
+    young = {k: v for k, v in pick.items() if k != "lens"} | {"reason": "싸서 고릅니다"}
+    if not all(w in I.render_page(dict(res, picks={"KR": {"graham": [young]}, "US": {}})) for w in ("최근 1년 숫자로만 봤습니다", "싸서 고릅니다")):
+        out.append("  [거장 카드] 여러 해 실적이 없는 종목이 1년 숫자로 본 것임을 밝히지 않습니다")
     for p in R.INVESTORS:
         if f'id="{p["id"]}"' not in page:
             out.append(f"  [페이지] {p['name']} 카드가 없습니다")
@@ -878,7 +842,7 @@ def check_investor_page_wiring() -> list[str]:
         if "../investors/" not in (root / nav).read_text(encoding="utf-8"):
             out.append(f"  [네비게이션] {nav} 에 투자 거장 탭 링크가 없습니다")
     wf = (root / ".github/workflows/investors.yml").read_text(encoding="utf-8")
-    for need in ("group: site-data-writer", "cron:", "contents: write", "cache/fundamentals.json",
+    for need in ("group: site-data-writer", "cron:", "contents: write", "cache/fundamentals.json", "cache/history.json",
                  "git rebase -X theirs origin/main", "ref: main", "TEXT_BACKEND: gemini"):
         if need not in wf:
             out.append(f"  [워크플로] {need} 가 없습니다")
@@ -926,8 +890,10 @@ def check_investor_metrics() -> list[str]:
     for got, want in cases:
         if got != want:
             out.append(f"  [표기] {got!r} (기대 {want!r})")
-    html = I._pick_list(pk, "", "fisher", "2026-12-08", {})
-    for need in ("현재가", "98,700원", "12/8 종가", "PEG", "0.40", "배당수익률", "FCF 수익률", "200일선 대비"):
+    import masters_page as MP
+    page = {"date": "2026-12-08", "market": {"코스피": {"date": "2026-12-08"}}, "picks": {"KR": {"fisher": pk}, "US": {}}, "etf": {"dalio": {"KR": [], "US": []}, "bogle": {"KR": [], "US": []}}}
+    html = MP.pick_item(pk[0], "fisher", page, I._card_parts(page), True) if pk else ""
+    for need in ("98,700원", "PEG", "0.40", "배당수익률", "FCF 수익률", "200일선 대비"):
         if need not in html:
             out.append(f"  [픽 칸] '{need}' 가 없습니다")
     for _, label, _ in R.METRICS:
@@ -935,15 +901,6 @@ def check_investor_metrics() -> list[str]:
             out.append(f"  [픽 칸] 지표 '{label}' 칸이 없습니다")
     if html.count('class="mc key"') != len(R.KEY_METRICS["fisher"]):
         out.append("  [픽 칸] 그 거장이 보는 칸(굵게)이 맞지 않습니다")
-    gp = R.s_graham([_inv_row("G", per=8.0, pbr=0.8, debt=50.0, price=1000.0)], {})
-    gh = I._pick_list(gp, "", "graham", "2026-12-08", {})
-    if "<li>PER 8.0배</li>" in gh or "이 상한보다" not in gh:
-        out.append("  [칩] 지표 칸과 겹치는 칩은 빼고, 칸에 없는 정보(그레이엄 수 할인)는 남겨야 합니다")
-    if "그레이엄 수보다" in gh:     # 그레이엄 수 줄이 있으면 같은 말의 칩은 뺀다(2026-12-08 화면에서 두 번 나왔다)
-        out.append("  [칩] 그레이엄 수 할인이 줄과 칩으로 두 번 나옵니다")
-    gp0 = R.s_graham([_inv_row("G", per=8.0, pbr=0.8, debt=50.0)], {})     # 가격이 없으면 줄이 없으니 칩이 남아야
-    if "그레이엄 수보다" not in I._pick_list(gp0, "", "graham", "2026-12-08", {}):
-        out.append("  [칩] 그레이엄 수 줄을 못 만들 때는 할인 칩을 남겨야 합니다")
     if set(R.KEY_METRICS) != set(R.SCREENS):
         out.append("  [굵은 칸] 선별 규칙이 있는 거장마다 '보는 칸'이 있어야 합니다")
     co = I.consensus({"US": {w: [dict(pk[0], t="A")] for w in ("buffett", "munger", "fisher")}})
@@ -1072,35 +1029,13 @@ def check_investor_issue_page() -> list[str]:
            "picks": {"KR": {}, "US": {"simons": [keep]}}, "holds": {"KR": {}, "US": {"buffett": [held]}},
            "issues": {"NVDA": iss}, "issue_stat": {"mode": "ai", "scanned": 40},
            "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
-           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule"}
+           }
     page = I.render_page(res)
-    for need in ("사회적 이슈 점검", "이슈로 보류한 종목", "버핏의 판단 — 보류", "사이먼스의 판단 — 주의", "미 법무부 소환장",
+    for need in ("사회적 이슈 점검", "이슈로 보류한 종목", "신뢰가 먼저입니다.", "사이먼스의 판단 — 주의", "미 법무부 소환장",
                  "원문: Nvidia receives DOJ subpoena", 'rel="noopener"', "보류 — 버핏", "그대로 담음 — 사이먼스",
                  "$181.23", "12/7 종가", "AI가 제목을 읽고 판정"):
         if need not in page:
             out.append(f"  [이슈 페이지] '{need}' 가 없습니다")
-    pl = I.debate_payload(dict(res, etf={"dalio": empty, "bogle": empty}, consensus={}))
-    buf = next(x for x in pl["investors"] if x["id"] == "buffett")
-    if buf.get("US_보류", [{}])[0].get("issue") != "미 법무부 소환장":
-        out.append("  [토론 자료] 보류한 종목과 이슈를 토론 자료에 넘기지 않습니다")
-    if not any("보류" in ln["text"] for ln in I.template_debate(res) if ln["who"] == "buffett"):
-        out.append("  [기본 대사] 보류한 거장이 보류를 말하지 않습니다")
-    # AI 대사가 보류를 빠뜨려도 보류한 거장이 그 사실을 말한다(그대로 담은 거장에게)
-    ai = [{"who": "host", "to": None, "text": "시작"}, {"who": "buffett", "to": None, "text": "해자가 먼저라네."},
-          {"who": "host", "to": None, "text": "끝"}]
-    fixed = I.ensure_hold_lines(ai, res)
-    said = [ln for ln in fixed if ln["who"] == "buffett" and "Nvidia" in ln["text"] and "보류" in ln["text"]]
-    if not said or said[0]["to"] != "simons" or fixed[-1]["text"] != "끝":
-        out.append(f"  [보류 대사] 보류한 거장의 대사를 넣지 않았거나 순서가 틀립니다: {fixed}")
-    if len(I.ensure_hold_lines(fixed, res)) != len(fixed):
-        out.append("  [보류 대사] 이미 말했는데 또 넣었습니다")
-    # 담아 둔(주의) 종목을 '보류'라고 말하는 AI 대사는 버린다 — 보류 종목도 함께 말하면 둔다
-    fh = dict(res, picks={"KR": {"klarman": [dict(keep, t="K", name="금호석유화학")]},
-                          "US": {"simons": [keep], "buffett": [dict(keep, t="M", name="Micron")]}})
-    if not I.false_hold({"who": "klarman", "text": "금호석유화학은 사망 사고 주의가 있어 보류입니다만."}, fh):
-        out.append("  [보류 대사] 담아 둔 종목을 '보류'라고 한 대사를 거르지 않습니다")
-    if I.false_hold({"who": "buffett", "text": "Micron은 좋지만 Nvidia는 이슈로 보류라네."}, fh):
-        out.append("  [보류 대사] 보류 종목을 함께 말한 대사까지 버렸습니다")
     # 같은 종목을 보류해도 거장마다 자기 원칙에 걸린 이슈를 든다(버핏 지배구조 · 멍거 지정학 · 피셔 회계)
     import investor_rules as R
     nv = [{"cat": "지배구조", "sev": "high", "text": "g"}, {"cat": "지정학", "sev": "high", "text": "j"},
@@ -1179,12 +1114,8 @@ def check_investor_issue_page() -> list[str]:
                                          dict(keep, t="B", m={"price": 900.0, "mkt": "KR", "px_date": "2026-12-03"})]},
                        "US": {}})
     lp = I.render_page(late)
-    # B 는 거래가 멈춰 12/3 시세가 마지막 — 종목 것 그대로 '12/3 종가'여야 한다
-    if ("12/4 기준" not in lp or "12/7 종가" not in lp or "12/3 종가" not in lp or "12/4 종가" in lp
-            or "한국 2026-12-07" not in lp):
+    if "12/4 기준" not in lp or "12/7 종가" not in lp or "12/4 종가" in lp or "한국 2026-12-07" not in lp:
         out.append("  [날짜] 늦게 들어온 지수에 날짜를 붙이지 않았거나, 종목 가격에 지수 날짜를 붙였습니다")
-    if "(12/4)" not in I.debate_payload(dict(late, etf={"dalio": empty, "bogle": empty}, consensus={}))["market"]["코스피"]:
-        out.append("  [날짜] 토론 자료의 지수 등락에 날짜가 없습니다 — '오늘'로 잘못 말하게 됩니다")
     off = I.render_page(dict(res, issues={}, holds={"KR": {}, "US": {}}, issue_stat={"mode": "off"},
                              picks={"KR": {}, "US": {}}))
     if "숫자 기준만" not in off:
@@ -1193,9 +1124,8 @@ def check_investor_issue_page() -> list[str]:
 
 
 def check_investor_debate_comic() -> list[str]:
-    """토론 — 실물 사진(없으면 이름 첫 글자)·투자 방식 배지·가상 대화 표시, 다섯 라운드, '쉽게 말하면'.
+    """거장 얼굴 — 실물 사진(없으면 이름 첫 글자)·투자 방식 배지·출처.
     2026-12-08 사용자 요청: 캐리커처 대신 실물 사진(자유 이용 사진, 출처 표기)."""
-    import re
     import investors as I
     import investor_rules as R
     out = []
@@ -1230,56 +1160,6 @@ def check_investor_debate_comic() -> list[str]:
     finally:
         I._PHOTO_CACHE.clear()
         I._PHOTO_CACHE.update(saved)
-    res = {"date": "2026-12-08", "market": {"코스피": {"d1": -0.3, "date": "2026-12-07"},
-                                            "S&P500": {"d1": -1.0, "date": "2026-12-07"}, "VIX": {"last": 23.3}},
-           "themes": {"KR": [{"name": "AI 전력기기", "m1": 34.7}], "US": []},
-           "picks": {"KR": {"graham": [{"t": "A", "name": "GS", "why": ["PER 3.9배"],
-                                        "reason": "좋은 물건을 떨이 값에 사는 방식입니다. 이하 생략."}]}, "US": {}},
-           "holds": {"KR": {}, "US": {}}, "etf": {"dalio": {"KR": [], "US": []}, "bogle": {"KR": [], "US": []}}}
-    tmpl = I.template_debate(res)
-    if {ln["round"] for ln in tmpl} != set(I.ROUNDS):
-        out.append(f"  [라운드] 기본 대본에 빠진 라운드가 있습니다: {sorted({ln['round'] for ln in tmpl})}")
-    if any(not ln.get("easy") for ln in tmpl):
-        out.append("  [쉽게 말하면] 기본 대본에 풀이가 빠진 대사가 있습니다")
-    g = next((ln for ln in tmpl if ln["who"] == "graham"), {})
-    if "PER 3.9배" not in g.get("text", "") or g.get("easy") != "좋은 물건을 떨이 값에 사는 방식입니다.":
-        out.append(f"  [논리] 픽 대사에 근거 숫자·쉬운 비유가 없습니다: {g}")
-    if any("()" in ln["text"] for ln in tmpl):
-        out.append("  [기본 대본] 빈 괄호가 남았습니다")
-    raw = [{"round": 3, "who": "lynch", "to": "graham", "text": "PER 6배면 싸거든요!", "easy": "세일 중 70% 할인이라는 뜻"},
-           {"round": "x", "who": "buffett", "to": None, "text": "좋은 사업이라네.", "easy": "목표주가는 두 배예요."}]
-    got = I.validate_lines(raw, '{"x": "PER 6.0배"}', set(), set())
-    if [ln["round"] for ln in got] != [3, 2] or got[0]["easy"] or got[1]["easy"]:
-        out.append(f"  [쉽게 말하면 거르기] 지어낸 숫자·매매 지시가 든 풀이를 비우지 않았거나 라운드가 틀립니다: {got}")
-    # AI 응답 JSON 이 한 번 깨져도 다시 물어 AI 대사를 쓴다(2026-12-08 'Expecting : delimiter' → 기본 대본)
-    import os as _os
-    import types as _types
-    import generate_report as G
-    saved_g = {k: getattr(G, k) for k in ("_get_client", "_resolve_model", "_generate")}
-    saved_env = _os.environ.pop("INV_NO_LLM", None)
-    answers = iter(['{"lines": [{"who": "buffett", "text": "좋은', '{"lines": [{"who": "buffett", "text": "좋은 사업"}]}'])
-    try:
-        G._get_client, G._resolve_model = (lambda: None), (lambda c: "m")
-        G._generate = lambda c, m, t, p: _types.SimpleNamespace(text=next(answers))
-        got_lines = I.llm_debate({"x": 1})
-    finally:
-        for k, v in saved_g.items():
-            setattr(G, k, v)
-        if saved_env is not None:
-            _os.environ["INV_NO_LLM"] = saved_env
-    if got_lines != [{"who": "buffett", "text": "좋은 사업"}]:
-        out.append(f"  [토론 재시도] JSON 이 깨진 첫 응답 뒤 다시 묻지 않습니다: {got_lines}")
-    page = I.render_debate(tmpl, "rule")
-    for need in ('class="round"', "① 오늘 시장", "⑤ 쉽게 정리하면", "💡 쉽게 말하면", 'class="ava ',
-                 "가상 대화 — 실제 인물의 발언이 아닙니다"):
-        if need not in page:
-            out.append(f"  [토론 화면] '{need}' 가 없습니다")
-    if "<svg" in page or "캐리커처" in page:
-        out.append("  [토론 화면] 캐리커처가 남아 있습니다")
-    if page.count('class="round"') != len(I.ROUNDS):
-        out.append("  [토론 화면] 라운드 머리말 수가 맞지 않습니다")
-    if not re.search(r'href="#graham"', page):
-        out.append("  [토론 화면] 얼굴을 누르면 거장 카드로 가야 합니다")
     return out
 
 
@@ -1400,7 +1280,7 @@ def check_investor_concrete() -> list[str]:
     x = {"plan": so, "bear": bear, "tech": {"line": T.summary_text(T.analyze(crash, [c_ + 1 for c_ in crash],
                                                                             [c_ - 1 for c_ in crash]))}}
     box = I._plan_box(x)
-    for need in ("실행 계획", "사는 때", "손절·무효화", "손익비 1:2", "📈 기술 신호", "RSI", "⚖️ 반대 논리", "투자 권유가 아니며"):
+    for need in ("원칙을 숫자로 옮긴 계획", "사는 때", "손절·무효화", "손익비 1:2", "📈 기술 신호", "RSI", "⚖️ 반대 논리", "투자 권유가 아니며"):
         if need not in box:
             out.append(f"  [계획 화면] '{need}' 가 없습니다")
     if I._plan_box({}) or I._plan_box({"plan": None, "bear": [], "tech": None}):
@@ -1649,15 +1529,12 @@ def check_latest_issues_and_graham() -> list[str]:
         out.append(f"  [그레이엄 수] 공식(√(22.5×EPS×BPS))이 틀립니다: {gn}")
     if R.graham_number({"per": -3.0, "pbr": 1.0, "price": 100.0}) is not None:
         out.append("  [그레이엄 수] 적자면 계산하지 않아야 합니다")
-    line = I._gnum({"gnum": 15000.0, "price": 10000.0, "mkt": "KR"})
-    if "15,000원" not in line or "33% 쌉니다" not in line:
-        out.append(f"  [그레이엄 수] 종목별 값·할인율 표시가 틀립니다: {line}")
     if "그레이엄 수" not in [n for n, _ in R.METRIC_ELI5] or "22.5" not in R.GRAHAM_NUMBER_ELI5:
         out.append("  [그레이엄 수] 숫자 읽는 법·설명에 그레이엄 수가 없습니다")
     empty = {"KR": [], "US": []}
     res = {"date": "2026-12-08", "generated_at": "t", "market": {}, "themes": empty, "picks": {"KR": {}, "US": {}},
            "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
-           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule"}
+           }
     if "그레이엄 수란?" not in I.render_page(res):
         out.append("  [그레이엄 수] 그레이엄 카드에 설명 상자가 없습니다")
     return out
@@ -1738,7 +1615,7 @@ def check_macro_regime() -> list[str]:
     res = {"date": "2026-12-08", "generated_at": "t", "themes": empty, "picks": {"KR": {}, "US": {}},
            "market": {"미 10년물": {"last": 5.0, "d1": 0.4, "date": "2026-12-07"}},
            "ctx": {"KR": {}, "US": {}}, "etf": {"dalio": empty, "bogle": empty},
-           "debate": [{"who": "host", "to": None, "text": "시작"}], "debate_source": "rule",
+           "dive": {},
            "macro": {"facts": f, "signals": sig, "regime": rg, "stat": {"mode": "ai"}, "stances": rules,
                      "signals_text": {"금리": "오를 것 — 금리가 더 오를 것이라는 전망"}}}
     page = I.render_page(res)
@@ -1746,9 +1623,6 @@ def check_macro_regime() -> list[str]:
                  "이익수익률 10.0% 이상", "💡 쉽게 말하면", "오늘의 거시 반영", "영향 업종: 반도체·이차전지"):
         if need not in page:
             out.append(f"  [거시 화면] '{need}' 가 없습니다")
-    pl = I.debate_payload(res)
-    if "+0.02%p" not in pl["market"].get("미 10년물 금리", "") or "macro" not in pl:
-        out.append(f"  [토론 자료] 금리를 %p 로, 거시 요약을 넘기지 않습니다: {pl['market']}")
     fetched = M.fetch_news(_dt.date(2026, 12, 8), fetch=lambda q, lang: [dict(items[0], title=items[0]["title"] + q)])[0]
     if len(fetched) != len(M.QUERIES) or any(x["date"] < "2026-12-01" for x in fetched):
         out.append("  [거시 뉴스] 질의마다 기사를 모으지 못합니다")

@@ -302,8 +302,9 @@ def check_news_page() -> list[str]:
          "src": [evil, {"kind": "report", "title": "글", "url": "../news/2026-12-22-글.html", "date": "2026-12-22", "source": "이 사이트 리포트"},
                  {"kind": "news", "title": "나쁜 주소", "url": "javascript:alert(1)", "source": "z", "date": ""}],
          "views": [_v("buffett"), _v("soros", stance="경계"), _v("templeton", stance="기회")]}]}
-    lines = [{"round": 1, "who": "host", "to": None, "text": "시작", "easy": ""}]
-    page = I.render_debate(lines, "ai", news)
+    dive = {"date": "2026-12-23", "m": "KR", "t": "A", "code": "1", "name": "가", "by": "ai", "title": "쟁점", "lead": "이야기", "stances": [], "table": [],
+            "rounds": [{"q": "물음", "lines": [{"who": "buffett", "to": None, "text": "말"}]}]}
+    page = I.render_debate({"news": news, "dive": dive})
     for need in ("버핏이라면", "소로스라면", "템플턴이라면", "실제 인물의 의견이 아닙니다", "가상 대화 — 실제 인물의 발언이 아닙니다", 'href="#talk-news"', 'href="#talk-stock"',
                  "12월 23일 09:20 기준", "우리 리포트 12/22", "기회로 볼 사람", "조심할 사람", "생각이 모이는 점", 'class="nt-st bad"'):
         if need not in page:
@@ -312,7 +313,7 @@ def check_news_page() -> list[str]:
         out.append("  [화면] 기사 제목·주소를 그대로 끼워 넣으면 안 됩니다")
     if page.index('id="talk-news"') > page.index('id="talk-stock"'):
         out.append("  [화면] 경제 뉴스가 종목 토론보다 앞에 와야 합니다")
-    plain = I.render_debate(lines, "ai")
+    plain = I.render_debate({"dive": dive})
     if "talk-news" in plain or "talk-nav" in plain or 'id="talk-stock"' not in plain:
         out.append("  [화면] 뉴스가 없는 날에는 뉴스 칸과 이동 단추가 없어야 합니다")
     if N._source("ABC News - Breaking News, Latest News and Videos") != "ABC News":
