@@ -210,9 +210,16 @@ def us_listing(today: dt.date, reader=None) -> tuple[list[dict], str]:
     return new, ""
 
 
+def us_name(name: str) -> str:
+    """위키백과 표의 이름 → 부르는 이름. 'Lilly (Eli)' → 'Eli Lilly', 'Home Depot (The)' → 'Home Depot'. '(Class A)' 는 그대로 둔다."""
+    if (m := re.fullmatch(r"(.+?) \((The|Eli)\)", name.strip())):
+        return m[1] if m[2] == "The" else f"{m[2]} {m[1]}"
+    return name.strip()
+
+
 def us_universe(n: int, today: dt.date | None = None, listing=None) -> list[dict]:
     rows, _US["note"] = (listing or us_listing)(today or dt.date.today())
-    return [{"t": US_TICKER_FIX.get(x["code"], x["code"].replace(".", "-")), "code": x["code"], "name": x["name"], "mkt": "US", "sector_hint": x["sector"]} for x in rows[:n]]
+    return [{"t": US_TICKER_FIX.get(x["code"], x["code"].replace(".", "-")), "code": x["code"], "name": us_name(x["name"]), "mkt": "US", "sector_hint": x["sector"]} for x in rows[:n]]
 
 
 # ── 1-2. 최근 상장 기업(스타트업 칸) ─────────────────────────────────────
@@ -1357,6 +1364,13 @@ def render_tech(res: dict) -> str:
     if not any(tech.get(m) for m in ("KR", "US")):
         return ""
     profs, issues = res.get("profiles", {}), res.get("issues", {})
+    said: dict[str, int] = {}                          # 앞 카드에서 예로 든 사람과 까닭 — 늘 같은 사람만 나오지 않게 덜 나온 쪽부터 든다
+
+    def block(no_: list[dict]) -> dict:
+        v = min(no_, key=lambda v: ("데이터 없음" in v["why"], 2 * said.get(v["pid"], 0) + said.get(R.why_kind(v["why"]), 0)))
+        for k in (v["pid"], R.why_kind(v["why"])):
+            said[k] = said.get(k, 0) + 1
+        return v
 
     def card(m: str, x: dict) -> str:
         mm = x.get("m") or {}
@@ -1385,16 +1399,13 @@ def render_tech(res: dict) -> str:
         sig = "".join(f"<li>{E(w)}</li>" for w in x.get("signals") or [])
         cheap = f'<div class="st-cheap"><p class="st-h">왜 저평가 후보인가</p><ul>{sig}</ul></div>' if sig else ""
         warn = "아직 적자라 이익으로는 값을 매길 수 없습니다. 매출이 계속 크는지가 관건입니다." if x.get("loss") else ""
-        camps = {}
-        for v in ok_:
-            camps.setdefault(R.CAMPS[R.BY_ID[v["pid"]]["camp"]][0], []).append(R.BY_ID[v["pid"]]["short"])
-        lv = (profs.get(x["t"]) or {}).get("moat_level", "")
         held_names = ", ".join(R.BY_ID[v["pid"]]["short"] for v in hold)
-        easy = (f"기술 해자는 '{lv}', 매출은 1년 새 {R.metric_text(mm.get('rev_g'), 'ps0')}. "
-                + (("·".join(f"{c}({', '.join(n)})" for c, n in camps.items()) + " 기준은 통과했고, ") if camps else "")
-                + (f"{held_names}{_topic(held_names)} 숫자로는 통과지만 최근 이슈 때문에 이번엔 보류합니다. " if hold else "")
-                + (f"{len(no_)}명은 아직 아니라고 봅니다 — 예를 들어 {R.BY_ID[no_[0]['pid']]['short']}: '{no_[0]['why']}'."
-                   if no_ else "나머지는 모두 통과했습니다." if hold else "모두 통과했습니다."))
+        who = lambda v: E(R.BY_ID[v["pid"]]["short"])                                          # noqa: E731
+        faces = "".join(f'<li class="{c}" title="{who(v)} — {t}">{_avatar(R.BY_ID[v["pid"]], "sm")}<span class="sr">{who(v)} {t}</span></li>'
+                        for c, t, xs in (("pick", "통과", ok_), ("hold", "이슈로 보류", hold), ("fail", "탈락", no_)) for v in xs)
+        lines = ((f'<p class="bg-n"><b>통과시킨 사람</b> {", ".join(who(v) for v in ok_)} — {E(ok_[0]["why"])}</p>' if ok_ else "")
+                 + (f'<p class="bg-n"><b>이슈로 보류한 사람</b> {E(held_names)} — 숫자는 통과했습니다.</p>' if hold else "")
+                 + (f'<p class="bg-n no"><b>막아선 까닭</b> {who(n1)} — {E(n1["why"])}</p>' if no_ and (n1 := block(no_)) else ""))
         mac = f'<p class="macro-note">🌐 {E(x["macro"])}</p>' if x.get("macro") else ""
         return (f'<article class="tech"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
                 f'{_price(mm, _px_date(res, m))}</div>'
@@ -1402,10 +1413,7 @@ def render_tech(res: dict) -> str:
                 + f'{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>{cheap}{_tech_bear(x)}'
                 f'{_latest_issues(issues.get(x["t"], []))}{mac}'
                 + (f'<p class="st-warn"><b>조심할 점</b> {E(warn)}</p>' if warn else "")
-                + f''
-                f'<p class="tech-score">거장 {len(vs)}명 가운데 <b>{len(ok_)}명</b> 통과'
-                + (f' · <span class="w-hold">{len(hold)}명은 이슈로 보류</span>' if hold else "") + '</p>'
-                f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(easy)}</p>'
+                + f'<ul class="bg-faces">{faces}</ul>{lines}'
                 f'<details class="tech-v"><summary>거장별로 보면 (통과 {len(ok_)}'
                 + (f' · 보류 {len(hold)}' if hold else "") + f' · 탈락 {len(no_)})</summary>'
                 f'<ul>{chips}</ul></details></article>')
@@ -2003,7 +2011,7 @@ def main() -> int:
     import news_debate as N
     kst = dt.datetime.now(N.KST).date()
     kept = {"dive": prev.get("dive") or {}, "dive_log": prev.get("dive_log") or []}
-    res.update(safe("오늘의 한 종목", lambda: deep_dive.build(rows, facts, lctx, ctx, picks, misses, res["profiles"], prev, kst, only=os.getenv("INV_DIVE", "")), kept) if facts else kept)
+    res.update(safe("오늘의 한 종목", lambda: deep_dive.build(rows, facts, lctx, ctx, picks, misses, res["profiles"], prev, kst, only=os.getenv("INV_DIVE", ""), issues=issues), kept) if facts else kept)
     from company_profiles import INDUSTRY_KO
     import econ_facts
     res["inside"] = (safe("시장 안쪽 숫자", lambda: econ_facts.inside(rows, facts, INDUSTRY_KO, today), {}) if facts else {}) or prev.get("inside") or {}

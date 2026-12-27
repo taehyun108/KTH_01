@@ -172,7 +172,7 @@
 .nt-board li { margin: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; color: var(--text); }
 .nt-board .good li { background: #dcfce7; } .nt-board .mid li { background: #e2e8f0; } .nt-board .bad li { background: #ffedd5; }
 .nt-board small { margin-left: 3px; font-size: 0.72rem; font-weight: 400; color: var(--text-dim); }
-.nt-sum { list-style: none; margin: 14px 0 0; padding: 12px 0 0; display: grid; gap: 8px; border-top: 1px solid var(--border); }
+.nt-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .nt-sum li { margin: 0; font-size: 0.91rem; line-height: 1.6; color: var(--text-dim); }
 .nt-sum b { display: block; font-size: 0.8rem; color: var(--text); }
 
@@ -632,6 +632,8 @@ details.cp[open] summary { margin-bottom: 4px; }
 .bg-side .bg-t { margin: 3px 0 0; font-size: 0.85rem; line-height: 1.6; color: #475569; word-break: keep-all; overflow-wrap: anywhere; }
 .bg-n { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line, #e2e8f0); font-size: 0.85rem; line-height: 1.6; word-break: keep-all; }
 .bg-n b { color: #0369a1; margin-right: 4px; }
+.bg-n.no b { color: #b45309; }
+.bg-n + .bg-n { margin-top: 6px; padding-top: 0; border-top: 0; }
 .cp-one { margin: 0 0 8px; font-size: 0.86rem; line-height: 1.6; color: #475569; word-break: keep-all; }
 .big-more { margin: 0 0 14px; }
 .big-more > summary { cursor: pointer; padding: 8px 2px; font-weight: 600; font-size: 0.9rem; color: var(--accent-deep);
@@ -646,7 +648,7 @@ html { scroll-behavior: auto; }
 .investors .inv { content-visibility: auto; contain-intrinsic-height: auto 2600px; }
 .investors article.tech { content-visibility: auto; contain-intrinsic-height: auto 420px; }
 .nt-item { content-visibility: auto; contain-intrinsic-height: auto 1100px; }
-.nt-wrap { content-visibility: auto; contain-intrinsic-height: auto 700px; }
+.nt-wrap { content-visibility: auto; contain-intrinsic-height: auto 130px; }
 .comic > .panel { content-visibility: auto; contain-intrinsic-height: auto 5000px; }    /* 말풍선마다 걸면 얼굴 테두리와 소품이 잘린다 */
 
 /* 만약에 — 이익을 바꿔 가며 해 보는 산수 */

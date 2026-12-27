@@ -51,6 +51,20 @@ def stances(r: dict, f: dict, lctx: dict, ctx: dict) -> list[dict[str, Any]]:
     return sorted(out, key=lambda s: order[s["s"]])
 
 
+def with_issues(ss: list[dict[str, Any]], issues: list[dict] | None) -> list[dict[str, Any]]:
+    """숫자로는 찬성이어도 그 거장이 최근 이슈로 보류하는 회사면 보류로 — 거장별 카드와 같은 판단을 쓴다.
+    2026-12-27: 카드에서는 버핏·피셔가 엔비디아를 이슈로 보류했는데 같은 날 '오늘의 한 종목'에서는 둘 다 찬성이었다."""
+    out = []
+    for s in ss:
+        v = R.issue_view(s["pid"], issues) if issues and s["s"] == "pro" else None
+        if v and v["act"] == "hold":
+            what = str(v["top"].get("text") or v["top"].get("title") or "").rstrip(". ")
+            s = {**s, "s": "wait", "head": f"숫자는 통과했지만 이슈로 보류 — {what}", "facts": s["facts"][:3] + [f"숫자는 통과했지만 최근 이슈 때문에 이번에는 보류합니다: {what}."]}
+        out.append(s)
+    order = {"pro": 0, "wait": 1, "con": 2}
+    return sorted(out, key=lambda s: order[s["s"]])
+
+
 def choose(rows: dict[str, list[dict]], facts: dict[str, dict], lctx: dict, ctx: dict, picks: dict, misses: dict, log: list[dict], today: dt.date) -> tuple[str, dict, list[dict]] | None:
     """의견이 가장 갈리는 회사 — 시가총액 상위와 오늘 거장들이 고르거나 떨어뜨린 회사 가운데서. 어제와 다른 나라를 먼저 본다."""
     base = lambda n: str(n).split(" (")[0]                                  # noqa: E731 — 알파벳 A·C 주는 같은 회사다
@@ -314,13 +328,16 @@ def check_prompt(talk: dict[str, Any], p: dict[str, Any]) -> str:
             "- 상대가 하지 않은 말을 한 것처럼 받았다\n"
             "- 자료의 태도(찬성/보류/반대)와 결론이 반대다\n"
             "표현이 서툴거나 짧은 것은 고칠 까닭이 아니다. 의견의 옳고 그름도 따지지 않는다.\n"
-            '출력: {"bad": [{"n": 3, "why": "한 문장"}]} JSON 하나만. 고칠 줄이 없으면 {"bad": []}.\n\n토론:\n' + "\n".join(rows) + "\n\n자료:\n" + json.dumps(p, ensure_ascii=False))
+            "뜻은 맞는데 없는 말이나 엉뚱한 낱말, 틀린 글자가 든 줄은 bad 가 아니라 fix 에 바로잡은 줄 전체를 적는다('높은 번식력'→'높은 수익력'). 낱말만 바꾸고 숫자와 나머지는 그대로 둔다.\n"
+            '출력: {"bad": [{"n": 3, "why": "한 문장"}], "fix": [{"n": 1, "text": "바로잡은 줄"}]} JSON 하나만. 없으면 {"bad": [], "fix": []}.\n\n토론:\n' + "\n".join(rows) + "\n\n자료:\n" + json.dumps(p, ensure_ascii=False))
 
 
 def drop_lines(talk: dict[str, Any], raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
-    """검토에서 걸린 줄을 뺀다. 검토를 못 했으면(답이 없거나 깨짐) 그대로 둔다 — 숫자는 앞에서 이미 확인했다."""
+    """검토에서 걸린 줄을 빼고, 낱말을 바로잡아 준 줄은 바꾼다. 검토를 못 했으면(답이 없거나 깨짐) 그대로 둔다 — 숫자는 앞에서 이미 확인했다."""
+    from news_debate import _mended
+    fix = {x["n"]: x.get("text") for x in (raw.get("fix") if isinstance(raw, dict) and isinstance(raw.get("fix"), list) else []) if isinstance(x, dict) and isinstance(x.get("n"), int)}
     marks = {x["n"]: str(x.get("why") or "")[:80] for x in (raw.get("bad") if isinstance(raw, dict) and isinstance(raw.get("bad"), list) else []) if isinstance(x, dict) and isinstance(x.get("n"), int)}
-    if not marks:
+    if not marks and not fix:
         return talk, []
     n, rounds, drop = 0, [], []
     for rd in talk["rounds"]:
@@ -330,7 +347,7 @@ def drop_lines(talk: dict[str, Any], raw: Any) -> tuple[dict[str, Any] | None, l
             if n in marks:
                 drop.append(f"{ln['who']}: {marks[n]} — {ln['text'][:40]}")
             else:
-                keep.append({**ln, "to": ln["to"] if any(x["who"] == ln.get("to") for x in keep) else None})
+                keep.append({**ln, "text": _mended(ln["text"], fix.get(n)), "to": ln["to"] if any(x["who"] == ln.get("to") for x in keep) else None})
         if len(keep) >= 2:
             rounds.append({**rd, "lines": keep})
     good = len(rounds) >= 2 and sum(len(r["lines"]) for r in rounds) >= 4
@@ -369,7 +386,7 @@ def ask(prompt: str) -> Any:
     return ask_model(prompt)
 
 
-def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: dict, profiles: dict, prev: dict, today: dt.date, ask_fn=ask, news_fn=headlines, only: str = "") -> dict[str, Any]:
+def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: dict, profiles: dict, prev: dict, today: dt.date, ask_fn=ask, news_fn=headlines, only: str = "", issues: dict[str, list[dict]] | None = None) -> dict[str, Any]:
     """오늘의 한 종목. 새로 만들지 못하면 어제 것을 그대로 돌려준다."""
     log = [x for x in (prev.get("dive_log") or []) if isinstance(x, dict) and x.get("date") and x.get("t")]
     done = prev.get("dive") or {}
@@ -383,6 +400,7 @@ def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: d
     if not got:                                                   # 고를 회사가 없으면(자료를 못 받은 날) 앞서 만든 것과 기록을 함께 둔다
         return {"dive": done, "dive_log": kept}
     m, r, ss = got
+    ss = with_issues(ss, (issues or {}).get(r["t"]))
     f = facts[r["t"]]
     prof = profiles.get(r["t"])
     if not prof:

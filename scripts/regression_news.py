@@ -281,6 +281,48 @@ def check_news_plain_words() -> list[str]:
     return out
 
 
+def check_news_is_rescued() -> list[str]:
+    """멀쩡한 글을 통째로 버리지 않는다 — 간판 문구가 든 문장만 떼고, 한 사람만 남은 뉴스에는 계기판으로 한 사람을 더 세우고, 낱말은 고쳐 싣는다.
+    2026-12-27: 여섯 뉴스를 썼는데 문장 하나씩 때문에 하나만 남아, 그날 저녁 새 글이 실리지 못했다."""
+    import news_debate as N
+    out = []
+    body = "유가가 오르면 기름을 많이 쓰는 항공사와 화학 회사의 비용이 먼저 늡니다. 그 비용을 손님에게 넘기지 못하는 회사부터 이익이 줄어듭니다."
+    log = [{"who": "buffett", "text": "안전마진이 넉넉한지 먼저 본다."}]
+    got = _check({"items": [_item(views=[_v("buffett", f"{body} 그래서 안전마진이 넉넉한 곳만 볼 겁니다."), _v("dalio"), _v("soros")])]}, log=log)
+    first = got["items"][0]["views"][0]
+    if first["who"] != "buffett" or first["text"] != body:
+        out.append(f"  [간판 문구] 그 문장만 떼고 나머지는 살려야 합니다: {first}")
+    short = _check({"items": [_item(views=[_v("buffett", "원유 소식에도 안전마진이 넉넉한지부터 볼 겁니다. 값이 오른 회사는 뒤로 미룰 겁니다."), _v("dalio"), _v("soros")])]}, log=log)
+    if [v["who"] for v in short["items"][0]["views"]] != ["dalio", "soros"]:
+        out.append("  [간판 문구] 떼고 나면 너무 짧아지는 글은 버려야 합니다")
+    # 한 사람만 남은 뉴스
+    one = _check({"items": [_item(views=[_v("buffett")]), _item((2,), "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.", views=[_v("buffett", "가계대출이 불어나면 이자를 내느라 외식과 여행부터 줄이니, 꼭 사야 하는 물건을 파는 가게부터 볼 겁니다.", key="two")])]})
+    if one["items"] or len(one["half"]) != 2 or sum("견줄 사람 부족" in x for x in one["dropped"]) != 2:
+        out.append(f"  [한 사람] 한 사람만 남은 뉴스는 따로 모아 두어야 합니다: {len(one['items'])} · {len(one['half'])}")
+    full = N.lend([], one["half"], _deck())
+    if len(full) != 2 or any(len(it["views"]) != 2 or it["split"] or not N._can_compare(it["views"]) for it in full) or sum(bool(v.get("basic")) for it in full for v in it["views"]) != 2:
+        out.append(f"  [한 사람] 같은 주제의 계기판을 가진 다른 사람을 한 명 더 세워야 합니다: {[[v['who'] for v in it['views']] for it in full]}")
+    gauges = [v["fact"]["same"] for it in full for v in it["views"]]
+    if len(set(gauges)) != len(gauges):
+        out.append(f"  [한 사람] 이미 연 계기판을 또 열면 안 됩니다: {gauges}")
+    done = _check({"items": [_item(views=[_v("dalio"), _v("soros")])]})["items"]
+    if len(N.lend(done, one["half"][:1], _deck())) != 1 or len(N.lend(done * 4, one["half"], _deck())) != 4 or N.lend([], [], _deck()):
+        out.append("  [한 사람] 이미 실은 뉴스를 되살리거나 네 개를 넘기면 안 됩니다")
+    # 대조에서 한 사람이 빠져도 뉴스는 남는다. 낱말은 고쳐 준 대로, 숫자나 뜻을 바꾼 것은 받지 않는다
+    two = _check({"items": [_item(views=[_v("buffett"), _v("dalio")])]})
+    said = two["items"][0]["views"][0]["text"]
+    left = N.drop_wrong(two, {"items": [{"n": 1, "ok": True, "bad": ["dalio"]}]})
+    if left["items"] or [v["who"] for v in left["half"][0]["views"]] != ["buffett"] or N.drop_wrong(two, None)["half"]:
+        out.append("  [대조] 한 사람이 빠진 뉴스는 남겨 두고, 대조를 못 했으면 모두 빼야 합니다")
+    word = said.split()[0]
+    mend = N.drop_wrong(two, {"items": [{"n": 1, "ok": True, "bad": [], "fix": {"buffett": said.replace(word, word + "도", 1), "dalio": "전혀 다른 말로 바꾼 문장이라 받으면 안 됩니다."}}]})["items"][0]["views"]
+    if mend[0]["text"] == said or mend[1]["text"] != two["items"][0]["views"][1]["text"] or N._mended("이익이 21%에서 66%로 올라 이 번식력이 정당화됩니다.", "이익이 21%에서 66%로 올라 이 수익력이 정당화됩니다.") != "이익이 21%에서 66%로 올라 이 수익력이 정당화됩니다.":
+        out.append(f"  [낱말] 낱말만 바로잡은 문장은 받고, 딴 문장은 받지 않아야 합니다: {[v['text'][:30] for v in mend]}")
+    if N._mended("이익이 21% 늘었습니다. 값이 싸다고 볼 겁니다.", "이익이 31% 늘었습니다. 값이 싸다고 볼 겁니다.") != "이익이 21% 늘었습니다. 값이 싸다고 볼 겁니다." or N._POLITICS.search("값이 정당화됩니다") or not N._POLITICS.search("정당 지지율"):
+        out.append("  [낱말] 숫자를 바꾼 문장은 받지 않고, '정당화'를 정당 이야기로 보지 않아야 합니다")
+    return out
+
+
 def check_news_numbers() -> list[str]:
     """숫자는 적는 법이 아니라 값으로 견준다 — '6천690억'='6,690억', '7조 2142억'→'7조 2천억'은 되고 '7조 3천억'은 안 된다."""
     import news_debate as N

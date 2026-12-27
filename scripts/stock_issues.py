@@ -50,15 +50,15 @@ _CAT_RULES: list[tuple[str, re.Pattern]] = [
     ("회계", re.compile(r"분식|회계\s?부정|회계\s?위반|감사\s?의견|정정\s?공시|불성실\s?공시|상장\s?폐지|거래\s?정지"
                        r"|분기\s?보고서|사업\s?보고서|10-Q|10-K"
                        r"|restat|accounting (?:irregular|fraud|probe|scandal)|auditor|delist|short[- ]seller"
-                       r"|late filing", re.I)),
+                       r"|late filing (?:of|notice|notif)|\bNT 10-[QK]|delay(?:s|ed|ing)? (?:its )?(?:annual|quarterly) report", re.I)),
     ("지정학", re.compile(r"수출\s?통제|우회\s?수출|밀수|밀반입|엔티티\s?리스트|제재\s?대상|블랙리스트"
                          r"|export control|export curbs?|smuggl|divert|entity list|sanction|blacklist", re.I)),
-    ("지배구조", re.compile(r"횡령|배임|사임|사퇴|해임|퇴진|교체설|경영권\s?분쟁|오너\s?리스크|스캔들|갑질|내부자\s?거래"
+    ("지배구조", re.compile(r"감독\s?체계|내부\s?통제|횡령|배임|사임|사퇴|해임|퇴진|교체설|경영권\s?분쟁|오너\s?리스크|스캔들|갑질|내부자\s?거래"
                            r"|불공정\s?거래|resign|steps? down|stepped down|ousted?|\bfired\b|scandal|misconduct"
                            r"|whistleblow|insider trading", re.I)),
     ("법률·규제", re.compile(r"소송|피소|기소|고소|고발|수사|압수수색|검찰|공정위|과징금|벌금|소환|청문회|특검|영장|구속"
                             r"|재판|유죄|반독점|담합|조사\s?착수|세무\s?조사|lawsuit|\bsued\b|\bsues\b|indict"
-                            r"|charged (?:with|over|in)|subpoena|\bDOJ\b|Justice Department|(?-i:\bSEC\b)|\bFTC\b"
+                            r"|charged (?:with|over|in)|subpoena|\bDOJ\b|Justice Department|(?-i:\bSEC\b)(?!\s+filings?)|\bFTC\b"
                             r"|antitrust|\bfined\b|\bfines\b|penalt|hearing(?! aid)|senators?\b|probe(?! card)"
                             r"|investigat|class action|\bcourt\b|settle", re.I)),
     ("안전·환경·노동", re.compile(r"사망|중대재해|폭발|화재|누출|파업|노조|산재|환경\s?오염|\bfatal|\bon strike\b"
@@ -72,7 +72,7 @@ _HIGH = re.compile(r"기소|구속|압수수색|횡령|배임|분식|회계\s?�
 # 노조 소식·감원·서비스 장애는 낮게 — 다만 파업까지 갔으면 중간
 _LOW = re.compile(r"^(?!.*(?:파업|strike|walkout)).*(?:노조|layoffs?|outage|먹통)", re.I | re.S)
 # 이미 해소된 일 — 이슈로 세지 않는다
-_RESOLVED = re.compile(r"승소|무혐의|무죄|불기소|기각|해소|철회|종결|일단락|acquit|cleared|dismiss|drops? (?:probe|case|charges)"
+_RESOLVED = re.compile(r"청문회\s?통과|우려\s?(?:완화|해소|진정)|안도\s?랠리|승소|무혐의|무죄|불기소|기각|해소|철회|종결|일단락|acquit|cleared|dismiss|drops? (?:probe|case|charges)"
                        r"|ends? (?:probe|investigation)|\b(?:wins?|won)\b[^.]{0,30}?\b(?:case|lawsuit|suit|appeal|ruling)"
                        r"|resolved", re.I)
 
@@ -101,7 +101,7 @@ _PLAINTIFF_SUIT = re.compile(r"class action|fraud (?:suit|lawsuit)|securities (?
 _OFFICIAL = re.compile(r"\bSEC\b|\bDOJ\b|Justice Department|indict|charged with|검찰|기소|공정위|금감원|금융위", re.I)
 # '회계' 분야는 회계 처리·감사·재무보고 자체가 문제일 때만 — 그냥 'fraud' 는 사기 혐의(법률·규제)다
 _ACCT = re.compile(r"회계|감사\s?의견|감사인|재무\s?보고|분기\s?보고서|사업\s?보고서|공시|분식|상장\s?폐지|거래\s?정지"
-                   r"|restat|accounting|auditor|10-Q|10-K|financial report|material weakness|delist|late filing", re.I)
+                   r"|restat|accounting|auditor|10-Q|10-K|financial report|material weakness|delist|late filing (?:of|notice|notif)", re.I)
 
 
 def cap_sev(sev: str, title: str) -> str:
@@ -171,7 +171,7 @@ def rule_issue(title: str) -> dict[str, str] | None:
 _HANGUL = re.compile(r"[가-힣]")
 _JOSA = set("은는가을를의에와과도로만")
 _SUFFIX = re.compile(r"\s+(?:Technology|Technologies|Corporation|Company|Laboratories|Networks|Group|Systems"
-                     r"|Communications|Incorporated|International|Holdings?|Industries|Enterprises)$", re.I)
+                     r"|Communications|Incorporated|International|Holdings?|Industries|Enterprises|Companies)$", re.I)
 
 
 def _blocked_prev(c: str) -> bool:
@@ -208,6 +208,12 @@ def clean_name(name: str) -> str:
     return n or (name or "")
 
 
+# 기사가 실제로 부르는 이름 — 목록의 이름만으로는 'Alphabet' 의 구글 소송, 'Walt Disney Company' 의 디즈니 소식을 하나도 찾지 못했다(2026-12-27)
+ALSO = {"LLY": ("Lilly",), "GOOGL": ("Google", "구글"), "GOOG": ("Google", "구글"), "META": ("Meta", "페이스북"), "DIS": ("Disney", "디즈니"), "JPM": ("JPMorgan",), "JNJ": ("J&J",), "PG": ("P&G",), "BAC": ("BofA",), "UPS": ("UPS",),
+        "GM": ("GM",), "F": ("Ford",), "LMT": ("Lockheed",), "NOC": ("Northrop",), "SCHW": ("Schwab",), "AXP": ("Amex",), "COF": ("Capital One",), "CMG": ("Chipotle",), "LULU": ("Lululemon",), "DECK": ("Deckers",), "TMUS": ("T-Mobile",), "CVS": ("CVS",),
+        "EL": ("Estee Lauder",), "ULTA": ("Ulta",), "RTX": ("Raytheon",), "BRK-B": ("Berkshire",), "HIG": ("The Hartford",), "MCD": ("맥도날드",), "SBUX": ("스타벅스",), "BA": ("보잉",), "KO": ("코카콜라",)}
+
+
 def aliases(t: str, name: str, mkt: str) -> list[str]:
     """제목에서 이 회사를 알아보는 이름들. 미국은 'Micron Technology' 의 'Micron' 처럼 짧은 이름과 한국어 이름도."""
     if mkt == "KR":
@@ -217,17 +223,64 @@ def aliases(t: str, name: str, mkt: str) -> list[str]:
     short = _SUFFIX.sub("", full).strip()
     if short != full and len(short) >= 4:
         out.append(short)
-    if t in KO_ALIAS:
-        out.append(KO_ALIAS[t])
-    return out
+    return list(dict.fromkeys([*out, *ALSO.get(t, ()), *([KO_ALIAS[t]] if t in KO_ALIAS else [])]))
+
+
+def _named(n: str, text: str) -> bool:
+    """영어 이름은 첫 글자가 대문자일 때만 — 'ups and downs' 는 UPS 가, 'meta-analysis' 는 메타가 아니다. 모두 대문자인 이름은 그대로일 때만."""
+    if not mentions(n, text):
+        return False
+    if not n.isascii():
+        return True
+    return any((m[0] == n if n.isupper() else m[0][0].isupper() or m[0][0] == n[0]) for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(n)}(?![A-Za-z0-9])", text, re.I))
+
+
+# 이름이 흔한 낱말·지명·사람 이름과 같은 회사 — 이름 뒤에 회사를 가리키는 말(_CO)이 붙거나, 여기 적은 말이 함께 나올 때만 그 회사로 본다.
+# 2026-12-27: 학생 '릴리 보바(Lilly Bova)' 의 사망 사건 기사가 일라이 릴리의 '높음' 이슈로 붙어, 피셔가 그 종목을 보류했다.
+AMBIG = {
+    "LLY": r"Eli Lilly|Zepbound|Mounjaro|[Oo]rforglipron|Kisunla|Novo\b|Lilly(?:['’]s)? (?:drugs?|pill|obesity|weight|diabetes|insulin|Alzheimer)", "TGT": r"Target(?:['’]s)? (?:stores?|shoppers|customers|employees|workers|recalls?|retail)|Walmart|[Rr]etailer",
+    "V": r"Mastercard|[Ss]wipe|[Ii]nterchange|Visa(?:['’]s)? (?:debit|cards?|network|merchants?|payments?|fees)", "XYZ": r"Cash App|Square|Dorsey", "NDAQ": r"Nasdaq (?:Nordic|Stockholm|Verafin)|[Ee]xchange operator",
+    "DOW": r"Dow Chemical|[Cc]hemical", "NWSA": r"News Corp|Wall Street Journal", "NWS": r"News Corp|Wall Street Journal", "SO": r"Georgia Power|Vogtle|[Uu]tility", "PGR": r"[Ii]nsur", "CCL": r"[Cc]ruise", "CHTR": r"Charter Comm|Spectrum|[Cc]able|Cox\b",
+    "HIG": r"The Hartford\b|[Ii]nsur", "EG": r"[Rr]einsur|Everest Re\b", "DOV": "", "FERG": r"Ferguson Enterprises|[Pp]lumbing", "ROL": r"Orkin", "ROP": "", "TYL": "", "WAT": "", "MCHP": "", "BKNG": r"Booking\.com|Priceline|Agoda", "EIX": r"Southern California Edison|SoCal Edison|Eaton [Ff]ire|[Uu]tility",
+    "ALB": r"[Ll]ithium", "GLW": r"Gorilla Glass|[Oo]ptical|[Ff]iber", "HSY": r"[Cc]hocolate|[Cc]andy|[Cc]ocoa|Reese", "SYK": r"[Mm]edical|[Oo]rthop|[Ii]mplant|[Ss]urgical", "BALL": r"[Bb]everage can|[Aa]luminum", "FLEX": "", "COHR": "", "LIN": r"[Ii]ndustrial gas|[Hh]ydrogen",
+    "TPR": r"\bCoach\b|Kate Spade", "TRMB": r"\bGPS\b", "LII": r"HVAC", "TT": r"HVAC", "MTCH": r"Tinder|Hinge", "META": r"Facebook|Instagram|WhatsApp|Zuckerberg|Llama|Threads|\bAI\b|[Aa]ntitrust|FTC|\bEU\b|[Ss]ocial media|[Tt]eens?\b", "F": r"[Rr]ecall|[Tt]ruck|\bEVs?\b|[Cc]ars?\b|[Aa]uto|[Pp]lant|F-150|Mustang|Bronco|UAW", "BRK-B": r"Buffett|Abel\b|Geico|GEICO|BNSF", "ORCL": r"Ellison|[Cc]loud|[Dd]ata center|OpenAI|TikTok|PeopleSoft|[Dd]atabase", "AAPL": r"iPhone|iPad|\biOS\b|\bMac|App Store|Siri|Tim Cook|\bEU\b|[Aa]ntitrust|DOJ|\bAI\b|[Tt]ariff|China|India",
+}
+_CO = (r"(?:,? (?:Inc|Corp|Co|Cos|Company|Companies|Group|Holdings?|Ltd|plc|PLC|Technolog(?:y|ies)|Industries|International|Communications|Financial)\b"
+       r"|(?:['’]s)? (?:stock|shares?|CEO|CFO|chief|earnings|profits?|revenue|sales|investors?|shareholders?|guidance|dividend|buyback|results|outlook)\b)")
+# 낱말은 흔해도 사람·지명은 아닌 회사 — 제목에서 바로 뒤에 이런 일이 오면 회사다('Target sued over …'). 'Ferguson sued' 는 도시일 수 있어 넣지 않는다
+_WORDY = {"TGT", "V", "XYZ", "PGR", "CCL", "CHTR", "BKNG", "META", "F", "AAPL", "ORCL", "LLY", "SYK", "HSY"}
+_DID = r"\s(?:sued|sues|settles|recalls|fined|agrees to|to pay|hacked|lays off|to cut|wins|loses)\b"
+# '타깃 센터 앞 총격' 은 구장 이야기다
+_VENUE = r"(?:Arena|Stadium|Park|Field|Center|Centre|Bowl|Classic|Open|Cup|Ballpark|Pavilion|Amphitheat(?:er|re))"
+_SPORTS = re.compile(r"타이거즈|베어스|이글스|라이온즈|트윈스|위즈|랜더스|자이언츠|다이노스|히어로즈|프로야구|KBO|홈런|투수|타자|구단|배구단|농구단|프로축구|K리그")
+_WORD_SYMS = {"FAST", "WELL", "COST", "KEYS", "POOL", "TECH", "FLEX", "ECHO", "DASH", "COIN", "BALL", "LITE", "NEWS", "OPEN", "TEAM", "TRUE"}
+
+
+def _ticker(sym: str, text: str) -> bool:
+    """미국 티커로 불렀나 — '$NVDA'·'(NVDA)'·'NYSE: T'·'NVDA stock'. 네 글자 이상은 대문자 그대로만 나와도 된다.
+    세 글자는 흔한 낱말·기관 이름과 겹친다('ICE' 이민단속국, 'ALL', 'NOW', 'USB')."""
+    s = re.escape(sym)
+    if re.search(rf"\${s}(?![A-Za-z0-9])|\((?:(?:NYSE|NASDAQ|Nasdaq)\s?:\s?)?{s}\)|(?:NYSE|NASDAQ|Nasdaq)\s?:\s?{s}(?![A-Za-z0-9])", text):
+        return True
+    if len(sym) >= 3 and re.search(rf"(?<![A-Za-z0-9]){s}(?:['’]s)? (?:stock|shares|Stock|Shares)\b", text):
+        return True
+    return len(sym) >= 4 and sym not in _WORD_SYMS and re.search(rf"(?<![A-Za-z0-9]){s}(?![A-Za-z0-9])", text) is not None
 
 
 def about(t: str, name: str, mkt: str, text: str) -> bool:
-    if any(mentions(n, text) for n in aliases(t, name, mkt)):
+    """이 글이 그 회사 이야기인가."""
+    if mkt != "US":
+        return mentions(name, text) and not _SPORTS.search(text)
+    names = aliases(t, name, mkt)
+    if any(not n.isascii() and mentions(n, text) for n in names if _HANGUL.search(n)) or _ticker(t.split(".")[0], text):
         return True
-    # 미국 티커(3글자 이상)는 대문자 그대로 나올 때만 — 'NVDA', '$NVDA'
-    sym = t.split(".")[0]
-    return mkt == "US" and len(sym) >= 3 and re.search(rf"(?<![A-Za-z0-9]){re.escape(sym)}(?![A-Za-z0-9])", text) is not None
+    hit = [n for n in names if not _HANGUL.search(n) and _named(n, text)]
+    if not hit or any(re.search(rf"(?<![A-Za-z]){re.escape(n)}(?:['’]s)?\s+{_VENUE}\b", text) for n in hit):
+        return False
+    if t not in AMBIG or any(" " in n for n in hit):                 # 'Target Corporation' 처럼 온 이름이 나오면 그 회사다
+        return True
+    tail = f"(?:{_CO}|{_DID})" if t in _WORDY else _CO
+    return any(re.search(rf"(?<![A-Za-z]){re.escape(n)}{tail}", text) for n in hit) or bool(AMBIG[t] and re.search(AMBIG[t], text))
 
 
 # ── 1. 모으기 ────────────────────────────────────────────────────────────
@@ -268,7 +321,7 @@ def collect(need: dict[str, tuple[str, str]], today: dt.date) -> tuple[dict[str,
         if mkt == "KR":
             jobs.append((t, f'"{name}"', "ko"))
         else:
-            jobs.append((t, f'"{clean_name(name)}"', "en"))
+            jobs.append((t, f'"{ALSO[t][0] if t in ALSO and ALSO[t][0].isascii() else clean_name(name)}"' + (" stock" if t in AMBIG else ""), "en"))      # 흔한 낱말이면 회사 기사가 먼저 나오게
             if t in KO_ALIAS:
                 jobs.append((t, KO_ALIAS[t], "ko"))
     stat = {"queries": len(jobs), "fail": 0}

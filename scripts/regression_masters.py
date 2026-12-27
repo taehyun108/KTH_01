@@ -539,6 +539,26 @@ def check_deep_dive() -> list[str]:
     return out
 
 
+def check_dive_agrees_with_cards() -> list[str]:
+    """거장별 카드에서 이슈로 보류한 회사를 '오늘의 한 종목'에서 찬성하지 않는다(2026-12-27 엔비디아 — 버핏·피셔)."""
+    import deep_dive as V
+    import investor_rules as R
+    out = []
+    ss = [{"pid": p, "s": s, "head": "h", "facts": ["a", "b", "c", "d"], "rule": "", "chart": None} for p, s in (("buffett", "pro"), ("fisher", "pro"), ("simons", "pro"), ("lynch", "wait"), ("graham", "con"))]
+    bad = [{"cat": "지배구조", "sev": "high", "text": "신용등급 강등, 경영진 감독체계에 결함.", "title": "x", "date": "2026-12-23"}]
+    got = {s["pid"]: s for s in V.with_issues(ss, bad)}
+    for pid in ("buffett", "fisher", "simons", "graham", "lynch"):
+        v = R.issue_view(pid, bad)
+        want = "wait" if v and v["act"] == "hold" and next(s for s in ss if s["pid"] == pid)["s"] == "pro" else next(s for s in ss if s["pid"] == pid)["s"]
+        if got[pid]["s"] != want:
+            out.append(f"  [이슈] {pid}: 카드와 같은 판단이어야 합니다 — {got[pid]['s']} (기대 {want})")
+    if got["buffett"]["s"] != "wait" or "감독체계에 결함" not in got["buffett"]["head"] or "보류합니다" not in got["buffett"]["facts"][-1] or got["simons"]["s"] != "pro":
+        out.append(f"  [이슈] 버핏은 보류하고 까닭을 적고, 뉴스를 보지 않는 사이먼스는 그대로여야 합니다: {got['buffett']}")
+    if V.with_issues(ss, None) != ss or [s["s"] for s in V.with_issues(ss, bad)] != sorted((s["s"] for s in V.with_issues(ss, bad)), key="pro wait con".split().index):
+        out.append("  [이슈] 이슈가 없으면 그대로, 있으면 찬성·보류·반대 순서로 다시 세워야 합니다")
+    return out
+
+
 def check_what_if() -> list[str]:
     """만약에 — 이익만 바꿔 본 산수가 맞고, 한 해에 뛴 이익을 '속도'로 늘려 보지 않으며, 은행은 은행끼리 견준다."""
     import deep_dive as V

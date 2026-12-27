@@ -1962,14 +1962,19 @@ def check_tech_section() -> list[str]:
     html = I.render_tech(res)
     if "종목을 고르지 않아요" in html:
         out.append("  [기술 화면] 종목을 고르지 않는 달리오·보글은 종목마다 되풀이해 적지 않아야 합니다")
-    for need in ("최근 상장 기술 스타트업", "거장 11명 가운데 <b>4명</b> 통과", "✅ 통과", "❌ 탈락",
-                 "PER 35.0배 — 10배 상한보다 비싸요", "💡 쉽게 말하면", "독보적", "투자 권유가 아니라", "🌐 AI·반도체",
+    for need in ("최근 상장 기술 스타트업", "거장별로 보면 (통과 4 · 탈락 7)", "✅ 통과", "❌ 탈락",
+                 "PER 35.0배 — 10배 상한보다 비싸요", "통과시킨 사람", "막아선 까닭", 'class="bg-faces"', "독보적", "투자 권유가 아니라", "🌐 AI·반도체",
                  "2025.03.28 상장", "2017년 설립", "왜 저평가 후보인가", "PSR 3.2배", "상장 첫날 대비 -35%", "조심할 점",
                  "보호예수"):
         if need not in html:
             out.append(f"  [기술 화면] '{need}' 가 없습니다")
     if I.render_tech({"tech": {"KR": [], "US": []}}):
         out.append("  [기술 화면] 고른 회사가 없으면 칸을 숨겨야 합니다")
+    # 카드마다 늘 같은 사람(그레이엄·버핏)을 예로 들면 복붙처럼 읽힌다(2026-12-27) — 판정이 똑같은 네 회사라도 네 사람이 나와야 한다
+    four = I.render_tech(dict(res, tech={"KR": [], "US": res["tech"]["US"] * 4}))
+    who = __import__("re").findall(r"막아선 까닭</b> (\S+) —", four)
+    if len(who) != 4 or len(set(who)) != 4:
+        out.append(f"  [기술 화면] 막아선 사람을 돌아가며 들어야 합니다: {who}")
     # 빈 칸의 까닭을 사실대로 — 목록을 못 받은 날과 조건을 채운 곳이 없는 날은 다르다(2026-12-18~23 미국 칸이 '없습니다'로만 나왔다)
     for what, stat, need, never in (("목록 실패", {"US": {"listed": 200}}, "목록을 받지 못해", "모두 채운 회사가 없습니다"),
                                     ("해당 없음", {"KR": {"listed": 120}, "US": {"listed": 200}}, "모두 채운 회사가 없습니다", "목록을 받지 못해")):
@@ -1995,7 +2000,7 @@ def check_tech_section() -> list[str]:
     res["tech"]["US"][0]["verdicts"] = list(tv.values())
     html = I.render_tech(res)
     held = [R.BY_ID[p]["short"] for p, x in tv.items() if x.get("hold")]
-    for need in ("⛔ 이슈로 보류", f"{len(held)}명은 이슈로 보류", f"보류 {len(held)}", "숫자로는 통과지만 최근 이슈 때문에"):
+    for need in ("⛔ 이슈로 보류", f"이슈로 보류한 사람</b> {', '.join(held)}", f"보류 {len(held)}", "숫자는 통과했습니다"):
         if need not in html:
             out.append(f"  [기술 화면] 보류 표시 '{need}' 가 없습니다")
     if I._topic("버핏") != "은" or I._topic("피셔") != "는" or I._topic("") != "는":
@@ -2076,4 +2081,38 @@ def check_us_list_and_lost_market() -> list[str]:
     got = V.build({"KR": [], "US": []}, {}, {}, {}, {}, {}, {}, prev, day, only="NVDA")
     if got["dive_log"] != prev["dive_log"] or got["dive"] != prev["dive"]:
         out.append(f"  [한 종목 기록] 새로 만들지 못한 날에는 앞선 글과 기록을 함께 둬야 합니다: {got['dive_log']}")
+    return out
+
+
+def check_issue_is_about_the_company() -> list[str]:
+    """2026-12-27: 학생 '릴리 보바(Lilly Bova)' 의 사망 사건 기사가 일라이 릴리의 '높음' 이슈로 붙어, 피셔가 그 종목을 보류했다.
+    이름이 흔한 낱말·사람·지명·구장과 같은 회사는 회사를 가리키는 말이 함께 있을 때만 그 회사 이야기로 본다. 기사가 실제로 부르는 이름(구글·디즈니)은 놓치지 않는다."""
+    import json
+    from pathlib import Path
+    import investors as I
+    import stock_issues as S
+    out: list[str] = []
+    rows = json.loads((Path(__file__).resolve().parent.parent / "cache/us_list.json").read_text(encoding="utf-8"))["rows"]
+    names = {x["code"].replace(".", "-"): I.us_name(x["name"]) for x in rows}
+    if names.get("LLY") != "Eli Lilly" or I.us_name("Home Depot (The)") != "Home Depot" or I.us_name("Alphabet Inc. (Class A)") != "Alphabet Inc. (Class A)":
+        out.append(f"  [이름] 표의 이름을 부르는 이름으로 고쳐야 합니다: {names.get('LLY')}")
+    cases = [("LLY", "Mother of Glenbrook South student Lilly Bova, fatally shot in March, demands answers", 0), ("LLY", "Eli Lilly sued over insulin prices", 1), ("LLY", "Lilly's obesity pill hits FDA delay", 1), ("LLY", "Lilly shares fall after FTC probe", 1),
+             ("ICE", "ICE raids Hyundai plant, hundreds arrested", 0), ("ICE", "Intercontinental Exchange fined by SEC", 1), ("ALL", "ALL eyes on court hearing", 0), ("ALL", "Allstate investigates AI-driven cyberattacks", 1), ("ALL", "Fatal shooting outside Allstate Arena", 0),
+             ("TGT", "Police target gang in fraud probe", 0), ("TGT", "Target sued over data breach", 1), ("TGT", "Target stores hit by strike", 1), ("TGT", "Target Corporation settles lawsuit", 1), ("V", "H-1B visa lawsuit filed against rule", 0), ("V", "Visa, Mastercard settle swipe fee lawsuit", 1),
+             ("NDAQ", "Nasdaq tumbles as fraud fears hit banks", 0), ("NDAQ", "Nasdaq Inc fined by SEC", 1), ("DOW", "Dow drops 400 points after court ruling", 0), ("DOW", "Explosion at Dow chemical plant", 1), ("NWSA", "Breaking News: court blocks tariff", 0), ("SO", "Southern states sue over rule", 0),
+             ("SO", "Southern Company faces lawsuit over Vogtle", 1), ("NVDA", "Why $NVDA fell", 1), ("MU", "MU stock", 0), ("MU", "Micron sued", 1), ("T", "UVA files patent lawsuit against Broadcom, AT&T over Wi-Fi technology", 1), ("USB", "USB flaw lets hackers in", 0), ("AAPL", "Apple faces EU antitrust fine", 1),
+             ("AAPL", "Apple orchard fire kills two", 0), ("WAT", "Maxine Waters calls for hearing", 0), ("TYL", "Tyler Robinson indicted", 0), ("FERG", "Ferguson sued over police conduct", 0), ("BKNG", "Booking.com fined in Spain", 1), ("GOOGL", "Google loses antitrust appeal", 1), ("GOOGL", "구글, EU 과징금 5조원", 1),
+             ("UPS", "Ups and downs of the court case", 0), ("UPS", "UPS driver strike looms", 1), ("META", "A meta-analysis of fraud studies", 0), ("META", "Meta sued by states over teen harm", 1), ("DIS", "Disney settles lawsuit", 1), ("F", "Harrison Ford testifies in court", 0), ("F", "Ford recalls 1.4 million trucks", 1),
+             ("PYPL", "Paypal fined", 1), ("NVDA", "NVIDIA faces probe", 1), ("HIG", "Fire in Hartford kills one", 0), ("HIG", "The Hartford sued", 1)]
+    for t, title, want in cases:
+        if S.about(t, names.get(t, t), "US", title) != bool(want):
+            out.append(f"  [그 회사인가] {t}: '{title}' → {'그 회사입니다' if want else '다른 이야기입니다'}")
+    if S.about("000270.KS", "기아", "KR", "기아 타이거즈 투수 음주운전 입건") or not S.about("000270.KS", "기아", "KR", "기아, 美서 엔진 결함 리콜"):
+        out.append("  [그 회사인가] 야구단 소식은 회사 이슈가 아닙니다")
+    for title in ("Palantir Technologies Insider Sold Shares Worth $1,684,080, According to a Recent SEC Filing", "XRP Accounts for 9% of T. Rowe Price's Crypto ETF: What SEC Filings Reveal", "Allstate late filing triggered Maryland MVA warning emails",
+                  "비관론 꺾인 월가와 AI 인프라 수급이 견인하는 안도 랠리 엔비디아 청문회 통과와 AI 자금 조달 우려 완화로 연말 반등이 기대됩니다."):
+        if S.rule_issue(title):
+            out.append(f"  [낱말 규칙] 이슈가 아닌 글입니다: {title[:50]} → {S.rule_issue(title)}")
+    if (S.rule_issue("SEC charges Acme with fraud") or {}).get("sev") != "high" or (S.rule_issue('신용등급 강등…"경영진 감독체계에 결함"') or {}).get("cat") != "지배구조" or (S.rule_issue("Acme files late filing notice for 10-K") or {}).get("cat") != "회계":
+        out.append("  [낱말 규칙] 진짜 이슈는 분야까지 맞게 잡아야 합니다")
     return out

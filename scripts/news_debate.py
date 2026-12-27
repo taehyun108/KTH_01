@@ -39,7 +39,7 @@ import investor_rules as R
 KST = dt.timezone(dt.timedelta(hours=9))
 E = html.escape
 N_ITEMS = 4                 # 하루에 다룰 뉴스 수
-VERSION = 2                 # 글의 짜임이 바뀌면 올린다 — 옛 짜임의 글이 '오늘 이미 만든 더 나은 글'로 남지 않게
+VERSION = 3                 # 글의 짜임이나 쓰는 법이 바뀌면 올린다 — 옛 짜임의 글이 '오늘 이미 만든 더 나은 글'로 남지 않게
 KEEP_LOG = 130              # 최근에 한 말을 남겨 두는 수(한 번에 열 줄쯤, 하루 두 번) — 되풀이를 막는 데 쓴다
 ALIKE = .38                 # 같은 사람이 최근에 한 말과 세 글자 조각이 이만큼 겹치면 되풀이로 본다(지난 글 145문장: 보통 .14, 열에 아홉은 .32 아래)
 CAPS = {"ko": 28, "en": 14}             # 모델에 넘길 국내·해외 기사 수
@@ -96,7 +96,7 @@ _BIG = {"백": 2, "천": 3, "만": 4, "억": 8, "조": 12, "thousand": 3, "milli
 _TRADE = re.compile(r"목표\s?주가|목표가|(?:매수|매도)\s?(?:하세요|하십시오|해야|추천|적기|타이밍)|사세요|파세요|사십시오|파십시오|사라[.!]|팔아라|"
                     r"(?:사야|팔아야)\s?(?:합니다|한다|할 때입니다)|무조건|확실히\s?오|추천\s?종목|비중을?\s?(?:늘리|줄이)(?:세요|십시오)")
 # 정책이 경제에 주는 영향은 말해도, 실존 인물이 특정 정치인·정당을 평가한 것처럼 보이면 안 된다
-_POLITICS = re.compile(r"대통령|총리|장관|의원|국회|정당|여당|야당|민주당|공화당|국민의힘|트럼프|바이든|밴스|해리스|시진핑|푸틴|김정은|이재명|탄핵|대선|총선|Trump|Biden")
+_POLITICS = re.compile(r"대통령|총리|장관|의원(?!급)|국회|정당(?![화한히성])|여당|야당|민주당|공화당|국민의힘|트럼프|바이든|밴스|해리스|시진핑|푸틴|김정은|이재명|탄핵|대선|총선|Trump|Biden")
 _QUOTED = re.compile(r"[\"“”][^\"“”]{6,}[\"“”]|[‘'][^’']{12,}[’']")
 
 
@@ -443,7 +443,8 @@ def fact_prompt(news: list[dict], items: list[dict], facts: str = "") -> str:
             "chain 은 이 일이 번지는 길이다. 첫 칸이 근거에 없는 일이거나, 원인과 결과의 방향이 거꾸로면(금리가 올라 빚 부담이 준다고 하는 식) bad 에 chain 을 적는다.\n"
             "easy 는 쉽게 풀어 쓴 말이다. 뉴스와 다른 일을 말하거나(이미 따낸 일을 '첫 관문을 통과했다'고 하는 식) 뉴스와 이어지지 않는 엉뚱한 비유면 bad 에 easy 를 적는다.\n"
             + (f"다음 지표는 확인된 값이라 거장의 문장에 나와도 된다: {facts}\n" if facts else "")
-            + '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": []}]} JSON 하나만.\n\n' + "\n\n".join(rows))
+            + "뜻은 맞는데 없는 말이나 엉뚱한 낱말, 틀린 글자가 든 거장의 문장은 bad 가 아니라 fix 에 {id: 바로잡은 문장 전체} 로 적는다('높은 번식력'→'높은 수익력'). 낱말만 바꾸고 숫자와 나머지는 그대로 둔다.\n"
+            + '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": [], "fix": {}}]} JSON 하나만.\n\n' + "\n\n".join(rows))
 
 
 # ── 3. 거르기 ────────────────────────────────────────────────────────────
@@ -481,10 +482,10 @@ def _can_compare(views: list[dict]) -> bool:
 def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
     """대조에서 기사와 어긋난다고 한 뉴스와 문장을 뺀다. 대조를 못 했으면(답이 없거나 깨짐) 모두 뺀다 — 확인하지 못한 글은 싣지 않는다."""
     if not isinstance(raw, dict) or not isinstance(raw.get("items"), list):
-        return {**got, "items": [], "dropped": got["dropped"] + [f"기사와 맞대어 보지 못함: {it['title']}" for it in got["items"]]}
+        return {**got, "items": [], "half": [], "dropped": got["dropped"] + [f"기사와 맞대어 보지 못함: {it['title']}" for it in got["items"]]}
     marks = {x["n"]: x for x in raw["items"] if isinstance(x, dict) and isinstance(x.get("n"), int)}
-    keep, drop = [], list(got["dropped"])
-    for n, it in enumerate(got["items"], 1):
+    keep, half, drop = [], [], list(got["dropped"])
+    for n, it in enumerate(got["items"] + (got.get("half") or []), 1):
         m = marks.get(n, {})
         if m.get("ok") is False:
             drop.append(f"뉴스가 기사와 다름({_clean(m.get('why'))[:80]}): {it['title']}")
@@ -496,13 +497,45 @@ def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
         if "easy" in bad and it.get("easy"):
             drop.append(f"쉽게 풀어 쓴 말이 뉴스와 다름: {it['easy'][:50]}")
             it = {**it, "easy": ""}
-        views = [v for v in it["views"] if v["who"] not in bad]
+        fix = m["fix"] if isinstance(m.get("fix"), dict) else {}
+        views = [{**v, "text": _mended(v["text"], fix.get(v["who"]))} for v in it["views"] if v["who"] not in bad]
         drop += [f"대조에서 걸림(거꾸로 말했거나 뻔한 말): {v['who']} {v['text'][:50]}" for v in it["views"] if v["who"] in bad]
         if _can_compare(views):
             keep.append({**it, "views": views})
         else:
-            drop.append(f"뉴스 견줄 사람 부족: {it['title']}")
-    return {**got, "items": keep, "dropped": drop}
+            if n <= len(got["items"]):
+                drop.append(f"뉴스 견줄 사람 부족: {it['title']}")
+            if views:
+                half.append({**it, "views": views})
+    return {**got, "items": keep, "half": half, "dropped": drop}
+
+
+def _mended(old: str, new: Any) -> str:
+    """검토에서 고쳐 준 문장 — 낱말만 바로잡은 것일 때만 받는다(거의 같은 글이고, 숫자가 그대로다)."""
+    t = _plain(_polite(new)) if isinstance(new, str) else ""
+    return t if t and alike(t, old) >= .7 and abs(len(t) - len(old)) <= 25 and _nums(t) == _nums(old) and not _wrong(t, 230, _nums(old)) else old
+
+
+def _by_code(f: dict) -> dict[str, Any]:
+    """계기판에 코드가 적어 둔 풀이로 세운 사람 한 명."""
+    return {"who": f["who"], "stance": f["stance"], "text": f["say"], "basic": True, "fact": {k: f[k] for k in ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same")}}
+
+
+def lend(items: list[dict], half: list[dict], deck: list[dict]) -> list[dict]:
+    """한 사람만 남은 뉴스 — 같은 주제의 아직 열지 않은 계기판에서, 결론이나 학파가 다른 사람을 한 명 더 세운다."""
+    out = list(items)
+    for it in half:
+        prior = [v for x in out for v in x["views"]]
+        used, opened, told = Counter(v["who"] for v in prior), {v["fact"]["same"] for v in prior if v.get("fact")}, {x["url"] for o in out for x in o["src"]}
+        views = [v for v in it["views"] if v["fact"]["same"] not in opened and used[v["who"]] < 2]
+        if len(out) >= N_ITEMS or not views or it["src"][0]["url"] in told:                 # 다시 쓴 같은 뉴스가 이미 있다
+            continue
+        here, shut = {v["who"] for v in views}, opened | {v["fact"]["same"] for v in views}
+        more = [f for f in deck if it["topic"] in f["topics"] and f["same"] not in shut and f["who"] not in here and used[f["who"]] < 2 and _can_compare(views + [{"who": f["who"], "stance": f["stance"]}])]
+        if more:
+            f = min(more, key=lambda f: (f["stance"] in {v["stance"] for v in views}, used[f["who"]], f["topics"].index(it["topic"])))
+            out.append({**it, "views": views + [_by_code(f)], "split": ""})                 # 갈리는 지점은 빠진 사람 이야기일 수 있다
+    return out
 
 
 def _ref(x: dict) -> dict:
@@ -530,6 +563,16 @@ def _again(who: str, text: str, log: list[dict], here: list[str], signs: set[str
     return ""
 
 
+def _unsign(who: str, text: str, log: list[dict], signs: set[str]) -> str:
+    """또 쓴 간판 문구가 든 문장만 떼어 낸다 — 앞뒤의 멀쩡한 말까지 버리지 않게(2026-12-27: 여섯 뉴스 가운데 셋이 문장 하나 때문에 사라졌다).
+    남는 글이 60자가 안 되면 그대로 두어 거르기에 맡긴다."""
+    mine = [str(x.get("text", "")) for x in log if x.get("who") == who]
+    parts = re.split(r"(?<=[다요죠]\.)\s+", text)
+    keep = [p for p in parts if not any(m in signs or any(m in o for o in mine) for m in SIGNS.findall(p))]
+    left = " ".join(keep)
+    return left if len(keep) < len(parts) and len(left) >= 60 else text
+
+
 def _chain(raw: Any, nums: set[str], said: set[str]) -> list[str]:
     """번지는 길 — 세 칸이 안 되거나 첫 칸이 뉴스와 겹치지 않으면 싣지 않는다."""
     out = []
@@ -543,13 +586,14 @@ def _chain(raw: Any, nums: set[str], said: set[str]) -> list[str]:
 
 def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] | None = None, have: list[dict] | None = None,
              deck: list[dict] | None = None, log: list[dict] | None = None) -> dict[str, Any]:
-    """근거가 확인되는 것만 남긴다. {"items": [...], "wrap": {...}, "dropped": ["까닭: 문장", …]}
+    """근거가 확인되는 것만 남긴다. {"items": [...], "half": [한 사람만 남은 뉴스], "wrap": {...}, "dropped": ["까닭: 문장", …]}
 
     companies: 상장사 이름들. 근거 기사에 없는 회사를 예로 들면 종목 추천처럼 읽히고 지어낸 사례일 수 있어 버린다.
     have: 이미 쓴 뉴스 — 같은 기사를 또 쓰거나 한 사람이 세 번 나오지 않게 함께 센다.
     deck: 물음에 준 계기판(번호 순). log: 최근에 실은 거장의 말 — 되풀이하면 버린다.
     """
     out: list[dict] = []
+    half: list[dict] = []
     drop: list[str] = []
     deck, log = deck or [], log or []
     base = _nums(facts) | {"1", "2", "3", "10"}         # 지표와, 원칙을 말할 때 쓰는 작은 수(두 배·10년)
@@ -606,6 +650,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 line = re.sub(rf"^(?:{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?|이라면|라면)[,\s]+", "", line)
             card = f"{f['name']} {f['value']} {f['note']} {f['read']} {f['again']}" if f else ""
             line = _fix_name(_tight(_plain(line)), f"{text} {card}")
+            line = _unsign(who, line, log, signs) if who else line
             why = ("없는 계기판" if not f else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] + (who in here) >= 2
                    else "같은 계기판을 또 엶" if f["same"] in opened else "태도 표시" if stance not in STANCES else _wrong(line, 210, nums | _nums(card))
                    or ("너무 짧음" if len(line) < 45 else "") or ("기사에 없는 회사" if any(c in line and not _firm_in(c, f"{text} {card}") for c in firms) else "")
@@ -620,19 +665,24 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 signs |= set(SIGNS.findall(line))
                 views.append({"who": who, "stance": stance, "text": line, "fact": {k: f[k] for k in ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same")}})
         views = views[:3]
-        if not _can_compare(views):
+        full = _can_compare(views)
+        if not full:
             toss("뉴스 견줄 사람 부족", title)
-            continue
-        used.update(v["who"] for v in views)
-        cited.add(src[0]["url"])
+            opened -= {v["fact"]["same"] for v in views}              # 아직 실은 것이 아니다 — 다른 뉴스에서 쓸 수 있게 돌려놓는다
+            texts = [t for t in texts if t not in {v["text"] for v in views}]
+            if not views:
+                continue
+        else:
+            used.update(v["who"] for v in views)
+            cited.add(src[0]["url"])
         allnums |= found | {n for v in views for n in _nums(f"{v['fact']['value']} {v['fact']['note']}")}
         near = " ".join([text, *(f"{v['fact']['name']} {v['fact']['note']} {v['text']}" for v in views)])
         split, easy = (_fix_name(_plain(t), near) for t in (_polite(it.get("split")), _clean(it.get("easy"))))
-        out.append({"topic": topic, "title": _plain(title), "what": _plain(what), "src": [_ref(x) for x in src], "chain": chain, "views": views,
+        (out if full else half).append({"topic": topic, "title": _plain(title), "what": _plain(what), "src": [_ref(x) for x in src], "chain": chain, "views": views,
                     "split": "" if _wrong(split, 130, allnums) else split, "easy": "" if _wrong(easy, 100, nums) else easy})
     wrap = raw.get("wrap") if isinstance(raw, dict) and isinstance(raw.get("wrap"), dict) else {}
     wrap = {k: t for k in ("one", "ask") if not _wrong(t := _plain(_polite(wrap.get(k))), 130, allnums) and (k != "ask" or t.endswith("?"))}
-    return {"items": out[:N_ITEMS], "wrap": wrap, "dropped": drop}
+    return {"items": out[:N_ITEMS], "half": half, "wrap": wrap, "dropped": drop}
 
 
 def more_note(got: dict[str, Any], deck: list[dict] | None = None) -> str:
@@ -664,7 +714,7 @@ def by_board(signals: dict[str, dict], deck: list[dict]) -> list[dict]:
             f = min(left, key=lambda f: (sum(f["stance"] == v["stance"] for v in views), sum(R.BY_ID[f["who"]]["camp"] == R.BY_ID[v["who"]]["camp"] for v in views), f["topics"].index(topic)))
             opened.add(f["same"])
             used[f["who"]] += 1
-            views.append({"who": f["who"], "stance": f["stance"], "text": f["say"], "basic": True, "fact": {k: f[k] for k in ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same")}})
+            views.append(_by_code(f))
         if len(views) >= 2:
             out.append({"topic": topic, "title": f"{topic} — 최근 뉴스 요약", "what": s["text"], "src": [_ref({"kind": "news", **x}) for x in s["src"]], "chain": [], "views": views, "split": "", "easy": easy})
     return out
@@ -695,7 +745,7 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
         facts += f" ({f['date'][5:].replace('-', '/')} 기준)"
     log = [x for x in (prev or {}).get("log") or said_in(prev) if isinstance(x, dict) and x.get("who") in R.BY_ID]
     deck = F.menu(board or [], log)
-    got: dict[str, Any] = {"items": [], "wrap": {}, "dropped": []}
+    got: dict[str, Any] = {"items": [], "half": [], "wrap": {}, "dropped": []}
     careful = True                                  # 모두 꼼꼼한 모델이 썼는가
     prompt = prompt_for(items, facts, deck, log)
     for turn in range(2):                           # 모자라면 한 번만 더 — 쓴 것은 두고 모자란 뉴스만
@@ -703,12 +753,14 @@ def build(today: dt.date, reports: list[dict] | None = None, macro: dict | None 
             break
         careful = careful and isinstance(raw, dict) and raw.get("by", MODELS[0]) in MODELS
         new = validate(raw, items, facts, companies, got["items"], deck, log)
-        if new["items"]:                            # 쓴 글을 근거 기사와 한 번 더 맞대어 본다
-            new = drop_wrong(new, ask(fact_prompt(new["items"], items, facts)))
-        got = {"items": (got["items"] + new["items"])[:N_ITEMS], "wrap": got["wrap"] or new["wrap"], "dropped": got["dropped"] + new["dropped"]}
+        if new["items"] or new["half"]:             # 쓴 글을 근거 기사와 한 번 더 맞대어 본다
+            new = drop_wrong(new, ask(fact_prompt(new["items"] + new["half"], items, facts)))
+        got = {"items": (got["items"] + new["items"])[:N_ITEMS], "half": got["half"] + new["half"], "wrap": got["wrap"] or new["wrap"], "dropped": got["dropped"] + new["dropped"]}
+    n_ai, got["items"] = len(got["items"]), lend(got["items"], got["half"], deck)
+    lent = f"({len(got['items']) - n_ai}개는 계기판으로 한 사람을 더 세움)" if len(got["items"]) > n_ai else ""
     stamp = (now or dt.datetime.now(KST)).astimezone(KST)
     out = {"v": VERSION, "date": stamp.date().isoformat(), "at": stamp.strftime("%Y-%m-%d %H:%M KST"), "stat": stat}
-    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 · 계기판 {len(deck)}/{len(board or [])}개 → 뉴스 {len(got['items'])}개 · "
+    print(f"  경제 뉴스 토론 — 기사 {stat['news']}건 · 리포트 {stat['reports']}건 · 계기판 {len(deck)}/{len(board or [])}개 → 뉴스 {len(got['items'])}개{lent} · "
           f"거장 {len({v['who'] for it in got['items'] for v in it['views']})}명 · 버린 문장 {len(got['dropped'])}개")
     for line in got["dropped"][:12]:
         print(f"    · {line}")
