@@ -277,7 +277,8 @@ def _buffett(e: dict) -> list[dict]:
         out.append(fact("buffett", f"gdp{m}", (FX, GOV, ECO) if m == "US" else (FX, HOME, ECO, IND), f"회사들의 몸값 ÷ 나라 경제 규모({where})", f"{now / 100:.1f}배",
                         f"지난 {len(vals)}년 가운데값은 {statistics.median(vals) / 100:.1f}배이고, " + (f"{year}년 말 뒤로 주가지수는 {since * 100:+.0f}% 움직였습니다." if since is not None else "해마다 한 번 나옵니다.") + (f" {'한국' if other == 'KR' else '미국'}은 {o[-1][1] / 100:.1f}배입니다." if o else ""),
                         "2001년 잡지 글에서 주식값이 비싼지 재는 좋은 잣대로 꼽은 비율입니다.", "경계" if high else "지켜봄",
-                        "나라 경제가 버는 것보다 회사 값이 훨씬 앞서 있으니, 시장을 통째로 사기보다 기다릴 겁니다." if high else "지나치게 앞서간 자리는 아니라, 시장보다 회사 하나하나를 볼 겁니다.",
+                        ("나라 경제가 버는 것보다 회사 값이 훨씬 앞서 있으니, 시장을 통째로 사기보다 기다릴 겁니다." if m == "US" else "한국도 제 덩치보다 비싸게 매겨진 때라, 지수를 담기보다 덜 오른 회사를 하나씩 고를 겁니다.") if high else
+                        ("지나치게 앞서간 자리는 아니라, 시장보다 회사 하나하나를 볼 겁니다." if m == "US" else "나라 덩치에 견줘 아직 앞서가지 않았으니, 급하게 피할 까닭은 없다고 볼 겁니다."),
                         f"이 비율이 {statistics.median(vals) / 100:.1f}배 가까이 내려오면" if high else "", [x for _, x in v], at=f"{year}년 말", src="세계은행", same=f"gdp{m}"))
     if kr and us and kr["price"][1] >= 40:
         a = _pct(kr["price"])
@@ -344,7 +345,8 @@ def _lynch(e: dict) -> list[dict]:
         out.append(fact("lynch", f"shop{m}", (ECO, HOME, RATE, GOV) if m == "KR" else (ECO, RATE, TRADE, HOME), f"손님을 직접 상대하는 회사의 매출({where})", f"{s['med']:+.1f}%",
                         f"옷·음식·여행처럼 가게에 손님이 와야 버는 {s['n']}곳의 지난 분기 매출 증가율 가운데값입니다. 1년 전보다 줄어든 곳은 {s['down']}곳입니다.",
                         "경제 통계보다 가게에 손님이 느는지를 먼저 봅니다.", "경계" if s["med"] < 2 or a >= 35 else "기회" if s["med"] >= 5 and a <= 25 else "지켜봄",
-                        f"걱정하는 말이 많아도 {s['n'] - s['down']}곳은 매출이 늘었으니, 그 가게들부터 들여다볼 겁니다." if a <= 35 else f"{s['n']}곳 가운데 {s['down']}곳이나 손님이 줄었으니 버티는 가게만 볼 겁니다.",
+                        (f"걱정하는 말이 많아도 {s['n'] - s['down']}곳은 매출이 늘었으니, 그 가게들부터 들여다볼 겁니다." if m == "US" else f"줄어든 곳이 {s['down']}곳뿐이니, 손님이 어느 가게로 옮겨 갔는지 직접 가서 볼 겁니다.") if a <= 35 else
+                        (f"{s['n']}곳 가운데 {s['down']}곳이나 손님이 줄었으니 버티는 가게만 볼 겁니다." if m == "US" else f"{s['down']}곳에서 손님이 빠졌으니, 값을 내려도 줄이 없는 가게부터 지울 겁니다."),
                         "줄어든 곳이 셋에 하나를 넘으면" if a <= 33 else "줄어든 곳이 넷에 하나 아래로 돌아오면", src="우리가 모은 회사 분기 실적", same=f"shop{m}"))
     if us and us["chip_stock"][1] >= 8:
         a = _pct(us["chip_stock"])
@@ -472,7 +474,7 @@ def _templeton(e: dict) -> list[dict]:
             n0, k0, t0 = d["low_ind"][0]
             more = " · ".join(f"{n} {t}곳 가운데 {k}곳" for n, k, t in d["low_ind"][1:])
             out.append(fact("templeton", f"low{m}", (HOME, IND, AI, ENERGY, ECO), f"5년 바닥에 몰린 업종({where})", f"{n0} {t0}곳 가운데 {k0}곳", f"{where} 큰 회사 전체로는 {_of(d['low'])}입니다." + (f" 다음은 {more}입니다." if more else ""), "비관이 한 업종에 몰리면 좋은 회사까지 함께 헐값이 된다고 봅니다.", "기회",
-                            f"뉴스가 가리키는 곳보다, 이미 모두가 떠난 {n0}에서 멀쩡한 회사를 찾을 겁니다.", "", src="우리가 모은 회사 주가", same=f"low{m}"))
+                            f"뉴스가 가리키는 곳보다, 이미 모두가 떠난 {n0}에서 멀쩡한 회사를 찾을 겁니다." if m == "US" else f"{J(n0, '이')} 빠진 까닭이 값인지 장부인지부터 갈라, 장부가 성한 곳만 남길 겁니다.", "", src="우리가 모은 회사 주가", same=f"low{m}"))
     if kr and us and ok(kr.get("per"), us.get("per")):
         out.append(fact("templeton", "per", (RATE, FX, GOV, TRADE), "같은 이익에 매기는 값(PER)", f"한국 {kr['per']:.1f}배 · 미국 {us['per']:.1f}배", f"큰 회사들의 가운데값입니다. 같은 이익이면 한국 주식이 {'%.0f' % ((1 - kr['per'] / us['per']) * 100)}% 쌉니다." if kr["per"] < us["per"] else "큰 회사들의 가운데값입니다.",
                         "나라를 가리지 않고 같은 이익을 더 싸게 파는 곳을 고릅니다.", "기회" if kr["per"] < us["per"] * .8 else "지켜봄", "같은 뉴스라면 이미 싼 값에 팔리는 쪽이 덜 다친다고 볼 겁니다.", "두 나라의 차이가 한 자릿수로 좁혀지면" if kr["per"] < us["per"] * .9 else "", src="우리가 모은 회사 장부"))
@@ -550,8 +552,9 @@ def _side(s: ED.S, days: int = 200) -> tuple[float, int]:
 def _soros(e: dict) -> list[dict]:
     out = []
     g = e["g"]
-    for key, topics, name, up, down in (("usdkrw", (FX, TRADE, RATE, HOME), "원/달러가 걸어온 길", "원화가 약해지는", "원화가 강해지는"), ("sox", (AI, IND), "미국 반도체 주가가 걸어온 길", "오르는", "내리는"),
-                                        ("wti", (ENERGY, ECO), "유가가 걸어온 길", "오르는", "내리는"), ("usdjpy", (FX, GOV, RATE), "엔화가 걸어온 길", "엔화가 약해지는", "엔화가 강해지는")):
+    for key, topics, name, up, down, where in (
+            ("usdkrw", (FX, TRADE, RATE, HOME), "원/달러가 걸어온 길", "원화가 약해지는", "원화가 강해지는", "수출 회사의 이익 전망이 뒤늦게 바뀌는 자리를"), ("sox", (AI, IND), "미국 반도체 주가가 걸어온 길", "오르는", "내리는", "빌린 돈으로 반도체를 산 사람들이 언제 손을 떼는지를"),
+            ("wti", (ENERGY, ECO), "유가가 걸어온 길", "오르는", "내리는", "기름값에 기대 빚을 낸 나라와 회사가 어디인지를"), ("usdjpy", (FX, GOV, RATE), "엔화가 걸어온 길", "엔화가 약해지는", "엔화가 강해지는", "싼 엔화를 빌려 다른 나라 자산을 산 돈이 언제 되돌아오는지를")):
         s = g.get(key)
         if not s or len(s.v) < 460:
             continue
@@ -561,7 +564,7 @@ def _soros(e: dict) -> list[dict]:
         tight = far <= 20
         out.append(fact("soros", key, topics, name, f"{s.now:,.{s.nd}f}{s.unit}", f"200일 평균보다 {abs(gap):.0f}% {'위' if gap > 0 else '아래'}이고, {way} 쪽에 {max(round(k / 21), 1)}달째 있습니다. 이만큼 벌어진 날은 지난 {s.years()}년에 {max(far, 1):.0f}%였습니다.",
                         "움직임이 사람들의 생각을 굳히고, 굳은 생각이 다시 움직임을 밀어 준다고 봅니다.", "경계" if tight else "지켜봄",
-                        f"{way} 흐름이 이만큼 벌어졌으니 믿음이 꺾이는 순간의 되돌림을 노릴 겁니다." if tight else f"{way} 고리가 아직 이어지니 끊기는 신호가 나올 때까지 따라갈 겁니다.",
+                        f"{way} 흐름이 {'드물게 멀리 왔으니 되돌아올 때를 노리면서' if tight else '이어지는 동안에는 따라가면서'}, {where} 먼저 볼 겁니다.",
                         f"200일 평균({statistics.fmean(s.v[-200:]):,.{s.nd}f}{s.unit})을 {'깨고 내려오면' if gap > 0 else '뚫고 올라서면'}", _spark(s), _d(s.day), s.src))
     y, ky = g.get("us10y"), e.get("ky10")
     fx = g.get("usdkrw")
@@ -622,6 +625,9 @@ def _druckenmiller(e: dict) -> list[dict]:
 # ── 4. 비슷한 때를 세기(사이먼스·보글) ───────────────────────────────────
 EVENTS = {"us10y": ((RATE, GOV), "미국 10년 금리", "abs"), "usdkrw": ((FX, TRADE), "원/달러 환율", "pct"), "wti": ((ENERGY,), "유가", "pct"), "sox": ((AI, IND), "미국 반도체 주가", "pct"),
           "vix": ((ECO, FX), "공포지수", "pct"), "copper": ((TRADE, ECO, ENERGY), "구리값", "pct"), "xhb": ((HOME, ECO), "미국 주택 건설사 주가", "pct"), "kospi": ((ECO, IND, HOME), "코스피", "pct")}
+# 보글이 손대지 않는 까닭 — 소식마다 다르다
+STAY = {"us10y": "금리는 내년에도 몇 번이고 방향을 바꿀 테니,", "usdkrw": "환율을 맞히려 들수록 바꾸는 값만 늘어나니,", "wti": "기름값은 다음 달이면 다른 이야기를 할 테니,", "sox": "어느 반도체 회사가 이길지 고르지 않아도 되도록,",
+        "vix": "겁나는 날은 앞으로도 여러 번 올 테니,", "copper": "경기를 먼저 안다는 구리도 자주 틀렸으니,", "xhb": "집 짓는 회사가 쉬는 해에는 다른 회사가 일하니,", "kospi": "한 나라가 뛴 해에도 나머지 나라가 남아 있으니,"}
 QUARTER = 63                  # 석 달(거래일). 같은 사례를 여러 번 세지 않게 사례끼리 이만큼 띄운다
 
 
@@ -693,13 +699,14 @@ def _count(e: dict) -> list[dict]:
             lean = "기회" if rate >= base + 12 and mid > 0 else "경계" if rate <= base - 12 or mid < -2 else "지켜봄"
             out.append(fact("simons", key, topics, f"{J(name, '이')} 지금 같을 때, 석 달 뒤 코스피", f"{len(r)}번 가운데 {up}번 오름",
                             f"{J(name, '은')} {ev['now']}. 지난 {s.years()}년에 {ev['past']}를 석 달씩 띄워 셌습니다. 코스피의 가운데값은 {mid:+.1f}%, 아무 때나 세면 오른 비율이 {base:.0f}%입니다.",
-                            "까닭은 묻지 않고, 같은 일이 되풀이된 횟수와 그 뒤의 성적만 셉니다.", lean, "아무 때나 산 것과 다르지 않은 성적이라 이 소식만으로는 걸지 않을 겁니다." if lean == "지켜봄" else "아무 때나 산 것보다 " + ("오른 적이 많아 작게 여러 번 걸어 볼 겁니다." if lean == "기회" else "내린 적이 많아 몸집을 줄일 겁니다."),
+                            "까닭은 묻지 않고, 같은 일이 되풀이된 횟수와 그 뒤의 성적만 셉니다.", lean, f"{len(r)}번에 {up}번은 아무 때나 산 것과 거기서 거기라, {name} 소식만으로는 걸지 않을 겁니다." if lean == "지켜봄" else
+                            f"{len(r)}번에 {up}번이면 아무 때나 산 것보다 {'나으니, ' + name + ' 신호에 작게 여러 번 걸어 볼 겁니다.' if lean == '기회' else '못하니, ' + J(name, '이') + ' 돌아설 때까지 몸집을 줄일 겁니다.'}",
                             f"사례가 {len(r)}번뿐이라, 스무 번 넘게 쌓이면" if len(r) < 20 else "", at=_d(s.day), src=s.src))
         y1 = after(s, ev["hits"], sp, 365)
         if len(y1) >= 6:
             up = sum(x > 0 for x in y1)
             out.append(fact("bogle", key, topics, f"{J(name, '이')} 지금 같을 때, 1년 뒤 미국 시장", f"{len(y1)}번 가운데 {up}번 오름", f"{J(name, '은')} {ev['now']}. 지난 {s.years()}년에 {ev['past']} 미국 시장 전체를 사서 1년 두었다면 가운데값은 {statistics.median(y1):+.0f}%입니다.",
-                            "뉴스마다 사고팔지 않고 통째로 들고 간 사람의 성적부터 봅니다.", "지켜봄", f"비슷한 때가 {len(y1)}번 있었고 그대로 둔 사람은 {up}번 웃었으니, 이번에도 손대지 않을 겁니다." if up * 3 >= len(y1) * 2 else "그대로 둔 사람도 자주 잃었으니, 견딜 수 있는 만큼만 주식에 두라고 할 겁니다.", "", at=_d(s.day), src=s.src, same=f"b_{key}"))
+                            "뉴스마다 사고팔지 않고 통째로 들고 간 사람의 성적부터 봅니다.", "지켜봄", f"{STAY[key]} {'통째로 든 채 그대로 둘 겁니다.' if up * 3 >= len(y1) * 2 else '견딜 만큼만 주식에 두라고 할 겁니다.'}", "", at=_d(s.day), src=s.src, same=f"b_{key}"))
     return out
 
 

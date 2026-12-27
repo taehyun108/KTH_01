@@ -208,7 +208,7 @@ def check_every_gauge() -> list[str]:
             out.append(f"  [간판 문구] {f['id']}: {f['say']}")
     for i, a in enumerate(board):
         for b in board[i + 1:]:
-            if a["who"] != b["who"] and N.alike(a["say"], b["say"]) > .8:
+            if N.alike(a["say"], b["say"]) > (.8 if a["who"] in ("simons", "bogle") else .7):          # 자료만 바꾼 같은 말 — 세는 두 사람은 틀이 비슷할 수밖에 없다
                 out.append(f"  [되풀이] {a['id']} 와 {b['id']} 의 풀이가 같습니다")
     with contextlib.redirect_stderr(err):
         for what, args in (("모두 빔", ({}, {}, None, None)), ("거시만", (_data(), {}, None, None)), ("회사만", ({}, _inside(), ODDS, None))):

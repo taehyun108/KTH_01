@@ -446,7 +446,7 @@ def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
             drop.append(f"쉽게 풀어 쓴 말이 뉴스와 다름: {it['easy'][:50]}")
             it = {**it, "easy": ""}
         views = [v for v in it["views"] if v["who"] not in bad]
-        drop += [f"뉴스의 사실을 거꾸로 말함: {v['who']} {v['text'][:50]}" for v in it["views"] if v["who"] in bad]
+        drop += [f"대조에서 걸림(거꾸로 말했거나 뻔한 말): {v['who']} {v['text'][:50]}" for v in it["views"] if v["who"] in bad]
         if _can_compare(views):
             keep.append({**it, "views": views})
         else:
