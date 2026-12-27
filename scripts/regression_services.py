@@ -801,7 +801,8 @@ def check_rss_fail_streak() -> list[str]:
 
     sys.modules["requests"] = types.SimpleNamespace(get=fake_get)
     orig_sleep, fr.time.sleep = fr.time.sleep, lambda s: None
-    fr._rss_fail_streak = 0
+    waited, orig_clock = fr._rss_waited, fr.time.monotonic
+    fr._rss_fail_streak, fr._rss_waited = 0, 0.0
     try:
         counts = []
         for i in range(4):
@@ -814,9 +815,22 @@ def check_rss_fail_streak() -> list[str]:
         fr._fetch_rss_bytes("u-ok")
         if fr._rss_fail_streak != 0:
             out.append("  [성공하면 원래대로] 연속 실패 수가 지워지지 않았습니다")
+        # 됐다 안 됐다 하는 날(2026-12-27) — 기다린 시간이 쌓이면 채널마다 여섯 번씩 두드리지 않는다
+        clock = iter(range(0, 10**6, 25))           # 한 채널에 25초씩 흐른다
+        fr.time.monotonic = lambda: next(clock)
+        counts = []
+        for i in range(5):
+            ok["v"] = False
+            calls.clear()
+            fr._fetch_rss_bytes(f"v{i}")
+            counts.append(len(calls))
+            ok["v"] = True                          # 사이사이 다른 채널은 바로 된다
+            fr._fetch_rss_bytes("u-ok")
+        if counts != [fr.RSS_MAX_TRIES] * 3 + [1, 1]:
+            out.append(f"  [기다리는 시간의 상한] {fr.RSS_PATIENCE_SEC}초 넘게 기다렸으면 한 번씩만 두드려야 합니다: {counts}")
     finally:
-        fr.time.sleep = orig_sleep
-        fr._rss_fail_streak = 0
+        fr.time.sleep, fr.time.monotonic = orig_sleep, orig_clock
+        fr._rss_fail_streak, fr._rss_waited = 0, waited
     return out
 
 

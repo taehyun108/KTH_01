@@ -79,31 +79,41 @@ RSS_MAX_TRIES = 6
 #   채널 점검 14분 + 수집 15분 = 29분을 날렸다(후보는 어차피 공식 API 열거로 채워졌다).
 #   첫 채널은 끝까지 시도하고, 연속 실패가 쌓이면 2회 → 1회로 줄인다. 한 번 성공하면 원래대로 돌아온다.
 _rss_fail_streak = 0
+# 됐다 안 됐다 하면 연속 실패가 쌓이지 않아 채널마다 다시 여섯 번씩 두드린다. 2026-12-27 15:45 실행은 채널 점검에만 3분 8초를 썼다.
+#   붐비는 때는 대개 낮이다. 기다린 시간이 이만큼 쌓이면 그 뒤로는 한 번씩만 — 후보는 공식 API 열거로도 채워진다.
+RSS_PATIENCE_SEC = 60
+_rss_waited = 0.0
 
 
 def _tries_now() -> int:
+    if _rss_waited > RSS_PATIENCE_SEC:
+        return 1
     return RSS_MAX_TRIES if _rss_fail_streak == 0 else (2 if _rss_fail_streak == 1 else 1)
 
 
 def _fetch_rss_bytes(url: str) -> tuple[bytes | None, Any]:
     """비-200 응답이면 백오프하며 재시도. (content, last_status)"""
-    global _rss_fail_streak
+    global _rss_fail_streak, _rss_waited
     import requests
 
     last = None
     tries = _tries_now()
+    began = time.monotonic()
     for attempt in range(tries):
         try:
-            r = requests.get(url, headers=RSS_HEADERS, timeout=20)
+            r = requests.get(url, headers=RSS_HEADERS, timeout=10)
             last = r.status_code
             if r.status_code == 200 and r.content:
                 _rss_fail_streak = 0
+                if attempt:
+                    _rss_waited += time.monotonic() - began
                 return r.content, last
         except Exception as exc:  # noqa: BLE001
             last = f"err:{exc.__class__.__name__}"
         if attempt < tries - 1:
             time.sleep(2.5 * (attempt + 1) + random.random() * 1.5)
     _rss_fail_streak += 1
+    _rss_waited += time.monotonic() - began
     return None, last
 
 
