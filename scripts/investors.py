@@ -56,6 +56,7 @@ INDICES = {"코스피": "^KS11", "코스닥": "^KQ11", "S&P500": "^GSPC", "나�
 # FinanceDataReader 가 KRX 목록을 읽어 오는 캐시(같은 출처) — 장중에는 오늘 파일에 시가총액·종가가 비어 있다
 KRX_CACHE = "https://raw.githubusercontent.com/FinanceData/fdr_krx_data_cache/refs/heads/master/data/listing/{kind}/{d}.csv"
 _KRX: dict[str, Any] = {}       # 이번 실행에서 받은 KRX 목록(시총 채운 것) — 최근 상장 목록에도 다시 쓴다
+_US: dict[str, Any] = {}        # 미국 종목 목록에 대해 화면에 알릴 말
 
 
 def _prev_listing(today: dt.date, days: int = 10):
@@ -168,11 +169,50 @@ def kr_universe(n: int, today: dt.date | None = None) -> list[dict]:
 US_TICKER_FIX = {"BRKB": "BRK-B", "BFB": "BF-B", "BRK.B": "BRK-B", "BF.B": "BF-B"}
 
 
-def us_universe(n: int) -> list[dict]:
-    import FinanceDataReader as fdr
-    df = fdr.StockListing("S&P500").head(n)
-    return [{"t": US_TICKER_FIX.get(str(s), str(s).replace(".", "-")), "code": str(s), "name": nm, "mkt": "US",
-             "sector_hint": sec} for s, nm, sec in zip(df["Symbol"], df["Name"], df["Sector"])]
+US_LIST = ROOT / "cache/us_list.json"   # S&P500 구성 종목 저장본
+US_LIST_DAYS = 7                        # 구성 종목은 석 달에 한 번쯤 바뀐다 — 일주일에 한 번만 새로 받는다
+WIKI_UA = {"User-Agent": "InvestorPageList/1.0 (non-commercial educational page; one request a week; python-requests)"}
+
+
+def _wiki_sp500() -> list[dict]:
+    """위키백과의 공식 API 로 S&P500 구성표를 받는다 → [{code, name, sector}].
+    예전에는 FinanceDataReader 가 브라우저인 척 문서 전체를 받아 왔다 — 자동 요청은 이름을 밝히고 드물게 하라는 것이 위키백과의 규칙이다."""
+    import io
+    import pandas as pd
+    import requests
+    r = requests.get("https://en.wikipedia.org/w/api.php", headers=WIKI_UA, timeout=30,
+                     params={"action": "parse", "page": "List of S&P 500 companies", "prop": "text", "section": 1, "format": "json", "formatversion": 2})
+    r.raise_for_status()
+    df = pd.read_html(io.StringIO(r.json()["parse"]["text"]), header=0)[0]
+    return [{"code": str(c).strip(), "name": str(n).strip(), "sector": str(g).strip()} for c, n, g in zip(df["Symbol"], df["Security"], df["GICS Sector"])]
+
+
+def us_listing(today: dt.date, reader=None) -> tuple[list[dict], str]:
+    """S&P500 구성 종목 → (목록, 알릴 말). 저장본이 일주일 안이면 그대로 쓰고, 새로 받지 못하면 저장본으로 이어 간다.
+    2026-12-27: 날마다 새로 받다가 위키백과가 429 로 막은 실행에서 미국 기업이 0곳이 됐고, 화면의 미국 칸이 통째로 비었다."""
+    try:
+        old = json.loads(US_LIST.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        old = {}
+    rows, day = old.get("rows") or [], str(old.get("date") or "")
+    if rows and day > (today - dt.timedelta(days=US_LIST_DAYS)).isoformat():
+        return rows, ""
+    try:
+        new = (reader or _wiki_sp500)()
+        if len(new) < 480 or len({x["code"] for x in new}) < 480:
+            raise ValueError(f"{len(new)}곳뿐")
+    except Exception as exc:  # noqa: BLE001
+        if not rows:
+            raise
+        print(f"::warning::[US] 종목 목록 — 새로 받지 못해 {day} 저장본을 씁니다({type(exc).__name__}: {str(exc)[:80]})")
+        return rows, f"{int(day[5:7])}/{int(day[8:])} 저장본" if day <= (today - dt.timedelta(days=30)).isoformat() else ""
+    US_LIST.write_text(json.dumps({"date": today.isoformat(), "rows": new}, ensure_ascii=False, indent=0), encoding="utf-8")
+    return new, ""
+
+
+def us_universe(n: int, today: dt.date | None = None, listing=None) -> list[dict]:
+    rows, _US["note"] = (listing or us_listing)(today or dt.date.today())
+    return [{"t": US_TICKER_FIX.get(x["code"], x["code"].replace(".", "-")), "code": x["code"], "name": x["name"], "mkt": "US", "sector_hint": x["sector"]} for x in rows[:n]]
 
 
 # ── 1-2. 최근 상장 기업(스타트업 칸) ─────────────────────────────────────
@@ -1406,7 +1446,7 @@ MKT_KO = {"KR": "한국", "US": "미국"}
 def market_failed(res: dict, m: str) -> bool:
     """그 시장 종목 지표를 하나도 받지 못한 날(목록 실패·야후 차단). 0종목을 '통과한 종목이 없다'로 적으면 안 된다."""
     st = (res.get("stats") or {}).get(m)
-    return isinstance(st, dict) and not st.get("ok")
+    return isinstance(st, dict) and not st.get("ok") and not st.get("kept")
 
 
 def failed_text(res: dict, m: str) -> str:
@@ -1416,15 +1456,19 @@ def failed_text(res: dict, m: str) -> str:
 
 
 def render_data_alert(res: dict) -> str:
-    """맨 위 경고 — 한쪽 시장을 통째로 못 본 날, 또는 거래소 목록 대신 저장본을 쓴 날."""
+    """맨 위 경고 — 한쪽 시장을 통째로 못 본 날, 지난 결과를 이어 보여 주는 날, 또는 새 종목 목록 대신 저장본을 쓴 날."""
     bad = [m for m in ("KR", "US") if market_failed(res, m)]
-    note = ((res.get("stats") or {}).get("KR") or {}).get("note", "")
     if bad:
         return (f'<p class="notice warn">⚠️ {E(" ".join(failed_text(res, m) for m in bad))} '
                 f'다음 갱신 때 다시 받습니다.</p>')
-    if note:
-        return f'<p class="notice soft">ℹ️ 한국 종목 목록: {E(note)} — 같은 출처의 저장본을 썼습니다.</p>'
-    return ""
+    said = []
+    for m in ("KR", "US"):
+        st = (res.get("stats") or {}).get(m) or {}
+        if (d := re.match(r"\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)", st.get("kept") or "")):
+            said.append(f"{MKT_KO[m]} 종목은 이번 갱신에서 자료를 받지 못해 {int(d[1])}월 {int(d[2])}일 {d[3]}에 고른 결과를 그대로 보여 드립니다.")
+        elif st.get("note"):
+            said.append(f"{MKT_KO[m]} 종목 목록: {st['note']} — 같은 출처의 저장본을 썼습니다.")
+    return f'<p class="notice soft">ℹ️ {E(" ".join(said))}</p>' if said else ""
 
 
 def _card_parts(res: dict) -> dict[str, Any]:
@@ -1702,6 +1746,38 @@ def _company_names(res: dict) -> set[str]:
     return {str(x.get("name")) for x in rows if isinstance(x, dict) and x.get("name")}
 
 
+KEEP_DAYS = 7                   # 한 시장을 못 받았을 때 지난 결과를 이만큼까지 이어 보여 준다
+_BY_MARKET = ("picks", "holds", "misses", "ctx", "consensus", "bigcaps", "tech")
+
+
+def keep_market(res: dict, prev: dict, m: str) -> bool:
+    """한 시장의 자료를 못 받은 날 — 지난 화면에서 그 시장 부분을 그대로 이어 붙인다(언제 고른 것인지 함께 적는다).
+    2026-12-27: 미국 목록이 한 번 막히자 한 시간 전까지 멀쩡하던 미국 추천이 화면에서 모두 사라졌다."""
+    old = (prev.get("stats") or {}).get(m) or {}
+    since = old.get("kept") or prev.get("generated_at") or ""
+    if not any(((prev.get("picks") or {}).get(m) or {}).values()) or market_failed(prev, m):
+        return False
+    try:
+        if (dt.date.fromisoformat(res["date"]) - dt.date.fromisoformat(since[:10])).days > KEEP_DAYS:
+            return False
+    except ValueError:
+        return False
+    for k in _BY_MARKET:
+        if m in (prev.get(k) or {}):
+            res.setdefault(k, {})[m] = prev[k][m]
+    res.setdefault("changes", {})[m] = ((prev.get("changes") or {}).get(m) or []) if prev.get("date") == res["date"] else []
+    for k, v in (prev.get("views") or {}).items():
+        if isinstance(v, dict) and v.get(m):
+            res.setdefault("views", {}).setdefault(k, {})[m] = v[m]
+    if (prev.get("inside") or {}).get(m):
+        res["inside"] = {**(res.get("inside") or {}), m: prev["inside"][m]}
+    ts = {x["t"] for k in ("picks", "holds") for ps in (prev.get(k) or {}).get(m, {}).values() for x in ps} | {x["t"] for k in ("bigcaps", "tech") for x in (prev.get(k) or {}).get(m) or [] if x.get("t")}
+    for k in ("profiles", "issues"):
+        res[k] = {**{t: v for t, v in (prev.get(k) or {}).items() if t in ts}, **(res.get(k) or {})}
+    res.setdefault("stats", {})[m] = {**(res.get("stats") or {}).get(m, {}), "kept": since}
+    return True
+
+
 def news_board(res: dict, today: dt.date) -> list[dict]:
     """경제 뉴스에서 거장마다 열 계기판 — 거시 지표는 새로 받고, 회사들을 센 숫자는 저장된 것(저녁 전체 실행이 센 값)을 쓴다."""
     import econ_data
@@ -1744,7 +1820,7 @@ def main() -> int:
     stats: dict[str, Any] = {}
     rows: dict[str, list[dict]] = {}
     names: set[str] = set()
-    for m, uni in (("KR", lambda: kr_universe(KR_TOP, today)), ("US", lambda: us_universe(US_MAX))):
+    for m, uni in (("KR", lambda: kr_universe(KR_TOP, today)), ("US", lambda: us_universe(US_MAX, today))):
         err = ""
         try:
             base = uni()
@@ -1756,8 +1832,8 @@ def main() -> int:
         rows[m], stats[m] = fetch_rows(base, cache, today) if base else ([], {"ok": 0})
         if err:
             stats[m]["error"] = err
-        if m == "KR" and _KRX.get("note"):
-            stats[m]["note"] = _KRX["note"]
+        if (note := (_KRX if m == "KR" else _US).get("note")):
+            stats[m]["note"] = note
         print(f"[{m}] 지표 {stats[m]} · {time.time() - t0:.0f}s")
     if not rows["KR"] and not rows["US"]:
         print("::error::두 시장 모두 지표를 받지 못했습니다 — 어제 페이지를 그대로 둡니다")
@@ -1895,6 +1971,9 @@ def main() -> int:
     from company_profiles import INDUSTRY_KO
     import econ_facts
     res["inside"] = (safe("시장 안쪽 숫자", lambda: econ_facts.inside(rows, facts, INDUSTRY_KO, today), {}) if facts else {}) or prev.get("inside") or {}
+    for m in ("KR", "US"):
+        if not rows[m] and safe("지난 결과 잇기", lambda: keep_market(res, prev, m), False):
+            print(f"::warning::[{m}] 자료를 받지 못해 {res['stats'][m]['kept']} 결과를 이어 보여 줍니다")
     board = safe("계기판", lambda: news_board(res, today), [])
     res["news"] = safe("경제 뉴스 토론", lambda: N.build(kst, _recent_reports(kst, 2), mac, prev.get("news"), names, board=board), {}) or prev.get("news") or {}
     _write(res)

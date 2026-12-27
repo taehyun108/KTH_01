@@ -362,13 +362,13 @@ def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: d
     done = prev.get("dive") or {}
     if done.get("date") == today.isoformat() and done.get("by") == "ai" and not only:
         return {"dive": done, "dive_log": log}                    # 오늘 이미 만들었다(장 마감 뒤 다시 돌린 실행)
-    log = [x for x in log if x["date"] != today.isoformat()]
+    kept, log = log, [x for x in log if x["date"] != today.isoformat()]
     if only:
         got = next(((m, r, stances(r, facts[r["t"]], lctx[m], ctx[m])) for m in rows for r in rows[m] if r["t"] == only), None)
     else:
         got = choose(rows, facts, lctx, ctx, picks, misses, log, today)
-    if not got:
-        return {"dive": done, "dive_log": log}
+    if not got:                                                   # 고를 회사가 없으면(자료를 못 받은 날) 앞서 만든 것과 기록을 함께 둔다
+        return {"dive": done, "dive_log": kept}
     m, r, ss = got
     f = facts[r["t"]]
     prof = profiles.get(r["t"])

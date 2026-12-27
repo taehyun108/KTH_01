@@ -1,0 +1,2520 @@
+{
+"date": "2026-12-27",
+"rows": [
+{
+"code": "MMM",
+"name": "3M",
+"sector": "Industrials"
+},
+{
+"code": "AOS",
+"name": "A. O. Smith",
+"sector": "Industrials"
+},
+{
+"code": "ABT",
+"name": "Abbott Laboratories",
+"sector": "Healthcare"
+},
+{
+"code": "ABBV",
+"name": "AbbVie",
+"sector": "Healthcare"
+},
+{
+"code": "ACN",
+"name": "Accenture",
+"sector": "Technology"
+},
+{
+"code": "ADBE",
+"name": "Adobe Inc.",
+"sector": "Technology"
+},
+{
+"code": "AMD",
+"name": "Advanced Micro Devices",
+"sector": "Technology"
+},
+{
+"code": "AFL",
+"name": "Aflac",
+"sector": "Financial Services"
+},
+{
+"code": "A",
+"name": "Agilent Technologies",
+"sector": "Healthcare"
+},
+{
+"code": "APD",
+"name": "Air Products",
+"sector": "Basic Materials"
+},
+{
+"code": "ABNB",
+"name": "Airbnb",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "AKAM",
+"name": "Akamai Technologies",
+"sector": "Technology"
+},
+{
+"code": "ALB",
+"name": "Albemarle Corporation",
+"sector": "Basic Materials"
+},
+{
+"code": "ALGN",
+"name": "Align Technology",
+"sector": "Healthcare"
+},
+{
+"code": "ALLE",
+"name": "Allegion",
+"sector": "Industrials"
+},
+{
+"code": "LNT",
+"name": "Alliant Energy",
+"sector": "Utilities"
+},
+{
+"code": "ALL",
+"name": "Allstate",
+"sector": "Financial Services"
+},
+{
+"code": "GOOGL",
+"name": "Alphabet Inc. (Class A)",
+"sector": "Communication Services"
+},
+{
+"code": "GOOG",
+"name": "Alphabet Inc. (Class C)",
+"sector": "Communication Services"
+},
+{
+"code": "MO",
+"name": "Altria",
+"sector": "Consumer Defensive"
+},
+{
+"code": "AMZN",
+"name": "Amazon",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "AMCR",
+"name": "Amcor",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "AEE",
+"name": "Ameren",
+"sector": "Utilities"
+},
+{
+"code": "AEP",
+"name": "American Electric Power",
+"sector": "Utilities"
+},
+{
+"code": "AXP",
+"name": "American Express",
+"sector": "Financial Services"
+},
+{
+"code": "AIG",
+"name": "American International Group",
+"sector": "Financial Services"
+},
+{
+"code": "AMT",
+"name": "American Tower",
+"sector": "Real Estate"
+},
+{
+"code": "AWK",
+"name": "American Water Works",
+"sector": "Utilities"
+},
+{
+"code": "AMP",
+"name": "Ameriprise Financial",
+"sector": "Financial Services"
+},
+{
+"code": "AME",
+"name": "Ametek",
+"sector": "Industrials"
+},
+{
+"code": "AMGN",
+"name": "Amgen",
+"sector": "Healthcare"
+},
+{
+"code": "APH",
+"name": "Amphenol",
+"sector": "Technology"
+},
+{
+"code": "ADI",
+"name": "Analog Devices",
+"sector": "Technology"
+},
+{
+"code": "AON",
+"name": "Aon plc",
+"sector": "Financial Services"
+},
+{
+"code": "APA",
+"name": "APA Corporation",
+"sector": "Energy"
+},
+{
+"code": "APO",
+"name": "Apollo Global Management",
+"sector": "Financial Services"
+},
+{
+"code": "AAPL",
+"name": "Apple Inc.",
+"sector": "Technology"
+},
+{
+"code": "AMAT",
+"name": "Applied Materials",
+"sector": "Technology"
+},
+{
+"code": "APP",
+"name": "AppLovin",
+"sector": "Communication Services"
+},
+{
+"code": "APTV",
+"name": "Aptiv",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "ACGL",
+"name": "Arch Capital Group",
+"sector": "Financial Services"
+},
+{
+"code": "ADM",
+"name": "Archer Daniels Midland",
+"sector": "Consumer Defensive"
+},
+{
+"code": "ARES",
+"name": "Ares Management",
+"sector": "Financial Services"
+},
+{
+"code": "ANET",
+"name": "Arista Networks",
+"sector": "Technology"
+},
+{
+"code": "AJG",
+"name": "Arthur J. Gallagher & Co.",
+"sector": "Financial Services"
+},
+{
+"code": "AIZ",
+"name": "Assurant",
+"sector": "Financial Services"
+},
+{
+"code": "T",
+"name": "AT&T",
+"sector": "Communication Services"
+},
+{
+"code": "ATO",
+"name": "Atmos Energy",
+"sector": "Utilities"
+},
+{
+"code": "ADSK",
+"name": "Autodesk",
+"sector": "Technology"
+},
+{
+"code": "ADP",
+"name": "Automatic Data Processing",
+"sector": "Technology"
+},
+{
+"code": "AZO",
+"name": "AutoZone",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "AVY",
+"name": "Avery Dennison",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "AXON",
+"name": "Axon Enterprise",
+"sector": "Industrials"
+},
+{
+"code": "BKR",
+"name": "Baker Hughes",
+"sector": "Energy"
+},
+{
+"code": "BALL",
+"name": "Ball Corporation",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "BAC",
+"name": "Bank of America",
+"sector": "Financial Services"
+},
+{
+"code": "BAX",
+"name": "Baxter International",
+"sector": "Healthcare"
+},
+{
+"code": "BDX",
+"name": "Becton Dickinson",
+"sector": "Healthcare"
+},
+{
+"code": "BRK.B",
+"name": "Berkshire Hathaway",
+"sector": "Financial Services"
+},
+{
+"code": "BBY",
+"name": "Best Buy",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "BIIB",
+"name": "Biogen",
+"sector": "Healthcare"
+},
+{
+"code": "BLK",
+"name": "BlackRock",
+"sector": "Financial Services"
+},
+{
+"code": "BX",
+"name": "Blackstone Inc.",
+"sector": "Financial Services"
+},
+{
+"code": "XYZ",
+"name": "Block, Inc.",
+"sector": "Technology"
+},
+{
+"code": "BE",
+"name": "Bloom Energy",
+"sector": "Industrials"
+},
+{
+"code": "BNY",
+"name": "BNY Mellon",
+"sector": "Financial Services"
+},
+{
+"code": "BA",
+"name": "Boeing",
+"sector": "Industrials"
+},
+{
+"code": "BKNG",
+"name": "Booking Holdings",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "BSX",
+"name": "Boston Scientific",
+"sector": "Healthcare"
+},
+{
+"code": "BMY",
+"name": "Bristol Myers Squibb",
+"sector": "Healthcare"
+},
+{
+"code": "AVGO",
+"name": "Broadcom",
+"sector": "Technology"
+},
+{
+"code": "BR",
+"name": "Broadridge Financial Solutions",
+"sector": "Technology"
+},
+{
+"code": "BRO",
+"name": "Brown & Brown",
+"sector": "Financial Services"
+},
+{
+"code": "BF.B",
+"name": "Brown–Forman",
+"sector": "Consumer Defensive"
+},
+{
+"code": "BG",
+"name": "Bunge Global",
+"sector": "Consumer Defensive"
+},
+{
+"code": "BXP",
+"name": "BXP, Inc.",
+"sector": "Real Estate"
+},
+{
+"code": "CHRW",
+"name": "C.H. Robinson",
+"sector": "Industrials"
+},
+{
+"code": "CDNS",
+"name": "Cadence Design Systems",
+"sector": "Technology"
+},
+{
+"code": "CPT",
+"name": "Camden Property Trust",
+"sector": "Real Estate"
+},
+{
+"code": "COF",
+"name": "Capital One",
+"sector": "Financial Services"
+},
+{
+"code": "CAH",
+"name": "Cardinal Health",
+"sector": "Healthcare"
+},
+{
+"code": "CCL",
+"name": "Carnival Corporation",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "CARR",
+"name": "Carrier Global",
+"sector": "Industrials"
+},
+{
+"code": "CVNA",
+"name": "Carvana",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "CASY",
+"name": "Casey's",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "CAT",
+"name": "Caterpillar Inc.",
+"sector": "Industrials"
+},
+{
+"code": "CBOE",
+"name": "Cboe Global Markets",
+"sector": "Financial Services"
+},
+{
+"code": "CBRE",
+"name": "CBRE Group",
+"sector": "Real Estate"
+},
+{
+"code": "CDW",
+"name": "CDW Corporation",
+"sector": "Technology"
+},
+{
+"code": "COR",
+"name": "Cencora",
+"sector": "Healthcare"
+},
+{
+"code": "CNC",
+"name": "Centene Corporation",
+"sector": "Healthcare"
+},
+{
+"code": "CNP",
+"name": "CenterPoint Energy",
+"sector": "Utilities"
+},
+{
+"code": "CF",
+"name": "CF Industries",
+"sector": "Basic Materials"
+},
+{
+"code": "CRL",
+"name": "Charles River Laboratories",
+"sector": "Healthcare"
+},
+{
+"code": "SCHW",
+"name": "Charles Schwab Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "CHTR",
+"name": "Charter Communications",
+"sector": "Communication Services"
+},
+{
+"code": "LNG",
+"name": "Cheniere Energy",
+"sector": "Energy"
+},
+{
+"code": "CVX",
+"name": "Chevron Corporation",
+"sector": "Energy"
+},
+{
+"code": "CMG",
+"name": "Chipotle Mexican Grill",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "CB",
+"name": "Chubb Limited",
+"sector": "Financial Services"
+},
+{
+"code": "CHD",
+"name": "Church & Dwight",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CIEN",
+"name": "Ciena",
+"sector": "Technology"
+},
+{
+"code": "CI",
+"name": "Cigna",
+"sector": "Healthcare"
+},
+{
+"code": "CINF",
+"name": "Cincinnati Financial",
+"sector": "Financial Services"
+},
+{
+"code": "CTAS",
+"name": "Cintas",
+"sector": "Industrials"
+},
+{
+"code": "CSCO",
+"name": "Cisco",
+"sector": "Technology"
+},
+{
+"code": "C",
+"name": "Citigroup",
+"sector": "Financial Services"
+},
+{
+"code": "CFG",
+"name": "Citizens Financial Group",
+"sector": "Financial Services"
+},
+{
+"code": "CLX",
+"name": "Clorox",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CME",
+"name": "CME Group",
+"sector": "Financial Services"
+},
+{
+"code": "CMS",
+"name": "CMS Energy",
+"sector": "Utilities"
+},
+{
+"code": "KO",
+"name": "Coca-Cola Company (The)",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CTSH",
+"name": "Cognizant",
+"sector": "Technology"
+},
+{
+"code": "COHR",
+"name": "Coherent Corp.",
+"sector": "Technology"
+},
+{
+"code": "COIN",
+"name": "Coinbase",
+"sector": "Financial Services"
+},
+{
+"code": "CL",
+"name": "Colgate-Palmolive",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CMCSA",
+"name": "Comcast",
+"sector": "Communication Services"
+},
+{
+"code": "FIX",
+"name": "Comfort Systems USA",
+"sector": "Industrials"
+},
+{
+"code": "COP",
+"name": "ConocoPhillips",
+"sector": "Energy"
+},
+{
+"code": "ED",
+"name": "Consolidated Edison",
+"sector": "Utilities"
+},
+{
+"code": "STZ",
+"name": "Constellation Brands",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CEG",
+"name": "Constellation Energy",
+"sector": "Utilities"
+},
+{
+"code": "COO",
+"name": "Cooper Companies (The)",
+"sector": "Healthcare"
+},
+{
+"code": "CPRT",
+"name": "Copart",
+"sector": "Industrials"
+},
+{
+"code": "GLW",
+"name": "Corning Inc.",
+"sector": "Technology"
+},
+{
+"code": "CPAY",
+"name": "Corpay",
+"sector": "Technology"
+},
+{
+"code": "CSGP",
+"name": "CoStar Group",
+"sector": "Real Estate"
+},
+{
+"code": "COST",
+"name": "Costco",
+"sector": "Consumer Defensive"
+},
+{
+"code": "CRH",
+"name": "CRH plc",
+"sector": "Basic Materials"
+},
+{
+"code": "CRWD",
+"name": "CrowdStrike",
+"sector": "Technology"
+},
+{
+"code": "CCI",
+"name": "Crown Castle",
+"sector": "Real Estate"
+},
+{
+"code": "CSX",
+"name": "CSX Corporation",
+"sector": "Industrials"
+},
+{
+"code": "CMI",
+"name": "Cummins",
+"sector": "Industrials"
+},
+{
+"code": "CVS",
+"name": "CVS Health",
+"sector": "Healthcare"
+},
+{
+"code": "DHR",
+"name": "Danaher Corporation",
+"sector": "Healthcare"
+},
+{
+"code": "DRI",
+"name": "Darden Restaurants",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "DDOG",
+"name": "Datadog",
+"sector": "Technology"
+},
+{
+"code": "DVA",
+"name": "DaVita",
+"sector": "Healthcare"
+},
+{
+"code": "DECK",
+"name": "Deckers Brands",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "DE",
+"name": "Deere & Company",
+"sector": "Industrials"
+},
+{
+"code": "DELL",
+"name": "Dell Technologies",
+"sector": "Technology"
+},
+{
+"code": "DAL",
+"name": "Delta Air Lines",
+"sector": "Industrials"
+},
+{
+"code": "DVN",
+"name": "Devon Energy",
+"sector": "Energy"
+},
+{
+"code": "DXCM",
+"name": "Dexcom",
+"sector": "Healthcare"
+},
+{
+"code": "FANG",
+"name": "Diamondback Energy",
+"sector": "Energy"
+},
+{
+"code": "DLR",
+"name": "Digital Realty",
+"sector": "Real Estate"
+},
+{
+"code": "DG",
+"name": "Dollar General",
+"sector": "Consumer Defensive"
+},
+{
+"code": "DLTR",
+"name": "Dollar Tree",
+"sector": "Consumer Defensive"
+},
+{
+"code": "D",
+"name": "Dominion Energy",
+"sector": "Utilities"
+},
+{
+"code": "DPZ",
+"name": "Domino's",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "DASH",
+"name": "DoorDash",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "DOV",
+"name": "Dover Corporation",
+"sector": "Industrials"
+},
+{
+"code": "DOW",
+"name": "Dow Inc.",
+"sector": "Basic Materials"
+},
+{
+"code": "DHI",
+"name": "D. R. Horton",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "DTE",
+"name": "DTE Energy",
+"sector": "Utilities"
+},
+{
+"code": "DUK",
+"name": "Duke Energy",
+"sector": "Utilities"
+},
+{
+"code": "DD",
+"name": "DuPont",
+"sector": "Basic Materials"
+},
+{
+"code": "ETN",
+"name": "Eaton Corporation",
+"sector": "Industrials"
+},
+{
+"code": "EBAY",
+"name": "eBay Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "ECHO",
+"name": "EchoStar",
+"sector": "Communication Services"
+},
+{
+"code": "ECL",
+"name": "Ecolab",
+"sector": "Basic Materials"
+},
+{
+"code": "EIX",
+"name": "Edison International",
+"sector": "Utilities"
+},
+{
+"code": "EW",
+"name": "Edwards Lifesciences",
+"sector": "Healthcare"
+},
+{
+"code": "ELV",
+"name": "Elevance Health",
+"sector": "Healthcare"
+},
+{
+"code": "EME",
+"name": "Emcor",
+"sector": "Industrials"
+},
+{
+"code": "EMR",
+"name": "Emerson Electric",
+"sector": "Industrials"
+},
+{
+"code": "ETR",
+"name": "Entergy",
+"sector": "Utilities"
+},
+{
+"code": "EOG",
+"name": "EOG Resources",
+"sector": "Energy"
+},
+{
+"code": "EQT",
+"name": "EQT Corporation",
+"sector": "Energy"
+},
+{
+"code": "EFX",
+"name": "Equifax",
+"sector": "Industrials"
+},
+{
+"code": "EQIX",
+"name": "Equinix",
+"sector": "Real Estate"
+},
+{
+"code": "ERIE",
+"name": "Erie Indemnity",
+"sector": "Financial Services"
+},
+{
+"code": "ESS",
+"name": "Essex Property Trust",
+"sector": "Real Estate"
+},
+{
+"code": "EL",
+"name": "Estée Lauder Companies (The)",
+"sector": "Consumer Defensive"
+},
+{
+"code": "EG",
+"name": "Everest Group",
+"sector": "Financial Services"
+},
+{
+"code": "EVRG",
+"name": "Evergy",
+"sector": "Utilities"
+},
+{
+"code": "P",
+"name": "Everpure",
+"sector": "Technology"
+},
+{
+"code": "ES",
+"name": "Eversource Energy",
+"sector": "Utilities"
+},
+{
+"code": "EXC",
+"name": "Exelon",
+"sector": "Utilities"
+},
+{
+"code": "EXE",
+"name": "Expand Energy",
+"sector": "Energy"
+},
+{
+"code": "EXPE",
+"name": "Expedia Group",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "EXPD",
+"name": "Expeditors International",
+"sector": "Industrials"
+},
+{
+"code": "EXR",
+"name": "Extra Space Storage",
+"sector": "Real Estate"
+},
+{
+"code": "XOM",
+"name": "ExxonMobil",
+"sector": "Energy"
+},
+{
+"code": "FFIV",
+"name": "F5, Inc.",
+"sector": "Technology"
+},
+{
+"code": "FDS",
+"name": "FactSet",
+"sector": "Financial Services"
+},
+{
+"code": "FICO",
+"name": "Fair Isaac",
+"sector": "Technology"
+},
+{
+"code": "FAST",
+"name": "Fastenal",
+"sector": "Industrials"
+},
+{
+"code": "FRT",
+"name": "Federal Realty Investment Trust",
+"sector": "Real Estate"
+},
+{
+"code": "FDX",
+"name": "FedEx",
+"sector": "Industrials"
+},
+{
+"code": "FDXF",
+"name": "FedEx Freight",
+"sector": "Industrials"
+},
+{
+"code": "FERG",
+"name": "Ferguson Enterprises",
+"sector": "Industrials"
+},
+{
+"code": "FIS",
+"name": "Fidelity National Information Services",
+"sector": "Technology"
+},
+{
+"code": "FITB",
+"name": "Fifth Third Bancorp",
+"sector": "Financial Services"
+},
+{
+"code": "FSLR",
+"name": "First Solar",
+"sector": "Technology"
+},
+{
+"code": "FE",
+"name": "FirstEnergy",
+"sector": "Utilities"
+},
+{
+"code": "FISV",
+"name": "Fiserv",
+"sector": "Financials"
+},
+{
+"code": "FLEX",
+"name": "Flex Ltd.",
+"sector": "Technology"
+},
+{
+"code": "F",
+"name": "Ford Motor Company",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "FTNT",
+"name": "Fortinet",
+"sector": "Technology"
+},
+{
+"code": "FTV",
+"name": "Fortive",
+"sector": "Technology"
+},
+{
+"code": "FOXA",
+"name": "Fox Corporation (Class A)",
+"sector": "Communication Services"
+},
+{
+"code": "FOX",
+"name": "Fox Corporation (Class B)",
+"sector": "Communication Services"
+},
+{
+"code": "BEN",
+"name": "Franklin Resources",
+"sector": "Financial Services"
+},
+{
+"code": "FCX",
+"name": "Freeport-McMoRan",
+"sector": "Basic Materials"
+},
+{
+"code": "GRMN",
+"name": "Garmin",
+"sector": "Technology"
+},
+{
+"code": "IT",
+"name": "Gartner",
+"sector": "Technology"
+},
+{
+"code": "GE",
+"name": "GE Aerospace",
+"sector": "Industrials"
+},
+{
+"code": "GEHC",
+"name": "GE HealthCare",
+"sector": "Healthcare"
+},
+{
+"code": "GEV",
+"name": "GE Vernova",
+"sector": "Industrials"
+},
+{
+"code": "GEN",
+"name": "Gen Digital",
+"sector": "Technology"
+},
+{
+"code": "GNRC",
+"name": "Generac",
+"sector": "Industrials"
+},
+{
+"code": "GD",
+"name": "General Dynamics",
+"sector": "Industrials"
+},
+{
+"code": "GIS",
+"name": "General Mills",
+"sector": "Consumer Defensive"
+},
+{
+"code": "GM",
+"name": "General Motors",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "GPC",
+"name": "Genuine Parts Company",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "GILD",
+"name": "Gilead Sciences",
+"sector": "Healthcare"
+},
+{
+"code": "GPN",
+"name": "Global Payments",
+"sector": "Industrials"
+},
+{
+"code": "GL",
+"name": "Globe Life",
+"sector": "Financial Services"
+},
+{
+"code": "GDDY",
+"name": "GoDaddy",
+"sector": "Technology"
+},
+{
+"code": "GS",
+"name": "Goldman Sachs",
+"sector": "Financial Services"
+},
+{
+"code": "HAL",
+"name": "Halliburton",
+"sector": "Energy"
+},
+{
+"code": "HIG",
+"name": "Hartford (The)",
+"sector": "Financial Services"
+},
+{
+"code": "HAS",
+"name": "Hasbro",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "HCA",
+"name": "HCA Healthcare",
+"sector": "Healthcare"
+},
+{
+"code": "DOC",
+"name": "Healthpeak Properties",
+"sector": "Real Estate"
+},
+{
+"code": "HSIC",
+"name": "Henry Schein",
+"sector": "Healthcare"
+},
+{
+"code": "HSY",
+"name": "Hershey Company (The)",
+"sector": "Consumer Defensive"
+},
+{
+"code": "HPE",
+"name": "Hewlett Packard Enterprise",
+"sector": "Technology"
+},
+{
+"code": "HLT",
+"name": "Hilton Worldwide",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "HD",
+"name": "Home Depot (The)",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "HONA",
+"name": "Honeywell Aerospace",
+"sector": "Industrials"
+},
+{
+"code": "HON",
+"name": "Honeywell Technologies",
+"sector": "Industrials"
+},
+{
+"code": "HRL",
+"name": "Hormel Foods",
+"sector": "Consumer Defensive"
+},
+{
+"code": "HST",
+"name": "Host Hotels & Resorts",
+"sector": "Real Estate"
+},
+{
+"code": "HWM",
+"name": "Howmet Aerospace",
+"sector": "Industrials"
+},
+{
+"code": "HPQ",
+"name": "HP Inc.",
+"sector": "Technology"
+},
+{
+"code": "HUBB",
+"name": "Hubbell Incorporated",
+"sector": "Industrials"
+},
+{
+"code": "HUM",
+"name": "Humana",
+"sector": "Healthcare"
+},
+{
+"code": "HBAN",
+"name": "Huntington Bancshares",
+"sector": "Financial Services"
+},
+{
+"code": "HII",
+"name": "Huntington Ingalls Industries",
+"sector": "Industrials"
+},
+{
+"code": "IBM",
+"name": "IBM",
+"sector": "Technology"
+},
+{
+"code": "IEX",
+"name": "IDEX Corporation",
+"sector": "Industrials"
+},
+{
+"code": "IDXX",
+"name": "Idexx Laboratories",
+"sector": "Healthcare"
+},
+{
+"code": "ITW",
+"name": "Illinois Tool Works",
+"sector": "Industrials"
+},
+{
+"code": "ILMN",
+"name": "Illumina, Inc.",
+"sector": "Healthcare"
+},
+{
+"code": "INCY",
+"name": "Incyte",
+"sector": "Healthcare"
+},
+{
+"code": "IR",
+"name": "Ingersoll Rand",
+"sector": "Industrials"
+},
+{
+"code": "PODD",
+"name": "Insulet Corporation",
+"sector": "Healthcare"
+},
+{
+"code": "INTC",
+"name": "Intel",
+"sector": "Technology"
+},
+{
+"code": "IBKR",
+"name": "Interactive Brokers",
+"sector": "Financial Services"
+},
+{
+"code": "ICE",
+"name": "Intercontinental Exchange",
+"sector": "Financial Services"
+},
+{
+"code": "IFF",
+"name": "International Flavors & Fragrances",
+"sector": "Basic Materials"
+},
+{
+"code": "IP",
+"name": "International Paper",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "INTU",
+"name": "Intuit",
+"sector": "Technology"
+},
+{
+"code": "ISRG",
+"name": "Intuitive Surgical",
+"sector": "Healthcare"
+},
+{
+"code": "IVZ",
+"name": "Invesco",
+"sector": "Financial Services"
+},
+{
+"code": "INVH",
+"name": "Invitation Homes",
+"sector": "Real Estate"
+},
+{
+"code": "IQV",
+"name": "IQVIA",
+"sector": "Healthcare"
+},
+{
+"code": "IRM",
+"name": "Iron Mountain",
+"sector": "Real Estate"
+},
+{
+"code": "JBHT",
+"name": "J.B. Hunt",
+"sector": "Industrials"
+},
+{
+"code": "JBL",
+"name": "Jabil",
+"sector": "Technology"
+},
+{
+"code": "JKHY",
+"name": "Jack Henry & Associates",
+"sector": "Technology"
+},
+{
+"code": "J",
+"name": "Jacobs Solutions",
+"sector": "Industrials"
+},
+{
+"code": "JNJ",
+"name": "Johnson & Johnson",
+"sector": "Healthcare"
+},
+{
+"code": "JCI",
+"name": "Johnson Controls",
+"sector": "Industrials"
+},
+{
+"code": "JPM",
+"name": "JPMorgan Chase",
+"sector": "Financial Services"
+},
+{
+"code": "KDP",
+"name": "Keurig Dr Pepper",
+"sector": "Consumer Defensive"
+},
+{
+"code": "KEY",
+"name": "KeyCorp",
+"sector": "Financial Services"
+},
+{
+"code": "KEYS",
+"name": "Keysight Technologies",
+"sector": "Technology"
+},
+{
+"code": "KMB",
+"name": "Kimberly-Clark",
+"sector": "Consumer Defensive"
+},
+{
+"code": "KIM",
+"name": "Kimco Realty",
+"sector": "Real Estate"
+},
+{
+"code": "KMI",
+"name": "Kinder Morgan",
+"sector": "Energy"
+},
+{
+"code": "KKR",
+"name": "KKR & Co.",
+"sector": "Financial Services"
+},
+{
+"code": "KLAC",
+"name": "KLA Corporation",
+"sector": "Technology"
+},
+{
+"code": "KHC",
+"name": "Kraft Heinz",
+"sector": "Consumer Defensive"
+},
+{
+"code": "KR",
+"name": "Kroger",
+"sector": "Consumer Defensive"
+},
+{
+"code": "LHX",
+"name": "L3Harris",
+"sector": "Industrials"
+},
+{
+"code": "LH",
+"name": "Labcorp",
+"sector": "Healthcare"
+},
+{
+"code": "LRCX",
+"name": "Lam Research",
+"sector": "Technology"
+},
+{
+"code": "LVS",
+"name": "Las Vegas Sands",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "LDOS",
+"name": "Leidos",
+"sector": "Technology"
+},
+{
+"code": "LEN",
+"name": "Lennar",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "LII",
+"name": "Lennox International",
+"sector": "Industrials"
+},
+{
+"code": "LLY",
+"name": "Lilly (Eli)",
+"sector": "Healthcare"
+},
+{
+"code": "LIN",
+"name": "Linde plc",
+"sector": "Basic Materials"
+},
+{
+"code": "LYV",
+"name": "Live Nation Entertainment",
+"sector": "Communication Services"
+},
+{
+"code": "LMT",
+"name": "Lockheed Martin",
+"sector": "Industrials"
+},
+{
+"code": "L",
+"name": "Loews Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "LOW",
+"name": "Lowe's",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "LULU",
+"name": "Lululemon Athletica",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "LITE",
+"name": "Lumentum",
+"sector": "Technology"
+},
+{
+"code": "LYB",
+"name": "LyondellBasell",
+"sector": "Basic Materials"
+},
+{
+"code": "MTB",
+"name": "M&T Bank",
+"sector": "Financial Services"
+},
+{
+"code": "MPC",
+"name": "Marathon Petroleum",
+"sector": "Energy"
+},
+{
+"code": "MAR",
+"name": "Marriott International",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "MRSH",
+"name": "Marsh McLennan",
+"sector": "Financial Services"
+},
+{
+"code": "MLM",
+"name": "Martin Marietta Materials",
+"sector": "Basic Materials"
+},
+{
+"code": "MRVL",
+"name": "Marvell Technology",
+"sector": "Technology"
+},
+{
+"code": "MAS",
+"name": "Masco",
+"sector": "Industrials"
+},
+{
+"code": "MA",
+"name": "Mastercard",
+"sector": "Financial Services"
+},
+{
+"code": "MKC",
+"name": "McCormick & Company",
+"sector": "Consumer Defensive"
+},
+{
+"code": "MCD",
+"name": "McDonald's",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "MCK",
+"name": "McKesson",
+"sector": "Healthcare"
+},
+{
+"code": "MDT",
+"name": "Medtronic",
+"sector": "Healthcare"
+},
+{
+"code": "MRK",
+"name": "Merck & Co.",
+"sector": "Healthcare"
+},
+{
+"code": "META",
+"name": "Meta Platforms",
+"sector": "Communication Services"
+},
+{
+"code": "MET",
+"name": "MetLife",
+"sector": "Financial Services"
+},
+{
+"code": "MTD",
+"name": "Mettler Toledo",
+"sector": "Healthcare"
+},
+{
+"code": "MGM",
+"name": "MGM Resorts",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "MCHP",
+"name": "Microchip Technology",
+"sector": "Technology"
+},
+{
+"code": "MU",
+"name": "Micron Technology",
+"sector": "Technology"
+},
+{
+"code": "MSFT",
+"name": "Microsoft",
+"sector": "Technology"
+},
+{
+"code": "MAA",
+"name": "Mid-America Apartment Communities",
+"sector": "Real Estate"
+},
+{
+"code": "MRNA",
+"name": "Moderna",
+"sector": "Healthcare"
+},
+{
+"code": "MDLZ",
+"name": "Mondelez International",
+"sector": "Consumer Defensive"
+},
+{
+"code": "MPWR",
+"name": "Monolithic Power Systems",
+"sector": "Technology"
+},
+{
+"code": "MNST",
+"name": "Monster Beverage",
+"sector": "Consumer Defensive"
+},
+{
+"code": "MCO",
+"name": "Moody's Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "MS",
+"name": "Morgan Stanley",
+"sector": "Financial Services"
+},
+{
+"code": "MSI",
+"name": "Motorola Solutions",
+"sector": "Technology"
+},
+{
+"code": "MSCI",
+"name": "MSCI",
+"sector": "Financial Services"
+},
+{
+"code": "NDAQ",
+"name": "Nasdaq, Inc.",
+"sector": "Financial Services"
+},
+{
+"code": "NTAP",
+"name": "NetApp",
+"sector": "Technology"
+},
+{
+"code": "NFLX",
+"name": "Netflix",
+"sector": "Communication Services"
+},
+{
+"code": "NEM",
+"name": "Newmont",
+"sector": "Basic Materials"
+},
+{
+"code": "NWSA",
+"name": "News Corp (Class A)",
+"sector": "Communication Services"
+},
+{
+"code": "NWS",
+"name": "News Corp (Class B)",
+"sector": "Communication Services"
+},
+{
+"code": "NEE",
+"name": "NextEra Energy",
+"sector": "Utilities"
+},
+{
+"code": "NKE",
+"name": "Nike, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "NI",
+"name": "NiSource",
+"sector": "Utilities"
+},
+{
+"code": "NDSN",
+"name": "Nordson Corporation",
+"sector": "Industrials"
+},
+{
+"code": "NSC",
+"name": "Norfolk Southern",
+"sector": "Industrials"
+},
+{
+"code": "NTRS",
+"name": "Northern Trust",
+"sector": "Financial Services"
+},
+{
+"code": "NOC",
+"name": "Northrop Grumman",
+"sector": "Industrials"
+},
+{
+"code": "NCLH",
+"name": "Norwegian Cruise Line Holdings",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "NRG",
+"name": "NRG Energy",
+"sector": "Utilities"
+},
+{
+"code": "NUE",
+"name": "Nucor",
+"sector": "Basic Materials"
+},
+{
+"code": "NVDA",
+"name": "Nvidia",
+"sector": "Technology"
+},
+{
+"code": "NVR",
+"name": "NVR, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "NXPI",
+"name": "NXP Semiconductors",
+"sector": "Technology"
+},
+{
+"code": "ORLY",
+"name": "O'Reilly Automotive",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "OXY",
+"name": "Occidental Petroleum",
+"sector": "Energy"
+},
+{
+"code": "OKTA",
+"name": "Okta, Inc.",
+"sector": "Technology"
+},
+{
+"code": "ODFL",
+"name": "Old Dominion",
+"sector": "Industrials"
+},
+{
+"code": "OMC",
+"name": "Omnicom Group",
+"sector": "Communication Services"
+},
+{
+"code": "ON",
+"name": "ON Semiconductor",
+"sector": "Technology"
+},
+{
+"code": "OKE",
+"name": "Oneok",
+"sector": "Energy"
+},
+{
+"code": "ORCL",
+"name": "Oracle Corporation",
+"sector": "Technology"
+},
+{
+"code": "OTIS",
+"name": "Otis Worldwide",
+"sector": "Industrials"
+},
+{
+"code": "PCAR",
+"name": "Paccar",
+"sector": "Industrials"
+},
+{
+"code": "PKG",
+"name": "Packaging Corporation of America",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "PLTR",
+"name": "Palantir Technologies",
+"sector": "Technology"
+},
+{
+"code": "PANW",
+"name": "Palo Alto Networks",
+"sector": "Technology"
+},
+{
+"code": "PH",
+"name": "Parker Hannifin",
+"sector": "Industrials"
+},
+{
+"code": "PAYX",
+"name": "Paychex",
+"sector": "Technology"
+},
+{
+"code": "PYPL",
+"name": "PayPal",
+"sector": "Financial Services"
+},
+{
+"code": "PNR",
+"name": "Pentair",
+"sector": "Industrials"
+},
+{
+"code": "PEP",
+"name": "PepsiCo",
+"sector": "Consumer Defensive"
+},
+{
+"code": "PFE",
+"name": "Pfizer",
+"sector": "Healthcare"
+},
+{
+"code": "PCG",
+"name": "PG&E Corporation",
+"sector": "Utilities"
+},
+{
+"code": "PM",
+"name": "Philip Morris International",
+"sector": "Consumer Defensive"
+},
+{
+"code": "PSX",
+"name": "Phillips 66",
+"sector": "Energy"
+},
+{
+"code": "PNW",
+"name": "Pinnacle West Capital",
+"sector": "Utilities"
+},
+{
+"code": "PNC",
+"name": "PNC Financial Services",
+"sector": "Financial Services"
+},
+{
+"code": "PPG",
+"name": "PPG Industries",
+"sector": "Basic Materials"
+},
+{
+"code": "PPL",
+"name": "PPL Corporation",
+"sector": "Utilities"
+},
+{
+"code": "PFG",
+"name": "Principal Financial Group",
+"sector": "Financial Services"
+},
+{
+"code": "PG",
+"name": "Procter & Gamble",
+"sector": "Consumer Defensive"
+},
+{
+"code": "PGR",
+"name": "Progressive Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "PLD",
+"name": "Prologis",
+"sector": "Real Estate"
+},
+{
+"code": "PRU",
+"name": "Prudential Financial",
+"sector": "Financial Services"
+},
+{
+"code": "PTC",
+"name": "PTC Inc.",
+"sector": "Technology"
+},
+{
+"code": "PEG",
+"name": "Public Service Enterprise Group",
+"sector": "Utilities"
+},
+{
+"code": "PSA",
+"name": "Public Storage",
+"sector": "Real Estate"
+},
+{
+"code": "PHM",
+"name": "PulteGroup",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "Q",
+"name": "Qnity Electronics",
+"sector": "Technology"
+},
+{
+"code": "QCOM",
+"name": "Qualcomm",
+"sector": "Technology"
+},
+{
+"code": "PWR",
+"name": "Quanta Services",
+"sector": "Industrials"
+},
+{
+"code": "DGX",
+"name": "Quest Diagnostics",
+"sector": "Healthcare"
+},
+{
+"code": "RL",
+"name": "Ralph Lauren Corporation",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "RJF",
+"name": "Raymond James Financial",
+"sector": "Financial Services"
+},
+{
+"code": "RDDT",
+"name": "Reddit",
+"sector": "Communication Services"
+},
+{
+"code": "O",
+"name": "Realty Income",
+"sector": "Real Estate"
+},
+{
+"code": "REG",
+"name": "Regency Centers",
+"sector": "Real Estate"
+},
+{
+"code": "REGN",
+"name": "Regeneron Pharmaceuticals",
+"sector": "Healthcare"
+},
+{
+"code": "RF",
+"name": "Regions Financial Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "RSG",
+"name": "Republic Services",
+"sector": "Industrials"
+},
+{
+"code": "RMD",
+"name": "ResMed",
+"sector": "Healthcare"
+},
+{
+"code": "RVTY",
+"name": "Revvity",
+"sector": "Healthcare"
+},
+{
+"code": "HOOD",
+"name": "Robinhood Markets",
+"sector": "Financial Services"
+},
+{
+"code": "RKT",
+"name": "Rocket Companies",
+"sector": "Financial Services"
+},
+{
+"code": "ROK",
+"name": "Rockwell Automation",
+"sector": "Industrials"
+},
+{
+"code": "ROIV",
+"name": "Roivant Sciences",
+"sector": "Healthcare"
+},
+{
+"code": "ROL",
+"name": "Rollins, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "ROP",
+"name": "Roper Technologies",
+"sector": "Technology"
+},
+{
+"code": "ROST",
+"name": "Ross Stores",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "RCL",
+"name": "Royal Caribbean Group",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "RTX",
+"name": "RTX Corporation",
+"sector": "Industrials"
+},
+{
+"code": "SPGI",
+"name": "S&P Global",
+"sector": "Financial Services"
+},
+{
+"code": "CRM",
+"name": "Salesforce",
+"sector": "Technology"
+},
+{
+"code": "SNDK",
+"name": "Sandisk",
+"sector": "Technology"
+},
+{
+"code": "SBAC",
+"name": "SBA Communications",
+"sector": "Real Estate"
+},
+{
+"code": "SLB",
+"name": "Schlumberger",
+"sector": "Energy"
+},
+{
+"code": "STX",
+"name": "Seagate Technology",
+"sector": "Technology"
+},
+{
+"code": "SRE",
+"name": "Sempra",
+"sector": "Utilities"
+},
+{
+"code": "NOW",
+"name": "ServiceNow",
+"sector": "Technology"
+},
+{
+"code": "SN",
+"name": "SharkNinja",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "SHW",
+"name": "Sherwin-Williams",
+"sector": "Basic Materials"
+},
+{
+"code": "SPG",
+"name": "Simon Property Group",
+"sector": "Real Estate"
+},
+{
+"code": "SKYD",
+"name": "Skydance",
+"sector": "Communication Services"
+},
+{
+"code": "SWKS",
+"name": "Skyworks Solutions",
+"sector": "Technology"
+},
+{
+"code": "SJM",
+"name": "J.M. Smucker Company (The)",
+"sector": "Consumer Defensive"
+},
+{
+"code": "SW",
+"name": "Smurfit Westrock",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "SNA",
+"name": "Snap-on",
+"sector": "Industrials"
+},
+{
+"code": "SOLV",
+"name": "Solventum",
+"sector": "Healthcare"
+},
+{
+"code": "SO",
+"name": "Southern Company",
+"sector": "Utilities"
+},
+{
+"code": "LUV",
+"name": "Southwest Airlines",
+"sector": "Industrials"
+},
+{
+"code": "SWK",
+"name": "Stanley Black & Decker",
+"sector": "Industrials"
+},
+{
+"code": "SBUX",
+"name": "Starbucks",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "STT",
+"name": "State Street Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "STLD",
+"name": "Steel Dynamics",
+"sector": "Basic Materials"
+},
+{
+"code": "STE",
+"name": "Steris",
+"sector": "Healthcare"
+},
+{
+"code": "SYK",
+"name": "Stryker Corporation",
+"sector": "Healthcare"
+},
+{
+"code": "SMCI",
+"name": "Supermicro",
+"sector": "Technology"
+},
+{
+"code": "SYF",
+"name": "Synchrony Financial",
+"sector": "Financial Services"
+},
+{
+"code": "SNPS",
+"name": "Synopsys",
+"sector": "Technology"
+},
+{
+"code": "SYY",
+"name": "Sysco",
+"sector": "Consumer Defensive"
+},
+{
+"code": "TMUS",
+"name": "T-Mobile US",
+"sector": "Communication Services"
+},
+{
+"code": "TROW",
+"name": "T. Rowe Price",
+"sector": "Financial Services"
+},
+{
+"code": "TTWO",
+"name": "Take-Two Interactive",
+"sector": "Communication Services"
+},
+{
+"code": "TPR",
+"name": "Tapestry, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "TRGP",
+"name": "Targa Resources",
+"sector": "Energy"
+},
+{
+"code": "TGT",
+"name": "Target Corporation",
+"sector": "Consumer Defensive"
+},
+{
+"code": "TEL",
+"name": "TE Connectivity",
+"sector": "Technology"
+},
+{
+"code": "TDY",
+"name": "Teledyne Technologies",
+"sector": "Technology"
+},
+{
+"code": "TER",
+"name": "Teradyne",
+"sector": "Technology"
+},
+{
+"code": "TSLA",
+"name": "Tesla, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "TXN",
+"name": "Texas Instruments",
+"sector": "Technology"
+},
+{
+"code": "TPL",
+"name": "Texas Pacific Land Corporation",
+"sector": "Energy"
+},
+{
+"code": "TXT",
+"name": "Textron",
+"sector": "Industrials"
+},
+{
+"code": "TMO",
+"name": "Thermo Fisher Scientific",
+"sector": "Healthcare"
+},
+{
+"code": "TJX",
+"name": "TJX Companies",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "TKO",
+"name": "TKO Group Holdings",
+"sector": "Communication Services"
+},
+{
+"code": "TSCO",
+"name": "Tractor Supply",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "TT",
+"name": "Trane Technologies",
+"sector": "Industrials"
+},
+{
+"code": "TDG",
+"name": "TransDigm Group",
+"sector": "Industrials"
+},
+{
+"code": "TRV",
+"name": "Travelers Companies (The)",
+"sector": "Financial Services"
+},
+{
+"code": "TRMB",
+"name": "Trimble Inc.",
+"sector": "Technology"
+},
+{
+"code": "TFC",
+"name": "Truist Financial",
+"sector": "Financial Services"
+},
+{
+"code": "TWLO",
+"name": "Twilio",
+"sector": "Technology"
+},
+{
+"code": "TYL",
+"name": "Tyler Technologies",
+"sector": "Technology"
+},
+{
+"code": "TSN",
+"name": "Tyson Foods",
+"sector": "Consumer Defensive"
+},
+{
+"code": "USB",
+"name": "U.S. Bancorp",
+"sector": "Financial Services"
+},
+{
+"code": "UBER",
+"name": "Uber",
+"sector": "Technology"
+},
+{
+"code": "UDR",
+"name": "UDR, Inc.",
+"sector": "Real Estate"
+},
+{
+"code": "ULTA",
+"name": "Ulta Beauty",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "UNP",
+"name": "Union Pacific Corporation",
+"sector": "Industrials"
+},
+{
+"code": "UAL",
+"name": "United Airlines Holdings",
+"sector": "Industrials"
+},
+{
+"code": "UPS",
+"name": "United Parcel Service",
+"sector": "Industrials"
+},
+{
+"code": "URI",
+"name": "United Rentals",
+"sector": "Industrials"
+},
+{
+"code": "UNH",
+"name": "UnitedHealth Group",
+"sector": "Healthcare"
+},
+{
+"code": "UHS",
+"name": "Universal Health Services",
+"sector": "Healthcare"
+},
+{
+"code": "VLO",
+"name": "Valero Energy",
+"sector": "Energy"
+},
+{
+"code": "VEEV",
+"name": "Veeva Systems",
+"sector": "Healthcare"
+},
+{
+"code": "VTR",
+"name": "Ventas",
+"sector": "Real Estate"
+},
+{
+"code": "VLTO",
+"name": "Veralto",
+"sector": "Industrials"
+},
+{
+"code": "VRSN",
+"name": "Verisign",
+"sector": "Technology"
+},
+{
+"code": "VRSK",
+"name": "Verisk Analytics",
+"sector": "Industrials"
+},
+{
+"code": "VZ",
+"name": "Verizon",
+"sector": "Communication Services"
+},
+{
+"code": "VRTX",
+"name": "Vertex Pharmaceuticals",
+"sector": "Healthcare"
+},
+{
+"code": "VRT",
+"name": "Vertiv",
+"sector": "Industrials"
+},
+{
+"code": "VTRS",
+"name": "Viatris",
+"sector": "Healthcare"
+},
+{
+"code": "VICI",
+"name": "Vici Properties",
+"sector": "Real Estate"
+},
+{
+"code": "V",
+"name": "Visa Inc.",
+"sector": "Financial Services"
+},
+{
+"code": "VST",
+"name": "Vistra Corp.",
+"sector": "Utilities"
+},
+{
+"code": "VMRK",
+"name": "Vivmark Residential",
+"sector": "Real Estate"
+},
+{
+"code": "VMC",
+"name": "Vulcan Materials Company",
+"sector": "Basic Materials"
+},
+{
+"code": "VYLR",
+"name": "Vylor",
+"sector": "Financial Services"
+},
+{
+"code": "WRB",
+"name": "W. R. Berkley Corporation",
+"sector": "Financial Services"
+},
+{
+"code": "GWW",
+"name": "W. W. Grainger",
+"sector": "Industrials"
+},
+{
+"code": "WAB",
+"name": "Wabtec",
+"sector": "Industrials"
+},
+{
+"code": "WMT",
+"name": "Walmart",
+"sector": "Consumer Defensive"
+},
+{
+"code": "DIS",
+"name": "Walt Disney Company (The)",
+"sector": "Communication Services"
+},
+{
+"code": "WM",
+"name": "Waste Management",
+"sector": "Industrials"
+},
+{
+"code": "WAT",
+"name": "Waters Corporation",
+"sector": "Healthcare"
+},
+{
+"code": "WEC",
+"name": "WEC Energy Group",
+"sector": "Utilities"
+},
+{
+"code": "WFC",
+"name": "Wells Fargo",
+"sector": "Financial Services"
+},
+{
+"code": "WELL",
+"name": "Welltower",
+"sector": "Real Estate"
+},
+{
+"code": "WST",
+"name": "West Pharmaceutical Services",
+"sector": "Healthcare"
+},
+{
+"code": "WDC",
+"name": "Western Digital",
+"sector": "Technology"
+},
+{
+"code": "WY",
+"name": "Weyerhaeuser",
+"sector": "Real Estate"
+},
+{
+"code": "WSM",
+"name": "Williams-Sonoma, Inc.",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "WMB",
+"name": "Williams Companies",
+"sector": "Energy"
+},
+{
+"code": "WTW",
+"name": "Willis Towers Watson",
+"sector": "Financial Services"
+},
+{
+"code": "WDAY",
+"name": "Workday, Inc.",
+"sector": "Technology"
+},
+{
+"code": "WYNN",
+"name": "Wynn Resorts",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "XEL",
+"name": "Xcel Energy",
+"sector": "Utilities"
+},
+{
+"code": "XYL",
+"name": "Xylem Inc.",
+"sector": "Industrials"
+},
+{
+"code": "YUM",
+"name": "Yum! Brands",
+"sector": "Consumer Cyclical"
+},
+{
+"code": "ZBRA",
+"name": "Zebra Technologies",
+"sector": "Technology"
+},
+{
+"code": "ZBH",
+"name": "Zimmer Biomet",
+"sector": "Healthcare"
+},
+{
+"code": "ZTS",
+"name": "Zoetis",
+"sector": "Healthcare"
+}
+]
+}
