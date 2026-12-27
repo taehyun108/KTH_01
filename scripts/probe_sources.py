@@ -470,53 +470,81 @@ def history() -> None:
 
 
 def econ() -> None:
-    """경제 뉴스 토론의 '거장마다 여는 계기판'에 쓸 거시 지표 — 미 연준(FRED)·한국은행(ECOS)·야후 일봉이 열리는지, 값이 어떤지."""
-    section("거시 지표 — FRED·한국은행·야후 일봉")
+    """경제 뉴스 토론의 '거장마다 여는 계기판'에 쓸 거시 지표 — 어디가 열리고, 통계 번호가 무엇인지.
+    2026-12-27: 미 연준 FRED 의 CSV 는 Actions 에서 답이 오지 않는다(30개 모두 30초 대기 초과). 한국은행 ECOS·야후 일봉은 열린다."""
+    section("거시 지표 — 미국 공식 자료")
     import requests
     today = dt.date.today()
 
-    def fred(sid: str) -> str:
-        r = requests.get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": f"{today.year - 12}-01-01"}, headers=UA, timeout=30)
+    def js(url: str, **params):
+        r = requests.get(url, params=params or None, timeout=20)
         if r.status_code != 200:
-            raise OSError(f"HTTP {r.status_code}")
-        rows = [ln.split(",") for ln in r.text.strip().splitlines()[1:]]
-        rows = [(d, v) for d, v in rows if v not in (".", "")]
-        print(f"DUMP|fred|{sid}|" + json.dumps(rows, separators=(",", ":")))
-        return f"{len(rows)}행 {rows[0]} … {rows[-1]}"
-    for sid in ("BAMLH0A0HYM2", "NFCI", "CPIAUCSL", "PCEPILFE", "UNRATE", "ICSA", "MORTGAGE30US", "WALCL", "RRPONTSYD", "WTREGEN", "M2SL", "DFII10", "T10YIE", "DGS2", "DGS10",
-                "DGS3MO", "DGS30", "DRTSCILM", "DRCCLACBS", "GFDEGDQ188S", "A091RC1Q027SBEA", "FGRECPT", "NCBEILQ027S", "GDP", "UMCSENT", "PERMIT", "PSAVERT", "HOUST", "INDPRO", "TDSP"):
-        attempt(f"FRED {sid}", lambda sid=sid: fred(sid))
+            raise OSError(f"HTTP {r.status_code} {r.text[:80]!r}")
+        return r.json()
+    fiscal = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/"
+
+    def interest() -> str:
+        rows = js(fiscal + "v1/accounting/mts/mts_table_9", sort="-record_date", **{"page[size]": "80"}).get("data") or []
+        for x in rows[:40]:
+            print("DUMP|mts|" + json.dumps({k: x.get(k) for k in ("record_date", "classification_desc", "current_month_rcpt_outly_amt", "current_fytd_rcpt_outly_amt", "prior_fytd_rcpt_outly_amt", "record_type_cd", "data_type_cd")}))
+        return f"{len(rows)}행 · {rows[0].get('record_date') if rows else '-'}"
+    attempt("미 재무부 월간 재정(이자·세입)", interest)
+
+    def cash() -> str:
+        rows = js(fiscal + "v1/accounting/dts/operating_cash_balance", sort="-record_date", **{"page[size]": "8"}).get("data") or []
+        return json.dumps(rows[:4], ensure_ascii=False)[:700]
+    attempt("미 재무부 하루 현금(정부 통장)", cash)
+    attempt("미 나랏빚(하루)", lambda: json.dumps((js(fiscal + "v2/accounting/od/debt_to_penny", sort="-record_date", **{"page[size]": "2"}).get("data") or [])[:2])[:300])
+
+    def soma() -> str:
+        rows = ((js("https://markets.newyorkfed.org/api/soma/summary.json").get("soma") or {}).get("summary")) or []
+        print("DUMP|soma|" + json.dumps([[x.get("asOfDate"), x.get("total")] for x in rows[-560:]], separators=(",", ":")))
+        return f"{len(rows)}행 {rows[-1] if rows else ''}"
+    attempt("뉴욕 연은 — 연준이 가진 채권", soma)
+
+    def rrp() -> str:
+        rows = ((js("https://markets.newyorkfed.org/api/rp/reverserepo/propositions/search.json", startDate=(today - dt.timedelta(days=400)).isoformat(), endDate=today.isoformat()).get("repo") or {}).get("operations")) or []
+        print("DUMP|rrp|" + json.dumps([[x.get("operationDate"), x.get("totalAmtAccepted")] for x in rows][:300], separators=(",", ":")))
+        return f"{len(rows)}행 {json.dumps(rows[0])[:300] if rows else ''}"
+    attempt("뉴욕 연은 — 맡긴 여윳돈(역레포)", rrp)
+
+    def curve(kind: str) -> str:
+        r = requests.get(f"https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{today.year}/all", params={"type": kind, "field_tdr_date_value": str(today.year), "page": "", "_format": "csv"}, headers=UA, timeout=20)
+        ln = r.text.splitlines()
+        return f"HTTP {r.status_code} · {len(ln)}행 · {ln[0][:160] if ln else ''} · {ln[1][:160] if len(ln) > 1 else ''}"
+    for kind in ("daily_treasury_yield_curve", "daily_treasury_real_yield_curve"):
+        attempt(f"미 재무부 금리표 {kind}", lambda kind=kind: curve(kind))
+    for sid in ("CUUR0000SA0", "LNS14000000"):
+        attempt(f"미 노동통계국 {sid}", lambda sid=sid: json.dumps(js(f"https://api.bls.gov/publicAPI/v1/timeseries/data/{sid}"))[:420])
+    for ind in ("NY.GDP.MKTP.CD", "CM.MKT.LCAP.GD.ZS"):
+        attempt(f"세계은행 {ind}", lambda ind=ind: json.dumps([[x["country"]["value"], x["date"], x["value"]] for x in js(f"https://api.worldbank.org/v2/country/USA;KOR/indicator/{ind}", format="json", per_page="40", date="2010:2026")[1]])[:900])
+    attempt("FRED(기본 이름표로 한 번)", lambda: requests.get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2026-12-01", timeout=15).text[:80])
+
+    section("거시 지표 — 한국은행 통계 번호")
 
     def get(path: str) -> dict:
         r = requests.get(f"https://ecos.bok.or.kr/api/{path}", timeout=20)
         r.raise_for_status()
         return r.json()
 
-    def key(a: int) -> str:
-        rows = (get(f"KeyStatisticList/sample/json/kr/{a}/{a + 9}/").get("KeyStatisticList") or {}).get("row") or []
+    def items(code: str, a: int) -> str:
+        rows = (get(f"StatisticItemList/sample/json/kr/{a}/{a + 9}/{code}/").get("StatisticItemList") or {}).get("row") or []
+        got = {}
         for x in rows:
-            print("DUMP|key|" + json.dumps(x, ensure_ascii=False, separators=(",", ":")))
-        return f"{len(rows)}개"
-    for a in range(1, 111, 10):
-        attempt(f"ECOS 100대 지표 {a}~", lambda a=a: key(a))
-    for code in ("901Y009", "511Y002", "121Y006", "151Y001", "901Y118", "901Y062", "901Y063", "901Y093", "101Y003", "161Y006", "901Y027", "200Y102", "722Y001", "817Y002", "901Y054", "901Y067"):
-        def items(code=code) -> str:
-            rows = (get(f"StatisticItemList/sample/json/kr/1/10/{code}/").get("StatisticItemList") or {}).get("row") or []
-            return " / ".join(f"{x.get('ITEM_CODE')}={x.get('ITEM_NAME')}({x.get('CYCLE')} {x.get('START_TIME')}~{x.get('END_TIME')})" for x in rows)[:900] or "없음"
-        attempt(f"ECOS 항목 {code}", items)
+            got.setdefault((x.get("ITEM_CODE"), x.get("ITEM_NAME"), x.get("GRP_NAME")), []).append(f"{x.get('CYCLE')}~{x.get('END_TIME')}")
+        return " / ".join(f"{c}={n}[{g}]({','.join(v)})" for (c, n, g), v in got.items())[:1500] or "없음"
+    for code, pages in (("511Y002", 5), ("121Y006", 4), ("901Y054", 2), ("901Y056", 2), ("901Y055", 1), ("901Y032", 2), ("901Y033", 2), ("901Y034", 1), ("901Y035", 1), ("901Y026", 1), ("901Y037", 1), ("901Y020", 1),
+                        ("901Y027", 5), ("817Y002", 5), ("402Y014", 1), ("401Y015", 1), ("403Y001", 1), ("403Y003", 1), ("403Y005", 1), ("301Y013", 2), ("301Y017", 2), ("901Y038", 1), ("901Y100", 1), ("901Y103", 1),
+                        ("902Y001", 1), ("902Y006", 1), ("902Y015", 1), ("200Y113", 1), ("200Y105", 1), ("200Y109", 1), ("111Y002", 1), ("731Y004", 1), ("901Y117", 1), ("901Y064", 1), ("901Y074", 1), ("901Y077", 1)):
+        for k in range(pages):
+            attempt(f"ECOS {code} {k * 10 + 1}~", lambda code=code, k=k: items(code, k * 10 + 1))
 
-    def daily() -> str:
-        import yfinance as yf
-        ts = ["^TNX", "^IRX", "^TYX", "^FVX", "KRW=X", "JPYKRW=X", "CNY=X", "JPY=X", "DX-Y.NYB", "CL=F", "BZ=F", "NG=F", "HG=F", "GC=F", "^KS11", "^KQ11", "^GSPC", "^IXIC", "^SOX", "^VIX",
-              "SPY", "TLT", "IEF", "HYG", "DBC", "XHB", "XRT", "IYT", "KRE", "SMH", "XLE", "XLP", "XLY", "XLU", "EWY", "EWJ", "FXI", "INDA", "EWT", "EWG", "EWU", "EWZ", "EWW", "VNM", "EWA", "EWC", "EWQ", "EWH", "EZA", "TUR",
-              "069500.KS", "091160.KS", "091170.KS", "091180.KS", "117700.KS", "117680.KS", "117460.KS", "140710.KS", "266410.KS", "266390.KS", "329200.KS", "305720.KS", "102970.KS"]
-        df = yf.download(ts, period="10y", interval="1d", auto_adjust=True, progress=False, threads=True)["Close"]
-        print("DUMP|days|" + json.dumps([str(d)[:10] for d in df.index]))
-        for t in df.columns:
-            v = [None if x != x else float(f"{x:.5g}") for x in df[t]]
-            print(f"DUMP|day|{t}|" + json.dumps(v, separators=(",", ":")))
-        return f"{df.shape} · 빈 종목 {[t for t in ts if t not in df.columns or df[t].dropna().empty]}"
-    attempt("야후 일봉 10년", daily)
+    def series(code: str, cyc: str, a: str, b: str, item: str) -> str:
+        rows = (get(f"StatisticSearch/sample/json/kr/1/10/{code}/{cyc}/{a}/{b}/{item}/").get("StatisticSearch") or {}).get("row") or []
+        return f"{rows[0].get('ITEM_NAME1') if rows else ''} {rows[0].get('UNIT_NAME') if rows else ''} · " + " ".join(f"{x.get('TIME')}:{x.get('DATA_VALUE')}" for x in rows)
+    for code, item in (("901Y054", "MO3AB"), ("901Y054", "MO3AA"), ("121Y006", "BECBLA0302"), ("901Y118", "T002"), ("161Y006", "BBHA00"), ("901Y062", "P63ACA"), ("901Y063", "P64ACA"), ("511Y002", "FME"), ("901Y067", "I16E"), ("901Y027", "I61BA")):
+        attempt(f"ECOS {code}/{item} 해마다", lambda code=code, item=item: series(code, "A", str(today.year - 10), str(today.year), item))
+        attempt(f"ECOS {code}/{item} 달마다", lambda code=code, item=item: series(code, "M", f"{today.year}03", f"{today.year}12", item))
 
 
 def links() -> None:
