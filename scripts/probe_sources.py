@@ -469,6 +469,56 @@ def history() -> None:
         print(f"DUMP|px|{t}|" + json.dumps([None if v != v else float(f"{v:.5g}") for v in df[t]], separators=(",", ":")))
 
 
+def econ() -> None:
+    """경제 뉴스 토론의 '거장마다 여는 계기판'에 쓸 거시 지표 — 미 연준(FRED)·한국은행(ECOS)·야후 일봉이 열리는지, 값이 어떤지."""
+    section("거시 지표 — FRED·한국은행·야후 일봉")
+    import requests
+    today = dt.date.today()
+
+    def fred(sid: str) -> str:
+        r = requests.get("https://fred.stlouisfed.org/graph/fredgraph.csv", params={"id": sid, "cosd": f"{today.year - 12}-01-01"}, headers=UA, timeout=30)
+        if r.status_code != 200:
+            raise OSError(f"HTTP {r.status_code}")
+        rows = [ln.split(",") for ln in r.text.strip().splitlines()[1:]]
+        rows = [(d, v) for d, v in rows if v not in (".", "")]
+        print(f"DUMP|fred|{sid}|" + json.dumps(rows, separators=(",", ":")))
+        return f"{len(rows)}행 {rows[0]} … {rows[-1]}"
+    for sid in ("BAMLH0A0HYM2", "NFCI", "CPIAUCSL", "PCEPILFE", "UNRATE", "ICSA", "MORTGAGE30US", "WALCL", "RRPONTSYD", "WTREGEN", "M2SL", "DFII10", "T10YIE", "DGS2", "DGS10",
+                "DGS3MO", "DGS30", "DRTSCILM", "DRCCLACBS", "GFDEGDQ188S", "A091RC1Q027SBEA", "FGRECPT", "NCBEILQ027S", "GDP", "UMCSENT", "PERMIT", "PSAVERT", "HOUST", "INDPRO", "TDSP"):
+        attempt(f"FRED {sid}", lambda sid=sid: fred(sid))
+
+    def get(path: str) -> dict:
+        r = requests.get(f"https://ecos.bok.or.kr/api/{path}", timeout=20)
+        r.raise_for_status()
+        return r.json()
+
+    def key(a: int) -> str:
+        rows = (get(f"KeyStatisticList/sample/json/kr/{a}/{a + 9}/").get("KeyStatisticList") or {}).get("row") or []
+        for x in rows:
+            print("DUMP|key|" + json.dumps(x, ensure_ascii=False, separators=(",", ":")))
+        return f"{len(rows)}개"
+    for a in range(1, 111, 10):
+        attempt(f"ECOS 100대 지표 {a}~", lambda a=a: key(a))
+    for code in ("901Y009", "511Y002", "121Y006", "151Y001", "901Y118", "901Y062", "901Y063", "901Y093", "101Y003", "161Y006", "901Y027", "200Y102", "722Y001", "817Y002", "901Y054", "901Y067"):
+        def items(code=code) -> str:
+            rows = (get(f"StatisticItemList/sample/json/kr/1/10/{code}/").get("StatisticItemList") or {}).get("row") or []
+            return " / ".join(f"{x.get('ITEM_CODE')}={x.get('ITEM_NAME')}({x.get('CYCLE')} {x.get('START_TIME')}~{x.get('END_TIME')})" for x in rows)[:900] or "없음"
+        attempt(f"ECOS 항목 {code}", items)
+
+    def daily() -> str:
+        import yfinance as yf
+        ts = ["^TNX", "^IRX", "^TYX", "^FVX", "KRW=X", "JPYKRW=X", "CNY=X", "JPY=X", "DX-Y.NYB", "CL=F", "BZ=F", "NG=F", "HG=F", "GC=F", "^KS11", "^KQ11", "^GSPC", "^IXIC", "^SOX", "^VIX",
+              "SPY", "TLT", "IEF", "HYG", "DBC", "XHB", "XRT", "IYT", "KRE", "SMH", "XLE", "XLP", "XLY", "XLU", "EWY", "EWJ", "FXI", "INDA", "EWT", "EWG", "EWU", "EWZ", "EWW", "VNM", "EWA", "EWC", "EWQ", "EWH", "EZA", "TUR",
+              "069500.KS", "091160.KS", "091170.KS", "091180.KS", "117700.KS", "117680.KS", "117460.KS", "140710.KS", "266410.KS", "266390.KS", "329200.KS", "305720.KS", "102970.KS"]
+        df = yf.download(ts, period="10y", interval="1d", auto_adjust=True, progress=False, threads=True)["Close"]
+        print("DUMP|days|" + json.dumps([str(d)[:10] for d in df.index]))
+        for t in df.columns:
+            v = [None if x != x else float(f"{x:.5g}") for x in df[t]]
+            print(f"DUMP|day|{t}|" + json.dumps(v, separators=(",", ":")))
+        return f"{df.shape} · 빈 종목 {[t for t in ts if t not in df.columns or df[t].dropna().empty]}"
+    attempt("야후 일봉 10년", daily)
+
+
 def links() -> None:
     """통상현황·용어집에 적어 둔 바깥 주소가 아직 열리는지 — 기관이 홈페이지를 바꾸면 조용히 끊긴다."""
     section("바깥 링크")
@@ -502,7 +552,7 @@ def links() -> None:
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("links", links)):
+                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("econ", econ), ("links", links)):
         if name in which:
             try:
                 fn()
