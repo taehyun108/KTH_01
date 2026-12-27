@@ -20,6 +20,10 @@ CYCLIC = ("Semiconductor", "Steel", "Chemical", "Oil & Gas", "Marine Shipping", 
           "Residential Construction", "Airlines", "Heavy Construction", "Paper", "Lumber", "Coal", "Electronic Components", "Computer Hardware",
           "Engineering & Construction", "Trucking", "Shipbuilding", "Aerospace & Defense")
 CYCLIC_NAME = ("삼성전자",)     # 야후는 '가전'으로 두지만 이익의 큰 몫이 메모리다
+LYNCH_CYC = ("Auto Manufacturers", "Airlines", "Steel", "Chemicals", "Aluminum", "Copper")     # 린치가 책에서 경기순환주의 보기로 든 업종
+# 합친 장부를 그대로 읽으면 틀리는 회사 — fin: 고객 할부를 대 주는 금융 자회사의 빚과 대출이 섞인 제조사, hold: 지분이 절반 안팎인 상장 자회사들을 통째로 더한 지주회사
+MIXED = {**dict.fromkeys(("F", "GM", "DE", "CAT", "PCAR", "005380.KS"), "fin"),
+         **dict.fromkeys(("034730.KS", "001040.KS", "000880.KS", "000150.KS", "267250.KS", "004990.KS", "006260.KS", "086520.KQ", "078930.KS"), "hold")}
 
 
 def ok(*v: Any) -> bool:
@@ -128,7 +132,7 @@ def measure(r: dict, h: dict | None, px: dict | None, ctx: dict) -> dict[str, An
     """한 회사의 사실 묶음. 여러 해 실적이 없으면 {'n': 0}."""
     h = h or {}
     days = h.get("y") or []
-    f: dict[str, Any] = {"n": len(days), "days": days, "mkt": r.get("mkt"), "fin": r.get("sector") == FIN,
+    f: dict[str, Any] = {"n": len(days), "days": days, "mkt": r.get("mkt"), "fin": r.get("sector") == FIN, "mixed": MIXED.get(str(r.get("t"))),
                          "mcap": r.get("mcap"), "price": r.get("price"), "pbr": r.get("pbr"), "per": r.get("per"),
                          "cur_ok": r.get("cur_ok", True)}
     if not days or not f["mcap"] or not f["cur_ok"]:
@@ -240,7 +244,7 @@ def measure(r: dict, h: dict | None, px: dict | None, ctx: dict) -> dict[str, An
     # ── 분기 흐름(맨 앞의 빈 분기는 뺀다) ──
     from_ = next((k for k, v in enumerate(qr) if ok(v)), 0)
     f["q"], f["qrev"], f["qop"], f["qni"] = ([] if i < 0 else (h.get(k) or [])[from_:i + 1] for k in ("q", "qrev", "qop", "qni"))
-    f["qrev_y"], f["qop_y"], f["qinv_y"] = yoy(h, "qrev"), yoy(h, "qop"), _inv_yoy(h)
+    f["qrev_y"], f["qop_y"], f["qinv_y"] = yoy(h, "qrev"), yoy(h, "qop"), _inv_yoy(h) if _sells_goods(r, h) else None
 
     # ── 경기를 타는 회사인가 — 업종과, 실제로 이익이 크게 꺾인 적이 있는지를 함께 본다 ──
     ind, top, f["drop"] = str(r.get("industry") or ""), None, 0.0
@@ -250,8 +254,22 @@ def measure(r: dict, h: dict | None, px: dict | None, ctx: dict) -> dict[str, An
             f["drop"] = max(f["drop"], (1 - n / top) * 100)
     f["cyclic"] = not f["fin"] and (any(k in ind for k in CYCLIC) or r.get("name") in CYCLIC_NAME) and (
         f["drop"] >= 40 or bool(f["loss_days"]))
+    f["drop_now"] = max(f["drop"], (1 - f["core_ni"] / top) * 100 if ok(f["core_ni"], top) and top > 0 else 0)      # 최근 1년까지 넣은 낙폭
+    f["cyc_book"] = any(k in ind for k in LYNCH_CYC)
     _price_facts(f, r, h, px, ctx)
     return f
+
+
+# 재고가 '팔 물건'이 아닌 곳 — 항공사·전력회사의 재고는 기름과 부품이고, 소프트웨어·은행은 재고랄 것이 없다
+STOCKLESS = {"Utilities", "Financial Services", "Real Estate", "Communication Services"}
+STOCKLESS_IND = ("Airlines", "Railroads", "Trucking", "Freight", "Marine Shipping", "Airports", "Software", "Information Technology Services", "Internet Content", "Restaurants", "Lodging", "Resorts", "Travel Services", "Education", "Medical Care", "Healthcare Plans",
+                 "Consulting", "Staffing", "Waste", "Rental", "Security & Protection", "Personal Services", "Specialty Business Services", "Engineering & Construction")
+
+
+def _sells_goods(r: dict, h: dict) -> bool:
+    """재고 이야기를 해도 되는 회사인가 — 물건을 만들거나 사서 파는 곳이고, 재고가 한 해 매출의 3%는 된다(2026-12-27: 델타항공의 항공유를 '안 팔린 물건'으로 읽었다)."""
+    inv, rev = known(h.get("qinv") or []), known(h.get("rev") or [])
+    return r.get("sector") not in STOCKLESS and not any(k in str(r.get("industry") or "") for k in STOCKLESS_IND) and bool(inv and rev and rev[-1] > 0 and inv[-1] / rev[-1] >= .03)
 
 
 def _inv_yoy(h: dict) -> float | None:

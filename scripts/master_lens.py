@@ -101,7 +101,13 @@ def amt(v: float | None, mkt: str | None) -> str:
 
 
 def x_(v: float | None) -> str:
-    return "—" if not ok(v) else f"{v:,.0f}배" if v >= 100 else f"{v:,.1f}배"
+    """배수. 300배가 넘으면 '이익이 거의 없다'는 뜻일 뿐이라 자릿수를 늘어놓지 않는다(33,027배 → 300배 이상). 뒤에 붙는 조사는 fix 가 고친다."""
+    return "—" if not ok(v) else "300배 이상" if v > 300 else f"{v:,.0f}배" if v >= 100 else f"{v:,.1f}배"
+
+
+def up_(v: float) -> str:
+    """제목에 쓰는 증감 — '+37%', 아주 크면 '18배'."""
+    return f"{v / 100 + 1:.0f}배" if v >= 400 else p_(v, 0, True)
 
 
 def p_(v: float | None, nd: int | None = None, sign: bool = False) -> str:
@@ -149,10 +155,18 @@ Finding = dict[str, Any]
 # 금액 뒤 조사는 '원'에 맞춰 써 두고, '달러'가 오면 여기서 고친다(35억 달러은 → 35억 달러는)
 _DOLLAR = re.compile(r"달러(으로|이라|이었|이며|은|을|과|이)(?=[ ,.]|$|서|고|습|던|지|다|는)")
 _DOLLAR_TO = {"으로": "로", "이라": "라", "이었": "였", "이며": "며", "은": "는", "을": "를", "과": "와", "이": "가"}
+_OVER = re.compile(r"(?<=배 이상)(지만|로|라|를|는|가|와|였)(?=[ ,.]|$|서|습|는데|고|다|지)")
+_OVER_TO = {"지만": "이지만", "로": "으로", "라": "이라", "를": "을", "는": "은", "가": "이", "와": "과", "였": "이었"}
 
 
 def fix(s: str) -> str:
-    return _DOLLAR.sub(lambda m_: "달러" + _DOLLAR_TO[m_[1]], s)
+    return _OVER.sub(lambda m_: _OVER_TO[m_[1]], _DOLLAR.sub(lambda m_: "달러" + _DOLLAR_TO[m_[1]], s))
+
+
+# 합친 장부의 숫자를 읽을 때 덧붙이는 말(company_facts.MIXED)
+DEBT_NOTE = {"fin": " 다만 고객의 할부를 대 주는 금융 자회사가 빌린 돈이 섞여 있어, 만들어 파는 일만 떼어 보면 빚은 이보다 적습니다.",
+             "hold": " 다만 여러 상장 자회사의 빚을 통째로 더한 숫자라, 지주회사가 직접 진 빚은 이보다 적습니다."}
+CASH_NOTE = {"hold": "여러 상장 자회사의 현금을 통째로 더한 숫자입니다. 이 회사 주주의 몫은 자회사 지분만큼이라 이보다 훨씬 적습니다."}
 
 
 def F(kind: str, sal: float, tone: str, head: str, text: str, short: str = "") -> Finding:
@@ -195,7 +209,7 @@ def graham(f: dict, ctx: dict) -> dict[str, Any] | None:
                       f"본업에서 번 것만으로 다시 나누면 PER은 {x_(f['per'])}가 아니라 {x_(now)}입니다.",
                       f"여기도 한 번뿐인 이익이 섞였습니다. 본업만으로는 PER {x_(now)}입니다."))
     if loss:
-        pool.append(F("loss", 90, "bad", f"{J(years_text(loss), '은')} 적자 — 값은 싸도 안정성에서 걸린다",
+        pool.append(F("loss", 90, "bad", f"{J(years_text(loss), '은')} 적자 — " + ("값은 싸도 안정성에서 걸린다" if now <= cap else "값도 안정성도 그의 기준 밖이다"),
                       f"{J(years_text(loss), '은')} 적자였습니다. 그레이엄은 적자가 없었던 회사만 방어적인 투자자에게 권했습니다.", f"{J(years_text(loss), '은')} 적자였습니다."))
     if ok(avg, peak):
         room = (1 - avg / cap) * 100
@@ -205,9 +219,13 @@ def graham(f: dict, ctx: dict) -> dict[str, Any] | None:
                           f"상한 {x_(cap)}까지 {p_(room, 0)}가 남아, 이익이 평소로 돌아가도 비싸게 산 값이 되지 않습니다.",
                           f"지금 이익이 평균의 {peak:.1f}배로 좋은 때라, 평균 이익({amt(f['avg_ni'], m)})으로 나눈 PER {x_(avg)}를 봐야 합니다. 그래도 상한 아래입니다."))
         elif peak >= 1.6:
-            pool.append(F("avg", 96, "bad", f"싸 보이는 건 이익이 평소의 {peak:.1f}배라서 — 보통 해라면 PER {x_(avg)}",
+            total, bad = sum(known(f["ni"])), J(years_text(loss), "은") if loss else ""
+            if loss and peak >= 8:
+                pool.append(F("avg", 96, "bad", f"{n}년 동안 번 돈을 모두 더해도 {amt(total, m)}", f"PER {x_(now)}는 가장 좋은 최근 1년 이익({amt(f['core_ni'], m)})으로 나눈 숫자입니다. {bad} 적자라, 지난 {n}번의 결산을 모두 더하면 {amt(total, m)}밖에 남지 않습니다. 그레이엄은 한 해의 좋은 이익이 아니라 여러 해의 평균에 값을 매겼습니다.", f"지난 {n}년 번 돈을 모두 더해도 {amt(total, m)}뿐입니다."))
+            else:
+                pool.append(F("avg", 96, "bad", f"싸 보이는 건 이익이 평소의 {peak:.1f}배라서 — 보통 해라면 PER {x_(avg)}" if now <= cap * 1.2 else f"이익이 좋은 해인데도 PER {x_(now)}, 보통 해라면 {x_(avg)}",
                           f"PER {x_(now)}는 이익이 {n}년 평균의 {peak:.1f}배일 때의 숫자입니다. 평균 이익({amt(f['avg_ni'], m)})으로 나누면 {x_(avg)}라, "
-                          f"이익이 보통 해로 돌아가는 순간 상한 {x_(cap)}를 넘습니다.", f"평균 이익으로 나누면 PER {x_(avg)}라 상한을 넘습니다."))
+                          + (f"이익이 보통 해로 돌아가는 순간 상한 {x_(cap)}를 넘습니다." if now <= cap else f"가장 좋은 때의 숫자로도 넘던 상한 {x_(cap)}에서 더 멀어집니다."), f"평균 이익으로 나누면 PER {x_(avg)}라 상한을 넘습니다."))
         elif peak < .7:
             pool.append(F("avg", 88, "good" if avg <= cap else "flat", f"이익이 평소의 {p_(peak * 100, 0)}로 줄어든 때의 값",
                           f"지금 이익은 {n}년 평균의 {p_(peak * 100, 0)}까지 내려와 있습니다. 그래서 PER이 {x_(now)}로 보이지만, 평균 이익으로 돌아가면 {x_(avg)}입니다. "
@@ -253,13 +271,15 @@ def graham(f: dict, ctx: dict) -> dict[str, Any] | None:
                       f"순이익이 {amt(ni[0], m)}에서 {amt(ni[-1], m)}까지 해마다 줄었" + (f"다가 최근 1년 {amt(f['core_ni'], m)}으로 되돌아섰습니다." if back else "습니다.")))
     if f["div_years"] == n and ok(f["payout"]):
         over = f["payout"] > 1
-        pool.append(F("div", 66 if over else 46, "bad" if over else "good", f"번 돈의 {p_(f['payout'] * 100, 0)}를 배당했다" if over else f"{n}년 거르지 않은 배당, 번 돈의 {p_(f['payout'] * 100, 0)}",
-                      f"{n}년 동안 한 해도 거르지 않고 배당했습니다. 합치면 번 돈의 {p_(f['payout'] * 100, 0)}"
+        share = p_(f["payout"] * 100, 0) if f["payout"] < 3 else f"{f['payout']:.0f}배"
+        pool.append(F("div", 66 if over else 46, "bad" if over else "good", f"번 돈의 {share}를 배당했다" if over else f"{n}년 거르지 않은 배당, 번 돈의 {p_(f['payout'] * 100, 0)}",
+                      f"{n}년 동안 한 해도 거르지 않고 배당했습니다. 합치면 번 돈의 {share}"
                       + ("라, 이대로면 배당을 이어 가기 어렵습니다." if over else "라 이익이 줄어도 이어 갈 여유가 있습니다." if f["payout"] < .5 else "입니다."),
-                      f"배당은 {n}년 연속, 번 돈의 {p_(f['payout'] * 100, 0)}입니다."))
+                      f"배당은 {n}년 연속, 번 돈의 {share}입니다."))
     if ok(f["debt_years"]) and f["debt_years"] >= 6:
-        pool.append(F("debt", 68, "bad", f"빌린 돈이 {f['debt_years']:.0f}년 치 이익",
-                      f"빌린 돈 {amt(f['debt'], m)}은 평균 순이익으로 {f['debt_years']:.0f}년을 모아야 갚습니다. 싼 주가의 일부는 이 빚 때문입니다."))
+        long = f["debt_years"] > 40
+        pool.append(F("debt", 56 if f["mixed"] else 68, "flat" if f["mixed"] else "bad", "빌린 돈은 40년 치 이익이 넘는다" if long else f"빌린 돈이 {f['debt_years']:.0f}년 치 이익",
+                      f"빌린 돈 {amt(f['debt'], m)}은 평균 순이익으로 " + ("40년을 모아도 갚지 못합니다." if long else f"{f['debt_years']:.0f}년을 모아야 갚습니다.") + DEBT_NOTE.get(f["mixed"], " 싼 주가의 일부는 이 빚 때문입니다.")))
     grew = None
     if len(ni) == n and n >= 4:
         a, b = mean(ni[:2]), mean(ni[-2:])
@@ -301,12 +321,16 @@ def buffett(f: dict, ctx: dict) -> dict[str, Any] | None:
     lo, hi, lo_day = min(roe), max(roe), f["days"][f["roe"].index(min(roe))]
     over = sum(1 for v in roe if v >= 15)
     pool: list[Finding] = []
-    if lo >= 15:
+    thin = mean(known(f["roic"])) if known(f["roic"]) else None
+    if lo > 60:
+        pool.append(F("roe", 80, "flat", f"ROE {p_(lo)} — 실력보다 얇은 자본이 만든 숫자", f"ROE가 {n}년 내내 {p_(lo)}를 넘었지만, 자사주를 많이 사들이거나 배당을 넉넉히 해 주인 돈(자본)이 거의 남지 않은 회사에서 나오는 숫자입니다. "
+                      + (f"빚까지 합친 돈 100원으로 재면 해마다 {thin:.0f}원이라, 그쪽이 이 회사의 진짜 실력입니다." if ok(thin) and thin < 200 else "버핏도 이런 회사는 ROE 말고 해마다 남는 현금으로 봅니다."), f"ROE {p_(lo)}는 자본이 얇아 부풀려진 숫자입니다."))
+    elif lo >= 15:
         pool.append(F("roe", 88, "good", f"{n}년 내내 ROE 15% 위 — 가장 낮은 해가 {p_(lo)}",
                       f"주인 돈 100원으로 버는 돈이 가장 나빴던 {year_name(lo_day)}에도 {lo:.0f}원이었습니다. 한 해 잘한 것이 아니라 {n}년을 이어 온 실력입니다.", f"ROE는 가장 낮은 해({year_name(lo_day)})에도 {p_(lo)}였습니다."))
     elif lo < 8:
-        pool.append(F("roe", 94, "bad", f"ROE가 {p_(lo)}에서 {p_(hi)}까지 — 해마다 다른 회사",
-                      f"ROE가 {year_name(lo_day)}에는 {p_(lo)}였습니다. 지금의 {p_(f['t_roe'])}만 보면 훌륭하지만, 버핏이 찾는 것은 10년 뒤를 짐작할 수 있는 사업입니다. "
+        pool.append(F("roe", 94, "bad", f"ROE가 {p_(lo)}에서 {p_(hi)}까지 — 해마다 다른 회사" if lo > -60 else f"{year_name(lo_day)}에는 손실이 주인 돈보다 컸다" if lo <= -100 else f"{year_name(lo_day)}에는 손실이 주인 돈을 거의 다 삼켰다",
+                      (f"ROE가 {year_name(lo_day)}에는 {p_(lo)}였습니다. " if lo > -60 else f"{year_name(lo_day)}의 손실은 주인 돈(자본)의 " + (f"{-lo / 100:.1f}배였습니다. " if lo <= -100 else f"{p_(-lo, 0)}였습니다. ")) + (f"지금의 {p_(f['t_roe'])}만 보면 훌륭하지만" if (f["t_roe"] or 0) >= 15 else f"지금은 {p_(f['t_roe'])}이지만" if (f["t_roe"] or 0) >= 5 else f"지금은 {p_(f['t_roe'])}로 더 낮고" if ok(f["t_roe"]) and f["t_roe"] < lo else f"지금도 {p_(f['t_roe'])}이고" if ok(f["t_roe"]) else "지금도 숫자가 잡히지 않고") + f", 버핏이 찾는 것은 10년 뒤를 짐작할 수 있는 사업입니다. "
                       f"{n}년 가운데 15%를 넘긴 해는 {over}번입니다.", f"ROE가 {year_name(lo_day)}에는 {p_(lo)}까지 내려갔습니다."))
     else:
         pool.append(F("roe", 70, "flat", f"ROE {p_(lo)}~{p_(hi)} — 15%를 넘긴 해는 {over}번",
@@ -330,6 +354,10 @@ def buffett(f: dict, ctx: dict) -> dict[str, Any] | None:
         oy = base * f["own"] / f["mcap"] * 100
         if base <= 0:
             pool.append(F("owner", 91, "bad", f"주인에게 남는 현금이 {when} {amt(base, m)}", f"설비를 유지하는 데 드는 돈을 빼면 {when}으로 주인에게 남는 현금이 없습니다({amt(base, m)}). 장부의 이익과 통장의 돈이 다릅니다.", f"주인 몫 현금은 {when} {amt(base, m)}으로 마이너스입니다."))
+        elif f["mixed"] == "hold":
+            pool.append(F("owner", 60, "flat", f"합친 장부의 현금 {amt(base, m)}은 모두 이 회사 것이 아니다", f"설비를 유지하는 돈을 빼고 남는 현금이 {when} {amt(base, m)}입니다. " + CASH_NOTE["hold"]))
+        elif ok(y10) and oy > y10 and ok(f["conv"]) and f["conv"] < .5 and f["mixed"] != "fin":
+            pool.append(F("owner", 78, "flat", f"장부로는 값의 {p_(oy, 1)}가 남는데, 통장은 다르게 말한다", f"장부로 계산한 주인 몫 현금은 {when} {amt(base, m)}, 시가총액의 {p_(oy, 1)}입니다. 그런데 {n}년 동안 실제로 들어온 영업현금은 " + (f"장부 이익 100원마다 {f['conv'] * 100:.0f}원뿐이라" if f["conv"] > 0 else "오히려 마이너스라") + ", 이 숫자를 그대로 믿기 어렵습니다."))
         elif ok(y10):
             good = oy > y10
             pool.append(F("owner", 80 if good else 86, "good" if good else "bad",
@@ -342,6 +370,8 @@ def buffett(f: dict, ctx: dict) -> dict[str, Any] | None:
         c = f["reinvest"] * 100
         if c <= 25:
             pool.append(F("light", 74, "good", f"번 현금 100원에서 설비에 드는 돈은 {c:.0f}원", f"영업으로 들어온 현금 100원 가운데 설비에 다시 들어간 돈은 {c:.0f}원뿐입니다. 나머지를 배당·인수·자사주에 마음대로 쓸 수 있는 가벼운 사업입니다.", f"번 현금 가운데 설비로 다시 나간 몫은 {c:.0f}%뿐입니다."))
+        elif c >= 100:
+            pool.append(F("light", 84, "bad", f"설비에 넣은 돈이 번 현금의 {c / 100:.1f}배" if c < 1000 else "번 현금으로는 설비투자를 감당하지 못한다", f"{n}년 동안 영업으로 들어온 현금은 {amt(sum(known(f['ocf'])), m)}인데 설비에는 {amt(-sum(known(f['capex'])), m)}을 썼습니다. 모자란 돈은 빌리거나 주식을 찍어 메워야 하니, 주인 손에 쥐이는 돈은 아직 없습니다.", "설비에 쓴 돈이 번 현금보다 많습니다."))
         elif c >= 70:
             pool.append(F("light", 82, "bad", f"번 현금 100원 가운데 {c:.0f}원을 설비에 다시 넣는다", f"영업으로 들어온 현금 100원 가운데 {c:.0f}원이 설비로 다시 나갔습니다. 멈추면 뒤처지는 사업이라, 이익이 나도 주인 손에 쥐이는 돈은 적습니다.", f"번 현금의 {c:.0f}%가 설비로 다시 나갔습니다."))
     if ok(f["opm_min"], f["opm_max"]) and not f["fin"] and f["opm_max"] - f["opm_min"] <= max(3.5, f["opm_max"] * .15) and f["opm_min"] > 8:
@@ -352,7 +382,8 @@ def buffett(f: dict, ctx: dict) -> dict[str, Any] | None:
     if ok(f["debt_years"]):
         d = f["debt_years"]
         if d >= 5:
-            pool.append(F("debt", 73, "bad", f"빌린 돈을 갚는 데 {d:.0f}년", f"빌린 돈 {amt(f['debt'], m)}을 평균 순이익으로 모두 갚으려면 {d:.0f}년이 걸립니다. 버핏이 편하게 여긴 것은 서너 해입니다.", f"빚을 갚는 데 평균 이익으로 {d:.0f}년이 걸립니다."))
+            t = f"{d:.0f}년" if d <= 40 else "40년 넘게"
+            pool.append(F("debt", 58 if f["mixed"] else 73, "flat" if f["mixed"] else "bad", f"빌린 돈을 갚는 데 {t}" + (" 걸린다" if d > 40 else ""), f"빌린 돈 {amt(f['debt'], m)}을 평균 순이익으로 모두 갚으려면 {t}{'' if d > 40 else '이'} 걸립니다. 버핏이 편하게 여긴 것은 서너 해입니다." + DEBT_NOTE.get(f["mixed"], ""), f"빚을 갚는 데 평균 이익으로 {t}{'' if d > 40 else '이'} 걸립니다."))
         elif ok(f["net_cash"]) and f["net_cash"] > 0:
             pool.append(F("debt", 55, "good", f"빚을 다 갚고도 현금 {amt(f['net_cash'], m)}", f"빌린 돈을 모두 갚아도 현금이 {amt(f['net_cash'], m)} 남습니다. 나쁜 해가 와도 남에게 손 벌릴 일이 없습니다.", f"빚을 갚고 남는 현금이 {amt(f['net_cash'], m)}입니다."))
     if ok(f["core_per"]) and f["core_per"] >= 22:
@@ -402,25 +433,50 @@ def munger(f: dict, ctx: dict) -> dict[str, Any] | None:
         paths.append(("빚", "자료 없음", None))
     # ② 이익률이 무너진다
     keep = lo / now if now else 0
-    if lo <= 0:
+    lossy = J(years_text(f["loss_days"]), "은") if f["loss_days"] else "최근 1년은" if ok(f["t_ni"]) and f["t_ni"] <= 0 else ""
+    if min(lo, now) < -100:
+        paths.append(("이익률", "매출보다 큰 손실", False))
+        pool.append(F("stress", 95, "bad", "파는 것보다 쓰는 돈이 더 많았던 회사", "영업손실이 매출보다 컸던 해가 있습니다. 이익률로 견디는 힘을 잴 단계가 아니라, 제품이 팔리기 전에 돈이 먼저 떨어지지 않는지를 봐야 합니다.", "영업손실이 매출보다 컸던 해가 있습니다."))
+    elif now <= min(lo, 0) or now <= 0 < lo:
+        paths.append(("이익률", f"{p_(now)}까지 갔다", False))
+        pool.append(F("stress", 95, "bad", f"지금이 가장 나쁜 때 — 영업이익률 {p_(now)}", (f"최근 1년 영업이익률은 {p_(now)}로, 지난 {n}번의 결산 가운데 가장 나빴던 {year_name(lo_day)}({p_(lo)})보다도 나쁩니다. " if lo - now > .1 else f"가장 최근 영업이익률 {p_(now)}가 지난 {n}번의 결산을 통틀어 가장 나쁩니다. ") + f"바닥이 어디인지 아직 숫자로 확인되지 않았습니다.", f"최근 1년 영업이익률({p_(now)})이 지난 {n}년의 가장 나쁜 해보다 낮습니다."))
+    elif lo <= 0:
         paths.append(("이익률", f"{p_(lo)}까지 갔다", False))
         pool.append(F("stress", 95, "bad", f"{year_name(lo_day)} 이익률 {p_(lo)}가 되풀이되면 {amt(-stress, m)} 적자",
-                      f"가장 나빴던 {year_name(lo_day)}의 영업이익률은 {p_(lo)}였습니다. 지금 매출에 그 이익률이 되풀이되면 {amt(f['t_op'], m)} 흑자가 {amt(-stress, m)} 적자로 바뀝니다. "
+                      f"가장 나빴던 {year_name(lo_day)}의 영업이익률은 {p_(lo)}였습니다. " + (f"지금 매출에 그 이익률이 되풀이되면 {amt(f['t_op'], m)} 흑자가 {amt(-stress, m)} 적자로 바뀝니다. " if f["t_op"] > 0 else f"지금도 {amt(-f['t_op'], m)} 적자인데, 그 이익률이 되풀이되면 적자가 {J(amt(-stress, m), '으로')} 불어납니다. ")
                       + one_of(f, "'좋은 회사인가'보다 '지금이 좋은 때인가'를 먼저 물어야 하는 회사입니다.", "가장 좋은 해의 숫자로 값을 매기면 안 되는 까닭이 여기 있습니다.", "그 해가 다시 와도 버틸 돈이 있는지부터 봐야 합니다."), f"{year_name(lo_day)} 이익률({p_(lo)})이 되풀이되면 {amt(-stress, m)} 적자입니다."))
     elif keep < .6:
         paths.append(("이익률", f"{p_(lo)}까지 갔다", False))
         pool.append(F("stress", 88, "bad", f"나쁜 해에는 이익이 {p_((1 - keep) * 100, 0)} 줄었던 회사",
                       f"{year_name(lo_day)}의 영업이익률은 {p_(lo)}, 지금은 {p_(now)}입니다. 그때의 이익률로 돌아가면 영업이익이 {amt(f['t_op'], m)}에서 {amt(stress, m)}으로 {p_((1 - keep) * 100, 0)} 줄어듭니다.", f"{year_name(lo_day)} 이익률({p_(lo)})로 돌아가면 이익이 {p_((1 - keep) * 100, 0)} 줄어듭니다."))
+    elif now < lo * .8:
+        paths.append(("이익률", f"{p_(now)}까지 갔다", now >= 8))
+        pool.append(F("stress", 88, "bad", f"지금 이익률 {p_(now)}, 지난 {n}년의 가장 나쁜 해보다 낮다", f"최근 1년 영업이익률 {p_(now)}는 지난 {n}번의 결산 가운데 가장 낮았던 {year_name(lo_day)}의 {p_(lo)}보다도 아래입니다. '나쁜 해를 견뎠다'가 아니라 나쁜 해가 지금 진행 중입니다.", f"최근 1년 이익률({p_(now)})이 지난 {n}년의 가장 나쁜 해({p_(lo)})보다 낮습니다."))
+    elif lossy:
+        paths.append(("이익률", f"바닥이 {p_(lo)}" if lo >= 8 else f"{p_(lo)}까지 갔다", lo >= 8))
+        pool.append(F("stress", 84, "flat" if lo >= 8 else "bad", f"영업은 흑자인데 {lossy} 순손실", f"영업으로는 가장 나쁜 해에도 100원어치 팔아 {lo:.0f}원을 남겼지만 {lossy} 순손실이었습니다. " + ("인수한 회사의 값을 장부에서 깎았거나 한 번에 떨어낸 비용일 때가 많습니다. 되풀이될 일인지부터 확인할 대목입니다." if lo >= 8 else
+                      "이자와 세금, 한 번에 떨어낸 비용까지 치르기에는 남기는 돈이 얇다는 뜻입니다."), f"영업은 흑자지만 {lossy} 순손실이었습니다."))
+    elif lo < 4 and f["drop_now"] >= 25 or lo < 8 and f["drop_now"] >= 50:
+        paths.append(("이익률", f"{p_(lo)}까지 갔다", False))
+        pool.append(F("stress", 82, "flat", f"100원 팔아 {lo:.0f}원 남긴 해도 있었다", f"이익률이 가장 낮았던 {year_name(lo_day)}에는 100원어치 팔아 {lo:.0f}원을 남겼습니다. 이렇게 얇은 장사는 원가가 조금만 올라도 크게 흔들립니다. 순이익이 가장 좋았을 때보다 {p_(min(f['drop_now'], 100), 0)} 꺾인 적도 있습니다.", f"가장 낮았던 이익률은 {p_(lo)}({year_name(lo_day)})로 얇습니다."))
     else:
         paths.append(("이익률", f"바닥이 {p_(lo)}", True))
         pool.append(F("stress", 80, "good", f"가장 나쁜 해에도 100원 팔아 {lo:.0f}원을 남겼다",
                       f"이익률이 가장 낮았던 {year_name(lo_day)}에도 100원어치 팔아 {lo:.0f}원을 남겼습니다. 그때 이익률로 돌아가도 영업이익은 {amt(stress, m)}이라, 나쁜 해를 견디는 힘이 숫자로 확인됩니다.", f"가장 낮았던 이익률이 {p_(lo)}({year_name(lo_day)})로, 그때로 돌아가도 {amt(stress, m)}을 법니다."))
     # ③ 통장에 없는 이익
-    if ok(f["conv"]):
+    if ok(f["conv"]) and f["mixed"]:
+        paths.append(("통장에 없는 이익", "할부금융이 섞여 보류" if f["mixed"] == "fin" else "자회사 몫이 섞여 보류", None))
+    elif ok(f["conv"]):
         c = f["conv"]
-        paths.append(("통장에 없는 이익", f"이익 100원에 현금 {c * 100:,.0f}원", c >= .8))
-        if c < .8:
+        paths.append(("통장에 없는 이익", "현금이 이익보다 훨씬 많다" if c > 4 else f"이익 100원에 현금 {c * 100:,.0f}원" if c >= 0 else "통장은 적자", c >= .8))
+        if c > 4:
+            pool.append(F("cash", 66, "flat", f"장부 이익은 {n}년 합쳐 {amt(sum(known(f['ni'])), m)}, 들어온 현금은 {amt(sum(known(f['ocf'])), m)}", f"{n}년 동안 장부 이익을 모두 더하면 {amt(sum(known(f['ni'])), m)}뿐인데 영업으로 들어온 현금은 {amt(sum(known(f['ocf'])), m)}입니다. 설비 값을 나눠 떨어내는 비용이나 한 번에 털어 낸 손실이 이익을 지운 회사라, 이익보다 현금으로 값을 매겨야 제 모습이 보입니다.", "장부 이익보다 들어온 현금이 훨씬 많습니다."))
+        elif c < 0:
+            pool.append(F("cash", 88, "bad", f"장부는 흑자, 통장은 {n}년 합쳐 {amt(-sum(known(f['ocf'])), m)} 적자", f"{n}년 동안 장부에는 이익 {J(amt(sum(known(f['ni'])), m), '이')} 적혔는데, 영업에서 통장으로 들어온 돈은 오히려 {amt(sum(known(f['ocf'])), m)}입니다. 받지 못한 외상값과 쌓인 재고, 짓고 있는 일감에 돈이 묶였다는 뜻입니다.", "장부는 흑자지만 영업현금은 마이너스였습니다."))
+        elif c < .8:
             pool.append(F("cash", 87, "bad", f"이익 100원 가운데 통장에 들어온 돈은 {c * 100:.0f}원", f"{n}년 동안 장부에 적힌 이익 100원마다 실제로 들어온 현금은 {c * 100:.0f}원이었습니다. 나머지는 외상값과 재고에 묶여 있습니다.", f"이익 100원 가운데 현금으로 들어온 것은 {c * 100:.0f}원입니다."))
+        elif c >= 1.8:
+            pool.append(F("cash", 58, "good", f"이익 100원마다 현금은 {c * 100:.0f}원", f"{n}년 동안 장부의 이익 100원마다 현금 {c * 100:.0f}원이 들어왔습니다. 설비 값을 나눠 떨어내는 비용이나 주식으로 준 월급처럼 돈이 나가지 않는 비용이 많다는 뜻입니다. 적어도 이익을 부풀린 회사의 모습은 아닙니다.", f"이익 100원마다 현금 {c * 100:.0f}원이 들어왔습니다."))
         elif c >= 1.3:
             pool.append(F("cash", 58, "good", f"이익 100원마다 현금은 {c * 100:.0f}원", f"{n}년 동안 장부의 이익 100원마다 현금 {c * 100:.0f}원이 들어왔습니다. " + one_of(f, "꾸민 이익이 아니라는 가장 믿을 만한 증거입니다.", "장부와 통장이 같은 말을 하는 회사입니다.", "외상으로 부풀린 이익이라면 이 숫자가 먼저 무너집니다."), f"이익 100원마다 현금 {c * 100:.0f}원이 들어왔습니다."))
     else:
@@ -452,16 +508,19 @@ def munger(f: dict, ctx: dict) -> dict[str, Any] | None:
     roic = known(f["roic"])
     if len(roic) >= 3 and 0 < min(roic) and max(roic) < 200:
         r_ = mean(roic)
-        pool.append(F("roic", 66 if r_ >= 15 else 50, "good" if r_ >= 15 else "flat", f"빚까지 합친 돈 100원으로 해마다 {r_:.0f}원",
+        if r_ >= 15 and roic[-1] < r_ * .6:
+            pool.append(F("roic", 64, "flat", f"100원으로 {max(roic):.0f}원 벌던 회사가 지금은 {roic[-1]:.0f}원", f"주인 돈에 빚까지 합쳐 사업에 넣은 100원이 가장 좋은 해에는 {max(roic):.0f}원을 벌었는데 지난 결산에는 {roic[-1]:.0f}원입니다. 좋은 사업이었던 것은 맞지만, 지금도 그런지가 물음입니다.", f"빚까지 합친 돈 100원으로 버는 돈이 {max(roic):.0f}원에서 {roic[-1]:.0f}원으로 내려왔습니다."))
+        else:
+            pool.append(F("roic", 66 if r_ >= 15 else 50, "good" if r_ >= 15 else "flat", f"빚까지 합친 돈 100원으로 해마다 {r_:.0f}원",
                       f"주인 돈에 빚까지 합쳐 사업에 넣은 100원이 {n}년 평균 해마다 {r_:.0f}원(세금 뺀 뒤)을 벌었습니다. " + (one_of(f, "빚으로 부풀린 수익률이 아니라 사업 자체가 좋다는 뜻입니다.", "새 돈을 넣어도 이만큼 벌 수 있다면 크는 것이 주인에게 이득입니다.", "돈을 많이 쓰지 않고도 잘 버는 사업이라는 뜻입니다.") if r_ >= 15 else "평범한 수준이라, 위대한 회사라고 부르기는 어렵습니다."),
                       f"빚까지 합친 돈 100원으로 해마다 {r_:.0f}원을 벌었습니다."))
     shut, open_ = sum(1 for x in paths if x[2]), [x[0] for x in paths if x[2] is False]
-    how = [x[1] if x[0] in ("통장에 없는 이익", "주식 남발", "과속 투자") else f"{x[0]} {x[1].removesuffix('까지 갔다')}" if x[0] != "빚" else "빚 이자도 못 번다" if "못" in x[1] else f"이익이 빚 {x[1].replace(' 번다', '뿐')}" for x in paths if x[2] is False]       # 열린 곳은 그 회사의 숫자로
-    pool.append(F("paths", 86, "good" if not open_ else "flat" if len(open_) == 1 else "bad",
+    how = [x[1] if x[0] in ("통장에 없는 이익", "주식 남발", "과속 투자") or "매출보다" in x[1] else f"{x[0]} {x[1].removesuffix('까지 갔다')}" if x[0] != "빚" else "빚 이자도 못 번다" if "못" in x[1] else f"이익이 빚 {x[1].replace(' 번다', '뿐')}" for x in paths if x[2] is False]       # 열린 곳은 그 회사의 숫자로
+    pool.append(F("paths", 86, ("good" if not ok(f["t_ni"]) or f["t_ni"] > 0 else "flat") if not open_ else "flat" if len(open_) == 1 else "bad",
                   f"망하는 길 다섯이 모두 닫혔다 — 가장 나쁜 해에도 이익률 {p_(lo)}" if not open_ and shut == 5 else f"망하는 길 하나가 열려 있다 — {how[0]}" if len(open_) == 1 else
                   f"망하는 길 {len(open_)}곳이 열려 있다 — {' · '.join(how[:2])}" if open_ else f"확인되는 {shut}개 길은 모두 닫혀 있다",
                   ("다섯 길이 모두 닫혀 있습니다. 남은 것은 값뿐입니다" if not open_ and shut == 5 else f"확인할 수 있는 {shut}개 길은 모두 닫혀 있습니다. 남은 것은 값뿐입니다" if not open_ else f"{shut}개는 닫혀 있고 {'·'.join(open_)} 쪽이 열려 있습니다. 거기서 무너지지 않는지가 이 회사의 물음입니다")
-                  + (f" — PER {x_(f['core_per'])}." if ok(f["core_per"]) else ".")))
+                  + (f" — PER {x_(f['core_per'])}." if ok(f["core_per"]) else ".") + (f" 다만 최근 1년 순이익은 적자({amt(f['t_ni'], m)})라, 영업 밖에서 무엇이 빠져나갔는지 먼저 봐야 합니다." if ok(f["t_ni"]) and f["t_ni"] <= 0 < f["t_op"] else "")))
     score = shut * 14 - len(open_) * 18 + min(mean(roic) or 0, 40) + min(max(lo, -20), 40) * .6 - max(0, (f["core_per"] or 45) - 25) * .5
     return {"pool": pool, "checks": paths, "lines": [("이 이익률 아래면 다시 본다", p_(max(lo, 0), 0))], "score": score, "gate": not open_ or (len(open_) == 1 and lo > 8), "no": _say(pool, "이익률" in open_ and "stress", "빚" in open_ and "debt", "paths"),
             "chart": _year_bars(f, "opm", now, "pct", title="해마다 영업이익률 — 갈색이 가장 나빴던 해", low=True)}
@@ -472,7 +531,7 @@ LYNCH = {"fast": "빠른 성장주", "stalwart": "대형 우량주", "slow": "�
 
 
 def lynch_type(f: dict) -> str:
-    if f["cyclic"]:
+    if f["cyclic"] or f["cyc_book"] and f["drop_now"] >= 20:
         return "cyclical"
     if any(d in f["loss_days"] for d in f["days"][-3:]) and ok(f["core_ni"]) and f["core_ni"] > 0:
         return "turn"
@@ -508,9 +567,11 @@ def lynch(f: dict, ctx: dict) -> dict[str, Any] | None:
                       (f"매출이 {span:.0f}년 동안 거의 제자리입니다(해마다 {p_(f['rev_cagr'], None, True)}). " if abs(f["rev_cagr"] or 0) < 2.5 else f"매출이 {span:.0f}년 동안 해마다 {p_(f['rev_cagr'])}씩 느는 데 그쳤습니다. " if (f["rev_cagr"] or 0) > 0
                        else f"매출이 {span:.0f}년 동안 해마다 {p_(-f['rev_cagr'])}씩 줄었습니다. ") + f"이런 회사를 사는 이유는 배당뿐인데, {n}년 평균 배당은 지금 시가총액의 {p_(dy, 1)}입니다.", f"매출이 해마다 {p_(f['rev_cagr'], None, True)}인 저성장주이고, 평균 배당은 시가총액의 {p_(dy, 1)}입니다."))
     elif kind == "cyclical":
-        pool.append(F("type", 95, "bad", f"경기순환주 — 지금 이익은 보통 해의 {f['peak']:.1f}배" if ok(f["peak"]) and not f["loss_days"] else f"경기순환주 — {J(years_text(f['loss_days']), '은')} 적자였다",
-                      f"이익이 가장 좋았을 때보다 {p_(min(f['drop'], 100), 0)} 넘게 줄어든 적이 있는 '경기순환주'입니다. 린치는 이런 주식의 낮은 PER은 이익이 정점이라는 신호일 때가 많다고 했습니다. "
-                      f"지금 이익은 {n}년 평균의 {f['peak']:.1f}배입니다." if ok(f["peak"]) and not f["loss_days"] else
+        calm = ok(f["peak"]) and not f["loss_days"] and f["peak"] < 1.2                     # 이익이 보통 해 수준이면 정점의 경고가 아니다
+        pool.append(F("type", 84 if calm else 95, "flat" if calm else "bad", f"경기순환주 — 지금 이익은 보통 해의 {f['peak']:.1f}배" if ok(f["peak"]) and not f["loss_days"] else f"경기순환주 — {J(years_text(f['loss_days']), '은')} 적자였다",
+                      f"이익이 가장 좋았을 때보다 {p_(min(f['drop_now'], 100), 0)} " + ("줄어 있는" if f["drop_now"] > f["drop"] else "넘게 줄어든 적이 있는") + " '경기순환주'입니다. " + ("린치가 책에서 직접 보기로 든 업종이기도 합니다. " if f["cyc_book"] else "")
+                      + (f"다만 지금 이익은 {n}년 평균의 {f['peak']:.1f}배로 정점과는 거리가 있습니다. 린치는 이런 주식을 이익이 바닥이고 PER이 높아 보일 때 눈여겨봤습니다." if calm else
+                         f"린치는 이런 주식의 낮은 PER은 이익이 정점이라는 신호일 때가 많다고 했습니다. 지금 이익은 {n}년 평균의 {f['peak']:.1f}배입니다.") if ok(f["peak"]) and not f["loss_days"] else
                       f"{J(years_text(f['loss_days']), '은')} 적자였던 '경기순환주'입니다. 린치는 이런 주식을 PER이 낮을 때 사면 돈을 잃는 지름길이라고 했습니다. 이익이 가장 좋을 때 PER이 가장 낮아지기 때문입니다."))
     elif kind == "turn":
         pool.append(F("type", 90, "flat", f"회생주 — {J(years_text(f['loss_days']), '은')} 적자였다",
@@ -520,7 +581,10 @@ def lynch(f: dict, ctx: dict) -> dict[str, Any] | None:
         pool.append(F("type", 90, "good", f"자산주 — 시가총액의 {p_(f['net_cash'] / f['mcap'] * 100, 0)}가 현금",
                       f"빚을 갚고 남는 현금만 {amt(f['net_cash'], m)}, 시가총액의 {p_(f['net_cash'] / f['mcap'] * 100, 0)}입니다. 사업은 나머지 값에 사는 셈이라, 린치가 말한 '자산주'에 해당합니다."))
     peg = None
-    if ok(g) and g > 0:
+    if ok(g) and g > 0 and (f["loss_days"] or f["drop"] >= 50):
+        pool.append(F("peg", 79, "flat", f"{year_name(f['min_day'])} {amt(f['min_ni'], m)}, 지금 {amt(f['core_ni'], m)} — 고르게 큰 이익이 아니다", f"첫해와 지금만 이으면 해마다 {p_(g, 0)} 큰 셈이지만, 그 사이 " + (f"{J(years_text(f['loss_days']), '은')} 적자였습니다. " if f["loss_days"] else f"이익이 {p_(f['drop'], 0)} 꺾인 해가 있었습니다. ")
+                      + "성장률로 나누는 PEG는 해마다 고르게 크는 회사에 쓰는 자라, 여기서 나온 낮은 숫자는 믿을 것이 못 됩니다.", "이익이 고르게 늘지 않아 PEG로 잴 회사가 아닙니다."))
+    elif ok(g) and g > 0:
         peg = per / min(g, 50)
         near = per / min(one, 50) if ok(one) and one >= 4 else None
         if ok(one) and one < 4:
@@ -539,16 +603,19 @@ def lynch(f: dict, ctx: dict) -> dict[str, Any] | None:
         a, b = f["qinv_y"], f["qrev_y"]
         if a > b + 10 and a > 10:
             pool.append(F("inv", 82, "bad", f"재고 {p_(a, 0, True)}, 매출 {p_(b, 0, True)} — 창고가 먼저 찬다", f"최근 분기 재고는 1년 전보다 {p_(a)} 늘었는데 매출은 {p_(b, None, True)}입니다. 린치는 재고가 매출보다 빨리 늘면 이야기가 끝나 간다는 신호로 봤습니다.", f"재고({p_(a, 0, True)})가 매출({p_(b, 0, True)})보다 빨리 늘었습니다."))
-        elif b > 0:
-            pool.append(F("inv", 57, "good", f"매출 {p_(b, 0, True)}, 재고 {p_(a, 0, True)} — 쌓이기보다 빨리 팔린다", f"매출이 1년 전보다 {p_(b)} 느는 동안 재고는 {p_(a, None, True)}였습니다. " + one_of(f, "물건이 쌓이지 않고 팔려 나간다는 뜻입니다.", "창고가 가벼워지는 동안 계산대는 더 바빠졌습니다.", "만들어 놓고 기다리는 물건이 줄고 있습니다."), f"재고({p_(a, 0, True)})는 매출({p_(b, 0, True)})보다 천천히 늘었습니다."))
+        elif b > 0 and a < b - 3:
+            pool.append(F("inv", 57, "good", f"매출 {p_(b, 0, True)}, 재고 {p_(a, 0, True)} — 쌓이기보다 빨리 팔린다", f"매출이 1년 전보다 {p_(b)} 느는 동안 재고는 {p_(a, None, True)}였습니다. " + (one_of(f, "창고가 가벼워지는 동안 계산대는 더 바빠졌습니다.", "만들어 놓고 기다리는 물건이 줄고 있습니다.") if a < 0 else one_of(f, "물건이 쌓이지 않고 팔려 나간다는 뜻입니다.", "파는 속도가 쌓는 속도를 앞서고 있습니다.")), f"재고({p_(a, 0, True)})는 매출({p_(b, 0, True)})보다 천천히 늘었습니다."))
     if kind != "asset" and ok(f["net_cash"]) and f["net_cash"] > f["mcap"] * .15:
         per_share = f["price"] * f["net_cash"] / f["mcap"]
         pool.append(F("cash", 72, "good", f"주가 {price(f['price'], m)} 가운데 {price(per_share, m)}은 통장에 든 돈", f"한 주 값 {price(f['price'], m)} 가운데 {price(per_share, m)}은 빚을 갚고 남는 현금 몫입니다. 그만큼 사업은 더 싸게 사는 셈이라, 현금을 뺀 PER은 {x_(per * (1 - f['net_cash'] / f['mcap']))}입니다.", f"현금을 뺀 PER은 {x_(per * (1 - f['net_cash'] / f['mcap']))}입니다."))
     line = _earnings_line(f)
     if line and ok(line["gap"]):
         k = line["gap"]
-        pool.append(F("line", 68, "good" if k < -10 else "bad" if k > 25 else "flat", f"주가가 이익의 15배 선보다 {p_(abs(k), 0)} {'아래' if k < 0 else '위'}",
-                      f"주가가 주당 이익의 15배 선보다 {p_(abs(k), 0)} {'아래에 있습니다. ' + one_of(f, '두 선은 여러 해를 놓고 보면 결국 만났다는 것이 그의 경험입니다.', '이익이 그대로여도 값이 이 선까지 올라올 자리가 남았습니다.', '값이 이익을 아직 따라잡지 못한 모습입니다.') if k < 0 else '위에 있습니다. ' + one_of(f, '이익이 따라오지 못하면 값이 내려와 만납니다.', '값이 먼저 달려갔으니 이제 이익이 뛰어야 할 차례입니다.', '이만큼 벌어진 거리는 앞으로 늘 이익을 미리 당겨 쓴 값입니다.')}",
+        if k >= 200:
+            pool.append(F("line", 68, "bad", f"주가가 이익의 15배 선보다 {k / 100 + 1:.0f}배 높은 곳에 있다" if k < 1900 else "이익의 15배 선이 바닥에 붙어 보이지 않는다", (f"주가가 주당 이익의 15배 선보다 {k / 100 + 1:.0f}배 높은 곳에 있습니다. " if k < 1900 else "이익이 거의 없어 주가와 견줄 선이 바닥에 붙어 있습니다. ") + one_of(f, "앞으로 여러 해 늘어날 이익을 미리 당겨 쓴 값입니다.", "이야기가 한 번만 어긋나도 내려올 길이 깁니다."), "주가가 이익의 15배 선보다 훨씬 위에 있습니다."))
+        else:
+            pool.append(F("line", 68, "flat" if kind == "cyclical" and k < 0 else "good" if k < -10 else "bad" if k > 25 else "flat", f"주가가 이익의 15배 선보다 {p_(abs(k), 0)} {'아래' if k < 0 else '위'}",
+                          f"주가가 주당 이익의 15배 선보다 {p_(abs(k), 0)} {'아래에 있습니다. ' + one_of(f, '두 선은 여러 해를 놓고 보면 결국 만났다는 것이 그의 경험입니다.', '이익이 그대로여도 값이 이 선까지 올라올 자리가 남았습니다.', '값이 이익을 아직 따라잡지 못한 모습입니다.') if k < 0 else '위에 있습니다. ' + one_of(f, '이익이 따라오지 못하면 값이 내려와 만납니다.', '값이 먼저 달려갔으니 이제 이익이 뛰어야 할 차례입니다.', '이만큼 벌어진 거리는 앞으로 늘 이익을 미리 당겨 쓴 값입니다.')}",
                       f"주가는 이익의 15배 선보다 {p_(abs(k), 0)} {'아래' if k < 0 else '위'}입니다."))
     if dy >= 3 and kind in ("slow", "stalwart"):
         pool.append(F("div", 64, "good", f"해마다 시가총액의 {p_(dy, 1)}를 배당으로", f"{n}년 평균 배당이 지금 시가총액의 {p_(dy, 1)}입니다. 성장이 느린 만큼 기다리는 동안 받는 돈이 있습니다."))
@@ -562,7 +629,7 @@ def lynch(f: dict, ctx: dict) -> dict[str, Any] | None:
         lines = [("린치식 정리 시점(+40%)", price(f["price"] * 1.4, m))]
     elif ok(f["core_per"]):
         lines = [("이익의 15배가 되는 값", price(f["price"] * 15 / f["core_per"], m))]
-    return {"pool": pool, "checks": checks, "lines": lines, "score": score, "gate": kind in ("fast", "stalwart", "turn", "asset") and peg is not None and peg <= 1.2, "no": _say(pool, kind in ("slow", "cyclical") and "type", "peg", "type"),
+    return {"pool": pool, "checks": checks, "lines": lines, "score": score, "gate": kind in ("fast", "stalwart", "asset") and peg is not None and peg <= 1.2 or kind == "turn" and ok(f["net_cash"]) and f["net_cash"] > 0 and per <= 15, "no": _say(pool, kind in ("slow", "cyclical", "turn") and "type", "peg", "type"),
             "chart": line and {"t": "line", "title": "주가와 이익의 15배 선", **line["chart"]}, "tag": name}
 
 
@@ -596,13 +663,17 @@ def fisher(f: dict, ctx: dict) -> dict[str, Any] | None:
     pool: list[Finding] = []
     pool.append(F("cagr", 84 if g >= 15 else 60, "good" if g >= 12 else "flat" if g >= 5 else "bad", f"매출 {amt(rev[0], m)} → {amt(f['t_rev'], m)}, 해마다 {p_(g)}" if g > 0 else f"매출 {amt(rev[0], m)} → {amt(f['t_rev'], m)}, {span:.0f}년 동안 제자리" if g > -2 else f"매출이 해마다 {p_(-g)}씩 줄었다",
                   f"매출이 {year_name(f['days'][0])} {amt(rev[0], m)}에서 최근 1년 {amt(f['t_rev'], m)}으로 " + (f"해마다 {p_(g)}씩 늘었습니다. " if g > 2 else "거의 제자리입니다. " if g > -2 else f"해마다 {p_(-g)}씩 줄었습니다. ")
-                  + (f"{len(steps)}번의 결산에서 한 번도 줄지 않았습니다." if up == len(steps) else f"{len(steps)}번의 결산 가운데 {len(steps) - up}번은 앞해보다 줄었습니다."),
+                  + (f"{len(steps)}번의 결산에서 한 번도 줄지 않았습니다." if up == len(steps) else f"다만 결산 때마다 줄다가 최근 1년에 한꺼번에 되살아난 숫자입니다." if up == 0 and g > 2 else f"{len(steps)}번의 결산 가운데 {len(steps) - up}번은 앞해보다 줄었습니다."),
                   f"매출은 {amt(rev[0], m)}에서 {amt(f['t_rev'], m)}으로 해마다 {p_(g, None, True)}입니다."))
     a, b = f["opm"][0], f["t_opm"]
-    if ok(a, b):
+    if ok(a, b) and min(a, b) < -100:
+        pool.append(F("margin", 80, "bad", "파는 것보다 쓰는 돈이 더 많은 단계", f"최근 1년 매출은 {amt(f['t_rev'], m)}인데 영업손실은 {amt(-f['t_op'], m)}입니다. 이익률을 따질 단계가 아니라, 제품이 팔리기 시작할 때까지 버틸 돈이 있는지가 먼저입니다." if ok(f["t_op"]) and f["t_op"] < 0 else f"몇 해 전만 해도 파는 것보다 쓰는 돈이 많던 회사입니다. 지금 이익률({p_(b)})이 이어지는지부터 확인해야 합니다."))
+    elif ok(a, b):
         d = b - a
         if a < 0 < b:
             pool.append(F("margin", 88, "good", f"적자({p_(a)})를 벗어나 이익률 {p_(b)}까지", f"매출이 커지면서 영업적자({p_(a)})가 이익률 {p_(b)}로 바뀌었습니다. 고정비를 넘어선 뒤로는 늘어난 매출이 거의 그대로 이익이 되는 구간에 들어섰습니다.", f"영업이익률이 {p_(a)}에서 {p_(b)}로 돌아섰습니다."))
+        elif d >= 4 and b <= 0:
+            pool.append(F("margin", 72, "flat", f"적자 폭은 줄었다 — 이익률 {p_(a)} → {p_(b)}", f"몸집이 커지는 동안 영업이익률이 {p_(a)}에서 {p_(b)}로 나아졌지만, 아직 남기는 단계는 아닙니다. 고정비를 넘어서는 해가 이 이야기의 시작입니다.", f"영업이익률은 {p_(a)}에서 {p_(b)}로 나아졌지만 아직 적자입니다."))
         elif d >= 4:
             pool.append(F("margin", 87 if d >= 8 else 78, "good", f"커질수록 더 남는다 — 이익률 {p_(a)} → {p_(b)}", f"몸집이 커지는 동안 영업이익률도 {p_(a)}에서 {p_(b)}로 올랐습니다. " + one_of(f, "규모가 커질수록 유리해지는 사업이라는 뜻입니다.", "더 팔수록 하나를 파는 데 드는 돈이 줄고 있습니다.", "덩치와 함께 값을 지키는 힘도 커졌습니다."), f"영업이익률도 {p_(a)}에서 {p_(b)}로 올랐습니다."))
         elif d <= -4:
@@ -614,9 +685,11 @@ def fisher(f: dict, ctx: dict) -> dict[str, Any] | None:
     if f["rd_sum"] and len(rd) >= 2 and rd[-1] >= 1:
         made = f["t_rev"] - rev[0]
         per1 = made / f["rd_sum"]
-        if per1 > 0:
+        if 0 < per1 < .1:
+            pool.append(F("rd", 78, "flat", f"연구개발에 {amt(f['rd_sum'], m)} — 아직 매출로 이어지지 않았다", f"{n}년 동안 연구개발에 {amt(f['rd_sum'], m)}을 썼는데 늘어난 매출은 {amt(made, m)}입니다. 씨를 뿌리는 단계라, 어느 제품이 언제 팔리기 시작하는지가 이 회사의 전부입니다.", f"연구개발에 {amt(f['rd_sum'], m)}을 썼지만 아직 매출로 이어지지 않았습니다."))
+        elif per1 > 0:
             pool.append(F("rd", 86 if rd[-1] >= 8 else 70, "good" if per1 >= 1 else "flat", f"연구개발 1원이 매출 {per1:.1f}원을 더 만들었다",
-                          f"매출의 {p_(rd[-1])}를 연구개발에 씁니다. {n}년 동안 쓴 돈 {amt(f['rd_sum'], m)}이 매출을 {amt(made, m)} 늘렸으니, 1원이 {per1:.1f}원을 더 만든 셈입니다. "
+                          (f"손익계산서에 따로 적은 연구개발비가 매출의 {p_(rd[-1])}입니다. " if m == "KR" else f"매출의 {p_(rd[-1])}를 연구개발에 씁니다. ") + f"{n}년 동안 쓴 돈 {amt(f['rd_sum'], m)}이 매출을 {amt(made, m)} 늘렸으니, 1원이 {per1:.1f}원을 더 만든 셈입니다. "
                           + ("쓴 돈이 제품으로 이어지고 있습니다." if per1 >= 1 else "아직 거둔 것보다 뿌린 것이 많습니다."),
                           f"매출의 {p_(rd[-1])}를 연구개발에 쓰고, 그 1원이 매출 {per1:.1f}원을 더 만들었습니다."))
         else:
@@ -634,7 +707,7 @@ def fisher(f: dict, ctx: dict) -> dict[str, Any] | None:
         if q < g * .5 and g >= 8:
             pool.append(F("pace", 83, "bad", f"속도가 줄었다 — 해마다 {p_(g)}에서 최근 분기 {p_(q, None, True)}", f"여러 해 평균은 {p_(g)}인데 최근 분기 매출은 1년 전보다 {p_(q, None, True)}입니다. 성장이 멈추는 것인지 숨을 고르는 것인지가 이 종목의 갈림길입니다.", f"최근 분기 매출은 {p_(q, None, True)}로 여러 해 평균({p_(g)})보다 느려졌습니다."))
         elif q > g * 1.6 and q >= 15:
-            pool.append(F("pace", 77, "good", f"속도가 붙었다 — 최근 분기 {p_(q, 0, True)}", f"최근 분기 매출은 1년 전보다 {p_(q)} 늘어, 여러 해 평균({p_(g)})보다 빨라졌습니다. 이미 큰 회사가 더 빨라지는 것은 새 제품이나 새 시장이 열렸을 때 나오는 모습입니다.", f"최근 분기 매출은 {p_(q, 0, True)}로 여러 해 평균보다 빨라졌습니다."))
+            pool.append(F("pace", 77, "good", f"속도가 붙었다 — 최근 분기 {up_(q)}" + ("로" if q >= 400 else ""), f"최근 분기 매출은 1년 전보다 {grew(q)}어, 여러 해 평균({p_(g)})보다 빨라졌습니다. 이미 큰 회사가 더 빨라지는 것은 새 제품이나 새 시장이 열렸을 때 나오는 모습입니다.", f"최근 분기 매출은 {p_(q, 0, True)}로 여러 해 평균보다 빨라졌습니다."))
     if f["cyclic"]:
         worst = min(known(f["rev_steps"]) or [0])
         pool.append(F("cycle", 92, "bad", f"{J(years_text(f['loss_days']), '은')} 적자였다 — 5년 뒤를 짐작하기 어렵다" if f["loss_days"] else f"{n}년 안에 이익이 {p_(f['drop'], 0)} 꺾인 적이 있는 회사", f"좋은 해의 숫자는 눈부시지만 {n}년 안에 " + (f"{J(years_text(f['loss_days']), '은')} 적자였고" if f["loss_days"] else f"이익이 {p_(f['drop'], 0)} 꺾인 적이 있고")
@@ -657,7 +730,7 @@ def fisher(f: dict, ctx: dict) -> dict[str, Any] | None:
 # ── 클라만 ───────────────────────────────────────────────────────────────
 def klarman(f: dict, ctx: dict) -> dict[str, Any] | None:
     n, m, mc = f["n"], f["mkt"], f["mcap"]
-    if n < 3 or f["fin"] or not ok(f.get("scrap"), f["l_eq"]):
+    if n < 3 or f["fin"] or f["mixed"] == "fin" or not ok(f.get("scrap"), f["l_eq"]):
         return None
     sc, eq = f["scrap"], f["l_eq"]
     pool: list[Finding] = []
@@ -670,17 +743,23 @@ def klarman(f: dict, ctx: dict) -> dict[str, Any] | None:
     elif k > 0:
         pool.append(F("scrap", 76, "flat", f"정리 가치는 시가총액의 {p_(k, 0)}뿐", f"자산을 헐값에 처분해 빚을 갚으면 {amt(sc, m)}, 시가총액의 {p_(k, 0)}만 남습니다. 자산이 아니라 계속 벌어들이는 현금에 기대야 하는 종목입니다.", f"정리 가치는 시가총액의 {p_(k, 0)}뿐입니다."))
     else:
-        pool.append(F("scrap", 86, "bad", f"정리하면 빚이 {amt(-sc, m)} 더 많다 — 기댈 것은 현금흐름뿐", f"자산을 헐값에 처분하면 빚 {amt(f['liab'], m)}을 갚기에도 {amt(-sc, m)}이 모자랍니다. PBR이 낮아도 바닥을 받쳐 주는 것은 자산이 아니라 해마다 들어오는 현금뿐입니다.", "정리하면 남는 것이 없어 현금흐름에 기대야 합니다."))
+        pool.append(F("scrap", 86, "bad", f"정리하면 빚이 {amt(-sc, m)} 더 많다 — 기댈 것은 현금흐름뿐", f"자산을 헐값에 처분하면 빚 {amt(f['liab'], m)}을 갚기에도 {amt(-sc, m)}이 모자랍니다. " + ("PBR이 낮아도 바닥을 받쳐 주는 것은 자산이 아니라 해마다 들어오는 현금뿐입니다." if eq > 0 and mc / eq < 1.5 else "값이 내려갈 때 받쳐 줄 자산이 없으니, 기댈 것은 해마다 들어오는 현금뿐입니다."), "정리하면 남는 것이 없어 현금흐름에 기대야 합니다."))
     pos = sum(1 for v in known(f["fcf"]) if v > 0)
     tot = len(known(f["fcf"]))
     fy = f["fcf_yield"]
-    if ok(fy) and tot:
-        if fy > 0:
+    if ok(fy) and tot and f["mixed"] == "hold":
+        pool.append(F("fcf", 60, "flat", f"합친 장부의 현금은 해마다 {amt(f['avg_fcf'], m)}", f"설비투자를 하고 남는 현금이 {tot}년 평균 {amt(f['avg_fcf'], m)}입니다. " + CASH_NOTE["hold"]))
+    elif ok(fy) and tot:
+        y10 = ctx.get("y10")
+        if 0 < fy < max(2, (y10 or 0) * .8):
+            pool.append(F("fcf", 74, "flat", f"해마다 쌓이는 현금은 시가총액의 {p_(fy, 1)}뿐", f"설비투자를 하고도 남는 현금이 {tot}년 평균 {amt(f['avg_fcf'], m)}이지만 시가총액에 견주면 {p_(fy, 1)}입니다. " + (f"가만히 있어도 받는 국채 이자({p_(y10, 1)})보다 적습니다. " if ok(y10) else "") + f"장사가 나빠서가 아니라 값이 높아서, 기다리는 동안 손에 쥐는 것이 너무 적습니다.", f"남는 현금은 해마다 시가총액의 {p_(fy, 1)}뿐입니다."))
+        elif fy > 0:
             pool.append(F("fcf", 84 if fy >= 8 else 66, "good", f"해마다 시가총액의 {p_(fy, 1)}가 현금으로 쌓인다", f"설비투자를 하고도 남는 현금이 {tot}년 평균 {amt(f['avg_fcf'], m)}, 시가총액의 {p_(fy, 1)}입니다. {tot}년 가운데 {pos}년이 플러스였습니다. "
                           + (f"이 속도라면 {100 / fy:.0f}년 만에 시가총액만큼 현금이 모입니다." if fy >= 6 else ""),
                           f"남는 현금은 해마다 평균 {amt(f['avg_fcf'], m)}, 시가총액의 {p_(fy, 1)}입니다."))
         else:
-            pool.append(F("fcf", 90, "bad", f"설비에 쓰고 나면 해마다 {amt(-f['avg_fcf'], m)}이 모자란다", f"번 돈보다 설비에 쓰는 돈이 많아 {tot}년 평균 {amt(-f['avg_fcf'], m)}씩 모자랐습니다. 기다리는 동안 가치가 불어나는 것이 아니라 줄어듭니다.", f"설비에 쓰고 나면 해마다 {amt(-f['avg_fcf'], m)}이 모자랍니다."))
+            dry = (mean(f["ocf"]) or 0) <= 0
+            pool.append(F("fcf", 90, "bad", f"장사에서부터 해마다 현금이 {amt(-f['avg_fcf'], m)}씩 샌다" if dry else f"설비에 쓰고 나면 해마다 {amt(-f['avg_fcf'], m)}이 모자란다", (f"설비에 쓰기도 전에 영업에서 현금이 빠져나갑니다. {tot}년 평균 {amt(-f['avg_fcf'], m)}씩 모자랐습니다. " if dry else f"번 돈보다 설비에 쓰는 돈이 많아 {tot}년 평균 {amt(-f['avg_fcf'], m)}씩 모자랐습니다. ") + f"기다리는 동안 가치가 불어나는 것이 아니라 줄어듭니다.", f"설비에 쓰고 나면 해마다 {amt(-f['avg_fcf'], m)}이 모자랍니다."))
     op = known(f["op"])
     if len(op) >= 3 and op[0] > 0 and all(b < a for a, b in zip(op, op[1:])):
         fall = (1 - op[-1] / op[0]) * 100
@@ -689,7 +768,7 @@ def klarman(f: dict, ctx: dict) -> dict[str, Any] | None:
                       + (f" 최근 1년은 {amt(f['t_op'], m)}으로 멈칫했습니다." if turn else ""), f"영업이익이 {len(op) - 1}년 사이 {p_(fall, 0)} 줄었습니다."))
     if ok(f["net_cash"]) and f["net_cash"] > 0:
         c = f["net_cash"] / mc * 100
-        pool.append(F("net", 82 if c >= 30 else 58, "good", f"시가총액의 {p_(c, 0)}가 빚 없는 현금", f"빚을 다 갚고도 {amt(f['net_cash'], m)}이 남습니다. 시가총액의 {p_(c, 0)}입니다."
+        pool.append(F("net", 82 if c >= 30 else 58 if c >= 10 else 40, "good" if c >= 10 else "flat", f"시가총액의 {p_(c, 0)}가 빚 없는 현금", f"빚을 다 갚고도 {amt(f['net_cash'], m)}이 남습니다. 시가총액의 {p_(c, 0)}입니다."
                       + (" 살 만한 것이 나올 때까지 회사도 함께 기다릴 수 있습니다." if c >= 30 else ""), f"빚 없는 현금이 시가총액의 {p_(c, 0)}입니다."))
     if up_v > 15 and k > 0:
         ratio = up_v / max(-down, 1)
@@ -698,12 +777,12 @@ def klarman(f: dict, ctx: dict) -> dict[str, Any] | None:
     back = f["paid"] + f["bought"]
     if back > 0:
         yb = back / n / mc * 100
-        pool.append(F("cat", 63 if yb >= 4 else 44, "good", f"해마다 시가총액의 {p_(yb, 1)}를 주주에게 돌려준다", f"배당과 자사주로 해마다 시가총액의 {p_(yb, 1)}를 돌려줬습니다. " + one_of(f, "할인이 저절로 좁혀지기를 기다리는 동안 손에 쥐는 돈입니다.", "값이 오르지 않아도 해마다 이만큼은 돌아옵니다.", "기다림이 공짜가 아니게 해 주는 돈입니다."), f"배당과 자사주로 해마다 시가총액의 {p_(yb, 1)}를 돌려줬습니다."))
+        pool.append(F("cat", 63 if yb >= 4 else 44, "good" if yb >= 2 else "flat", f"해마다 시가총액의 {p_(yb, 1)}를 주주에게 돌려준다", f"배당과 자사주로 해마다 시가총액의 {p_(yb, 1)}를 돌려줬습니다. " + (one_of(f, "할인이 저절로 좁혀지기를 기다리는 동안 손에 쥐는 돈입니다.", "값이 오르지 않아도 해마다 이만큼은 돌아옵니다.", "기다림이 공짜가 아니게 해 주는 돈입니다.") if yb >= 2 else "기다리는 값으로는 너무 적습니다."), f"배당과 자사주로 해마다 시가총액의 {p_(yb, 1)}를 돌려줬습니다."))
     if f["loss_days"]:
         pool.append(F("loss", 70, "bad", f"{J(years_text(f['loss_days']), '은')} 적자", f"{J(years_text(f['loss_days']), '은')} 순손실이었습니다. 자산이 아무리 많아도 손실이 이어지면 해마다 깎여 나갑니다."))
     checks = [("정리 가치 ÷ 시가총액", p_(k, 0), k >= 50), ("PBR 1배 이하", f"{mc / eq:.2f}배" if eq > 0 else "자본잠식", eq > mc),
               ("현금흐름 플러스인 해", f"{pos}/{tot}년" if tot else "자료 없음", None if not tot else pos == tot), ("빚보다 현금", amt(f["net_cash"], m) if ok(f["net_cash"]) else "자료 없음", None if not ok(f["net_cash"]) else f["net_cash"] >= 0)]
-    score = min(max(k, -80), 120) * .5 + min(max(fy or 0, -10), 20) * 1.5 + pos * 5 - (25 if any(x["kind"] == "melt" for x in pool) else 0) - 8 * len(f["loss_days"])
+    score = min(max(k, -80), 120) * .5 + (0 if f["mixed"] == "hold" else min(max(fy or 0, -10), 20) * 1.5) + pos * 5 - (25 if any(x["kind"] == "melt" for x in pool) else 0) - 8 * len(f["loss_days"])
     parts = f["scrap_parts"]
     return {"pool": pool, "checks": checks, "lines": [("정리 가치에 해당하는 값", price(f["price"] * max(sc, 0) / mc, m)), ("장부가치에 해당하는 값", price(f["price"] * eq / mc, m))] if sc > 0 else [("장부가치에 해당하는 값", price(f["price"] * eq / mc, m))],
             "score": score, "gate": ok(fy) and fy > 0 and pos >= max(tot - 1, 1) and eq > mc * .9, "no": _say(pool, not (ok(fy) and fy > 0) and "fcf", "scrap"),
@@ -715,6 +794,7 @@ def marks(f: dict, ctx: dict) -> dict[str, Any] | None:
     n, m, med = f["n"], f["mkt"], ctx.get("median_per")
     if n < 3 or not f.get("px") or not ok(f["t_opm"], f["opm_min"], f["opm_max"], f["pos5"]) or f["fin"]:
         return None
+    red = f["t_opm"] <= 0
     pp = f["pos5"]
     ep = (f["t_opm"] - f["opm_min"]) / (f["opm_max"] - f["opm_min"]) * 100 if f["opm_max"] - f["opm_min"] >= 1 else 50.0
     per, pool = f["core_per"], []
@@ -723,7 +803,10 @@ def marks(f: dict, ctx: dict) -> dict[str, Any] | None:
     spot = "5년 최저가 부근" if pp <= 3 else f"5년 범위의 {p_(pp, 0)}"
     lowp, highp, lowe, highe = pp <= 35, pp >= 70, ep <= 35, ep >= 70
     both = f"주가는 5년 범위의 {p_(pp, 0)}, 이익률은 {p_(ep, 0)}"
-    if lowp and highe:
+    if red:
+        deep = f["t_opm"] < -100
+        pool.append(F("quad", 88, "bad", f"주가는 5년 범위의 {p_(pp, 0)}, 본업은 아직 적자" + ("" if deep else f"({p_(f['t_opm'])})"), f"주가는 {where}인데 " + ("최근 1년 영업손실이 매출보다 큽니다. " if deep else f"최근 1년 영업이익률이 {p_(f['t_opm'])}입니다. ") + f"이익의 자리를 따질 단계가 아니라, 흑자로 돌아설 때까지 버틸 돈이 있는지가 먼저입니다.", "본업은 최근 1년 적자입니다."))
+    elif lowp and highe:
         pool.append(F("quad", 95, "good", f"{both} — 시장은 이 이익을 믿지 않는다",
                       f"영업이익률({p_(f['t_opm'])})은 {n}년 범위의 위쪽인데 주가는 {where}입니다. 시장이 이 이익은 오래 못 간다고 값을 매긴 것입니다."
                       + (f" 이익이 {p_(cut, 0)} 줄어야 비로소 시장 보통 PER({x_(med)})이 되니, 어지간한 실망은 이미 값에 들어 있습니다." if ok(cut) and cut >= 15 else ""),
@@ -742,18 +825,22 @@ def marks(f: dict, ctx: dict) -> dict[str, Any] | None:
     if pp > 45:
         pool.append(F("spot", 71, "bad", f"주가가 5년 범위의 {p_(pp, 0)} — 남들이 두려워하는 값은 아니다", f"주가는 {where}입니다. " + one_of(f, "고점에서 내려왔더라도 여러 해로 보면 바닥과는 거리가 멀어, 남들이 겁에 질려 던지는 값이라고 보기 어렵습니다.", "실망한 사람이 없지는 않지만, 모두가 포기한 자리는 아닙니다.", "나쁜 소식이 더 나왔을 때 내려갈 자리가 아직 남아 있습니다."), f"주가는 {spot}로 바닥과 거리가 있습니다."))
     h = [v for _, v in f["per_hist"]]
-    if len(h) >= 2 and ok(per):
+    if len(h) >= 2 and ok(per) and min(h) <= 150:                    # 결산마다 이익이 거의 없던 회사의 PER 은 견줄 거리가 못 된다
         lo, hi = min(h), max(h)
+        band = f"{x_(lo)} 안팎" if hi < lo * 1.08 else f"{lo:.1f}~{x_(hi)}" if hi <= 300 else f"{x_(lo)}보다 높은 값"
         if per < lo * .9:
-            pool.append(F("mult", 84, "good", f"결산 때마다 PER {x_(lo)} 이상을 받던 회사가 {x_(per)}", f"지난 {len(h)}번의 결산일에 시장은 이 회사에 PER {lo:.1f}~{x_(hi)}를 매겼습니다. 지금은 {x_(per)}입니다. " + ("이익이 뛴 만큼 값이 따라오지 않았습니다." if (f["peak"] or 0) >= 1.6 else "이익은 그대로인데 시장의 기대가 식었습니다."),
-                          f"결산일마다 받던 PER이 {lo:.1f}~{x_(hi)}였는데 지금은 {x_(per)}입니다."))
-        elif per > hi * 1.1:
+            pool.append(F("mult", 84, "good", f"결산 때마다 PER {x_(lo)} 이상을 받던 회사가 {x_(per)}", f"지난 {len(h)}번의 결산일에 시장은 이 회사에 PER {band}{'을' if not band.endswith('배') else '를'} 매겼습니다. 지금은 {x_(per)}입니다. " + ("이익이 뛴 만큼 값이 따라오지 않았습니다." if (f["peak"] or 0) >= 1.6 else "이익은 그대로인데 시장의 기대가 식었습니다."),
+                          f"결산일마다 받던 PER이 {band}{'이었' if not band.endswith('배') else '였'}는데 지금은 {x_(per)}입니다."))
+        elif per > hi * 1.1 and hi <= 300:
             pool.append(F("mult", 83, "bad", f"결산 때마다 PER {x_(hi)} 이하였는데 지금은 {x_(per)}", f"지난 {len(h)}번의 결산일에는 가장 비쌀 때가 PER {x_(hi)}였는데 지금은 {x_(per)}입니다. 전보다 비싼 값에 전보다 큰 기대를 사는 자리입니다.", f"결산일마다 받던 PER은 {x_(hi)} 아래였습니다."))
     cv, nc = f["t_cover"], f["net_cash"]
     if ok(nc) and nc > 0:
         pool.append(F("live", 64, "good", f"회복이 늦어도 버틸 현금 {amt(nc, m)}", f"빚을 다 갚고도 현금이 {amt(nc, m)} 남습니다. 막스가 말하는 '틀려도 살아남는 투자'의 첫 조건은 갖췄습니다.", f"빚을 갚고 남는 현금이 {amt(nc, m)}이라 버틸 힘은 있습니다."))
     elif ok(cv) and cv < 3:
-        pool.append(F("live", 87, "bad", f"번 돈이 이자의 {cv:.1f}배 — 버틸 힘이 얇다", f"영업이익이 이자의 {cv:.1f}배뿐입니다. 사이클이 돌아오기 전에 회사가 먼저 지칠 수 있습니다.", f"번 돈이 이자의 {cv:.1f}배뿐입니다."))
+        pool.append(F("live", 90, "bad", "본업에서 번 돈으로는 이자를 못 낸다" + (f" — 영업이익률 {p_(f['t_opm'])}" if red else ""), "영업으로는 남긴 것이 없어, 이자를 내려면 모아 둔 돈을 헐거나 더 빌려야 합니다. 사이클이 돌아오기 전에 회사가 먼저 지칠 수 있습니다.", "본업에서 번 돈으로는 이자를 내지 못합니다.") if cv <= 0 else
+                    F("live", 87, "bad", f"번 돈이 이자의 {cv:.1f}배 — 버틸 힘이 얇다", f"영업이익이 이자의 {cv:.1f}배뿐입니다. 사이클이 돌아오기 전에 회사가 먼저 지칠 수 있습니다.", f"번 돈이 이자의 {cv:.1f}배뿐입니다."))
+    elif ok(cv) and cv < 5:
+        pool.append(F("live", 60, "flat", f"번 돈은 이자의 {cv:.1f}배 — 넉넉하지는 않다", f"영업이익이 이자의 {cv:.1f}배입니다. 당장 쫓기지는 않지만, 이익이 반으로 줄면 이자를 내고 남는 것이 얼마 없습니다.", f"영업이익은 이자의 {cv:.1f}배입니다."))
     elif ok(cv):
         pool.append(F("live", 56, "good", f"이자의 {cv:,.0f}배를 번다", f"영업이익이 이자의 {cv:,.0f}배입니다. " + one_of(f, "이익이 반으로 줄어도 빚 때문에 쫓길 일은 없습니다.", "회복이 늦어져도 은행이 먼저 문을 두드리지는 않습니다.", "나쁜 해를 견딜 시간을 스스로 벌어 둔 회사입니다."), f"영업이익은 이자의 {cv:,.0f}배입니다."))
     if ok(per) and per >= 25:
@@ -787,15 +874,18 @@ def templeton(f: dict, ctx: dict) -> dict[str, Any] | None:
     if f["oneoff"]:
         pool.append(F("oneoff", 98, "bad", f"PER {x_(f['per'])}는 착시 — 본업 이익으로는 {x_(per)}", f"순이익 {amt(f['t_ni'], m)}이 영업이익 {amt(f['t_op'], m)}보다 많습니다. 자산을 판 것 같은 한 번뿐인 이익이 들어 있어, 본업만으로 계산하면 PER {x_(per)}입니다.", f"일회성 이익을 빼면 PER {x_(per)}입니다."))
     if len(allp) >= 5:
-        rank = sum(1 for v in allp if v < per * .999) + 1
+        rank = min(sum(1 for v in allp if v < per * .999) + 1, len(allp))
         gap = (per / there["med"] - 1) * 100 if there.get("med") and there["n"] >= 3 else None
         if ok(gap):
             pool.append(F("world", 90 if gap <= -30 else 78, "good" if gap < -10 else "flat" if gap < 10 else "bad", f"{far}의 같은 업종은 PER {x_(there['med'])}, 여기는 {x_(per)}",
-                          f"{ind}의 가운데 값이 {home} PER {x_(here.get('med'))}, {far} {x_(there['med'])}입니다. 이 회사는 {x_(per)}로 두 나라 {len(allp)}곳 가운데 {rank}번째로 쌉니다. "
+                          f"{ind}의 가운데 값이 {home} PER {x_(here.get('med'))}, {far} {x_(there['med'])}입니다. 이 회사는 {x_(per)}로 두 나라 {len(allp)}곳 가운데 {'가장' if rank == 1 else f'{rank}번째로'} 쌉니다. "
                           + (f"같은 일을 하는 회사를 {far}에서 사면 {there['med'] / per:.1f}배를 줘야 합니다." if gap <= -30 else ""),
                           f"{ind}은 {home} PER {x_(here.get('med'))}, {far} {x_(there['med'])}이고 여기는 {x_(per)}입니다."))
+        elif rank > len(allp) * .75:
+            late = len(allp) - rank + 1
+            pool.append(F("world", 76, "bad", f"{ind} {len(allp)}곳 가운데 {'가장' if late == 1 else f'{late}번째로'} 비싸다", f"{ind} {len(allp)}곳의 가운데 PER은 {x_(allp[len(allp) // 2])}인데 이 회사는 {x_(per)}입니다. 같은 일을 하는 회사를 더 싸게 살 자리가 {rank - 1}곳 있습니다.", f"{ind} {len(allp)}곳 가운데 비싼 쪽입니다."))
         else:
-            pool.append(F("world", 76, "good" if rank <= len(allp) / 3 else "flat", f"{ind} {len(allp)}곳 가운데 {rank}번째로 싸다", f"{ind} {len(allp)}곳의 가운데 PER은 {x_(allp[len(allp) // 2])}이고 이 회사는 {x_(per)}입니다. 싼 순서로 {rank}번째입니다.", f"{ind} {len(allp)}곳 가운데 {rank}번째로 쌉니다."))
+            pool.append(F("world", 76, "good" if rank <= len(allp) / 3 else "flat", f"{ind} {len(allp)}곳 가운데 {'가장' if rank == 1 else f'{rank}번째로'} 싸다", f"{ind} {len(allp)}곳의 가운데 PER은 {x_(allp[len(allp) // 2])}이고 이 회사는 {x_(per)}입니다. 싼 순서로 {rank}번째입니다.", f"{ind} {len(allp)}곳 가운데 {rank}번째로 쌉니다."))
     if f.get("px"):
         hi, hm = f["hi5"]
         gone = len(f["months"]) - 1 - f["months"].index(hm)
@@ -825,12 +915,13 @@ def templeton(f: dict, ctx: dict) -> dict[str, Any] | None:
         pool.append(F("resil", 64 if fell else 52, "good", f"주가가 {p_(-f['dd5'], 0)} 빠지는 동안에도 적자는 없었다" if fell else f"가장 나빴던 해에도 {amt(f['min_ni'], m)}을 벌었다",
                       f"주가가 크게 밀리는 동안에도 {n}년 내내 흑자였습니다. {low}" if fell else f"{n}년 내내 흑자였습니다. {low}", low))
     else:
-        pool.append(F("resil", 85, "bad", f"{J(years_text(f['loss_days']), '은')} 적자였다", f"{J(years_text(f['loss_days']), '은')} 적자였고, 그때 잃은 돈이 {amt(-sum(v for v in known(f['ni']) if v < 0), m)}입니다. 낮은 PER은 좋은 해의 이익으로 나눈 값이라는 점을 잊지 말아야 합니다.", f"{J(years_text(f['loss_days']), '은')} 적자였습니다."))
+        pool.append(F("resil", 85, "bad", f"{J(years_text(f['loss_days']), '은')} 적자였다", f"{J(years_text(f['loss_days']), '은')} 적자였고, 그때 잃은 돈이 {amt(-sum(v for v in known(f['ni']) if v < 0), m)}입니다. " + ("낮은 PER은 좋은 해의 이익으로 나눈 값이라는 점을 잊지 말아야 합니다." if per <= (ctx.get("median_per") or 15) else "적자를 벗어난 지 얼마 되지 않은 회사에 시장 보통보다 비싼 값을 치르는 셈입니다."), f"{J(years_text(f['loss_days']), '은')} 적자였습니다."))
     if ok(f["qop_y"]) and f["qop_y"] <= -15:
         pool.append(F("falling", 91, "bad", f"최근 분기 영업이익은 1년 전보다 {p_(f['qop_y'], 0)}", f"가장 최근 분기 영업이익이 1년 전보다 {p_(-f['qop_y'], 0)} 줄었습니다. 지난 네 분기로 계산한 PER {x_(per)}는 이 속도가 이어지면 금세 옛 숫자가 됩니다.", f"최근 분기 영업이익이 1년 전보다 {p_(-f['qop_y'], 0)} 줄었습니다."))
     if ctx.get("median_per"):
         k = per / ctx["median_per"] * 100
-        pool.append(F("mkt", 57, "good" if k <= 60 else "flat", f"시장 보통의 {p_(k, 0)} 값", f"{home} 시장의 가운데 PER은 {x_(ctx['median_per'])}입니다. 이 회사는 {x_(per)}로, 같은 1원의 이익을 시장 보통의 {p_(k, 0)} 값에 사는 셈입니다.", f"시장 보통 PER({x_(ctx['median_per'])})의 {p_(k, 0)} 값입니다."))
+        times = p_(k, 0) if k < 200 else f"{k / 100:.1f}배" if k < 1500 else "열 배가 넘는"
+        pool.append(F("mkt", 57, "good" if k <= 60 else "flat" if k < 200 else "bad", f"시장 보통의 {times} 값", f"{home} 시장의 가운데 PER은 {x_(ctx['median_per'])}입니다. 이 회사는 {x_(per)}로, 같은 1원의 이익을 시장 보통의 {times} 값에 사는 셈입니다.", f"시장 보통 PER({x_(ctx['median_per'])})의 {times} 값입니다."))
     checks = [("같은 업종보다 싼가", f"{x_(per)} / {x_(there.get('med') or here.get('med'))}", None if not (there.get("med") or here.get("med")) else per < (there.get("med") or here.get("med"))),
               ("시장 보통의 60% 이하", f"{x_(per)} / {x_(ctx.get('median_per'))}", None if not ctx.get("median_per") else per <= ctx["median_per"] * .6),
               ("적자 없는 해", f"{n - len(f['loss_days'])}/{n}년", not f["loss_days"]), ("5년 뒤 이익의 7배 이하", x_(fwd), fwd <= 7)]
@@ -854,15 +945,21 @@ def soros(f: dict, ctx: dict) -> dict[str, Any] | None:
         if not ok(p, e):
             pass
         elif p > 10 and e <= 0:
-            pool.append(F("split", 97, "flat", f"값은 {p_(p, 0, True)}, 이익은 {p_(e, 0, True)} — 전부 믿음이 끌어올렸다", f"{since} 뒤로 주가는 {f'{p / 100 + 1:.1f}배가 됐는데' if p >= 150 else f'{p_(p)} 올랐는데'} 이익은 {p_(-e, 0)} 줄었습니다. 그래서 PER이 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 뛰었습니다. 실적 없이 오른 값은 오르는 동안만 옳습니다.", f"이익은 {p_(-e, 0)} 줄었는데 PER만 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 뛰었습니다."))
+            pool.append(F("split", 97, "flat", f"값은 {up_(p)}, 이익은 {up_(e)} — 전부 믿음이 끌어올렸다", f"{since} 뒤로 주가는 {f'{p / 100 + 1:.1f}배가 됐는데' if p >= 150 else f'{p_(p)} 올랐는데'} 이익은 {p_(-e, 0)} 줄었습니다. 그래서 PER이 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 뛰었습니다. 실적 없이 오른 값은 오르는 동안만 옳습니다.", f"이익은 {p_(-e, 0)} 줄었는데 PER만 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 뛰었습니다."))
         elif p > 10 and k > 0:
             sh = (1 - min(max(sp["share"], 0), 1)) * 100 if ok(sp["share"]) else None
-            pool.append(F("split", 93, "flat", f"오른 값의 {p_(sh, 0)}는 실적이 아니라 기대" if sh else "이익과 기대가 함께 올렸다", f"{since} 뒤로 주가가 {p_(p, 0)} 오르는 동안 이익은 {p_(e, 0)} 늘었고, 나머지는 PER이 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 높아진 몫입니다. " + ("실적이 믿음을 받쳐 주는 동안은 고리가 돕니다." if (sh or 0) < 50 else "믿음이 실적보다 앞서 달리고 있습니다."),
+            pool.append(F("split", 93, "flat", f"오른 값의 {p_(sh, 0)}는 실적이 아니라 기대" if sh else "이익과 기대가 함께 올렸다", f"{since} 뒤로 주가가 {p_(p, 0)} 오르는 동안 이익은 {grew(e)}었고, 나머지는 PER이 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 높아진 몫입니다. " + ("실적이 믿음을 받쳐 주는 동안은 고리가 돕니다." if (sh or 0) < 50 else "믿음이 실적보다 앞서 달리고 있습니다."),
                           f"{since} 뒤 이익은 {p_(e, 0, True)}, PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 올랐습니다."))
+        elif p > 10 and abs((1 + p / 100) / (1 + e / 100) - 1) < .05:
+            pool.append(F("split", 84, "good", f"값 {p_(p, 0, True)}, 이익 {p_(e, 0, True)} — 나란히 올랐다", f"{since} 뒤로 주가가 {p_(p, 0)} 오르는 동안 이익도 {p_(e, 0)} 늘어, PER은 {x_(sp['per0'])}에서 {J(x_(sp['per1']), '으로')} 거의 그대로입니다. 오른 값이 실적으로 설명됩니다. " + ("다만 이미 비싼 값이라, 이익이 이 속도로 늘어 주어야 겨우 제자리입니다." if sp["per1"] > max(40, (ctx.get("median_per") or 15) * 2) else "기대가 부풀린 몫이 없으니 꺼질 거품도 적습니다."), f"값({p_(p, 0, True)})과 이익({p_(e, 0, True)})이 나란히 올랐습니다."))
+        elif p > 10 and sp["per1"] > max(40, (ctx.get("median_per") or 15) * 2):
+            pool.append(F("split", 88, "flat", f"값은 {up_(p)}, 이익은 {up_(e)} — 실적이 기대를 뒤쫓는 중", f"{since} 뒤로 주가가 {p_(p, 0)} 오르는 동안 이익은 {grew(e)}었습니다. PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 내려왔지만 여전히 시장 보통의 몇 배입니다. 먼저 부푼 기대를 이익이 메워 가는 중이라, 이익의 속도가 꺾이는 순간 고리가 거꾸로 돕니다.", f"이익이 빨리 늘어 PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 내려왔지만 아직 높습니다."))
         elif p > 10:
-            pool.append(F("split", 90, "good", f"값은 {p_(p, 0, True)}, 이익은 {p_(e, 0, True)} — 믿음이 실적을 못 따라왔다", f"{since} 뒤로 주가가 {p_(p, 0)} 올랐지만 이익은 그보다 빨리 {grew(e)}었습니다. PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 오히려 낮아졌습니다. 거품이 아니라, 시장이 아직 믿지 않는 상승입니다.", f"이익이 값보다 빨리 늘어 PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 내려왔습니다."))
+            pool.append(F("split", 90, "good", f"값은 {up_(p)}, 이익은 {up_(e)} — 믿음이 실적을 못 따라왔다", f"{since} 뒤로 주가가 {p_(p, 0)} 올랐지만 이익은 그보다 빨리 {grew(e)}었습니다. PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 오히려 낮아졌습니다. 거품이 아니라, 시장이 아직 믿지 않는 상승입니다.", f"이익이 값보다 빨리 늘어 PER은 {x_(sp['per0'])}에서 {x_(sp['per1'])}로 내려왔습니다."))
         else:
-            pool.append(F("split", 80, "bad", f"{since} 뒤로 주가는 {p_(p, 0, True)}", f"{since} 뒤로 주가는 {p_(p, 0, True)}, 이익은 {p_(e, 0, True)}입니다. " + one_of(f, "오르는 고리가 돌고 있다고 보기 어렵습니다.", "값과 실적이 서로를 밀어 주는 모습은 아닙니다.", "사람들이 이 회사의 이야기를 믿지 않게 된 자리입니다.")))
+            pool.append(F("split", 80, "bad", f"{since} 뒤로 주가는 {p_(p, 0, True)}", f"{since} 뒤로 주가는 {up_(p)}, 이익은 {up_(e)}입니다. " + (one_of(f, "실적은 나아졌는데 값은 내렸으니, 사람들이 이 회사의 이야기를 믿지 않게 된 자리입니다.", "값과 실적이 서로를 밀어 주는 모습은 아닙니다.") if p < 0 < e else
+                                                               one_of(f, "실적과 값이 서로를 끌어내리는 고리입니다.", "돌아서는 계기가 보이기 전까지는 물러서 있을 자리입니다.") if p < 0 else
+                                                               one_of(f, "오르는 고리가 돌고 있다고 보기 어렵습니다.", "값이 제자리라, 어느 쪽으로도 고리가 시작되지 않았습니다."))))
     m3, m12 = f["m3"], f["m12"]
     if ok(m3, m12) and m12 > 0:
         pace = ((1 + m12 / 100) ** .25 - 1) * 100                  # 1년을 석 달로 나눈 평균 속도
@@ -937,11 +1034,13 @@ def druckenmiller(f: dict, ctx: dict) -> dict[str, Any] | None:
             pass                                                       # 1년 전보다 못한 회사의 '속도'는 되돌아오는 속도일 뿐이다
         elif r3[2] < r3[1] < r3[0] and r3[2] < r3[0] * .7:
             pool.append(F("accel", 90, "bad", f"늘고는 있지만 속도는 준다: {t}", f"분기마다 {what}이 늘어난 폭이 {t}로 작아지고 있습니다. 이익은 아직 늘지만, 그가 가장 먼저 보는 것은 속도가 꺾이는 순간입니다.", f"분기 증가 폭은 {t}로 작아지고 있습니다."))
-        elif r3[2] > r3[1] > r3[0] and (not ok(y) or y > r3[2]):          # 1년 걸려 는 것보다 한 분기에 더 늘었다면 그 분기가 원래 대목이다(코스트코)
+        elif r3[2] > r3[1] > r3[0] and r3[2] <= 300 and (not ok(y) or y > r3[2]):          # 1년 걸려 는 것보다 한 분기에 더 늘었다면 그 분기가 원래 대목이다(코스트코)
             pool.append(F("accel", 93, "good", f"늘어나는 속도가 빨라진다: {t}", f"분기마다 {what}이 늘어난 폭이 {t}로 커지고 있습니다. " + one_of(f, "좋은 정도가 아니라 '더 빨리 좋아지는' 구간이라, 그가 크게 거는 모습입니다.", "그가 찾는 것은 좋은 회사가 아니라 이렇게 속도가 붙는 순간입니다.", "이 속도가 다음 분기에도 이어지는지가 그에게는 값보다 먼저입니다."), f"분기 증가 폭은 {t}로 커지고 있습니다."))
+    rest = [x for _, x in v[-5:] if ok(x)]
+    low_base = ok(y) and y >= 100 and len(rest) == 5 and v[-5][1] < mean(rest[1:]) * .45
     if ok(y):
         pool.append(F("yoy", 78, "good" if y > 20 else "bad" if y < 0 else "flat", f"{quarter_name(v[-1][0])} {what}, 1년 전보다 {p_(y, 0, True)}" if y < 150 else f"{quarter_name(v[-1][0])} {what}이 1년 전의 {y / 100 + 1:.1f}배",
-                      f"{quarter_name(v[-1][0])} {what}은 {amt(last, m)}으로 1년 전 같은 분기({amt(v[-5][1], m)})" + (f"의 {y / 100 + 1:.1f}배입니다." if y >= 150 else f"보다 {p_(abs(y))} {'늘었습니다' if y >= 0 else '줄었습니다'}.") + (f" 앞 분기보다는 줄었지만, 철을 타는 장사는 지난해 같은 분기와 견줘야 속도가 보입니다." if season else ""),
+                      f"{quarter_name(v[-1][0])} {what}은 {amt(last, m)}으로 1년 전 같은 분기({amt(v[-5][1], m)})" + (f"의 {y / 100 + 1:.1f}배입니다." if y >= 150 else f"보다 {p_(abs(y))} {'늘었습니다' if y >= 0 else '줄었습니다'}.") + (f" 앞 분기보다는 줄었지만, 철을 타는 장사는 지난해 같은 분기와 견줘야 속도가 보입니다." if season else " 다만 1년 전 그 분기가 유난히 나빴던 덕이 커서, 다음 분기부터는 이만한 숫자가 나오기 어렵습니다." if low_base else ""),
                       f"최근 분기 {what}은 {amt(last, m)}으로 1년 전{f'의 {y / 100 + 1:.1f}배' if y >= 150 else f'보다 {p_(y, 0, True)}'}입니다."))
     if len(q) >= 5 and ok(rev[-1], rev[-5], op[-1] if op else None, op[-5] if op else None) and rev[-1] > rev[-5]:
         inc = (op[-1] - op[-5]) / (rev[-1] - rev[-5]) * 100
@@ -951,12 +1050,15 @@ def druckenmiller(f: dict, ctx: dict) -> dict[str, Any] | None:
         elif inc > 0 and rev[-1] / rev[-5] > 1.08:
             pool.append(F("incr", 81 if inc > nowm * 1.2 else 58, "good" if inc >= nowm else "flat", f"더 판 100원에서 {inc:.0f}원이 이익으로 남았다", f"1년 전보다 매출이 {amt(rev[-1] - rev[-5], m)} 늘 때 영업이익은 {amt(op[-1] - op[-5], m)} 늘었습니다. 더 판 100원 가운데 {inc:.0f}원이 이익으로 떨어진 셈"
                           + (f"이라, 지금 이익률({p_(nowm)})은 더 오를 여지가 있습니다." if inc > nowm * 1.05 else "입니다."), f"1년 사이 더 판 100원에서 {inc:.0f}원이 이익으로 남았습니다."))
-    if last > 0 and not f["fin"] and what == "영업이익":
-        run = f["mcap"] / (last * 4 * (1 - C.TAX) * f["own"])
-        if ok(f["core_per"]) and run < f["core_per"] * .75:
-            pool.append(F("run", 76, "good", f"최근 분기 속도로는 PER {x_(run)}", f"지난 1년 이익으로는 PER {x_(f['core_per'])}지만, 최근 분기만큼 네 번 번다고 치면 {x_(run)}입니다. 뒤를 보는 숫자와 앞을 보는 숫자가 이만큼 다릅니다.", f"최근 분기 속도로 계산한 PER은 {x_(run)}입니다."))
-        elif ok(f["core_per"]) and run > f["core_per"] * 1.35:
-            pool.append(F("run", 84, "bad", f"최근 분기 속도로는 PER {x_(run)}로 비싸진다", f"지난 1년 이익으로는 PER {x_(f['core_per'])}지만 최근 분기만큼 네 번 번다고 치면 {x_(run)}입니다. 좋은 시절의 숫자가 아직 PER에 남아 있습니다.", f"최근 분기 속도로는 PER이 {x_(run)}로 비싸집니다."))
+    fy = next((i for i, d in enumerate(f["days"]) if len(v) >= 5 and d >= v[-5][0]), None)                # 1년 전 같은 분기가 들어 있는 결산
+    base = f["op"][fy] if fy is not None else None
+    if last > 0 and not f["fin"] and what == "영업이익" and ok(y, base, f["core_per"], f["t_op"]) and base > 0 and f["t_op"] > 0 and f["core_per"] <= 300:
+        run = f["core_per"] * f["t_op"] / (base * (1 + y / 100))                              # 지금 PER 을 영업이익이 달라지는 만큼만 옮긴다 — 순이익 PER 과 영업이익 PER 을 섞어 견주지 않는다
+        pace = f"최근 분기 이익은 1년 전의 {y / 100 + 1:.1f}배" if y >= 150 else f"최근 분기 이익은 1년 전보다 {p_(y, 0, True)}"
+        if ok(f["core_per"]) and run < f["core_per"] * .75 and y > 0:
+            pool.append(F("run", 76, "good", f"이 속도가 이어지면 PER {x_(run)}", f"지난 1년 이익으로는 PER {x_(f['core_per'])}지만, {pace}입니다. 이 속도가 네 분기 이어진다고 치면 PER은 {x_(run)}입니다. 뒤를 보는 숫자와 앞을 보는 숫자가 이만큼 다릅니다.", f"이 속도가 이어진다고 치면 PER은 {x_(run)}입니다."))
+        elif ok(f["core_per"]) and run > f["core_per"] * 1.35 and y < 0:
+            pool.append(F("run", 84, "bad", f"이 속도가 이어지면 PER {x_(run)}로 비싸진다", f"지난 1년 이익으로는 PER {x_(f['core_per'])}지만, {pace}입니다. 이 속도가 네 분기 이어진다고 치면 PER은 {x_(run)}입니다. 좋은 시절의 숫자가 아직 PER에 남아 있습니다.", f"이 속도가 이어진다고 치면 PER은 {x_(run)}로 비싸집니다."))
     if ok(f["m6"]) and ok(y) and y > 30 and f["m6"] < 0:
         pool.append(F("lag", 80, "flat", f"이익은 뛰는데 주가는 반년째 {p_(f['m6'], 0, True)}", f"이익이 1년 새 {growing(y)} 동안 주가는 최근 반년 {p_(f['m6'], 0, True)}입니다. 시장이 다음 분기의 둔화를 먼저 보고 있거나, 아직 알아채지 못했거나입니다. 어느 쪽인지는 다음 실적이 가릅니다.", f"주가는 반년 동안 {p_(f['m6'], 0, True)}로 이익을 따라가지 않고 있습니다."))
     v2 = f.get("vs200")
@@ -983,7 +1085,7 @@ def simons(f: dict, ctx: dict) -> dict[str, Any] | None:
     tot = sum(z.values())
     top, low = order[0], order[-1]
     if tot <= 0:
-        pool.append(F("mix", 85, "bad", f"다섯 신호의 평균이 시장 아래({tot / len(z):+.2f})", f"다섯 신호의 평균이 {tot / len(z):+.2f}로 시장 보통에 못 미칩니다. '{FACTOR[top[0]][0]}'({top[1]:+.1f})은 앞서지만 '{FACTOR[low[0]][0]}'({low[1]:+.1f})이 더 크게 깎았습니다.", f"신호 평균이 {tot / len(z):+.2f}로 시장 아래입니다."))
+        pool.append(F("mix", 85, "bad", f"다섯 신호의 평균이 시장 아래({tot / len(z):+.2f})", f"다섯 신호의 평균이 {J(f'{tot / len(z):+.2f}', '으로')} 시장 보통에 못 미칩니다. " + (f"'{FACTOR[top[0]][0]}'({top[1]:+.1f})은 앞서지만 '{FACTOR[low[0]][0]}'({low[1]:+.1f})이 더 크게 깎았습니다." if top[1] >= .15 else f"앞선 신호가 하나도 없고, '{FACTOR[low[0]][0]}'({low[1]:+.1f})이 가장 크게 깎았습니다."), f"신호 평균이 {J(f'{tot / len(z):+.2f}', '으로')} 시장 아래입니다."))
     elif top[1] > 0 and tot > 0 and top[1] / max(sum(v for v in z.values() if v > 0), .01) >= .55:
         pool.append(F("mix", 88, "flat", f"'{FACTOR[top[0]][0]}'({top[1]:+.1f}) 하나가 끌어올린 점수", f"다섯 신호의 평균은 {tot / len(z):+.2f}인데, '{FACTOR[top[0]][0]}' 하나가 {top[1]:+.1f}입니다. 한 신호에 기댄 점수는 그 신호가 꺾이면 함께 사라집니다."
                       + (f" '{FACTOR[low[0]][0]}'은 {low[1]:+.1f}로 시장보다 뒤집니다." if low[1] < -.3 else ""), f"평균 {tot / len(z):+.2f}점 가운데 대부분이 '{FACTOR[top[0]][0]}'({top[1]:+.1f})에서 나왔습니다."))

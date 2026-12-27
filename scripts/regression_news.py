@@ -281,6 +281,31 @@ def check_news_plain_words() -> list[str]:
     return out
 
 
+def check_news_keeps_conditions() -> list[str]:
+    """조건을 뒤집지 않는다 — 2026-12-27: '실질가치 이하로 떨어질 때까지는 개입하지 않을 것'이라는 발표를 '이하로 떨어질 때는 개입하지 않겠다'로 실어 반대말이 됐다."""
+    import news_debate as N
+    out = []
+    src = "집값이 연착륙하길 바라지만 경착륙을 하는 경우라도 실질가치 이하로 떨어질 때까지는 정부는 시장에 개입하지 않을 것"
+    for text, want in (("경착륙을 하더라도 실질가치 이하로 떨어질 때는 시장에 개입하지 않겠다고 밝혔습니다.", "이하로 떨어질 때까지는 시장에"), ("가격이 실질가치 이하로 떨어질 때 정부가 나서지 않는 기조", "이하로 떨어질 때까지는 정부가"),
+                       ("집값이 떨어질 때는 거래부터 줄어듭니다.", "집값이 떨어질 때는"), ("실질가치 이하로 떨어질 때까지는 개입하지 않습니다.", "떨어질 때까지는 개입")):
+        if want not in N._keep_until(text, src) or "까지는까지" in N._keep_until(text, src):
+            out.append(f"  [까지] {text} → {N._keep_until(text, src)}")
+    for text, body, bad in (("연소득 7,000만 원 이하 가구", "연 소득 7,000만 원 이상 가구가 대상", True), ("3% 이상", "물가 3% 이하, 성장률 3% 이상", False), ("100 이하면 나쁨", "100 이상이면 좋음, 100 이하면 나쁨", False), ("2% 미만", "2% 이하", False), ("5% 이상", "7% 이하", False)):
+        if N._flipped(text, body) != bad:
+            out.append(f"  [이상·이하] '{text}' ← '{body}' 판정이 {not bad}입니다")
+    items = [{**x} for x in ITEMS]
+    items[0] = {**items[0], "text": f"{items[0]['text']} 정부는 유가가 100달러 이하로 내려올 때까지는 유류세를 되돌리지 않기로 했다."}
+    got = N.validate({"items": [_item(what="국제 원유 선물이 크게 뛰어 정부는 유가가 100달러 이하로 내려올 때는 유류세를 되돌리지 않기로 했습니다.")]}, items, deck=_deck())
+    if not got["items"] or "내려올 때까지는" not in got["items"][0]["what"]:
+        out.append(f"  [싣는 글] 뒤집힌 조건을 바로잡아 실어야 합니다: {[x['what'] for x in got['items']] or got['dropped']}")
+    ask, look = N.prompt_for(items, deck=_deck()), N.fact_prompt(got["items"], items)
+    if "'~할 때까지'" not in ask or "'~할 때까지'" not in look or "'뿐'이라고" not in look:
+        out.append("  [물음] 쓸 때와 대조할 때 모두 조건을 맞대어 보라고 해야 합니다")
+    if not N._FILLER.search("OO클라우드 해킹에 공공기관 영향… 해커 형사고소") or N._FILLER.search("한미, 구속력 있는 합의문 서명") or N._FILLER.search("전기소재 수출 역대 최대"):
+        out.append("  [거르기] 한 회사의 사고·수사 기사는 빼되 '구속력'·'전기소재'는 남겨야 합니다")
+    return out
+
+
 def check_news_is_rescued() -> list[str]:
     """멀쩡한 글을 통째로 버리지 않는다 — 간판 문구가 든 문장만 떼고, 한 사람만 남은 뉴스에는 계기판으로 한 사람을 더 세우고, 낱말은 고쳐 싣는다.
     2026-12-27: 여섯 뉴스를 썼는데 문장 하나씩 때문에 하나만 남아, 그날 저녁 새 글이 실리지 못했다."""

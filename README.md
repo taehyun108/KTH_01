@@ -365,13 +365,14 @@ Actions 탭에서 각각 수동 실행해 보세요 — 리포트를 만들지 �
   '연무율'처럼 잘못 적은 지표 이름은 근거에 있는 이름으로 고칩니다(`_fix_name`). 간판 문구가 또 나오면 그 문장만 떼고, 검토에서 바로잡아 준 낱말은 숫자가 그대로일 때만 받습니다.
   · **뉴스를 통째로 잃지 않게** — 거르고 나서 한 사람만 남은 뉴스에는, 같은 주제의 아직 열지 않은 계기판에서 결론이 다른 사람을 한 명 더 세웁니다(`lend`).
   검사는 `regression_news.py`, 들어오는 기사는 Actions → **Probe data sources** 의 `news` 로 봅니다.
+  '~할 때까지'·이상·이하 같은 조건은 기사와 맞대어 뒤집히지 않게 지킵니다(`_keep_until`·`_flipped`).
 - **거장마다 여는 계기판** — `scripts/econ_data.py`(모으기) · `scripts/econ_facts.py`(사실로 바꾸기). 한국은행(대출 연체율·선행지수·소비자동향·M2·교역조건 …),
   미국 재무부(이자·관세·정부 통장), 뉴욕 연은(연준 채권·역레포), 연준 FRED(회사채 금리 차·실질금리·은행 대출 태도), 세계은행(시가총액÷GDP), 야후 일봉 10년과
   우리가 모은 회사 장부로 일흔 개쯤의 사실을 만들고 숫자·읽는 법·다시 볼 선까지 코드가 씁니다. 모두 키가 없고, 한 곳이 막히면 그 사실만 빠집니다.
   읽는 법은 계기판마다 달라야 합니다(검사가 막음). 사이먼스는 '많이 오른 뒤에는 쉬어 간다' 같은 떠도는 말을 지난 10년에서 실제로 세어 맞는지 틀리는지 적습니다(`TALE`).
   한국은행의 달마다 값은 `cache/ecos.json` 에 쌓습니다. FRED 는 브라우저인 척하는 이름표에는 답하지 않아 도구 이름을 그대로 씁니다. 검사는 `regression_econ.py`, 실제 값은 **Probe data sources** 의 `econ`.
 - **여러 해로 다시 거르기** — `company_history.py`(결산 4~5년·분기 5~6개, `cache/history.json`) → `company_facts.py`(일회성·정점·우선주를 걸러 낸 사실) →
-  `master_lens.py`(거장마다 다른 질문과 그림. 분기 이익은 앞 분기가 아니라 1년 전 같은 분기와 견줍니다 — 철을 타는 회사를 나빠졌다고 읽지 않게) → `deep_view.py`(다시 순위 매기기·며칠째·달라진 것). 시장 전체에서만 나오는 숫자는 `market_base.py`, 그림은 `lens_charts.py`, 카드는 `masters_page.py`. 검사는 `regression_masters.py`.
+  `master_lens.py`(거장마다 다른 질문과 그림. 분기 이익은 앞 분기가 아니라 1년 전 같은 분기와 견줍니다 — 철을 타는 회사를 나빠졌다고 읽지 않게. 순손실·이익이 거의 없는 회사·할부금융을 가진 제조사·지주회사는 읽는 법을 따로 둡니다 — `company_facts.MIXED`, 검사는 `check_lens_reads_right`) → `deep_view.py`(다시 순위 매기기·며칠째·달라진 것). 시장 전체에서만 나오는 숫자는 `market_base.py`, 그림은 `lens_charts.py`, 카드는 `masters_page.py`. 검사는 `regression_masters.py`.
 - **오늘의 한 종목** — `scripts/deep_dive.py`. 45일 안에 다룬 회사는 쉬고 의견이 가장 갈리는 회사 하나를 골라 찬성·보류·반대로 맞붙입니다. '만약에'(이익만 바꿔 본 산수)까지 코드가 계산하고,
   모델은 그 숫자와 기사 제목만으로 씁니다. 자료 밖 숫자·매매 지시·뒤집힌 태도가 든 줄은 버리고, 남은 글을 자료와 한 번 더 맞대어 봅니다. 회사를 정해 다시 만들려면 **Investor debate** 의 `dive` 입력.
 - 수동 실행: Actions → **Investor debate** → Run workflow(`news_only` 를 켜면 경제 뉴스만 3분쯤). 회귀 검사: `check_investor_*`, `check_stock_issue_rules`.

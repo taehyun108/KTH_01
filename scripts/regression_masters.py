@@ -380,6 +380,75 @@ def check_quarters_read_with_season() -> list[str]:
     return out
 
 
+def check_lens_reads_right() -> list[str]:
+    """숫자를 거꾸로 읽지 않는가 — 2026-12-27 에 653개 회사의 글을 읽다가 찾은 어긋남을 그대로 다시 재 본다.
+    순손실인 LG에너지솔루션을 '나쁜 해를 견디는 힘'이라 하고, 지금도 적자인 보잉에 '흑자가 적자로 바뀐다'고 하고, 값과 이익이 똑같이 오른 엑슨모빌을 '믿음이 실적을 못 따라왔다'고 했다."""
+    out = []
+
+    def pool(pid: str, r: dict, h: dict, px: list | None = None, **ctx) -> dict:
+        raw = _lens(pid, _facts(r, h, px), r["mkt"], **ctx)
+        return {x["kind"]: x for x in raw["pool"]} | {"_": raw} if raw else {}
+
+    def need(what: str, x: dict | None, tone: str | None, *words: str, no: tuple = ()) -> None:
+        t = f"{x['head']} {x['text']}" if x else ""
+        if not x or tone and x["tone"] != tone or any(w not in t for w in words) or any(w in t for w in no):
+            out.append(f"  [{what}] {x and x['tone']} · {t[:150] or '사실이 없습니다'}")
+    # 순손실인데 영업은 흑자 — 칭찬하지 않는다
+    thin = _hist([8e10, 1.2e11, -1e11, -1.1e11], opm=.03)
+    need("순손실인데 칭찬", pool("munger", _row(ni=-2.4e11, opm=3.0, per=None), thin).get("stress"), "bad", "순손실", no=("견디는 힘",))
+    # 지금이 지난 몇 해보다 나쁘다
+    now_bad = _hist([1e11] * 4, opm=.10, qop=[2e10, 1e10, 1e10, 1e10, 1e10])
+    need("지금이 가장 나쁨", pool("munger", _row(), now_bad).get("stress"), "bad", "가장 나쁜 해보다", no=("견디는 힘이",))
+    # 지금도 적자인 회사
+    rev = [1e12] * 4
+    red = _hist([-5e10, -2e10, -1.2e11, -2e10], rev=rev, op=[-3e10, -1e10, -1.6e11, -1e10], qop=[-1e9] * 5, qni=[-1e9] * 5)
+    r_red = _row(ni=-4e9, per=None, opm=-.4)
+    need("지금도 적자", pool("munger", r_red, red).get("stress"), "bad", "지금도", "불어납니다", no=("흑자가",))
+    need("이자도 못 번다", pool("marks", {**r_red, "net_cash": False}, {**red, "cash": [1e10] * 4, "debt": [5e11] * 4}).get("live"), "bad", "이자를 못 낸다")
+    need("적자에서 덜 적자", pool("fisher", _row(ni=-4e9, per=None, opm=-1.0), _hist([-3e11, -2e11, -1e11, -5e10], rev=[5e11, 6e11, 8e11, 1e12], op=[-2e11, -1.5e11, -1e11, -3e10], qop=[-1e9] * 5)).get("margin"), "flat", "적자 폭", no=("더 남는다",))
+    # 값과 이익이 나란히 오른 회사
+    px = [73000.0] * 48 + [73000.0 + 27000.0 * i / 11 for i in range(12)]
+    need("나란히 오름", pool("soros", _row(ni=1.37e11, opm=20.0), _hist([9e10, 9.5e10, 9.8e10, 1e11], opm=.18), px).get("split"), "good", "나란히", no=("못 따라왔다",))
+    # 이익이 보통 해 수준인 경기순환주에 정점의 경고를 하지 않는다
+    steel = {"industry": "Steel", "sector": "Basic Materials"}
+    need("보통 해의 경기순환주", pool("lynch", _row(ni=1.1e11, **steel), _hist([1.8e11, 1.0e11, .6e11, 1.0e11])).get("type"), "flat", "정점과는 거리")
+    need("정점의 경기순환주", pool("lynch", _row(ni=3e11, opm=30.0, **steel), _hist([1.8e11, 1.0e11, .6e11, 1.0e11], opm=.3)).get("type"), "bad", "정점이라는 신호")
+    need("린치가 보기로 든 업종", pool("lynch", _row(ni=.78e11, industry="Auto Manufacturers"), _hist([.74e11, 1.2e11, 1.25e11, .94e11])).get("type"), None, "경기순환주", "보기로 든")
+    # 적자를 오간 회사에 성장률(PEG)을 들이대지 않는다
+    turn = pool("lynch", _row(ni=5e11, opm=50.0), _hist([5e10, -1e11, -5e10, 1e11], opm=.4))
+    need("들쭉날쭉한 이익의 PEG", turn.get("peg"), "flat", "고르게", no=("해마다 78% 크는 회사",))
+    # 재고는 물건을 파는 회사에서만 본다
+    stock = dict(qinv=[5e10, 5e10, 5e10, 5e10, 9e10])
+    if "inv" not in pool("lynch", _row(), _hist([1e11] * 4, **stock)) or "inv" in pool("lynch", _row(industry="Airlines"), _hist([1e11] * 4, **stock)):
+        out.append("  [재고] 물건을 파는 회사의 재고는 보고, 항공사의 기름·부품 재고로는 말하지 않아야 합니다")
+    # '이 속도가 이어지면' — 이익이 3% 늘었는데 PER 이 37배에서 23배로 내려간다고 하지 않는다
+    q = [.9e11 / 4 * k for k in (1, 1, 1, 1, 1.03)]
+    slow = pool("druckenmiller", _row(ni=4e10, per=25.0, opm=30.0), _hist([4e10] * 4, op=[.9e11] * 4, rev=[3e11] * 4, qop=q))
+    if "run" in slow:
+        out.append(f"  [이어지면] 3% 늘어난 회사에 할 말이 아닙니다: {slow['run']['head']}")
+    # 뜻 없는 숫자를 늘어놓지 않는다
+    far = _hist([-2.9e11, 1e11, 1e11, 1e11])                                                          # 평균 이익 25억 원 — 빚 갚는 데 400년
+    r_far = _row(ni=1.2e11)
+    need("300배", pool("graham", r_far, {**far, "debt": [1e12] * 4}).get("avg"), "bad", "모두 더해도")
+    need("빚 400년", pool("buffett", r_far, {**far, "debt": [1e12] * 4}).get("debt"), "bad", "40년 넘게", no=("400년",))
+    need("자본이 얇은 ROE", pool("buffett", _row(), _hist([1e11] * 4, eq=[2e10, 2e10, 2e10, 2e10])).get("roe"), "flat", "얇은 자본")
+    need("현금이 이익의 열 배", pool("munger", _row(ni=1e10, per=100.0), _hist([1e10] * 4, ocf=[1e11] * 4)).get("cash"), "flat", "현금으로 값을", no=("1000원",))
+    need("통장은 적자", pool("munger", _row(), _hist([1e11] * 4, ocf=[-5e10] * 4)).get("cash"), "bad", "장부는 흑자", no=("-50원",))
+    need("쌓이는 현금이 너무 적다", pool("klarman", _row(mcap=2e13, ni=1e11, pbr=20.0), _hist([1e11] * 4, ocf=[1.5e11] * 4)).get("fcf"), "flat", "뿐", "국채")
+    import master_lens as L
+    if L.x_(33027) != "300배 이상" or L.fix("PER 300배 이상라 비싸고 300배 이상로 뛰었지만 300배 이상를 넘고 300배 이상지만") != "PER 300배 이상이라 비싸고 300배 이상으로 뛰었지만 300배 이상을 넘고 300배 이상이지만":
+        out.append(f"  [조사] {L.x_(33027)} · {L.fix('PER 300배 이상라 비싸고 300배 이상로 뛰었지만 300배 이상를 넘고 300배 이상지만')}")
+    # 합친 장부 — 할부금융을 가진 자동차 회사, 상장 자회사를 거느린 지주회사
+    debt = {**_hist([1e11] * 4), "debt": [1.7e12] * 4, "ocf": [-1e10] * 4}
+    car, hold = _row("005380.KS", industry="Auto Manufacturers"), _row("001040.KS", industry="Conglomerates")
+    need("할부금융의 빚", pool("buffett", car, debt).get("debt"), "flat", "할부")
+    need("지주회사의 빚", pool("graham", hold, debt).get("debt"), "flat", "자회사")
+    if pool("klarman", car, debt) or "cash" in pool("munger", car, debt):
+        out.append("  [할부금융] 고객에게 빌려준 돈이 섞인 현금흐름으로 '돈이 샌다'고 하면 안 됩니다")
+    need("지주회사의 현금", pool("klarman", hold, {**_hist([1e11] * 4), "ocf": [6e11] * 4}).get("fcf"), "flat", "자회사 지분만큼")
+    return out
+
+
 def check_big_sides() -> list[str]:
     """대형주 카드 — 회사마다 '눈에 띄는 점'과 '걸리는 점'이 다르고, 고른 사람을 막아선 사람으로 세우지 않고, 가장 가까웠던 사람을 바르게 짚는다.
     2026-12-27: 스무 장이 모두 '11명 가운데 고른 사람 0 … 예: 버핏' 한 틀이라 복붙처럼 읽혔다."""

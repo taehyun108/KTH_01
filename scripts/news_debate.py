@@ -71,9 +71,9 @@ TOPIC_WORDS = tuple((name, re.compile(rx, re.I)) for name, rx in (
     ("경기·고용", r"고용|실업|취업자|일자리|성장률|\bGDP\b|경기|자영업|내수|소비자?심리|혼인|출생|\bjobs?\b|hiring|unemployment|recession|consumer (?:confidence|spending|prices)|econom"),
     ("정책·재정", r"재정|예산|세금|세제|증세|감세|나랏빚|국가\s?채무|공공기관|지방\s?이전|한은.{0,6}이전|기금|budget|\bdebt\b|\btax|borrow"),
 ))
-# 뉴스처럼 보여도 하루의 경제를 말해 주지 않는 것 — 홍보·행사·인사 기사와 정당끼리의 공방
+# 뉴스처럼 보여도 하루의 경제를 말해 주지 않는 것 — 홍보·행사·인사 기사, 정당끼리의 공방, 한 회사의 사고와 수사
 _FILLER = re.compile(r"시상식|공모전|업무\s?협약|\bMOU\b|이벤트|할인|사은|기부|봉사|사회공헌|기념\s?행사|캠페인|출시|선보여|부고|\[인사\]|\[게시판\]|\[포토|\[경제스냅\]|"
-                     r"국민의힘|민주당|혁신당|개혁신당|탄핵|대선|총선|지방선거|오늘의\s?(?:운세|증시 일정)|모집|채용\s?설명회|잔여\s?용지|how to|quiz|\bdeals?\b.{0,12}\bchristmas\b", re.I)
+                     r"국민의힘|민주당|혁신당|개혁신당|탄핵|대선|총선|지방선거|해킹|형사\s?고소|압수\s?수색|구속(?!력)|기소(?:됐|돼|했|유예)|오늘의\s?(?:운세|증시 일정)|모집|채용\s?설명회|잔여\s?용지|how to|quiz|\bdeals?\b.{0,12}\bchristmas\b", re.I)
 MAX_REPORTS = 14
 # 하루 몇 번뿐인 일이라 더 꼼꼼한 모델에게 먼저 맡긴다(하루 20회 — 영상 분석은 500회짜리 Lite 를 쓴다). 막히면 Lite → NVIDIA.
 # 2026-12-23: Lite 가 '한국 다시 앞선 일본… 1인당 GDP 6달러 차로 역전'을 '한국이 일본을 앞섰다'로 거꾸로 옮겼다.
@@ -209,6 +209,27 @@ def _fix_name(s: str, near: str) -> str:
 
 
 # ── 1. 모으기 ────────────────────────────────────────────────────────────
+_UNTIL = re.compile(r"(\S+)\s([가-힣]+)\s?때까지")
+_BOUND = re.compile(r"(\d[\d,.]*)(?:\s?(?:%p?|퍼센트|[가-힣]{1,3})){0,2}?\s?(이상|초과|이하|미만)")
+
+
+def _keep_until(text: str, src: str) -> str:
+    """'이하로 떨어질 때까지는 개입하지 않는다'를 '떨어질 때는 개입하지 않는다'로 줄여 반대말이 된 것을 되돌린다(2026-12-27 집값 정책 뉴스).
+    기사에 '…까지'로 적힌 바로 그 두 낱말이 있을 때만 손댄다."""
+    for a, b in set(_UNTIL.findall(src)):
+        text = re.sub(rf"({re.escape(a)}\s{re.escape(b)}\s?때)(?!까지)(?:에는|에도|는|엔|에)?(?=\s)", r"\1까지는", text)
+    return text
+
+
+def _flipped(text: str, src: str) -> bool:
+    """같은 수에 붙은 이상·이하가 기사와 거꾸로인가."""
+    up = lambda w: w in ("이상", "초과")                                                             # noqa: E731
+    seen: dict[str, set[bool]] = {}
+    for n, w in _BOUND.findall(src):
+        seen.setdefault(n.replace(",", ""), set()).add(up(w))
+    return any(seen.get(n.replace(",", "")) == {not up(w)} for n, w in _BOUND.findall(text))
+
+
 _BYLINE = re.compile(r"^[▲\s]*(?:\([^()]{2,24}=[^()]{2,14}\)\s*)?(?:[가-힣]{2,4}(?:\s[가-힣]{2,4})?\s?(?:기자|특파원|통신원)\s?=\s*)?")
 
 
@@ -361,7 +382,7 @@ def prompt_for(items: list[dict], facts: str = "", deck: list[dict] | None = Non
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
         "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
         "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않고, 누가 한 일인지(정부·의회·중앙은행·회사)와 방향(누가 앞섰는지, 올랐는지 내렸는지)을 바꾸지 않는다"
-        "(제목의 'A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다). 말의 세기도 그대로 둔다 — '당장 계획 없다'를 '연기'나 '철회'로, '검토'를 '결정'으로 바꾸지 않는다. 제목과 거장의 문장도 같다.\n"
+        "(제목의 'A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다). 조건('~할 때까지', '~하지 않는 한', 이상·이하)을 빠뜨리거나 바꾸지 않는다('이하로 떨어질 때까지는 하지 않는다'를 '떨어질 때는 하지 않는다'로 쓰면 반대말이 된다). 말의 세기도 그대로 둔다 — '당장 계획 없다'를 '연기'나 '철회'로, '검토'를 '결정'으로 바꾸지 않는다. 제목과 거장의 문장도 같다.\n"
         "- src: 근거가 된 번호 1~3개. 모두 바로 그 일을 다룬 기사여야 한다. 분위기만 비슷한 기사는 넣지 않는다.\n"
         "- chain: 이 일이 번지는 길 3~4칸, 칸마다 30자 이내의 짧은 문장. 첫 칸은 기사에 적힌 일이고, 그다음은 앞 칸이 부르는 결과를 한 칸씩 잇는다(원인 → 결과를 건너뛰지 않는다). "
         "마지막 칸은 읽는 사람의 살림이나 회사의 이익에 닿아야 한다. 아직 일어나지 않은 일은 '~하기 쉽습니다', '~할 수 있습니다'로 쓴다.\n"
@@ -432,13 +453,14 @@ def fact_prompt(news: list[dict], items: list[dict], facts: str = "") -> str:
                     + (f"\neasy: {it['easy']}" if it.get("easy") else ""))
     return ("너는 기사 대조를 맡은 편집자다. 뉴스 정리마다 '제목'과 '무슨 일'을 '근거'와 한 문장씩 맞대어 보고 어긋난 곳을 찾아라.\n"
             "- 방향: 누가 앞섰는지, 올랐는지 내렸는지, 늘었는지 줄었는지가 근거와 같은가. 제목의 말 순서에 속지 않는다('A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다).\n"
+            "- 조건: '~할 때까지', '~하지 않는 한', '~이면', 이상·이하·미만·초과가 근거와 같은가('이하로 떨어질 때까지는 개입하지 않는다'를 '이하로 떨어질 때는 개입하지 않는다'로 쓰면 반대말이다). 한 글자까지 맞대어 본다.\n"
             "- 주어: 누가 한 일인지, 한 곳의 일인지 여러 곳의 일인지가 같은가.\n"
             "- 까닭: 근거에 없는 원인과 결과를 이어 붙이지 않았는가. 따로 일어난 두 가지 일을 하나로 묶지 않았는가.\n"
             "- 숫자: 무엇의 숫자인지가 같은가.\n"
             "- 세기: 근거보다 세게 말하지 않았는가('당장 계획 없다'를 '연기·철회'로, '검토'를 '결정'으로, '주장'을 '사실'로 바꾼 것).\n"
             "어긋난 뉴스는 ok 를 false 로 하고 why 에 무엇이 어떻게 다른지 한 문장으로 적는다. 줄여 쓴 것과 표현만 다른 것은 어긋난 것이 아니다.\n"
             "거장의 문장(id: 문장)은 의견이므로 옳고 그름을 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말하거나 더 세게 바꿔 말하거나 근거에 없는 형편을 사실처럼 덧붙인 문장, "
-            "바로 아래 적힌 계기판의 숫자를 거꾸로 읽은 문장(내린 것을 올랐다고, 낮은 자리를 높은 자리라고 하는 식), "
+            "바로 아래 적힌 계기판의 숫자를 거꾸로 읽은 문장(내린 것을 올랐다고, 낮은 자리를 높은 자리라고, 절반이나 되는 것을 '뿐'이라고 하는 식), "
             "이 뉴스가 아니라 어느 뉴스에 붙여도 말이 되는 뻔한 문장, 무엇을 볼지 말하지 않고 '신중'·'주목'·'확인' 같은 말로만 맺은 문장은 bad 에 그 id 를 적는다.\n"
             "chain 은 이 일이 번지는 길이다. 첫 칸이 근거에 없는 일이거나, 원인과 결과의 방향이 거꾸로면(금리가 올라 빚 부담이 준다고 하는 식) bad 에 chain 을 적는다.\n"
             "easy 는 쉽게 풀어 쓴 말이다. 뉴스와 다른 일을 말하거나(이미 따낸 일을 '첫 관문을 통과했다'고 하는 식) 뉴스와 이어지지 않는 엉뚱한 비유면 bad 에 easy 를 적는다.\n"
@@ -626,6 +648,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             src.append(x)
         text, found = _evidence(src)
         nums = base | found
+        title, what = _keep_until(title, text), _keep_until(what, text)
         why = ("근거 없음" if not src else "분류 밖" if topic not in TOPICS else "같은 기사를 또 씀" if src[0]["url"] in cited
                else _wrong(title, 60, nums, True) or _wrong(what, 170, nums, True))
         if why.startswith("근거에 없는 숫자") and not _wrong(f"{title} {what}", 999, base | _evidence(cited_all)[1], True):
@@ -633,11 +656,12 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         # 영어 기사만 근거면 한국어 요약과 겹치는 낱말이 없는 것이 정상이다 — 숫자 검사만 한다
         if not why and re.search(r"[가-힣]", text):
             why = ("근거 기사와 겹치지 않음" if len(said & _words(text)) < 2
+                   else "이상·이하가 기사와 거꾸로" if _flipped(f"{title} {what}", text)
                    else "기사에 없는 회사" if any(c in f"{title} {what}" and not _firm_in(c, text) for c in firms) else "")
         if why:
             toss(f"뉴스 {why}", title)
             continue
-        chain = _chain(it.get("chain"), nums, said | _words(text))
+        chain = [_keep_until(t, text) for t in _chain(it.get("chain"), nums, said | _words(text))]
         views, here = [], set()
         for v in it.get("views") or []:
             if not isinstance(v, dict):
@@ -649,7 +673,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             if who:          # 이름표 뒤에 붙으므로 이름으로 시작하면 떼어 낸다
                 line = re.sub(rf"^(?:{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?|이라면|라면)[,\s]+", "", line)
             card = f"{f['name']} {f['value']} {f['note']} {f['read']} {f['again']}" if f else ""
-            line = _fix_name(_tight(_plain(line)), f"{text} {card}")
+            line = _keep_until(_fix_name(_tight(_plain(line)), f"{text} {card}"), text)
             line = _unsign(who, line, log, signs) if who else line
             why = ("없는 계기판" if not f else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] + (who in here) >= 2
                    else "같은 계기판을 또 엶" if f["same"] in opened else "태도 표시" if stance not in STANCES else _wrong(line, 210, nums | _nums(card))
@@ -677,7 +701,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             cited.add(src[0]["url"])
         allnums |= found | {n for v in views for n in _nums(f"{v['fact']['value']} {v['fact']['note']}")}
         near = " ".join([text, *(f"{v['fact']['name']} {v['fact']['note']} {v['text']}" for v in views)])
-        split, easy = (_fix_name(_plain(t), near) for t in (_polite(it.get("split")), _clean(it.get("easy"))))
+        split, easy = (_keep_until(_fix_name(_plain(t), near), text) for t in (_polite(it.get("split")), _clean(it.get("easy"))))
         (out if full else half).append({"topic": topic, "title": _plain(title), "what": _plain(what), "src": [_ref(x) for x in src], "chain": chain, "views": views,
                     "split": "" if _wrong(split, 130, allnums) else split, "easy": "" if _wrong(easy, 100, nums) else easy})
     wrap = raw.get("wrap") if isinstance(raw, dict) and isinstance(raw.get("wrap"), dict) else {}
