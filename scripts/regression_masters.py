@@ -366,7 +366,7 @@ def check_quarters_read_with_season() -> list[str]:
     if not toy["gate"]:
         out.append("  [철] 1년 전보다 크게 늘었고 주가 흐름도 좋으면, 앞 분기보다 줄었다는 까닭만으로 떨어뜨리지 않아야 합니다")
     meta = dru([2.05e10, 2.47e10, 2.29e10, 1.88e10, 1.30e10])
-    if kinds(meta).get("streak") != "bad" or meta["gate"] or "3분기 연속 줄었다" not in meta["no"]["head"]:
+    if kinds(meta).get("streak") != "bad" or meta["gate"] or "3분기 연속 줄어" not in meta["no"]["head"]:
         out.append(f"  [철] 1년 전보다도 줄었으면 나빠진 것입니다: {kinds(meta)} · {meta['no']['head']}")
     cruise = dru([7.5e10, 1.8e10, 2.3e10, 3.6e10, 6.2e10])
     if kinds(cruise).get("streak") != "bad" or "1년 전에는 못 미친다" not in cruise["no"]["head"] or "accel" in kinds(cruise) or cruise["gate"]:
