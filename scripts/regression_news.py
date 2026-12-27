@@ -306,6 +306,38 @@ def check_news_keeps_conditions() -> list[str]:
     return out
 
 
+def check_news_gauge_fits() -> list[str]:
+    """계기판이 그 뉴스의 것인가 — 2026-12-27: 국내 집값 뉴스에 '대출 문턱을 높인 은행(미국)'을, 국내 카드 소비 뉴스에 미국 소비재 회사의 매출을 댔다."""
+    import news_debate as N
+    out = []
+    home, card, chip = "집값 실질가치 이하로 떨어질 때까지 정부 개입 안 해 서울 아파트값", "12월 숙박·음식점 카드 이용액 급감", "미국 대중국 반도체 수출 통제 법안 서명"
+    for name, said, topic, want in (("대출 문턱을 높인 은행(미국)", home, "부동산·가계", True), ("손님을 직접 상대하는 회사의 매출(미국)", card, "경기·고용", True), ("손님을 직접 상대하는 회사의 매출(한국)", card, "경기·고용", False),
+                                    ("반도체 회사가 매출에서 연구에 쓰는 몫(미국)", chip, "AI·반도체", False), ("외식비를 늘리겠다는 사람(한국)", "미국 소비심리 다섯 달 만에 최저", "경기·고용", True),
+                                    ("외식비를 늘리겠다는 사람(한국)", "미국 소비 둔화에 한국 수출도 흔들", "경기·고용", False), ("금값", home, "부동산·가계", False)):
+        if N._elsewhere(name, said, topic) != want:
+            out.append(f"  [나라] '{name}' ← '{said[:24]}' 판정이 {not want}입니다")
+    # 바로 위에 적힌 숫자를 되읽기만 한 첫 문장은 떼고, 뉴스와 이은 문장은 둔다
+    f = {"name": "한국에 풀린 돈(M2)이 느는 속도", "value": "1년 새 +5.7%", "note": "석 달 전에는 +6.1%였습니다."}
+    rest = "금리를 내리지 않고 버티는 동안에도 새로 풀린 돈은 은행을 거쳐 집과 주식으로 흘러갑니다. 이자를 감당하는 회사부터 그 돈을 먼저 만지니 그쪽을 고를 만합니다."
+    said = N._words("한국은행 기준금리 동결, 가계대출 다시 증가")
+    if N._unrecite(f"한국에 풀린 돈이 1년 전보다 5.7% 늘어나는 속도는 시중에 돈이 돌고 있음을 보여 줍니다. {rest}", f, said) != rest:
+        out.append("  [되읽기] 계기판을 다시 읽기만 한 첫 문장은 떼어야 합니다")
+    for keep in (f"가계대출이 다시 느는데 한국에 풀린 돈까지 1년 새 5.7% 불어나면 집값부터 들썩입니다. {rest}", f"한국에 풀린 돈이 1년 전보다 5.7% 늘었습니다. 이 돈은 은행을 거쳐 갑니다. {rest}", "한국에 풀린 돈이 1년 전보다 5.7% 늘었습니다. 돈이 돕니다. 짧습니다."):
+        if N._unrecite(keep, f, said) != keep:
+            out.append(f"  [되읽기] 뉴스와 이은 문장이나 떼면 말이 끊기는 문장은 두어야 합니다: {keep[:40]}")
+    if not N._only("현금이 남는 회사가 59곳뿐이라는 점은 위험 신호입니다.", "한국 125곳 가운데 59곳") or N._only("이자도 못 내는 회사는 14곳뿐입니다.", "한국 125곳 가운데 14곳"):
+        out.append("  [뿐] 절반 가까이를 '뿐'이라고 읽은 글은 걸러야 합니다")
+    # 실제로 거르고, 한 사람을 더 세울 때도 같은 잣대를 쓴다
+    deck = [{**f, "name": f["name"] + "(미국)"} if f["who"] == "buffett" else f for f in _deck()]
+    items = [_news(1, "서울 아파트값 석 달째 내려…거래도 절반으로"), *ITEMS[1:]]
+    got = N.validate({"items": [_item(topic="에너지·원자재", title="서울 아파트값 석 달째 하락", what="서울 아파트값이 석 달째 내리고 거래도 절반으로 줄었습니다.", views=[_v("buffett"), _v("dalio"), _v("soros")])]}, items, deck=deck)
+    if not any(x.startswith("다른 나라 계기판") for x in got["dropped"]):
+        out.append(f"  [나라] 다른 나라 계기판을 댄 글은 버려야 합니다: {got['dropped']}")
+    if "나라를 맞춘다" not in N.prompt_for(items, deck=deck):
+        out.append("  [나라] 물음에도 나라를 맞추라고 적어야 합니다")
+    return out
+
+
 def check_news_is_rescued() -> list[str]:
     """멀쩡한 글을 통째로 버리지 않는다 — 간판 문구가 든 문장만 떼고, 한 사람만 남은 뉴스에는 계기판으로 한 사람을 더 세우고, 낱말은 고쳐 싣는다.
     2026-12-27: 여섯 뉴스를 썼는데 문장 하나씩 때문에 하나만 남아, 그날 저녁 새 글이 실리지 못했다."""

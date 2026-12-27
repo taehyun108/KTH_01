@@ -39,7 +39,7 @@ import investor_rules as R
 KST = dt.timezone(dt.timedelta(hours=9))
 E = html.escape
 N_ITEMS = 4                 # 하루에 다룰 뉴스 수
-VERSION = 3                 # 글의 짜임이나 쓰는 법이 바뀌면 올린다 — 옛 짜임의 글이 '오늘 이미 만든 더 나은 글'로 남지 않게
+VERSION = 4                 # 글의 짜임이나 쓰는 법이 바뀌면 올린다 — 옛 짜임의 글이 '오늘 이미 만든 더 나은 글'로 남지 않게
 KEEP_LOG = 130              # 최근에 한 말을 남겨 두는 수(한 번에 열 줄쯤, 하루 두 번) — 되풀이를 막는 데 쓴다
 ALIKE = .38                 # 같은 사람이 최근에 한 말과 세 글자 조각이 이만큼 겹치면 되풀이로 본다(지난 글 145문장: 보통 .14, 열에 아홉은 .32 아래)
 CAPS = {"ko": 28, "en": 14}             # 모델에 넘길 국내·해외 기사 수
@@ -391,6 +391,7 @@ def prompt_for(items: list[dict], facts: str = "", deck: list[dict] | None = Non
         "- easy: 쉽게 말하면 — 전문 용어 없이 생활 속 비유 한 문장, 60자 이내\n"
         "[views 고르는 법]\n"
         "· 계기판의 숫자가 이 뉴스를 읽는 데 정말 쓰이는 사람만 고른다. 계기판 하나는 모두 합쳐 한 번만, 한 사람은 모두 합쳐 두 번까지, 한 뉴스에는 한 번만 쓴다.\n"
+        "· 나라를 맞춘다. 국내 살림·집값·소비 뉴스에 이름 끝이 (미국)인 계기판을 쓰지 않고, 미국 안의 일에 (한국) 계기판을 쓰지 않는다. 관세·환율·반도체처럼 두 나라가 얽힌 뉴스는 괜찮다.\n"
         "· 결론이 서로 다른 사람을 고른다(한 사람은 기회, 한 사람은 경계처럼). 같은 말을 할 사람 둘을 세우지 않는다. 13명을 다 쓰려고 애쓰지 않는다.\n"
         "[views.text 쓰는 법] 화면에는 'OO이라면'이라는 이름표, 계기판의 이름·숫자, 읽는 법이 이미 적혀 있다. 이름으로 시작하지 않고, 숫자의 뜻이나 그 사람의 원칙을 다시 설명하지 않는다. 2~3문장, 90~170자.\n"
         "· ① 이 뉴스와 그 숫자를 잇는다 — 이 뉴스가 그 숫자를 어느 쪽으로 밀지, 또는 그 숫자 때문에 이 뉴스가 왜 더(덜) 무서운지를 까닭과 함께. ② 그래서 누가 먼저 다치고 누가 버티는지(업종·살림·나라) 짚는다. ③ 그래서 이 사람이라면 무엇을 하거나 하지 않을지로 끝낸다.\n"
@@ -553,7 +554,7 @@ def lend(items: list[dict], half: list[dict], deck: list[dict]) -> list[dict]:
         if len(out) >= N_ITEMS or not views or it["src"][0]["url"] in told:                 # 다시 쓴 같은 뉴스가 이미 있다
             continue
         here, shut = {v["who"] for v in views}, opened | {v["fact"]["same"] for v in views}
-        more = [f for f in deck if it["topic"] in f["topics"] and f["same"] not in shut and f["who"] not in here and used[f["who"]] < 2 and _can_compare(views + [{"who": f["who"], "stance": f["stance"]}])]
+        more = [f for f in deck if it["topic"] in f["topics"] and not _elsewhere(f["name"], f"{it['title']} {it['what']}", it["topic"]) and f["same"] not in shut and f["who"] not in here and used[f["who"]] < 2 and _can_compare(views + [{"who": f["who"], "stance": f["stance"]}])]
         if more:
             f = min(more, key=lambda f: (f["stance"] in {v["stance"] for v in views}, used[f["who"]], f["topics"].index(it["topic"])))
             out.append({**it, "views": views + [_by_code(f)], "split": ""})                 # 갈리는 지점은 빠진 사람 이야기일 수 있다
@@ -593,6 +594,37 @@ def _unsign(who: str, text: str, log: list[dict], signs: set[str]) -> str:
     keep = [p for p in parts if not any(m in signs or any(m in o for o in mine) for m in SIGNS.findall(p))]
     left = " ".join(keep)
     return left if len(keep) < len(parts) and len(left) >= 60 else text
+
+
+_ABROAD = re.compile(r"미국|美|연준|뉴욕|월가|트럼프|나스닥|중국|中|일본|日|유럽|세계|글로벌|중동|이란|러시아|국제|해외|수출|수입(?!차)|관세|환율|달러|무역|통상|공급망|반도체|유가|원유|원자재|빅테크|\b(?:US|U\.S\.|Fed|EU|AI|S&P)\b|인공지능", re.I)
+_LOCAL = re.compile(r"한국|국내|서울|수도권|한은|코스피|코스닥|원화|원/달러|우리나라|韓")
+
+
+def _elsewhere(name: str, said: str, topic: str) -> bool:
+    """다른 나라 계기판인가 — 국내 집값·소비 뉴스에 '대출 문턱을 높인 은행(미국)'을 대면 아무 말이나 붙인 글이 된다(2026-12-27).
+    관세·환율·반도체처럼 두 나라가 얽힌 뉴스는 막지 않는다."""
+    if "(미국)" in name:
+        return not _ABROAD.search(said)
+    return "(한국)" in name and topic in ("경기·고용", "부동산·가계", "정책·재정") and "미국" in said and not _LOCAL.search(said)
+
+
+def _unrecite(line: str, f: dict, said: set[str]) -> str:
+    """첫 문장이 바로 위에 적힌 계기판을 다시 읽은 것뿐이면 뗀다(said: 뉴스에 나온 낱말 — 그 숫자를 뉴스와 이은 문장은 그대로 둔다).
+    남는 글이 두 문장 70자를 넘고, 앞 문장을 가리키는 말로 시작하지 않을 때만."""
+    parts = re.split(r"(?<=[다요죠]\.)\s+", line)
+    first, rest = parts[0], " ".join(parts[1:])
+    if len(parts) < 3 or len(rest) < 70 or re.match(r"(?:이|그|이런|이러한|이처럼|그런|그래서|따라서|하지만|그런데|그러나|다만|반면|이에|여기에|또한?|게다가)[\s,]", rest):
+        return line
+    name, shown = _words(f["name"]), _nums(f["value"])
+    same = sum(w[:2] in first for w in name) / max(len(name), 1)
+    linked = {w for w in _words(first) & said if not any(w[:2] == n[:2] for n in name)}
+    return rest if shown and shown <= _nums(first) and (same >= .6 or len(shown) >= 2) and not linked else line
+
+
+def _only(line: str, value: str) -> bool:
+    """셋에 하나가 넘는 것을 '뿐'이라고 했나 — '한국 125곳 가운데 59곳'을 '59곳뿐'으로 읽으면 뜻이 거꾸로 선다."""
+    m = re.search(r"(\d+)곳 가운데 (\d+)곳", value)
+    return bool(m) and int(m[2]) >= int(m[1]) * .35 and bool(re.search(rf"{m[2]}곳(?:뿐|밖에|에 불과)", line))
 
 
 def _chain(raw: Any, nums: set[str], said: set[str]) -> list[str]:
@@ -674,10 +706,10 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 line = re.sub(rf"^(?:{re.escape(R.BY_ID[who]['short'])}(?:이라면|라면|은|는|이|가)?|이라면|라면)[,\s]+", "", line)
             card = f"{f['name']} {f['value']} {f['note']} {f['read']} {f['again']}" if f else ""
             line = _keep_until(_fix_name(_tight(_plain(line)), f"{text} {card}"), text)
-            line = _unsign(who, line, log, signs) if who else line
-            why = ("없는 계기판" if not f else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] + (who in here) >= 2
+            line = _unrecite(_unsign(who, line, log, signs), f, said) if who else line
+            why = ("없는 계기판" if not f else "다른 나라 계기판" if _elsewhere(f["name"], f"{title} {what}", topic) else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] + (who in here) >= 2
                    else "같은 계기판을 또 엶" if f["same"] in opened else "태도 표시" if stance not in STANCES else _wrong(line, 210, nums | _nums(card))
-                   or ("너무 짧음" if len(line) < 45 else "") or ("기사에 없는 회사" if any(c in line and not _firm_in(c, f"{text} {card}") for c in firms) else "")
+                   or ("너무 짧음" if len(line) < 45 else "계기판을 거꾸로 읽음" if _only(line, f["value"]) else "") or ("기사에 없는 회사" if any(c in line and not _firm_in(c, f"{text} {card}") for c in firms) else "")
                    or ("계기판 설명을 되풀이" if alike(line, card) > .6 else "예문을 베낌" if alike(line, GOOD) > .35 else "")
                    or _again(who, line, log, texts, signs))
             if why:
