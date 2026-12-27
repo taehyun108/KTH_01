@@ -65,10 +65,11 @@ def build_message(report: dict, sections: list[tuple[str, str, list[str]]]) -> l
         f'🎬 <a href="{e(video)}">유튜브 영상 보기</a>' if video else "",
     ]))]
 
-    for num, heading, lines in sections:
+    # 번호는 차례대로 다시 센다 — 본문이 세 토막인 글은 06 이 없어 05 다음이 07 이었다(화면은 style.css 가 센다)
+    for k, (_num, heading, lines) in enumerate(sections, 1):
         body = "\n".join(f"• {e(l)}" for l in lines) if len(lines) > 1 \
             else "\n".join(e(l) for l in lines)
-        parts.append(f"<b>{e(num)}. {e(heading)}</b>\n{body}".strip())
+        parts.append(f"<b>{k:02d}. {e(heading)}</b>\n{body}".strip())
 
     parts.append("\n".join(filter(None, [
         f'📄 <a href="{SITE_BASE_URL}/news/{quote(report.get("url", ""))}">'

@@ -1184,6 +1184,22 @@ def check_trade_words_match() -> list[str]:
 
 
 # 휴대폰 가독성(2026-12-08 사용자 제보: 그림 속 글씨가 겹치고, 표가 옆으로 넘쳐 깨져 보임)
+def check_section_numbers() -> list[str]:
+    """글의 번호가 건너뛰지 않는다 — 2026-12-27: 본문이 세 토막인 글 2,283편이 05 다음에 07 로 보였다.
+    HTML 의 번호는 스크립트가 칸을 찾는 이름표(07 시사점 · 08 용어)라 그대로 두고, 화면과 텔레그램에서만 차례대로 센다."""
+    from pathlib import Path
+    import send_report as sr
+    out = []
+    css = (Path(__file__).resolve().parent.parent / "site/assets/style.css").read_text(encoding="utf-8")
+    for need in ("main.report { counter-reset: sec; }", "main.report .sec-num { font-size: 0; }", "counter-increment: sec; content: counter(sec, decimal-leading-zero)"):
+        if need not in css:
+            out.append(f"  [번호] style.css 에 차례대로 세는 규칙이 없습니다: {need}")
+    msg = "\n".join(sr.build_message({"title": "글", "channel": "채널", "date": "2026-12-27", "url": "a.html"}, [(n, f"칸{n}", ["글."]) for n in ("01", "02", "05", "07", "08")]))
+    if not all(x in msg for x in ("01. 칸01", "03. 칸05", "04. 칸07", "05. 칸08")):
+        out.append(f"  [번호] 텔레그램에서도 번호를 차례대로 세어야 합니다: {msg[:200]}")
+    return out
+
+
 def check_mobile_readability() -> list[str]:
     import re
     from pathlib import Path

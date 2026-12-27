@@ -572,6 +572,11 @@ details.sec-card:target { border-color: var(--accent); }
   background: var(--accent); color: #fff; font-weight: 800; font-size: 0.82rem;
   display: flex; align-items: center; justify-content: center; letter-spacing: -0.02em;
 }
+/* 글의 번호는 보이는 차례대로 센다 — 본문이 세 토막이면 06 이 비어 05 다음에 07 로 건너뛰어 보였다(2026-12-27, 3,447편 가운데 2,283편).
+   적힌 번호는 스크립트가 칸을 찾는 이름표라 그대로 두고(07 시사점 · 08 용어), 눈에 보이는 숫자만 바꾼다. */
+main.report { counter-reset: sec; }
+main.report .sec-num { font-size: 0; }
+main.report .sec-num::before { counter-increment: sec; content: counter(sec, decimal-leading-zero); font-size: 0.82rem; }
 .sec-head h2 { margin: 0; font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; color: #0f172a; }
 .sec-card p { margin: 10px 0; color: #35404f; }
 .sec-card p:first-of-type { margin-top: 0; }
