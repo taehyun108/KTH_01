@@ -241,7 +241,6 @@ def measure(r: dict, h: dict | None, px: dict | None, ctx: dict) -> dict[str, An
     from_ = next((k for k, v in enumerate(qr) if ok(v)), 0)
     f["q"], f["qrev"], f["qop"], f["qni"] = ([] if i < 0 else (h.get(k) or [])[from_:i + 1] for k in ("q", "qrev", "qop", "qni"))
     f["qrev_y"], f["qop_y"], f["qinv_y"] = yoy(h, "qrev"), yoy(h, "qop"), _inv_yoy(h)
-    f["q_up"] = _streak(f["qop"])
 
     # ── 경기를 타는 회사인가 — 업종과, 실제로 이익이 크게 꺾인 적이 있는지를 함께 본다 ──
     ind, top, f["drop"] = str(r.get("industry") or ""), None, 0.0

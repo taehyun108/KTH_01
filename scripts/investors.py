@@ -1283,7 +1283,22 @@ def render_bigcaps(res: dict) -> str:
             ("chg52", "1년", "ps0"), ("per", "PER", "x"), ("pbr", "PBR", "x"), ("roe", "ROE", "p"),
             ("opm", "영업이익률", "p"), ("eps_g", "이익성장", "ps0"), ("off_hi", "52주 고점 대비", "ps0")))
         who = lambda st: ", ".join(R.BY_ID[v["pid"]]["short"] for v in vs if v["state"] == st)  # noqa: E731
-        bits = []
+        # 얼굴 줄 — 누가 골랐고 누가 밀렸는지 글 대신 색으로(글로 적으면 스무 장이 '고른 사람 0'으로 똑같아진다)
+        order = {"pick": 0, "rank": 1, "hold": 2, "fail": 3}
+        faces = "".join(f'<li class="{v["state"]}" title="{E(R.BY_ID[v["pid"]]["short"])} — {E(STATE_TXT[v["state"]][1][2:])}">{_avatar(R.BY_ID[v["pid"]], "sm")}'
+                        f'<span class="sr">{E(R.BY_ID[v["pid"]]["short"])} {E(STATE_TXT[v["state"]][1][2:])}</span></li>' for v in sorted(vs, key=lambda v: order[v["state"]]))
+        head = (f'<article class="tech big"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
+                f'{_price(mm, _px_date(res, m))}</div><p class="co-m">{E(line)}</p>')
+        tail = f'<details class="tech-v"><summary>거장별 판정 보기</summary><ul>{chips}</ul></details></article>'
+        if x.get("bad") or x.get("good"):
+            side = "".join(f'<div class="bg-side {cls}" style="--c:{R.CAMPS[R.BY_ID[d["pid"]]["camp"]][1]}"><p class="bg-l">{label}</p>{_avatar(R.BY_ID[d["pid"]], "sm")}'
+                           f'<div><p class="bg-h"><b>{E(R.BY_ID[d["pid"]]["short"])}</b> {E(d["head"])}</p><p class="bg-t">{E(d["text"])}</p></div></div>'
+                           for cls, label in (("good", "눈에 띄는 점"), ("bad", "걸리는 점")) if (d := x.get(cls)))
+            near = x.get("near") or {}
+            last = (f'<p class="bg-n"><b>오늘 고른 사람</b> {E(who("pick"))}</p>' if cnt["pick"] else
+                    f'<p class="bg-n"><b>가장 가까웠던 사람</b> {E(R.BY_ID[near["pid"]]["short"])} — {E(near["text"])}</p>' if near else "")
+            return f'{head}<ul class="bg-faces">{faces}</ul>{side}{last}{tail}'
+        bits = []                                      # 여러 해 실적을 못 받은 날 — 1년 기준의 걸림돌만으로 적는다
         if cnt["pick"]:
             bits.append(f"{who('pick')}{_topic(who('pick'))} 오늘 골랐습니다.")
         if cnt["rank"]:
@@ -1299,10 +1314,19 @@ def render_bigcaps(res: dict) -> str:
         score = (f'<p class="tech-score">{len(vs)}명 가운데 고른 사람 <b>{cnt["pick"]}</b> · 통과했지만 순위 밖 <b>{cnt["rank"]}</b>'
                  + (f' · <span class="w-hold">이슈 보류 {cnt["hold"]}</span>' if cnt["hold"] else "")
                  + f' · 기준 미달 {cnt["fail"]}</p>')
-        return (f'<article class="tech big"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
-                f'{_price(mm, _px_date(res, m))}</div><p class="co-m">{E(line)}</p>{score}'
-                f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(" ".join(bits))}</p>'
-                f'<details class="tech-v"><summary>거장별 판정 보기</summary><ul>{chips}</ul></details></article>')
+        return f'{head}{score}<p class="easy-line"><b>💡 쉽게 말하면</b> {E(" ".join(bits))}</p>{tail}'
+
+    def total(xs: list[dict]) -> str:
+        """그 시장 열 곳 × 열한 명을 모두 세면 — 어디에서 가장 많이 걸렸나."""
+        vs = [v for x in xs for v in x["verdicts"] if v["state"] != "skip"]
+        n = {k: sum(v["state"] == k for v in vs) for k in STATE_TXT}
+        kinds: dict[str, int] = {}
+        for x in xs:
+            for k, c in x.get("kinds") or []:
+                kinds[k] = kinds.get(k, 0) + c
+        top = [f"{k} {c}번" for k, c in sorted(kinds.items(), key=lambda a: -a[1])[:3]]
+        return (f'<p class="bg-sum">{len(xs)}곳을 열한 명의 기준에 모두 대 보면 {len(vs)}번 가운데 고른 것은 {n["pick"]}번, 통과했지만 순위에서 밀린 것이 {n["rank"]}번'
+                + (f', 이슈로 보류한 것이 {n["hold"]}번' if n["hold"] else "") + "입니다." + (f' 걸린 까닭은 {E(", ".join(top))} 순으로 많습니다.' if top else "") + "</p>")
 
     def col(m: str, title: str) -> str:
         if market_failed(res, m):
@@ -1317,13 +1341,13 @@ def render_bigcaps(res: dict) -> str:
             names = "·".join(x["name"] for x in rest)
             body += (f'<details class="big-more"><summary>시가총액 {len(head) + 1}~{len(xs)}위 더 보기 — {E(names)}</summary>'
                      + "".join(card(m, x) for x in rest) + "</details>")
-        return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
+        return f'<div class="tech-col"><h3>{title}</h3>{total(xs)}{body}</div>'
+    key = "".join(f'<span class="{k}"><i></i>{t}</span>' for k, t in (("pick", "골랐음"), ("rank", "통과했지만 순위 밖"), ("hold", "이슈로 보류"), ("fail", "기준 미달")))
     return (f'<section aria-labelledby="big-h"><h2 id="big-h">대형주는 왜 안 골랐나 — 시가총액 상위 {R.BIG_N}곳</h2>'
             f'<p class="comic-note">덩치가 크거나 많이 오른 종목이 거장 픽에 없다고 해서 빠뜨린 것은 아닙니다. '
             f'시장마다 시가총액 상위 {R.BIG_N}곳을, 종목을 고르는 거장 11명의 기준(오늘 금리 반영)에 하나씩 대입했습니다(달리오·보글은 시장 전체를 담아 빠집니다). '
-            f'가치파는 <b>이미 많이 오른 비싼 종목</b>을 사지 않고, 추세파는 <b>1년 수익률과 평균선</b>을 보며, '
-            f'거장마다 기준을 통과한 종목 가운데 <b>점수 순으로 2~3곳만</b> 고르기 때문에 '
-            f"'통과했지만 순위 밖'인 경우가 많습니다. 투자 권유가 아니라 기준을 대입한 결과입니다.</p>"
+            f'기준을 통과해도 <b>점수 순으로 2~3곳만</b> 고르기 때문에 순위에서 밀리기도 합니다. 투자 권유가 아니라 기준을 대입한 결과입니다.</p>'
+            f'<p class="bg-key" aria-hidden="true">{key}</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -1476,10 +1500,20 @@ def _card_parts(res: dict) -> dict[str, Any]:
     dates = {m: _px_date(res, m) for m in ("KR", "US")}
     empty = "오늘은 기준을 통과한 회사가 없습니다."
 
+    told: set[str] = set()
+
+    def company(prof: dict | None) -> str:
+        """회사 소개 — 여러 거장이 같은 회사를 고르면 두 번째부터는 무슨 회사인지 한 줄만(같은 소개 세 줄이 여섯 번 나왔다)."""
+        what = str((prof or {}).get("what") or "")
+        if what and what in told:
+            return f'<p class="cp-one"><b>무슨 회사?</b> {E(what)}</p>'
+        told.add(what)
+        return _company(prof, compact=True)
+
     def etf(pid: str, m: str) -> str:
         return _etf_list(res["etf"][pid][m], pid == "dalio", m == "KR" or not res["etf"][pid]["KR"])
     return {"avatar": _avatar, "grid": _metric_grid, "plan": _plan_box, "issue": _issue_box, "etf": etf,
-            "company": lambda prof: _company(prof, compact=True), "when": lambda m: _close_label(dates[m]) if dates[m] else "",
+            "company": company, "when": lambda m: _close_label(dates[m]) if dates[m] else "",
             "held": lambda pid, m: _held_list(res.get("holds", {}).get(m, {}).get(pid, []), pid, dates[m], res.get("issues", {}), res.get("profiles", {})),
             "empty": lambda m: failed_text(res, m) if market_failed(res, m) else empty}
 
@@ -1507,7 +1541,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=22" />
+  <link rel="stylesheet" href="../assets/investors.css?v=23" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1955,6 +1989,8 @@ def main() -> int:
     #   — 시장마다 시가총액 상위 종목을 거장 기준에 하나씩 대입해 골랐음·이슈 보류·통과했지만 순위 밖·기준 미달을 보여 준다
     res["bigcaps"] = safe("대형주 판정", lambda: {m: R.bigcap_review(rows[m], picks[m], holds[m], ctx[m], order={p: [c["t"] for c in cs] for p, cs in cands[m].items()} if facts else None,
                                                                  deep=D.gate(facts, lctx[m]) if facts else None) for m in ("KR", "US")}, dict(empty))
+    if facts:
+        safe("대형주 두 시선", lambda: [D.big_sides(res["bigcaps"][m], facts, lctx[m]) for m in ("KR", "US")], None)
     tech_c, res["startup_stat"] = safe("최근 상장 스타트업", lambda: startup_rows(today, cache), (dict(empty), {}))
     res["tech_cands"] = {m: [{"t": r["t"], "name": r["name"]} for r in tech_c[m]] for m in ("KR", "US")}
     all_rows = {m: rows[m] + tech_c[m] for m in ("KR", "US")}

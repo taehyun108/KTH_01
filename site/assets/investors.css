@@ -607,6 +607,32 @@ details.cp[open] summary { margin-bottom: 4px; }
 .tech.big { border-top-color: #0ea5e9; }
 .tech.big .tech-score b { color: #0369a1; }
 .tech-v li.rank span { color: #b45309; }
+/* 대형주 카드 — 얼굴 줄(누가 골랐나) · 눈에 띄는 점 · 걸리는 점 */
+.bg-sum { margin: 0 0 12px; font-size: 0.88rem; line-height: 1.65; color: #475569; word-break: keep-all; }
+.bg-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; font-size: 0.8rem; color: #475569; }
+.bg-key span { display: inline-flex; align-items: center; gap: 5px; }
+.bg-key i { width: 12px; height: 12px; border-radius: 50%; background: #cbd5e1; box-shadow: 0 0 0 2px var(--r, transparent); }
+.bg-key .pick, .bg-faces .pick { --r: #059669; }
+.bg-key .rank, .bg-faces .rank { --r: #f59e0b; }
+.bg-key .hold, .bg-faces .hold { --r: #dc2626; }
+.bg-key .fail i { opacity: 0.45; }
+.bg-faces { display: flex; flex-wrap: wrap; gap: 5px; margin: 12px 0 2px; padding: 0; list-style: none; }
+.bg-faces li { line-height: 0; }
+.bg-faces .ava { width: 24px; height: 24px; border: 0; border-radius: 50%; font-size: 0.72rem; box-shadow: 0 0 0 2px var(--r, transparent); }
+.bg-faces .ava.photo img { border: 0; box-shadow: none; }
+.bg-faces .ava.letter { background: #e2e8f0; }
+.bg-faces .fail .ava { opacity: 0.45; filter: grayscale(1); }
+.bg-faces .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bg-side { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; margin-top: 12px; }
+.bg-side .bg-l { grid-column: 1 / -1; margin: 0 0 6px; font-size: 0.78rem; font-weight: 700; }
+.bg-side.good .bg-l { color: #047857; }
+.bg-side.bad .bg-l { color: #b45309; }
+.bg-side .bg-h { margin: 0; font-size: 0.93rem; font-weight: 600; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.bg-side .bg-h b { color: var(--c); }
+.bg-side .bg-t { margin: 3px 0 0; font-size: 0.85rem; line-height: 1.6; color: #475569; word-break: keep-all; overflow-wrap: anywhere; }
+.bg-n { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line, #e2e8f0); font-size: 0.85rem; line-height: 1.6; word-break: keep-all; }
+.bg-n b { color: #0369a1; margin-right: 4px; }
+.cp-one { margin: 0 0 8px; font-size: 0.86rem; line-height: 1.6; color: #475569; word-break: keep-all; }
 .big-more { margin: 0 0 14px; }
 .big-more > summary { cursor: pointer; padding: 8px 2px; font-weight: 600; font-size: 0.9rem; color: var(--accent-deep);
   line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }

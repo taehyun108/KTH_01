@@ -1239,7 +1239,7 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
                     k = len(got) or SCREEN_N.get(pid, 3)
                     why = (f"기준은 통과했어요 — 다만 점수 {rank}위라, 점수 순으로 {k}곳만 고르는 데서 밀렸어요"
                            if rank else "기준은 통과했지만 다른 후보가 앞섰어요")
-                    verdicts.append({"pid": pid, "state": "rank", "why": why, "rank": rank})
+                    verdicts.append({"pid": pid, "state": "rank", "why": why, "rank": rank, "k": k})
                 else:
                     kind = why_kind(why)
                     if pid == "simons" and r["t"] in by_score:

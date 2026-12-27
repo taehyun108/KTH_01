@@ -350,6 +350,84 @@ def _market() -> tuple[dict, dict, dict, dict]:
     return {"KR": rows, "US": []}, facts, lctx, ctx
 
 
+def check_quarters_read_with_season() -> list[str]:
+    """분기 이익은 앞 분기가 아니라 1년 전 같은 분기와 함께 읽는다.
+    2026-12-27: 애플(1년 전보다 +10%)을 '3분기 연속 줄었다'로 떨어뜨렸다. '연속 감소'로 적힌 48곳 가운데 20곳이 1년 전보다 늘어난 회사였다."""
+    out = []
+    base = _hist([9e10, 1e11, 1.1e11, 1.2e11])
+
+    def dru(qop: list, **kw) -> dict:
+        return _lens("druckenmiller", _facts(_row(**kw), {**base, "qop": qop})) or {}
+    kinds = lambda raw: {x["kind"]: x["tone"] for x in raw["pool"]}                                # noqa: E731
+    apple = dru([3.24e10, 5.09e10, 3.59e10, 3.57e10, 3.56e10])
+    if kinds(apple).get("streak") or "철을 타는" not in next(x["text"] for x in apple["pool"] if x["kind"] == "yoy") or "연속 줄" in apple["no"]["head"]:
+        out.append(f"  [철] 1년 전보다 는 회사를 '연속 감소'로 떨어뜨리면 안 됩니다: {kinds(apple)} · {apple['no']['head']}")
+    toy = dru([3.0e10, 9.0e10, 5.0e10, 4.5e10, 4.2e10])                                                # 1년 전보다 +40%
+    if not toy["gate"]:
+        out.append("  [철] 1년 전보다 크게 늘었고 주가 흐름도 좋으면, 앞 분기보다 줄었다는 까닭만으로 떨어뜨리지 않아야 합니다")
+    meta = dru([2.05e10, 2.47e10, 2.29e10, 1.88e10, 1.30e10])
+    if kinds(meta).get("streak") != "bad" or meta["gate"] or "3분기 연속 줄었다" not in meta["no"]["head"]:
+        out.append(f"  [철] 1년 전보다도 줄었으면 나빠진 것입니다: {kinds(meta)} · {meta['no']['head']}")
+    cruise = dru([7.5e10, 1.8e10, 2.3e10, 3.6e10, 6.2e10])
+    if kinds(cruise).get("streak") != "bad" or "1년 전에는 못 미친다" not in cruise["no"]["head"] or "accel" in kinds(cruise) or cruise["gate"]:
+        out.append(f"  [철] 내리 늘었어도 1년 전만 못하면 칭찬하지 않아야 합니다: {kinds(cruise)} · {cruise['no']['head']}")
+    costco = dru([3.3e10, 2.46e10, 2.6e10, 2.81e10, 3.76e10])
+    if "accel" in kinds(costco):
+        out.append("  [철] 원래 대목인 분기에 뛴 것을 '속도가 빨라진다'고 하면 안 됩니다")
+    fast = dru([1.0e10, 1.1e10, 1.3e10, 1.7e10, 2.6e10])
+    if kinds(fast).get("accel") != "good" or kinds(fast).get("streak") != "good" or not fast["gate"]:
+        out.append(f"  [철] 정말 빨라지는 회사는 그대로 알아봐야 합니다: {kinds(fast)}")
+    return out
+
+
+def check_big_sides() -> list[str]:
+    """대형주 카드 — 회사마다 '눈에 띄는 점'과 '걸리는 점'이 다르고, 고른 사람을 막아선 사람으로 세우지 않고, 가장 가까웠던 사람을 바르게 짚는다.
+    2026-12-27: 스무 장이 모두 '11명 가운데 고른 사람 0 … 예: 버핏' 한 틀이라 복붙처럼 읽혔다."""
+    import deep_view as D
+    import investor_rules as R
+    import investors as I
+    out = []
+    rows, facts, lctx, ctx = _market()
+    cands, _ = R.run_screens(rows["KR"], extra=D.WIDE, macro={"y10": 3.6})
+    new, _miss = D.rerank(cands, facts, lctx["KR"])
+    picks = {p: [dict(c) for c in cs[:3]] for p, cs in new.items()}
+    big = R.bigcap_review(rows["KR"], picks, {}, ctx["KR"], order={p: [c["t"] for c in cs] for p, cs in new.items()}, deep=D.gate(facts, lctx["KR"]))
+    D.big_sides(big, facts, lctx["KR"])
+    two = [x for x in big if x.get("good") and x.get("bad")]
+    if len(two) < len(big) * .7:
+        out.append(f"  [두 시선] 여러 해 실적이 있는 회사는 두 쪽이 모두 있어야 합니다: {len(two)}/{len(big)}")
+    for x in two:
+        st = {v["pid"]: v["state"] for v in x["verdicts"]}
+        if x["good"]["pid"] == x["bad"]["pid"] or st[x["bad"]["pid"]] in ("pick", "rank"):
+            out.append(f"  [두 시선] {x['name']}: 고른 사람이나 같은 사람을 막아선 사람으로 세웠습니다")
+        if not x["good"]["head"] or len(x["bad"]["text"]) < 15:
+            out.append(f"  [두 시선] {x['name']}: 까닭이 비었습니다")
+    for tone in ("good", "bad"):
+        who = [x[tone]["pid"] for x in two]
+        if len(two) >= 6 and max(who.count(p) for p in who) > len(two) * .6:
+            out.append(f"  [되풀이] {tone}: 한 사람이 너무 많이 나옵니다 {who}")
+    raw = lambda gate, score=0: {"gate": gate, "score": score}                                      # noqa: E731
+    cases = [(({"pid": "marks", "state": "rank", "rank": 7, "k": 3, "why": ""}, None), 7 / 3, "7위라, 3곳만"), (({"pid": "buffett", "state": "hold", "why": ""}, None), 1.0, "이슈 때문에"),
+             (({"pid": "simons", "state": "fail", "kind": "종합 점수", "why": "다섯 숫자의 합이 143곳 가운데 17위 — 15위 안만 골라요"}, raw(True)), 17 / 15, "17위인데, 15위 안에서만"),
+             (({"pid": "buffett", "state": "fail", "kind": "수익성·재무", "why": "부채비율 261% — 80% 를 넘어요"}, raw(True, 50)), 3.5, "부채비율 261%"),
+             (({"pid": "simons", "state": "fail", "kind": "종합 점수", "why": "다섯 숫자의 합이 500곳 가운데 439위 — 50위 안만 골라요"}, raw(True)), None, ""),
+             (({"pid": "lynch", "state": "fail", "kind": "비싸서", "why": "PER"}, raw(False)), None, ""), (({"pid": "marks", "state": "fail", "kind": "데이터 없음", "why": "x"}, raw(True)), None, ""), (({"pid": "marks", "state": "pick", "why": ""}, None), None, "")]
+    for args, want, need in cases:
+        got = D._miss(*args)
+        if (got is None) != (want is None) or got and (abs(got[0] - want) > .01 or need not in got[1]):
+            out.append(f"  [가까웠던 사람] {args[0]['pid']} {args[0]['state']}: {got} (기대 {want} · {need})")
+    page = I.render_bigcaps({"bigcaps": {"KR": big, "US": []}, "stats": {"KR": {"ok": 150}, "US": {"ok": 503}}})
+    if page.count("눈에 띄는 점") != len([x for x in big if x.get("good")]) or "고른 사람 <b>0</b>" in page or "번 가운데 고른 것은" not in page or page.count('class="bg-faces"') != len([x for x in big if x.get("good") or x.get("bad")]):
+        out.append("  [화면] 두 시선·얼굴 줄·모두 세어 본 한 줄이 나와야 하고 '고른 사람 0'은 되풀이하지 않아야 합니다")
+    # 같은 회사를 여럿이 고르면 소개는 처음 한 번만 자세히
+    prof = {"what": "운동화를 만듭니다.", "position": "세계 셋째입니다.", "moat": "팬이 많습니다.", "moat_level": "강함", "src": "ai"}
+    parts = I._card_parts({"stats": {}, "picks": {}, "etf": {"dalio": {"KR": [], "US": []}, "bogle": {"KR": [], "US": []}}, "market": {}, "themes": {}, "date": "2026-12-27"})
+    first, second = parts["company"](prof), parts["company"](prof)
+    if "세계 셋째" not in first or "세계 셋째" in second or "운동화를 만듭니다" not in second or "세계 둘째" not in parts["company"]({**prof, "what": "딴 회사", "position": "세계 둘째입니다."}):
+        out.append("  [회사 소개] 두 번째부터는 무슨 회사인지 한 줄만 적어야 합니다")
+    return out
+
+
 def check_rerank() -> list[str]:
     """1년 숫자 1위였던 정점 회사는 떨어지고 까닭이 남는다. 한 업종은 둘까지, 역사가 짧은 회사는 맨 뒤. 며칠째·달라진 것을 센다."""
     import deep_view as D

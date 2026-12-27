@@ -718,7 +718,7 @@ def marks(f: dict, ctx: dict) -> dict[str, Any] | None:
     ep = (f["t_opm"] - f["opm_min"]) / (f["opm_max"] - f["opm_min"]) * 100 if f["opm_max"] - f["opm_min"] >= 1 else 50.0
     per, pool = f["core_per"], []
     cut = (1 - per / med) * 100 if ok(per, med) else None
-    where = "5년 최저가 부근" if pp <= 3 else "5년 최고가 부근" if pp >= 97 else f"5년 최저가와 최고가 사이에서 아래쪽 {p_(pp, 0)}"
+    where = "5년 최저가 부근" if pp <= 3 else "5년 최고가 부근" if pp >= 97 else f"5년 최저가와 최고가 사이의 {p_(pp, 0)} 높이"
     spot = "5년 최저가 부근" if pp <= 3 else f"5년 범위의 {p_(pp, 0)}"
     lowp, highp, lowe, highe = pp <= 35, pp >= 70, ep <= 35, ep >= 70
     if lowp and highe:
@@ -918,22 +918,28 @@ def druckenmiller(f: dict, ctx: dict) -> dict[str, Any] | None:
     pool: list[Finding] = []
     k = C._streak([x for _, x in v])
     first = v[max(len(v) - 1 - abs(k), 0)] if k else v[0]
-    if k >= 3:
-        pool.append(F("streak", 88, "good", f"{what}이 {k}분기 연속 늘었다", f"{what}이 {quarter_name(first[0])} {amt(first[1], m)}에서 {quarter_name(v[-1][0])} {amt(last, m)}까지 {k}분기 내리 늘었습니다.", f"{what}이 {k}분기 연속 늘어 {amt(last, m)}이 됐습니다."))
-    elif k <= -2:
-        pool.append(F("streak", 92, "bad", f"{what}이 {-k}분기 연속 줄었다", f"{what}이 {quarter_name(first[0])} {amt(first[1], m)}에서 {quarter_name(v[-1][0])} {amt(last, m)}까지 {-k}분기 내리 줄었습니다. 드러켄밀러라면 값이 싸 보여도 손대지 않을 흐름입니다.", f"{what}이 {-k}분기 연속 줄었습니다."))
     y = C.growth(v[-5][1], last) if len(v) >= 5 and ok(v[-5][1]) else None
+    # 철을 타는 회사는 앞 분기와 견주면 거꾸로 읽힌다 — 애플은 해마다 연말 뒤 세 분기 내리 줄지만 1년 전보다는 늘고 있었다(2026-12-27: '연속 감소' 48곳 가운데 20곳이 그랬다)
+    season, short = k <= -2 and ok(y) and y > 0, k >= 3 and ok(y) and y <= 0
+    if short:
+        pool.append(F("streak", 86, "bad", f"{k}분기 내리 늘었어도 1년 전에는 못 미친다", f"{what}이 {quarter_name(first[0])}부터 {k}분기 내리 늘었지만, {amt(last, m)}은 1년 전 같은 분기({amt(v[-5][1], m)})보다 {p_(abs(y))} 적습니다. 바닥에서 되돌아오는 중이지, 전보다 더 버는 단계는 아닙니다.", f"{what}은 {k}분기 내리 늘었지만 1년 전보다 {p_(abs(y))} 적습니다."))
+    elif k >= 3:
+        pool.append(F("streak", 88, "good", f"{what}이 {k}분기 연속 늘었다", f"{what}이 {quarter_name(first[0])} {amt(first[1], m)}에서 {quarter_name(v[-1][0])} {amt(last, m)}까지 {k}분기 내리 늘었습니다.", f"{what}이 {k}분기 연속 늘어 {amt(last, m)}이 됐습니다."))
+    elif k <= -2 and not season:
+        pool.append(F("streak", 92, "bad", f"{what}이 {-k}분기 연속 줄었다", f"{what}이 {quarter_name(first[0])} {amt(first[1], m)}에서 {quarter_name(v[-1][0])} {amt(last, m)}까지 {-k}분기 내리 줄었습니다. 드러켄밀러라면 값이 싸 보여도 손대지 않을 흐름입니다.", f"{what}이 {-k}분기 연속 줄었습니다."))
     steps = [C.growth(a[1], b[1]) for a, b in zip(v, v[1:])]
     r3 = [s for s in steps[-3:]]
     if len(r3) == 3 and ok(*r3) and all(s > 0 for s in r3):
         t = " → ".join(p_(s, 0, True) for s in r3)
-        if r3[2] < r3[1] < r3[0] and r3[2] < r3[0] * .7:
+        if ok(y) and y <= 0:
+            pass                                                       # 1년 전보다 못한 회사의 '속도'는 되돌아오는 속도일 뿐이다
+        elif r3[2] < r3[1] < r3[0] and r3[2] < r3[0] * .7:
             pool.append(F("accel", 90, "bad", f"늘고는 있지만 속도는 준다: {t}", f"분기마다 {what}이 늘어난 폭이 {t}로 작아지고 있습니다. 이익은 아직 늘지만, 그가 가장 먼저 보는 것은 속도가 꺾이는 순간입니다.", f"분기 증가 폭은 {t}로 작아지고 있습니다."))
-        elif r3[2] > r3[1] > r3[0]:
+        elif r3[2] > r3[1] > r3[0] and (not ok(y) or y > r3[2]):          # 1년 걸려 는 것보다 한 분기에 더 늘었다면 그 분기가 원래 대목이다(코스트코)
             pool.append(F("accel", 93, "good", f"늘어나는 속도가 빨라진다: {t}", f"분기마다 {what}이 늘어난 폭이 {t}로 커지고 있습니다. 좋은 정도가 아니라 '더 빨리 좋아지는' 구간이라, 그가 크게 거는 모습입니다.", f"분기 증가 폭은 {t}로 커지고 있습니다."))
     if ok(y):
         pool.append(F("yoy", 78, "good" if y > 20 else "bad" if y < 0 else "flat", f"{quarter_name(v[-1][0])} {what}, 1년 전보다 {p_(y, 0, True)}" if y < 150 else f"{quarter_name(v[-1][0])} {what}이 1년 전의 {y / 100 + 1:.1f}배",
-                      f"{quarter_name(v[-1][0])} {what}은 {amt(last, m)}으로 1년 전 같은 분기({amt(v[-5][1], m)})" + (f"의 {y / 100 + 1:.1f}배입니다." if y >= 150 else f"보다 {p_(abs(y))} {'늘었습니다' if y >= 0 else '줄었습니다'}."),
+                      f"{quarter_name(v[-1][0])} {what}은 {amt(last, m)}으로 1년 전 같은 분기({amt(v[-5][1], m)})" + (f"의 {y / 100 + 1:.1f}배입니다." if y >= 150 else f"보다 {p_(abs(y))} {'늘었습니다' if y >= 0 else '줄었습니다'}.") + (f" 앞 분기보다는 줄었지만, 철을 타는 장사는 지난해 같은 분기와 견줘야 속도가 보입니다." if season else ""),
                       f"최근 분기 {what}은 {amt(last, m)}으로 1년 전{f'의 {y / 100 + 1:.1f}배' if y >= 150 else f'보다 {p_(y, 0, True)}'}입니다."))
     if len(q) >= 5 and ok(rev[-1], rev[-5], op[-1] if op else None, op[-5] if op else None) and rev[-1] > rev[-5]:
         inc = (op[-1] - op[-5]) / (rev[-1] - rev[-5]) * 100
@@ -954,11 +960,11 @@ def druckenmiller(f: dict, ctx: dict) -> dict[str, Any] | None:
     v2 = f.get("vs200")
     if ok(v2) and v2 <= 0:
         pool.append(F("trend", 87, "bad", f"주가가 200일선보다 {p_(-v2, 0)} 아래다", f"실적과 별개로 주가가 200일선보다 {p_(-v2, 0)} 아래에 있습니다. 그는 숫자가 좋아도 시장이 등을 돌린 종목에는 크게 걸지 않았습니다.", f"주가가 200일선보다 {p_(-v2, 0)} 아래입니다."))
-    checks = [(f"{what} 연속 증가", f"{k}분기" if k > 0 else f"{-k}분기 감소" if k < 0 else "제자리", k >= 2), ("1년 전보다", p_(y, 0, True) if ok(y) else "비교 불가", None if not ok(y) else y > 20),
+    checks = [(f"{what} 연속 증가", f"{k}분기" if k > 0 else "철 따라 줄어듦" if season else f"{-k}분기 감소" if k < 0 else "제자리", None if season or short else k >= 2), ("1년 전보다", p_(y, 0, True) if ok(y) else "비교 불가", None if not ok(y) else y > 20),
               ("속도", "빨라짐" if any(x["kind"] == "accel" and x["tone"] == "good" for x in pool) else "느려짐" if any(x["kind"] == "accel" for x in pool) else "뚜렷하지 않음", None if not any(x["kind"] == "accel" for x in pool) else any(x["kind"] == "accel" and x["tone"] == "good" for x in pool)),
               ("200일선 위", p_(f.get("vs200"), 0, True) if ok(f.get("vs200")) else "자료 없음", None if not ok(f.get("vs200")) else f["vs200"] > 0)]
-    score = min(k, 5) * 8 + (min(y, 150) * .3 if ok(y) else 0) + (15 if any(x["kind"] == "accel" and x["tone"] == "good" for x in pool) else -8 if any(x["kind"] == "accel" for x in pool) else 0) + (min(f.get("vs200") or 0, 40) * .3)
-    return {"pool": pool, "checks": checks, "lines": [(f"다음 분기 {what}이 이 아래면 접는다", amt(last, m))], "score": score, "gate": k >= 1 and (ok(y) and y > 15 or not ok(y)) and (f.get("vs200") or 0) > 0, "no": _say(pool, k < 0 and "streak", ok(y) and y <= 15 and "yoy", "trend", "accel", "yoy"),
+    score = (0 if season or short else min(k, 5)) * 8 + (min(y, 150) * .3 if ok(y) else 0) + (15 if any(x["kind"] == "accel" and x["tone"] == "good" for x in pool) else -8 if any(x["kind"] == "accel" for x in pool) else 0) + (min(f.get("vs200") or 0, 40) * .3)
+    return {"pool": pool, "checks": checks, "lines": [(f"다음 분기 {what}이 이 아래면 접는다", amt(last, m))], "score": score, "gate": (k >= 1 or season) and (ok(y) and y > 15 or not ok(y)) and (f.get("vs200") or 0) > 0, "no": _say(pool, (k < 0 or short) and "streak", ok(y) and y <= 15 and "yoy", "trend", "accel", "yoy"),
             "chart": _bars([quarter_tick(d) for d, _ in v], [x for _, x in v], "amt", title=f"분기마다 {what}", mkt=m, dim=True)}
 
 

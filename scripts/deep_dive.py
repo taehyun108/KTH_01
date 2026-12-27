@@ -174,7 +174,7 @@ def payload(m: str, r: dict, f: dict, ss: list[dict], prof: dict | None, news: l
     return {
         "회사": ko_name(r["t"], r["name"]), "나라": "한국" if m == "KR" else "미국", "하는 일": prof.get("what") or "", "시장에서의 자리": prof.get("position") or "", "강점": prof.get("moat") or "",
         "시가총액": L.amt(f["mcap"], m), "주가": price_line(f), "PER": L.x_(f.get("core_per")), "시장 보통 PER": L.x_(ctx.get("median_per")), "PBR": L.x_(f.get("pbr")),
-        "해마다": table(f), "분기 영업이익": quarters(f),
+        "해마다": table(f), "분기 영업이익": quarters(f), **({"최근 분기 영업이익, 1년 전 같은 분기보다": L.p_(f["qop_y"], 0, True)} if ok(f.get("qop_y")) and len(known(f["qop"])) >= 3 else {}),
         "만약에(예측이 아니라 산수)": [f"{x['if']} 지금 주가에서 {x['v']:+.0f}% — {w['of']} 보통 PER {w['m']:.1f}배를 받는다고 놓음" for x in w["rows"]] + [w["mean"], w["need"]] if (w := what_if(f, ctx)) else [],
         "거장": [{"id": s["pid"], "이름": R.BY_ID[s["pid"]]["short"], "묻는 것": L.METHOD[s["pid"]]["q"], "태도": STANCE[s["s"]], "계산한 사실": s["facts"] + ([f"1년 기준: {s['rule']}"] if s["rule"] else [])} for s in ss],
         "기사": [f"{i}. ({x['date'][5:].replace('-', '/')} {x['source']}) {x['title']}" for i, x in enumerate(news, 1)],
@@ -212,6 +212,7 @@ def prompt_for(p: dict[str, Any]) -> str:
         + EASY_WORDS + "\n"
         "[지킬 것]\n"
         "· 숫자는 자료에 적힌 값만, 단위까지 그대로 쓴다. 새로 계산하거나 전망치를 만들지 않는다. 방향(늘었다/줄었다, 높다/낮다)을 바꾸지 않는다.\n"
+        "· 분기 이익이 앞 분기보다 줄었다고 나빠졌다고 말하지 않는다. 연말이나 여름처럼 철을 타는 회사가 많으니 1년 전 같은 분기와 견준 값으로 말한다.\n"
         "· 기사 제목에 있는 일은 사실로만 짧게 쓰고 뜻을 부풀리지 않는다. 자료에 없는 제품·고객·사건을 지어내지 않는다.\n"
         "· '사라·팔아라' 같은 매매 지시, 목표주가, 정치인 이름은 쓰지 않는다. 실제 발언처럼 꾸미지 않는다.\n\n"
         '출력: {"title": "…", "lead": "…", "rounds": [{"q": "…", "lines": [{"who": "marks", "to": null, "text": "…"}]}], "crux": "…", '

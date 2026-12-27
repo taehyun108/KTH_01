@@ -775,7 +775,8 @@ def _gauge(f: dict | None) -> str:
     if not f:
         return ""
     at = f' <small>{E(f["at"])}</small>' if f.get("at") else ""
-    return (f'<div class="nt-g"><p class="nt-gn">{E(f["name"])}</p><p class="nt-gv"><b>{E(f["value"])}</b>{spark(f.get("line") or [])}</p>'
+    value = " · ".join(p.replace(" ", "\u00a0") if len(p) <= 16 else p for p in str(f["value"]).split(" · "))           # '금'과 '-15%' 가 줄 끝에서 갈라지지 않게
+    return (f'<div class="nt-g"><p class="nt-gn">{E(f["name"])}</p><p class="nt-gv"><b>{E(value)}</b>{spark(f.get("line") or [])}</p>'
             f'<p class="nt-gt">{E(f["note"])}{at}</p><p class="nt-gr">{E(f["read"])}</p></div>')
 
 

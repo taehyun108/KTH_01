@@ -183,6 +183,55 @@ def gate(facts: dict[str, dict], ctx: dict):
     return ask
 
 
+# 주가 흐름·점수처럼 어느 회사에나 붙는 까닭 — 장부에서 나온 까닭이 있으면 그쪽을 먼저 든다
+SHALLOW = {"stop": 15, "trend": 15, "stage": 10, "mix": 18, "bt": 12, "vol": 12, "line": 8, "split": 8, "type": 8, "spot": 6}
+
+
+def big_sides(big: list[dict[str, Any]], facts: dict[str, dict], ctx: dict) -> None:
+    """대형주마다 '눈에 띄는 점'과 '걸리는 점' 하나씩, 그리고 가장 가까웠던 사람 — 거장들이 여러 해 장부로 본 사실에서 고른다.
+    2026-12-27: 스무 장이 모두 '11명 가운데 고른 사람 0 … 가장 많이 걸린 곳은 … 예: 버핏' 한 틀이라 복붙처럼 읽혔다.
+    한 나라 목록 안에서 같은 이야기나 같은 사람이 되풀이되면 점수를 깎아, 회사마다 다른 이야기가 나오게 한다."""
+    used: dict[Any, int] = {}
+    for x in big:
+        state = {v["pid"]: v for v in x["verdicts"]}
+        raws = {pid: raw for pid in L.LENS if (raw := L.analyze(pid, facts.get(x["t"]), ctx))}
+        for tone in ("bad", "good"):
+            other = (x.get("bad") or {}).get("pid") if tone == "good" else ""
+
+            def weight(a: tuple[str, dict]) -> float:
+                pid, p = a
+                s = (state.get(pid) or {}).get("state")
+                side = {"pick": 14, "rank": 8, "hold": 6}.get(s, 0) if tone == "good" else {"pick": -60, "rank": -60, "hold": -20}.get(s, 0)      # 고른 사람을 막아선 사람으로 세우지 않는다
+                return p["sal"] - SHALLOW.get(p["kind"], 0) - 16 * used.get((tone, p["kind"]), 0) - 9 * used.get((tone, pid), 0) + side
+            pool = [(pid, p) for pid, raw in raws.items() if pid != other for p in raw["pool"] if p["tone"] == tone]
+            if pool:
+                pid, p = max(pool, key=weight)
+                x[tone] = {"pid": pid, "head": p["head"], "text": p["text"]}
+                for k in ((tone, p["kind"]), (tone, pid)):
+                    used[k] = used.get(k, 0) + 1
+        near = [(d, v["pid"], how) for v in x["verdicts"] if (got := _miss(v, raws.get(v["pid"]))) for d, how in [got]]
+        if near:
+            _, pid, how = min(near)
+            x["near"] = {"pid": pid, "text": how}
+
+
+def _miss(v: dict[str, Any], raw: dict | None) -> tuple[float, str] | None:
+    """얼마나 가까웠나 — (작을수록 가깝다, 까닭). 기준을 통과하고 순위에서 밀린 사람, 이슈로 보류한 사람, 여러 해로는 통과인데 지금 숫자 하나에 막힌 사람."""
+    import re
+    if v["state"] == "hold":
+        return 1.0, "숫자는 모두 통과했지만 최근 이슈 때문에 보류했습니다."
+    if v["state"] == "rank" and v.get("rank"):
+        k = v.get("k") or 3
+        return v["rank"] / k, f"기준은 모두 통과했지만 점수가 {v['rank']}위라, {k}곳만 고르는 데 들지 못했습니다."
+    if v["state"] != "fail":
+        return None
+    if v["pid"] == "simons" and (m := re.search(r"가운데 (\d+)위 — (\d+)위 안만", v["why"])):
+        return (int(m[1]) / int(m[2]), f"다섯 숫자의 합이 {m[1]}위인데, {m[2]}위 안에서만 고릅니다.") if int(m[1]) <= int(m[2]) * 2 else None
+    if raw and raw["gate"] and v.get("kind") not in ("데이터 없음", "금융업이라 제외", "여러 해로 보면", None):
+        return 4.0 - min(max(raw["score"], 0), 100) / 100, f"여러 해로 보면 통과지만 지금 숫자에서 막혔습니다 — {v['why']}."
+    return None
+
+
 def _etf_t(x: dict, m: str) -> str:
     code = str(x.get("code") or "")
     return f"{code}.KS" if m == "KR" and len(code) == 6 and code[0].isdigit() else code
