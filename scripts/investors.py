@@ -1442,7 +1442,7 @@ def _card_parts(res: dict) -> dict[str, Any]:
 
 def _news_stamp(res: dict) -> str:
     n = res.get("news") or {}
-    return f' · 경제 뉴스 {E(n["at"])} {"AI 정리" if n.get("mode") == "ai" else "기본 문장"}' if n.get("items") else ""
+    return f' · 경제 뉴스 {E(n["at"])} {"AI 정리" if n.get("mode") == "ai" else "계산만"}' if n.get("items") else ""
 
 
 def render_page(res: dict) -> str:

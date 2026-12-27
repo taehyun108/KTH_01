@@ -4,7 +4,7 @@ name: Investor debate
 #   지표: 야후 파이낸스(yfinance)·거래소 목록(FinanceDataReader) — 키 없음
 #   경제 뉴스: 구글 뉴스와 언론사 10곳의 경제 피드(news_debate.py) — 키 없음
 #   거시 지표: 한국은행·미국 재무부·뉴욕 연은·연준 FRED·세계은행·야후 일봉(econ_data.py) — 키 없음
-#   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 규칙 대사로 대신한다
+#   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 계산한 숫자와 까닭만으로 엮는다
 on:
   schedule:
     - cron: "40 7 * * 1-5"     # 평일 16:40 KST — 한국은 당일 마감, 미국은 전날 마감
