@@ -2001,3 +2001,79 @@ def check_tech_section() -> list[str]:
     if I._topic("버핏") != "은" or I._topic("피셔") != "는" or I._topic("") != "는":
         out.append("  [기술 화면] 주제 조사(은/는)가 받침을 따르지 않습니다")
     return out
+
+
+def check_us_list_and_lost_market() -> list[str]:
+    """2026-12-27: 위키백과가 미국 종목 목록을 한 번 막자 미국 기업이 0곳이 됐고, 한 시간 전까지 멀쩡하던 미국 추천이 화면에서 사라졌다.
+    ① 목록은 저장본을 쓰고 일주일에 한 번만 새로 받는다 ② 한 시장을 통째로 못 받은 날에는 지난 화면의 그 시장을 이어 보여 준다."""
+    import contextlib
+    import copy
+    import datetime as dt
+    import io
+    import json
+    import tempfile
+    from pathlib import Path
+    import deep_dive as V
+    import investors as I
+    out: list[str] = []
+    day, saved = dt.date(2026, 12, 27), I.US_LIST
+    full = lambda n=503: [{"code": f"C{i}", "name": f"회사{i}", "sector": "s"} for i in range(n)]              # noqa: E731
+
+    def blocked():
+        raise OSError("429 Client Error")
+    try:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as said:
+            I.US_LIST = Path(tmp) / "us_list.json"
+            try:
+                I.us_listing(day, blocked)
+                out.append("  [미국 목록] 저장본도 없는데 조용히 넘어갑니다 — 실패로 알려야 합니다")
+            except OSError:
+                pass
+            first = I.us_listing(day, full)
+            asked: list[int] = []
+            week = I.us_listing(day + dt.timedelta(days=6), lambda: asked.append(1) or full())
+            old = I.us_listing(day + dt.timedelta(days=9), blocked)
+            short = I.us_listing(day + dt.timedelta(days=9), lambda: full(120))
+            stale = I.us_listing(day + dt.timedelta(days=45), blocked)
+            fresh = I.us_listing(day + dt.timedelta(days=9), full)
+            kept = json.loads(I.US_LIST.read_text(encoding="utf-8"))["date"]
+        if len(first[0]) != 503 or asked or len(week[0]) != 503:
+            out.append(f"  [미국 목록] 일주일 안에는 저장본만 써야 합니다(새로 물은 수 {len(asked)})")
+        if len(old[0]) != 503 or old[1] or len(short[0]) != 503 or "12/27 저장본" not in stale[1] or "::warning::" not in said.getvalue():
+            out.append(f"  [미국 목록] 막히거나 덜 받은 날은 저장본으로 이어 가고, 한 달 넘게 묵으면 화면에 알려야 합니다: {old[1]!r} {stale[1]!r}")
+        if fresh[1] or kept != "2027-01-05":
+            out.append(f"  [미국 목록] 새로 받으면 저장본을 바꿔야 합니다: {kept}")
+    finally:
+        I.US_LIST = saved
+    real = json.loads(saved.read_text(encoding="utf-8"))["rows"]
+    uni = {x["t"]: x for x in I.us_universe(600, day, lambda _d: (real, ""))}
+    if len(uni) < 495 or "BRK-B" not in uni or any("." in t for t in uni) or uni["AAPL"]["mkt"] != "US" or "browser" in str(I.WIKI_UA).lower() or "Mozilla" in str(I.WIKI_UA):
+        out.append(f"  [미국 목록] 저장본은 500곳 안팎, 야후 표기(BRK-B)여야 하고 요청은 제 이름을 밝혀야 합니다: {len(uni)}곳")
+
+    pick = lambda t: {"t": t, "code": t, "name": t, "m": {}}                                                # noqa: E731
+    good = {"date": "2026-12-27", "generated_at": "2026-12-27 19:30 KST", "stats": {"KR": {"ok": 150}, "US": {"ok": 503}}, "picks": {"KR": {"buffett": [pick("A.KS")]}, "US": {"buffett": [pick("AAPL")]}}, "holds": {"KR": {}, "US": {"munger": [pick("TSLA")]}},
+            "misses": {"KR": {}, "US": {"graham": [1]}}, "ctx": {"KR": {"count": 150}, "US": {"count": 503}}, "consensus": {"KR": [], "US": [1]}, "bigcaps": {"KR": [], "US": [pick("MSFT")]}, "tech": {"KR": [], "US": [pick("NEW")]}, "changes": {"KR": [], "US": [2]},
+            "views": {"odds": {"KR": {"n": 1}, "US": {"n": 491}}}, "inside": {"at": "2026-12-27", "KR": {"n": 1}, "US": {"n": 503}}, "profiles": {"AAPL": "사과", "MSFT": "창", "Z": "딴 회사"}, "issues": {"AAPL": ["i"]}}
+    lost = {"date": "2026-12-27", "generated_at": "2026-12-27 20:06 KST", "stats": {"KR": {"ok": 150}, "US": {"ok": 0, "error": "종목 목록 실패(HTTPError)"}}, "picks": {"KR": {"buffett": [pick("B.KS")]}, "US": {"buffett": []}}, "holds": {"KR": {}, "US": {}},
+            "misses": {"KR": {}, "US": {}}, "ctx": {"KR": {"count": 150}, "US": {"count": 0}}, "consensus": {"KR": [], "US": []}, "bigcaps": {"KR": [], "US": []}, "tech": {"KR": [], "US": []}, "changes": {"KR": [], "US": ["모두 빠짐"]}, "views": {"odds": {"KR": {"n": 1}, "US": {}}},
+            "inside": {"at": "2026-12-27", "KR": {"n": 2}}, "profiles": {"B.KS": "비"}, "issues": {}}
+    now = copy.deepcopy(lost)
+    if not I.market_failed(now, "US") or not I.keep_market(now, good, "US") or I.market_failed(now, "US"):
+        out.append("  [지난 결과] 지난 화면에 그 시장이 있으면 이어 붙여야 합니다")
+    same = all(now[k]["US"] == good[k]["US"] for k in ("picks", "holds", "misses", "ctx", "consensus", "bigcaps", "tech", "changes"))
+    if not same or now["views"]["odds"]["US"] != {"n": 491} or now["inside"]["US"] != {"n": 503} or now["picks"]["KR"] != lost["picks"]["KR"] or now["inside"]["KR"] != {"n": 2} or set(now["profiles"]) != {"AAPL", "MSFT", "B.KS"} or now["issues"] != {"AAPL": ["i"]}:
+        out.append("  [지난 결과] 못 받은 시장의 칸만, 그 회사들의 소개와 함께 이어 붙여야 합니다")
+    note = I.render_data_alert(now)
+    if "12월 27일 19:30에 고른 결과" not in note or "⚠️" in note or "미국" not in note:
+        out.append(f"  [지난 결과] 언제 고른 것인지 화면에 적어야 합니다: {note}")
+    later = {**copy.deepcopy(lost), "date": "2026-12-29", "generated_at": "2026-12-29 18:50 KST"}
+    if not I.keep_market(later, now, "US") or later["stats"]["US"]["kept"] != "2026-12-27 19:30 KST" or later["changes"]["US"]:
+        out.append("  [지난 결과] 이틀째 이어 붙여도 처음 고른 때를 적고, '어제와 달라진 것'은 비워야 합니다")
+    if I.keep_market({**copy.deepcopy(lost), "date": "2027-01-10"}, now, "US") or I.keep_market(copy.deepcopy(lost), lost, "US") or I.keep_market(copy.deepcopy(lost), {}, "US"):
+        out.append("  [지난 결과] 일주일이 지났거나 이어 붙일 것이 없으면 못 받았다고 알려야 합니다")
+    # ③ 고를 회사가 없는 날 '오늘의 한 종목' 기록이 지워지면 내일 같은 회사를 또 고른다
+    prev = {"dive": {"date": "2026-12-27", "by": "ai", "t": "NVDA"}, "dive_log": [{"date": "2026-12-27", "m": "US", "t": "NVDA", "name": "엔비디아"}]}
+    got = V.build({"KR": [], "US": []}, {}, {}, {}, {}, {}, {}, prev, day, only="NVDA")
+    if got["dive_log"] != prev["dive_log"] or got["dive"] != prev["dive"]:
+        out.append(f"  [한 종목 기록] 새로 만들지 못한 날에는 앞선 글과 기록을 함께 둬야 합니다: {got['dive_log']}")
+    return out

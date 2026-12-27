@@ -195,19 +195,22 @@ def check_every_gauge() -> list[str]:
         out.append("  [이름] 같은 이름의 계기판이 있습니다")
     for f in board:
         text = " ".join((f["name"], f["value"], f["note"], f["read"], f["say"], f["again"]))
-        bad = [k for k, lim in (("name", 34), ("value", 46), ("note", 190), ("read", 64), ("say", 110), ("again", 46)) if len(f[k]) > lim]
-        if bad or not f["name"] or not f["value"] or not f["at"] or not f["src"] or f["stance"] not in N.STANCES:
-            out.append(f"  [모양] {f['id']}: 너무 길거나 빈 칸 {bad} at={f['at']!r}")
+        bad = [k for k, lim in (("name", 34), ("value", 46), ("note", 190), ("read", 84), ("say", 110), ("again", 46)) if len(f[k]) > lim]
+        if bad or not f["name"] or not f["value"] or not f["at"] or not f["src"] or not f["again"] or f["stance"] not in N.STANCES:
+            out.append(f"  [모양] {f['id']}: 너무 길거나 빈 칸 {bad} at={f['at']!r} again={f['again']!r}")
         if (eng := [w for w in re.findall(r"[A-Za-z]{2,}", text) if w not in ("VIX", "PER", "WTI", "AA", "IT", "AI", "S&P")]):
             out.append(f"  [말] {f['id']}: 풀지 않은 영어 {eng}")
-        if re.search(r"None|nan|inf|\{|\}|  |\.\.|을\(를\)|이\(가\)", text) or not f["say"].endswith("겁니다.") or not f["read"].endswith("다."):
+        if re.search(r"None|nan|inf|\{|\}|  |\.\.|을\(를\)|이\(가\)|때이라", text) or not f["say"].endswith("겁니다.") or not f["read"].endswith("다."):
             out.append(f"  [말] {f['id']}: {text[:120]}")
         if (odd := {n for n in N._nums(f["say"]) - N._nums(f"{f['name']} {f['value']} {f['note']}") - {"1", "2", "3", "10"} if not N._rounded(n, N._nums(f"{f['value']} {f['note']}"))}) and f["id"] not in ("graham.book", "graham.safe", "buffett.price", "marks.fallen", "graham.yieldKR", "graham.yieldUS", "graham.bank", "marks.hy", "lynch.shopKR", "lynch.shopUS"):
             out.append(f"  [숫자] {f['id']}: 풀이에만 있는 숫자 {odd}")
         if N.SIGNS.search(f["say"]):
             out.append(f"  [간판 문구] {f['id']}: {f['say']}")
+    # 같은 사람의 계기판이 돌아가며 나온다 — 읽는 법이 같으면 며칠마다 같은 문장을 다시 읽게 된다(2026-12-27: 소로스 넷·사이먼스 여덟·보글 여덟이 같았다)
     for i, a in enumerate(board):
         for b in board[i + 1:]:
+            if N.alike(a["read"], b["read"]) > (.72 if a["who"] == b["who"] == "simons" else .6):
+                out.append(f"  [되풀이] {a['id']} 와 {b['id']} 의 읽는 법이 같습니다: {a['read']} / {b['read']}")
             if N.alike(a["say"], b["say"]) > (.8 if a["who"] in ("simons", "bogle") else .7):          # 자료만 바꾼 같은 말 — 세는 두 사람은 틀이 비슷할 수밖에 없다
                 out.append(f"  [되풀이] {a['id']} 와 {b['id']} 의 풀이가 같습니다")
     with contextlib.redirect_stderr(err):
@@ -245,8 +248,13 @@ def check_gauge_says_the_right_way() -> list[str]:
             out.append(f"  [방향] {fid}: {f.get('stance')} · {f.get('note')} (기대 {stance} · {need})")
     rich, poor = _inside(), _inside()
     rich["KR"]["ey"], poor["KR"]["ey"] = 9.0, 3.0
-    if one("graham.yieldKR", rich).get("stance") != "기회" or one("graham.yieldKR", poor).get("stance") != "경계" or one("graham.yieldKR", rich).get("again"):
+    if one("graham.yieldKR", rich).get("stance") != "기회" or one("graham.yieldKR", poor).get("stance") != "경계" or one("graham.yieldKR", rich).get("again") != "국채 금리가 6.0%를 넘으면" or "1.5% 아래로" not in one("graham.yieldKR", poor)["again"]:
         out.append("  [그레이엄] 이익이 국채의 두 배면 기회, 국채보다 못하면 경계여야 합니다")
+    # 고리는 지금 가는 쪽으로 돈다 — 원화가 강해지는데 '떠난다'고 하면 거꾸로다
+    for fid, g, need in (("soros.usdkrw", {"usdkrw": _daily(lambda i: 1500 - i * .1)}, "외국인이 들어오고"), ("soros.usdkrw", {"usdkrw": _daily(lambda i: 1200 + i * .1)}, "외국인이 떠나고"),
+                         ("soros.wti", {"wti": _daily(lambda i: 90 - i * .01)}, "더 퍼 올려 팔고"), ("soros.usdjpy", {"usdjpy": _daily(lambda i: 170 - i * .01)}, "해외 자산을 팔고")):
+        if need not in one(fid, **g).get("read", ""):
+            out.append(f"  [고리] {fid}: '{need}' 이어야 합니다 — {one(fid, **g).get('read')}")
     d = one("munger.duty")
     if d["value"] != "391억 달러" or "37% 줄었습니다" not in d["note"] or "두 달 동안(10월부터 11월까지)" not in d["note"] or "5%입니다" not in d["note"]:
         out.append(f"  [관세] {d['value']} {d['note']}")
@@ -281,6 +289,23 @@ def check_similar_days() -> list[str]:
         out.append(f"  [그 뒤] 석 달이 아직 지나지 않은 때는 빼야 합니다: {got}")
     if F.events(D.S(_daily(lambda i: i + 1, 500)), "pct"):
         out.append("  [짧은 자료] 다섯 해가 안 되면 세지 않아야 합니다")
+    # 떠도는 말 세어 보기 — 코스피가 크게 오른 뒤에 늘 더 올랐다면 '많이 오른 뒤에는 쉬어 간다'는 거꾸로, 늘 내렸다면 맞는 말이다
+    if set(F.TALE) != set(F.EVENTS) or set(F.WHOLE) != set(F.EVENTS) or set(F.STAY) != set(F.EVENTS):
+        out.append("  [떠도는 말] 세는 값마다 말이 하나씩 있어야 합니다")
+
+    def saw(after_up: float) -> dict:
+        """한 해에 한 번 한 달에 12% 뛰고, 그 뒤 넉 달 동안 after_up 만큼 더 가고, 남은 때에 제자리로 돌아온다."""
+        v, x = [], 100.0
+        for i in range(2600):
+            k = i % 260
+            x *= 1.0055 if k >= 239 else 1 + after_up / 85 if k < 85 else 1 - (after_up + .12) / 154
+            v.append(x)
+        days = [d for d, _ in _daily(lambda i: i)]
+        g = {"kospi": D.S(list(zip(days, v)), "", "", 0, "시험"), "spy": D.S(_daily(lambda i: 100 + i * .02), "", "", 0, "시험")}
+        return next((f for f in F._count({"g": g}) if f["id"] == "simons.kospi"), {})
+    more, less = saw(.15), saw(-.15)
+    if "많이 오른 뒤에는 쉬어 간다는 말을 세어서" not in more.get("read", "") or "거꾸로, 크게 오른 다음 더 자주 올랐습니다" not in more["read"] or more["stance"] != "기회" or "정말 크게 오른 다음 더 자주 내렸습니다" not in less.get("read", "") or less["stance"] != "경계":
+        out.append(f"  [떠도는 말] 더 오르면 거꾸로, 내리면 맞는 편이어야 합니다: {more.get('value')} {more.get('read')} / {less.get('value')} {less.get('read')}")
     return out
 
 

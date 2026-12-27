@@ -251,6 +251,36 @@ def check_news_says_something_new() -> list[str]:
     return out
 
 
+def check_news_plain_words() -> list[str]:
+    """딱딱한 말은 쉬운 말로(조사까지), 뜻 없는 맺음은 떼고, 잘못 적은 지표 이름은 근거에 있는 이름으로 고친다."""
+    import news_debate as N
+    out = []
+    for a, b in (("차주의 부담이 커집니다.", "빚낸 사람의 부담이 커집니다."), ("변동성이 커지고 리스크가 늘어납니다.", "출렁임이 커지고 위험이 늘어납니다."), ("한계 차주부터 채무 불이행 위험에 놓입니다.", "빚이 버거운 사람부터 빚을 못 갚을 위험에 놓입니다."),
+                 ("하방 압력으로 이어집니다.", "내려가는 힘으로 이어집니다."), ("기차주의보와 변동성지수는 그대로 둡니다.", "기차주의보와 변동성지수는 그대로 둡니다."), ("밸류에이션과 펀더멘털", "몸값과 기초 체력")):
+        if N._plain(a) != b:
+            out.append(f"  [쉬운 말] {a} → {N._plain(a)} (기대 {b})")
+    body = "빚을 갚지 못하는 가구가 늘면 은행이 문턱을 높입니다. 그러면 새로 빌려 집을 사려던 사람부터 물러나고, 매물이 쌓입니다."
+    for end, cut in (("실제 유불리를 엄격하게 확인할 듯합니다.", True), ("신중한 접근이 필요합니다.", True), ("연체율이 꺾일 때까지는 신중을 기할 듯합니다.", False), ("0.6%를 넘는지 면밀히 볼 겁니다.", False), ("외식비를 줄인 집이 늘었는지부터 볼 겁니다.", False)):
+        if (N._tight(f"{body} {end}") == body) != cut:
+            out.append(f"  [맺음] '{end}' 는 {'떼어 내야' if cut else '그대로 두어야'} 합니다")
+    if N._tight("짧은 글입니다. 신중한 접근이 필요합니다.") != "짧은 글입니다. 신중한 접근이 필요합니다.":
+        out.append("  [맺음] 떼고 나면 너무 짧아지는 글은 그대로 둬야 합니다")
+    near = "가계 연체율이 0.45%로 높아졌고 기준금리는 그대로입니다"
+    for a, b in (("가계 연무율 상승 때문인지", "가계 연체율 상승 때문인지"), ("소비자동향지수가 내렸습니다", "소비자동향지수가 내렸습니다"), ("기춘금리는 그대로", "기준금리는 그대로"), ("이용률이 낮습니다", "이용률이 낮습니다")):
+        if N._fix_name(a, near) != b:
+            out.append(f"  [지표 이름] {a} → {N._fix_name(a, near)} (기대 {b})")
+    p = N.prompt_for([_news(1, "국제유가 급등")], "", _deck(), [])
+    if N.GOOD not in p or N.EASY_WORDS not in p or "서로 다른 거장 3명" not in p:
+        out.append("  [물음] 좋은 글의 짜임·쉬운 말·세 사람을 세우라는 말이 있어야 합니다")
+    got = _check({"items": [_item(views=[_v("buffett"), _v("dalio", N.GOOD), _v("soros")])]})
+    if [v["who"] for v in got["items"][0]["views"]] != ["buffett", "soros"] or not any("예문을 베낌" in x for x in got["dropped"]):
+        out.append(f"  [예문] 물음에 보여 준 예문을 그대로 쓰면 버려야 합니다: {got['dropped']}")
+    lone = N.more_note({"items": [], "dropped": ["뉴스 견줄 사람 부족: 외식 줄이는 집"]}, _deck())
+    if "새로 세워 다시 써도 된다" not in lone or "새로 세워" in N.more_note({"items": [], "dropped": ["분류 밖: x"]}, _deck()):
+        out.append("  [다시 쓰기] 한 사람만 남아 버린 뉴스는 다른 사람을 세워 살릴 수 있게 알려야 합니다")
+    return out
+
+
 def check_news_numbers() -> list[str]:
     """숫자는 적는 법이 아니라 값으로 견준다 — '6천690억'='6,690억', '7조 2142억'→'7조 2천억'은 되고 '7조 3천억'은 안 된다."""
     import news_debate as N

@@ -181,7 +181,12 @@ def payload(m: str, r: dict, f: dict, ss: list[dict], prof: dict | None, news: l
     }
 
 
+# 물음에 보여 주는 좋은 줄 — 답이 이 문장을 베끼면 버린다
+GOOD = "이익이 1년 새 두 배가 된 것은 맞지만, 늘어난 몫은 거의 값을 올려서 나왔습니다. 값은 옆 회사가 먼저 내리면 그날로 돌아갑니다. 내년에도 이 이익이 남으려면 팔린 개수가 늘어야 하는데 재고가 먼저 늘고 있으니, 저는 물러서 있겠습니다."
+
+
 def prompt_for(p: dict[str, Any]) -> str:
+    from news_debate import EASY_WORDS
     return (
         "너는 투자 토론을 글로 옮기는 편집자다. 아래 자료만 근거로, 투자 거장들이 한 회사를 두고 벌이는 가상 토론을 한국어로 써라. "
         "숫자를 늘어놓는 글이 아니라, 같은 숫자를 서로 다르게 읽는 까닭이 드러나는 글이다.\n\n"
@@ -191,7 +196,7 @@ def prompt_for(p: dict[str, Any]) -> str:
         "- rounds: 쟁점 3개. 쟁점마다 q(물음 한 문장, 40자 이내)와 lines 2~3개. 쟁점끼리 겹치지 않는다. 예: 이 이익이 계속되나 / 값에 무엇이 담겼나 / 틀렸을 때 얼마나 다치나. 이 회사 사정에 맞는 물음으로 바꾼다. "
         "q 는 아래 줄들이 실제로 답하는 물음이어야 한다. '만약에'가 있으면 쟁점 하나는 그 숫자로, 생각이 틀렸을 때 얼마나 다치는지를 다룬다.\n"
         "- lines: who(거장 id), to(맞받아치는 상대 id, 첫 사람은 null), text(2~3문장, 70~190자)\n"
-        "- crux: 의견이 갈리는 진짜 까닭 1~2문장, 120자 이내\n"
+        "- crux: 의견이 갈리는 진짜 까닭 1~2문장, 120자 이내. 이 회사에만 맞는 말로 쓴다 — 어느 회사에나 붙는 '일시적 호황인가 구조적 성장인가'로 끝내지 않고, 무엇이 어떻게 될지를 다르게 보는지를 적는다\n"
         "- watch: 앞으로 답을 알려 줄 숫자 2~3개. what(무엇을 볼지 — 지금 값을 함께, 60자 이내), then(어떻게 되면 누구 말이 맞는지, 80자 이내)\n"
         "- easy: 이 토론을 처음 보는 사람에게 생활 속 비유로 한두 문장, 90자 이내\n\n"
         "[토론 쓰는 법]\n"
@@ -200,7 +205,11 @@ def prompt_for(p: dict[str, Any]) -> str:
         "· to 가 있으면 상대가 바로 앞에서 든 숫자나 전제를 콕 집어, 왜 그렇게 읽으면 안 되는지부터 말한다. 제 숫자만 따로 읊으면 맞받은 것이 아니다. '당신 말도 맞지만' 같은 빈말로 시작하지 않는다.\n"
         "· 원칙을 설명하지 말고 원칙으로 판단한다. '나는 안전마진을 중시한다'가 아니라 이 회사의 어떤 숫자 때문에 사거나 물러서는지 말한다.\n"
         "· title 을 뺀 모든 글은 존댓말('합니다'·'지요')로 쓴다. lead 도 '흔들렸다'가 아니라 '흔들렸습니다'다. 웃음소리, 감탄사, 유행어, 따옴표 인용은 쓰지 않는다. 처음 보는 사람도 알게, PEG·ROIC 같은 말은 '성장률에 견준 값'처럼 풀어 쓴다.\n"
-        "· 계산한 사실의 문장을 그대로 베끼지 않는다. 같은 표현을 두 줄에서 되풀이하지 않는다.\n\n"
+        "· 계산한 사실의 문장을 그대로 베끼지 않는다. 같은 표현을 두 줄에서 되풀이하지 않는다.\n"
+        f"· 좋은 줄(라면 회사를 두고 맞받을 때): '{GOOD}' "
+        "— 상대의 숫자를 받아 까닭을 대고, 앞으로 무엇이 참이어야 하는지로 맺는다. 짜임만 배우고 이 문장은 쓰지 않는다.\n"
+        "· '신중해야 합니다', '지켜볼 필요가 있습니다', '주목할 만합니다'처럼 무엇을 볼지 말하지 않는 말로 맺지 않는다.\n"
+        + EASY_WORDS + "\n"
         "[지킬 것]\n"
         "· 숫자는 자료에 적힌 값만, 단위까지 그대로 쓴다. 새로 계산하거나 전망치를 만들지 않는다. 방향(늘었다/줄었다, 높다/낮다)을 바꾸지 않는다.\n"
         "· 기사 제목에 있는 일은 사실로만 짧게 쓰고 뜻을 부풀리지 않는다. 자료에 없는 제품·고객·사건을 지어내지 않는다.\n"
@@ -239,8 +248,9 @@ _FLIP = {"pro": re.compile(r"(?:저는|내 기준으로는?|제 기준으로는?
 
 
 def _polite(s: Any) -> str:
-    from news_debate import _polite as polite
-    return polite(s)
+    """존댓말로, 딱딱한 말은 쉬운 말로."""
+    from news_debate import _plain, _polite as polite
+    return _plain(polite(s))
 
 
 def validate(raw: Any, p: dict[str, Any], ss: list[dict]) -> tuple[dict[str, Any] | None, list[str]]:
@@ -263,6 +273,8 @@ def validate(raw: Any, p: dict[str, Any], ss: list[dict]) -> tuple[dict[str, Any
             why = _bad(t, 240, nums) or ("너무 짧음" if len(t) < 40 else "") or ("태도가 뒤집힘" if (rx := _FLIP.get(who[ln["who"]])) and rx.search(t) else "")
             if not why and any(_same(t, o) for o in seen):
                 why = "앞줄과 거의 같은 말"
+            if not why and _same(t, GOOD, .4):
+                why = "예문을 베낌"
             if why:
                 drop.append(f"{ln['who']}: {why} — {t[:50]}")
                 continue
@@ -324,11 +336,11 @@ def drop_lines(talk: dict[str, Any], raw: Any) -> tuple[dict[str, Any] | None, l
     return ({**talk, "rounds": rounds} if good else None), drop
 
 
-def _same(a: str, b: str) -> bool:
-    """두 문장이 거의 같은가 — 세 글자 조각이 65% 넘게 겹친다."""
+def _same(a: str, b: str, share: float = .65) -> bool:
+    """두 문장이 거의 같은가 — 세 글자 조각이 65%(share) 넘게 겹친다."""
     g = lambda s: {s[i:i + 3] for i in range(len(s) - 2)}                    # noqa: E731
     x, y = g(re.sub(r"\s+", "", a)), g(re.sub(r"\s+", "", b))
-    return bool(x and y) and len(x & y) / min(len(x), len(y)) > .65
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) > share
 
 
 # ── 4. 모델 없이 ──────────────────────────────────────────────────────────

@@ -81,10 +81,18 @@ def fdr() -> None:
         return f"삼성전자 {len(df)}일"
     attempt("삼성전자 가격", price)
 
+    us_list()
+
+
+def us_list() -> None:
+    """미국 종목 목록 — 페이지가 일주일에 한 번 쓰는 것과 같은 요청 한 번. 저장본과 달라진 곳을 함께 찍는다."""
+    import investors as I
+
     def sp500():
-        df = fdr_.StockListing("S&P500")
-        return f"{len(df)}종목 · 열 {list(df.columns)[:8]}"
-    attempt("S&P500 목록", sp500)
+        new, old = I._wiki_sp500(), json.loads(I.US_LIST.read_text(encoding="utf-8"))["rows"]
+        a, b = {x["code"] for x in new}, {x["code"] for x in old}
+        return f"{len(new)}종목 · 새로 든 곳 {sorted(a - b)} · 빠진 곳 {sorted(b - a)} · 보기 {new[:2]}"
+    attempt("S&P500 목록(위키백과 공식 API)", sp500)
 
 
 def yahoo() -> None:
@@ -249,7 +257,8 @@ def invest() -> None:
     attempt("한국 100종목 info 속도", kr_speed)
 
     def us_speed():
-        sp = fdr_.StockListing("S&P500")["Symbol"].tolist()[:150]
+        import investors as I
+        sp = [x["t"] for x in I.us_universe(150)]
         t0, ok, pe = time.time(), 0, 0
         for tk in sp:
             try:
@@ -522,7 +531,7 @@ def links() -> None:
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("econ", econ), ("links", links)):
+                     ("uslist", us_list), ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("econ", econ), ("links", links)):
         if name in which:
             try:
                 fn()
