@@ -49,6 +49,28 @@ INDUSTRY_KO = {
     "REIT - Specialty": "리츠(특수)", "Computer Hardware": "컴퓨터 하드웨어", "Conglomerates": "지주·복합기업",
     "Information Technology Services": "IT 서비스", "Credit Services": "신용·결제 서비스",
     "Packaged Foods": "식품", "Beverages - Non-Alcoholic": "음료", "Restaurants": "외식",
+    # 2026-12-27: 두 나라 650여 회사의 업종을 모두 한국어로 — 카드와 경제 뉴스 칸에 영어 업종 이름이 새어 나왔다
+    "Asset Management": "자산운용", "Financial Data & Stock Exchanges": "거래소·금융정보", "Insurance Brokers": "보험중개", "Insurance - Diversified": "종합보험",
+    "Insurance - Reinsurance": "재보험", "Insurance - Specialty": "특수보험", "Mortgage Finance": "주택대출", "Shell Companies": "껍데기 회사(SPAC)", "Financial Conglomerates": "금융지주",
+    "Integrated Freight & Logistics": "택배·물류", "Airlines": "항공사", "Railroads": "철도", "Trucking": "트럭 운송", "Airports & Air Services": "공항·항공 서비스", "Infrastructure Operations": "기반시설 운영",
+    "Real Estate Services": "부동산 서비스", "Real Estate - Development": "부동산 개발", "Real Estate - Diversified": "종합 부동산", "Residential Construction": "주택 건설", "Building Products & Equipment": "건축 자재·설비",
+    "Building Materials": "시멘트·골재", "Furnishings, Fixtures & Appliances": "가구·가전", "Home Improvement Retail": "집수리 용품점",
+    "REIT - Office": "사무실 리츠", "REIT - Residential": "임대주택 리츠", "REIT - Industrial": "창고·물류 리츠", "REIT - Retail": "상가 리츠", "REIT - Healthcare Facilities": "병원·요양 리츠",
+    "REIT - Hotel & Motel": "호텔 리츠", "REIT - Diversified": "종합 리츠", "REIT - Mortgage": "주택대출 리츠",
+    "Communication Equipment": "통신장비", "Scientific & Technical Instruments": "계측기기", "Electronics & Computer Distribution": "전자제품 유통", "Solar": "태양광",
+    "Drug Manufacturers - Specialty & Generic": "전문·복제약", "Diagnostics & Research": "진단·연구 서비스", "Medical Instruments & Supplies": "의료 용품", "Medical Distribution": "의약품 유통",
+    "Medical Care Facilities": "병원·요양시설", "Healthcare Plans": "건강보험", "Health Information Services": "의료 정보", "Pharmaceutical Retailers": "약국",
+    "Farm & Heavy Construction Machinery": "건설·농기계", "Industrial Distribution": "산업용품 유통", "Tools & Accessories": "공구", "Metal Fabrication": "금속 가공", "Business Equipment & Supplies": "사무기기",
+    "Security & Protection Services": "보안", "Specialty Business Services": "기업 지원 서비스", "Consulting Services": "컨설팅", "Staffing & Employment Services": "인력 파견", "Rental & Leasing Services": "장비 임대",
+    "Waste Management": "폐기물 처리", "Pollution & Treatment Controls": "환경 설비", "Packaging & Containers": "포장재", "Paper & Paper Products": "종이", "Lumber & Wood Production": "목재",
+    "Tobacco": "담배", "Confectioners": "과자", "Beverages - Brewers": "맥주", "Beverages - Wineries & Distilleries": "주류", "Farm Products": "농축산물", "Food Distribution": "식자재 유통", "Agricultural Inputs": "비료·종자",
+    "Grocery Stores": "식료품점", "Discount Stores": "할인점", "Department Stores": "백화점", "Specialty Retail": "전문 소매점", "Internet Retail": "온라인 쇼핑", "Apparel Retail": "옷가게", "Apparel Manufacturing": "의류 제조",
+    "Footwear & Accessories": "신발", "Luxury Goods": "명품", "Textile Manufacturing": "섬유", "Auto & Truck Dealerships": "자동차 판매", "Recreational Vehicles": "레저용 차량",
+    "Leisure": "여가 용품", "Lodging": "호텔", "Resorts & Casinos": "리조트·카지노", "Gambling": "도박", "Travel Services": "여행", "Personal Services": "생활 서비스", "Education & Training Services": "교육",
+    "Advertising Agencies": "광고", "Publishing": "출판", "Broadcasting": "방송",
+    "Oil & Gas Midstream": "송유관·가스관", "Oil & Gas Equipment & Services": "유전 장비·서비스", "Oil & Gas Drilling": "시추", "Thermal Coal": "석탄", "Coking Coal": "제철용 석탄", "Uranium": "우라늄",
+    "Copper": "구리", "Gold": "금광", "Silver": "은광", "Aluminum": "알루미늄", "Other Industrial Metals & Mining": "비철금속", "Other Precious Metals & Mining": "귀금속",
+    "Utilities - Regulated Gas": "도시가스", "Utilities - Regulated Water": "수도", "Utilities - Independent Power Producers": "민간 발전", "Utilities - Diversified": "종합 유틸리티", "Utilities - Renewable": "재생에너지 발전",
 }
 _BANNED = re.compile(r"매수|매도|사야|팔아|추천합니다|목표\s?주가|목표가|확실히|무조건")
 # 순위·점유율·금액처럼 '주장'이 되는 숫자 — 개요(영문)에 같은 숫자가 있을 때만 쓴다. 제품명 속 숫자(HBM3E)나
