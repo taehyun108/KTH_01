@@ -867,7 +867,7 @@ def macro_n_map(rg: dict | None) -> dict[str, int]:
     return {"druckenmiller": 1} if (rg or {}).get("rate_up") else {}
 
 
-def macro_note(pid: str, sector: str | None, rg: dict | None, trade_text: str = "") -> str:
+def macro_note(pid: str, sector: str | None, rg: dict | None) -> str:
     """픽 하나에 붙는 거시·통상 한 줄 — 반도체 고평가 논란·통상 부담 업종일 때만."""
     rg = rg or {}
     notes = []
@@ -879,7 +879,7 @@ def macro_note(pid: str, sector: str | None, rg: dict | None, trade_text: str = 
                       "simons": "AI·반도체 고평가 논란 — 점수가 떨어지면 기계적으로 정리합니다"}.get(
             pid, "AI·반도체 고평가·실적 우려 뉴스가 많습니다 — 좋은 회사라도 비싸게 사면 나쁜 투자라 값을 다시 확인합니다"))
     if sector and sector in (rg.get("trade_sectors") or []):
-        notes.append(f"통상 부담 업종({sector}) — {trade_text}" if trade_text else f"통상 부담 업종({sector})")
+        notes.append(f"통상 부담 업종({sector})")                    # 까닭은 '거시·통상' 칸에 한 번만 적는다
     return " · ".join(notes)
 
 
@@ -1200,7 +1200,7 @@ def _same_company(a: Row, b: Row) -> bool:
 
 def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str, list[dict]], ctx: dict, n: int = BIG_N,
                   order: dict[str, list[str]] | None = None, deep: Callable[[str, str], tuple[bool, str] | None] | None = None) -> list[dict[str, Any]]:
-    """시가총액 상위 n곳 × 거장 13명 판정. rows 는 그 시장 전체(순위 계산에 쓴다).
+    """시가총액 상위 n곳 × 종목을 고르는 거장 11명 판정(달리오·보글은 시장 전체를 담는다). rows 는 그 시장 전체(순위 계산에 쓴다).
     order: 여러 해 실적까지 보고 매긴 순서(deep_view.rerank), deep(거장, 종목) → (여러 해 기준을 통과했나, 한 줄 까닭)."""
     big: list[Row] = []
     for r in sorted((r for r in rows if ok(r.get("mcap"))), key=lambda r: r["mcap"], reverse=True):
@@ -1214,14 +1214,13 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
     vctx = dict(ctx)
     vctx["simons_top"] = {p["t"] for p in s_simons(rows, ctx, n=max(1, len(rows) // 10))}
     ranks = {pid: {t: i for i, t in enumerate((order or {}).get(pid) or [x["t"] for x in fn(rows, vctx, n=len(rows))], 1)} for pid, fn in SCREENS.items()}
+    by_score = {x["t"]: i for i, x in enumerate(s_simons(rows, ctx, n=len(rows)), 1)}          # 사이먼스 — 여러 해로 다시 거르기 전의 점수 순위
     out = []
     for r in big:
         verdicts = []
         for p in INVESTORS:
             pid = p["id"]
             if pid not in SCREENS:
-                verdicts.append({"pid": pid, "state": "skip",
-                                 "why": "종목을 고르지 않아요 — 시장 전체(ETF)로 담아요"})
                 continue
             got = [x["t"] for x in picks.get(pid, [])]
             held = [x["t"] for x in holds.get(pid, [])]
@@ -1242,7 +1241,10 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
                            if rank else "기준은 통과했지만 다른 후보가 앞섰어요")
                     verdicts.append({"pid": pid, "state": "rank", "why": why, "rank": rank})
                 else:
-                    verdicts.append({"pid": pid, "state": "fail", "why": why, "kind": why_kind(why)})
+                    kind = why_kind(why)
+                    if pid == "simons" and r["t"] in by_score:
+                        why = f"다섯 숫자의 합이 {len(by_score)}곳 가운데 {by_score[r['t']]}위 — {max(1, len(rows) // 10)}위 안만 골라요"
+                    verdicts.append({"pid": pid, "state": "fail", "why": why, "kind": kind})
         kinds: dict[str, int] = {}
         for v in verdicts:
             if v["state"] == "fail":
@@ -1255,12 +1257,14 @@ def bigcap_review(rows: list[Row], picks: dict[str, list[dict]], holds: dict[str
 # ── 의견을 숫자로 — 실행 계획·반대 논리(2026-12-08 사용자 요청: 설치한 스킬로 거장 의견을 더 구체적으로) ──
 # trader-exit(손절·목표를 먼저 정한다, 2R) · trader-scanner(일봉 패턴) · TradingAgents(강세·약세 논리 → 결정 → 위험 관리)
 # 의 방법을 거장마다 자기 원칙대로 옮긴다. 가치파는 가격 손절 대신 '숫자가 바뀌면'(무효화 조건), 추세파는 ATR 손절·2R 목표.
-PLAN_NOTE = ("거장의 알려진 원칙을 오늘 숫자에 대입한 가상의 계획입니다. 투자 권유가 아니며, 실제 매매에는 "
+PLAN_NOTE = ("종목마다 접힌 '계획'은 거장의 알려진 원칙을 그 회사의 숫자에 대 본 가상의 계산입니다. 투자 권유가 아니며, 실제 매매에는 "
              "세금·수수료·분할 매매와 본인의 위험 감수 수준이 먼저입니다.")
 
 
 def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = None) -> dict[str, Any] | None:
     """거장 한 명의 원칙으로 본 '언제 사고 언제 파나' — {'entry','target','stop','rr','levels'}. 숫자가 모자라면 그 줄은 뺀다.
+    그 회사의 숫자가 들어간 줄만 만든다. '좋은 사업은 영원히'처럼 누구에게나 같은 규칙은 카드 위의 '파는 때'에 한 번만 적혀 있다
+    (2026-12-27: 같은 문장이 종목마다 되풀이돼 한 페이지에 여덟 번씩 나왔다).
     t: technicals.analyze() 결과(없어도 된다 — 추세파의 ATR 손절만 빠진다). f: 여러 해 사실(company_facts) — 있으면 그레이엄 수와 PEG 를
     한 해가 아니라 여러 해 이익으로 계산해 카드의 글과 같은 숫자를 쓴다."""
     px, mkt = r.get("price"), r.get("mkt", "")
@@ -1286,7 +1290,9 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
             plan["entry"] = (f"{f(buy)} 이하에서 산다 — 그레이엄 수 {f(gn)}의 3분의 2(안전마진 1/3)"
                              + (" · 지금 값이 이미 그 안" if px <= buy else f" · 지금보다 {chg(buy)}"))
             plan["target"] = f"그레이엄 수 {f(gn)}({chg(gn)}) 또는 +50%({f(px * 1.5)}) 중 먼저 닿는 값"
-        plan["stop"] = "가격 손절 대신 시간·숫자 — 2년 안에 목표에 못 가거나 PER 15배·PBR 1.5배를 넘으면 정리"
+        ends = [f"{name} {f(v)}" for name, v in (("PER 15배", px * 15 / per if ok(per) and per > 0 else None), ("PBR 1.5배", px * 1.5 / pbr if ok(pbr) and pbr > 0 else None)) if v and v > px]
+        if ends:
+            plan["stop"] = f"{'이나 '.join(ends)}를 넘으면 더는 싸지 않다고 보고 정리"
     elif pid in ("buffett", "munger"):
         cap = per_cap(pid, ctx)
         if ok(per) and per > 0:
@@ -1294,11 +1300,9 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
             lv["buy_below"] = buy
             plan["entry"] = (f"PER {cap:.0f}배 이하 = {f(buy)} 이하면 산다"
                              + (" · 지금 값은 그 안" if px <= buy else f" · 지금보다 {chg(buy)} 더 내려야"))
-        plan["target"] = "목표가 없음 — 좋은 사업은 오래 갖고 간다('영원히')"
         line = 15 if pid == "buffett" else 20
-        plan["stop"] = ((f"주가 손절 대신 사업 점검 — ROE({_f(roe, '%')})가 {line}% 아래로 두 해 이어지거나 "
-                         f"영업이익률({_f(opm, '%')})이 꺾이면 다시 본다")
-                        + (" · 멍거: 망할 길(빚·소송·경쟁)부터 뒤집어 점검" if pid == "munger" else ""))
+        if ok(roe) and ok(opm):
+            plan["stop"] = f"지금 {_f(roe, '%')}인 ROE가 {line}% 아래로 두 해 이어지거나, {_f(opm, '%')}인 영업이익률이 꺾이면 다시 본다"
     elif pid == "lynch":
         # 가격으로 바꾸지 않는다 — 한 해 이익 급증(+97%)을 성장률로 넣으면 'PEG 2 = +935%' 같은 숫자가 나왔다(2026-12-08)
         eg, pg = r.get("eps_g"), peg(r)
@@ -1307,13 +1311,12 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
         if pg is not None:
             plan["entry"] = (f"PEG 1 이하일 때 — 지금 PEG {pg:.2f}"
                              + (" (이익 크는 속도보다 값이 낮다)" if pg <= 1 else " (아직 비싸다)"))
-            plan["target"] = "PEG 이 2를 넘으면(성장보다 값이 너무 앞서면) 나눠 판다"
+            plan["target"] = f"PEG 이 2를 넘으면 나눠 판다 — 지금의 {2 / pg:.1f}배" if 0 < pg < 2 else "이미 PEG 2를 넘어 나눠 팔 자리"
         if ok(eg):
             plan["stop"] = f"이익 성장이 10% 아래로 꺾이면(이야기가 바뀌면) 정리 — {'여러 해 평균' if long.get('ni_cagr') == eg else '지금'} 이익성장 {eg:+.0f}%"
     elif pid == "fisher":
         lv["add_at"] = px * 0.9
         plan["entry"] = f"성장이 확인됐으니 지금 사고, 시장 조정 때({f(px * 0.9)}, -10%) 더 산다"
-        plan["target"] = "목표가 없음 — 좋은 성장주는 팔 이유가 거의 없다"
         plan["stop"] = f"매출 성장이 15% 아래로 두 분기 이어지거나 경영진 정직성에 물음표가 붙으면 정리 — 지금 매출 {_f(r.get('rev_g'), '%')}"
     elif pid == "klarman":
         if ok(pbr) and pbr > 0:
@@ -1321,8 +1324,9 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
             lv.update(buy_below=bvps, target=bvps)
             plan["entry"] = f"회사 재산(장부가치 {f(bvps)})보다 싸게 — 지금 PBR {pbr:.2f}배"
             plan["target"] = f"PBR 1배 = {f(bvps)}({chg(bvps)}) 근처에서 정리하고 더 싼 곳으로"
-        y = ctx.get("y10") or 0.0
-        plan["stop"] = f"현금흐름 수익률이 국채 금리({y:.1f}%) 아래로 떨어지거나 빚이 늘면 정리"
+        y, fy = ctx.get("y10") or 0.0, r.get("fcf_y")
+        if ok(fy):
+            plan["stop"] = f"지금 {fy:.1f}%인 현금흐름 수익률이 국채 금리({y:.1f}%) 아래로 떨어지면 정리"
     elif pid == "marks":
         lv.update(buy1=px, buy2=px * 0.9, buy3=px * 0.8)
         plan["entry"] = f"한 번에 사지 않고 세 번에 — {f(px)} · {f(px * 0.9)} · {f(px * 0.8)}"
@@ -1331,13 +1335,16 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
             hi = px / (1 + off / 100)
             lv["target"] = hi * 0.95
             plan["target"] = f"1년 고점({f(hi)})의 95% = {f(hi * 0.95)}({chg(hi * 0.95)})까지 회복하면 — 다들 낙관할 때 줄인다"
-        plan["stop"] = "부채비율이 100%를 넘거나 '버틸 수 있는 회사'라는 전제가 깨지면 정리"
+        if ok(r.get("debt")):
+            plan["stop"] = f"지금 {r['debt']:.0f}%인 부채비율이 {'100' if r['debt'] < 85 else format(r['debt'] * 1.25, '.0f')}%를 넘으면 버틸 힘이 줄었다고 보고 정리"
     elif pid == "templeton":
         med = ctx.get("median_per")
-        plan["entry"] = "남들이 외면하는 지금 — 비관이 가장 클 때가 바겐세일"
+        if ok(r.get("off_hi")) and r["off_hi"] < 0:
+            plan["entry"] = f"1년 고점보다 {-r['off_hi']:.0f}% 빠진 지금부터 나눠 담는다"
         if ok(per, med) and per > 0:      # 시장 PER 로 되돌아간다는 '추정 가치'라 가격으로 바꾸지 않는다
             plan["target"] = f"PER 이 시장 보통({med:.1f}배)에 다가가면(지금 {per:.1f}배) 더 싼 곳으로 갈아탄다"
-        plan["stop"] = "회계를 믿을 수 없게 되거나 체력(부채)이 무너지면 정리"
+        if ok(r.get("debt")):
+            plan["stop"] = f"지금 {r['debt']:.0f}%인 부채비율이 두 배로 뛰거나 회계에 의심이 생기면 정리"
     elif pid in ("soros", "druckenmiller"):
         a, h20 = t.get("atr"), t.get("high20")
         if ok(a, h20) and a > 0:
@@ -1351,15 +1358,9 @@ def trade_plan(pid: str, r: Row, t: dict | None, ctx: dict, f: dict | None = Non
             plan["stop"] = f"손절 {f(stop)}(진입가 −2×ATR, {(stop / entry - 1) * 100:+.1f}%) — 틀렸으면 빨리 접는다"
             plan["target"] = f"목표 {f(target)}(위험의 2배, 2R) — 그 뒤엔 50일선을 따라 손절을 올리며 버틴다"
             plan["rr"] = "손익비 1:2"
-        else:
-            plan["entry"] = "200일선 위에서 추세가 이어질 때만"
-            plan["stop"] = "200일선을 종가로 깨면 정리"
-        if pid == "druckenmiller":
-            plan["stop"] = plan.get("stop", "") + " · 확신이 크면 크게, 틀리면 바로"
-    elif pid == "simons":
-        plan["entry"] = "점수 상위 10% 안에 있는 동안 보유 — 감정 없이 규칙대로"
-        plan["target"] = "목표가 없음 — 매달 점수를 다시 매겨 밖으로 밀리면 기계적으로 교체"
-        plan["stop"] = "정해진 날(월 1회)에만 사고판다 — 하루 뉴스에 반응하지 않는다"
+        elif ok(r.get("vs200")) and r["vs200"] > -100:
+            line = px / (1 + r["vs200"] / 100)
+            plan["stop"] = f"200일 평균선 {f(line)}을 종가로 깨면 정리"
     return plan if any(k in plan for k in ("entry", "target", "stop")) else None
 
 

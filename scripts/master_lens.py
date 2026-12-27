@@ -1008,24 +1008,42 @@ def simons(f: dict, ctx: dict) -> dict[str, Any] | None:
 
 
 # ── 달리오 · 보글 — 종목이 아니라 자산·시장 전체의 숫자 ────────────────────────────
-def dalio_view(d: dict | None, mkt: str) -> dict[str, Any] | None:
-    """market_base.risk_split → 카드 한 칸."""
+def _with(word: str, note: str, tail: str) -> str:
+    """'원자재(+27%)가' — 괄호 앞 낱말의 끝소리에 조사를 맞춘다."""
+    return f"{word}({note}){J(word, tail)[len(word):]}"
+
+
+def dalio_view(d: dict | None, mkt: str, other: dict | None = None) -> dict[str, Any] | None:
+    """market_base.risk_split → 카드 한 칸. other: 같은 카드의 앞 나라 — 풀이를 되풀이하지 않고 그 나라와 견준다."""
     if not d:
         return None
     names = list(d["w"])
     top = max(d["risk"], key=lambda k: d["risk"][k])
     first, second = names[0], names[1]
     yrs = d["months"] / 12
-    read = [{"s": "flat", "k": "risk", "t": f"돈은 {first}에 {d['w'][first]:.0f}%만 넣었는데 흔들림의 {d['risk'][first]:.0f}%가 {first}에서 나옵니다. "
-             + (f"가장 큰 몫은 {top}({d['risk'][top]:.0f}%)입니다. 비중이 고르다고 위험까지 고른 것은 아닙니다." if top != first else "비중만 보면 채권 중심 같지만 하루하루의 출렁임은 주식이 정합니다.")}]
+    where, there = ("한국", "미국") if mkt == "KR" else ("미국", "한국")
+    if other:
+        read = [{"s": "flat", "k": "risk", "t": f"{where}에서는 {J(first, '이')} 만드는 흔들림이 {d['risk'][first]:.0f}%로 {there}({other['risk'].get(first, 0):.0f}%)과 다릅니다. " + (f"가장 큰 몫은 {top}({d['risk'][top]:.0f}%)입니다." if top != first else "그래도 가장 큰 몫입니다.")}]
+    else:
+        read = [{"s": "flat", "k": "risk", "t": f"돈은 {first}에 {d['w'][first]:.0f}%만 넣었는데 흔들림의 {d['risk'][first]:.0f}%가 {first}에서 나옵니다. "
+                 + (f"가장 큰 몫은 {top}({d['risk'][top]:.0f}%)입니다. 비중이 고르다고 위험까지 고른 것은 아닙니다." if top != first else "비중만 보면 채권 중심 같지만 하루하루의 출렁임은 주식이 정합니다.")}]
     c = d.get("corr")
     if c is not None:
-        read.append({"s": "bad" if c > .25 else "good", "k": "corr", "t": f"나눠 담기가 통하려면 {J(first, '과')} {J(second, '이')} 따로 움직여야 합니다. 지난 {yrs:.0f}년의 상관계수는 {c:+.2f}입니다. "
-                     + ("함께 오르고 함께 빠진 때가 많아, 채권이 우산 노릇을 다하지 못했습니다." if c > .25 else "거의 따로 움직여 서로의 충격을 덜어 줬습니다." if c > -.1 else "반대로 움직여 우산 노릇을 했습니다.")})
-    read.append({"s": "good" if d["dd"] > d["dd0"] else "bad", "k": "dd", "t": f"가장 크게 빠졌을 때 {first}만 들었다면 {p_(d['dd0'], 0)}, 나눠 담았다면 {p_(d['dd'], 0)}였습니다. 대신 {yrs:.0f}년 동안 번 돈은 {p_(d['ret0'], 0, True)}와 {p_(d['ret'], 0, True)}입니다. "
-                 + ("덜 다친 값을 수익으로 치른 셈입니다." if d["ret"] < d["ret0"] else "덜 다치고 더 벌었습니다.")})
+        umbrella = "함께 오르고 함께 빠진 때가 많아, 채권이 우산 노릇을 다하지 못했습니다." if c > .25 else "거의 따로 움직여 서로의 충격을 덜어 줬습니다." if c > -.1 else "반대로 움직여 우산 노릇을 했습니다."
+        o = (other or {}).get("corr")
+        lead = (f"{J(first, '과')} {second}의 상관계수는 {c:+.2f}로 {there}({o:+.2f})보다 {'높습니다' if c > o else '낮습니다'}. " if o is not None else
+                f"나눠 담기가 통하려면 {J(first, '과')} {J(second, '이')} 따로 움직여야 합니다. 지난 {yrs:.0f}년의 상관계수는 {c:+.2f}입니다. ")
+        read.append({"s": "bad" if c > .25 else "good", "k": "corr", "t": lead + umbrella})
+    saved = d["dd"] - d["dd0"]
+    if other:
+        tail = "나눠 담아 덜어 낸 것이 거의 없었습니다." if saved < 5 else "나눠 담은 보람이 있었습니다."
+    else:
+        tail = "덜 다친 값을 수익으로 치른 셈입니다." if d["ret"] < d["ret0"] else "덜 다치고 더 벌었습니다."
+    read.append({"s": "good" if saved > 0 else "bad", "k": "dd", "t": f"가장 크게 빠졌을 때 {first}만 들었다면 {p_(d['dd0'], 0)}, 나눠 담았다면 {p_(d['dd'], 0)}였습니다. "
+                 + (f"{tail} {yrs:.0f}년 동안 번 돈은 {p_(d['ret0'], 0, True)}와 {p_(d['ret'], 0, True)}입니다." if other else f"대신 {yrs:.0f}년 동안 번 돈은 {p_(d['ret0'], 0, True)}와 {p_(d['ret'], 0, True)}입니다. {tail}")})
     best, worst = max(d["y1"], key=lambda k: d["y1"][k]), min(d["y1"], key=lambda k: d["y1"][k])
-    read.append({"s": "flat", "k": "y1", "t": f"최근 1년은 {best}({p_(d['y1'][best], 0, True)})이 끌고 {worst}({p_(d['y1'][worst], 0, True)})이 끌어내렸습니다. 무엇이 앞설지 맞히지 않는 대신, 앞선 것에서 덜어 뒤진 것을 채우는 때입니다."})
+    read.append({"s": "flat", "k": "y1", "t": f"최근 1년은 {_with(best, p_(d['y1'][best], 0, True), '이')} 끌고 {_with(worst, p_(d['y1'][worst], 0, True), '이')} 끌어내렸습니다."
+                 + ("" if other else " 무엇이 앞설지 맞히지 않는 대신, 앞선 것에서 덜어 뒤진 것을 채우는 때입니다.")})
     return {"head": f"돈은 {first}에 {d['w'][first]:.0f}%, 흔들림은 {d['risk'][first]:.0f}%", "tone": "flat", "read": read, "checks": [], "lines": [],
             "chart": {"t": "pairs", "title": f"돈의 비중과 흔들림의 몫(최근 {yrs:.0f}년)", "rows": [[k, d["w"][k], d["risk"][k]] for k in names]}}
 
@@ -1034,19 +1052,29 @@ ODDS_X = ("−50%↓", "−50~0", "0~50", "50~100", "~200", "~400", "400%↑")
 _EDGE = (-50, 0, 50, 100, 200, 400)
 
 
-def bogle_view(d: dict | None, mkt: str) -> dict[str, Any] | None:
-    """market_base.odds → 카드 한 칸."""
+def bogle_view(d: dict | None, mkt: str, other: dict | None = None) -> dict[str, Any] | None:
+    """market_base.odds → 카드 한 칸. other: 같은 카드의 앞 나라 — 풀이를 되풀이하지 않고 그 나라와 견준다."""
     if not d:
         return None
     pct = d["win"] / d["n"] * 100
     etf = "코스피200 ETF" if mkt == "KR" else "S&P500 ETF"
-    read = [{"s": "flat", "k": "odds", "t": f"지금 이 페이지가 보는 종목 {d['n']}곳을 {d['years']:.0f}년 전에 하나씩 샀다면, {etf}({p_(d['bench'], 0, True)})를 이긴 것은 {d['win']}곳({p_(pct, 0)})입니다. {d['lost']}곳은 원금도 잃었습니다. "
-             "망해서 사라진 회사는 아예 빠져 있으니 실제 승률은 이보다 낮습니다."},
-            {"s": "flat", "k": "few", "t": f"종목 평균은 {p_(d['mean'], 0, True)}인데 가운데 종목은 {p_(d['median'], 0, True)}입니다. 가장 많이 오른 {d['top']}곳을 빼면 평균이 {p_(d['mean_wo_top'], 0, True)}로 내려갑니다. "
-             "수익은 몇 안 되는 종목이 만들고, 그 몇을 미리 알 수 없다면 다 갖고 있어야 합니다."
-             + (f" 이번에는 {J('·'.join(b[0] for b in d['best'][:2]), '이')} 그런 종목이었습니다." if d.get("best") else "")}]
+    there = "미국" if mkt == "KR" else "한국"
+    if other:
+        o = other["win"] / other["n"] * 100
+        read = [{"s": "flat", "k": "odds", "t": f"{etf}({p_(d['bench'], 0, True)})를 이긴 것은 {d['n']}곳 가운데 {d['win']}곳입니다. {p_(pct, 0)}로 {there}({p_(o, 0)})보다 {'조금 낫지만' if pct > o else '더 낮고'}, {d['lost']}곳은 원금을 잃었습니다."},
+                {"s": "flat", "k": "few", "t": f"종목 평균은 {p_(d['mean'], 0, True)}, 가운데 종목은 {p_(d['median'], 0, True)}입니다. 가장 많이 오른 {d['top']}곳을 빼면 평균이 {p_(d['mean_wo_top'], 0, True)}로 내려갑니다."
+                 + (f" 여기서는 {J('·'.join(b[0] for b in d['best'][:2]), '이')} 평균을 끌어올렸습니다." if d.get("best") else "")}]
+    else:
+        read = [{"s": "flat", "k": "odds", "t": f"지금 이 페이지가 보는 종목 {d['n']}곳을 {d['years']:.0f}년 전에 하나씩 샀다면, {etf}({p_(d['bench'], 0, True)})를 이긴 것은 {d['win']}곳({p_(pct, 0)})입니다. {d['lost']}곳은 원금도 잃었습니다. "
+                 "망해서 사라진 회사는 아예 빠져 있으니 실제 승률은 이보다 낮습니다."},
+                {"s": "flat", "k": "few", "t": f"종목 평균은 {p_(d['mean'], 0, True)}인데 가운데 종목은 {p_(d['median'], 0, True)}입니다. 가장 많이 오른 {d['top']}곳을 빼면 평균이 {p_(d['mean_wo_top'], 0, True)}로 내려갑니다. "
+                 "수익은 몇 안 되는 종목이 만들고, 그 몇을 미리 알 수 없다면 다 갖고 있어야 합니다."
+                 + (f" 이번에는 {J('·'.join(b[0] for b in d['best'][:2]), '이')} 그런 종목이었습니다." if d.get("best") else "")}]
     if d.get("again") is not None:
-        read.append({"s": "flat", "k": "again", "t": f"지난해 시장을 이긴 종목이 이듬해에도 이긴 것은 {p_(d['again'], 0)}({d['again_n']:,}번 중)입니다. " + ("동전 던지기와 다를 것이 없습니다." if 44 <= d["again"] <= 56 else "작년의 승자를 사는 것은 동전 던지기보다 못했습니다." if d["again"] < 44 else "승자가 이어지는 경향이 조금 있었습니다.")})
+        n = d["again"]
+        o = (other or {}).get("again")
+        read.append({"s": "flat", "k": "again", "t": f"지난해 시장을 이긴 종목이 이듬해에도 이긴 것은 {p_(n, 0)}({d['again_n']:,}번 중)입니다. " if o is None else f"지난해의 승자가 이듬해에도 이긴 비율은 {p_(n, 0)}로 {there}({p_(o, 0)})보다 {'높습니다' if n > o else '낮습니다'}. "})
+        read[-1]["t"] += ("동전 던지기와 다를 것이 없습니다." if 44 <= n <= 56 else "작년의 승자를 사는 것은 동전 던지기보다 못했습니다." if n < 44 else "승자가 이어지는 경향이 조금 있었습니다.")
     mark = sum(1 for e in _EDGE if d["bench"] >= e)
     return {"head": f"{d['n']}곳 가운데 시장을 이긴 것은 {d['win']}곳", "tone": "flat", "read": read, "checks": [], "lines": [],
             "chart": {"t": "hist", "title": f"{d['years']:.0f}년 동안 종목마다 얼마나 올랐나", "x": list(ODDS_X), "v": d["bins"], "mark": mark, "mark_t": f"{etf} {p_(d['bench'], 0, True)}"}}

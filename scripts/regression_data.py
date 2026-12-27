@@ -1204,6 +1204,8 @@ def check_investor_photos_keep() -> list[str]:
 def check_investor_concrete() -> list[str]:
     """거장 의견 구체화(2026-12-08, 설치한 스킬 반영) — 기술 신호(trader-scanner·TradingView 등급), 실행 계획
     (trader-exit: ATR 손절·2R), 반대 논리(TradingAgents 약세 연구원), 한국 금리(bok-ecos-stats)."""
+    import inspect
+    import masters_page
     import investors as I
     import investor_rules as R
     import macro as M
@@ -1232,10 +1234,10 @@ def check_investor_concrete() -> list[str]:
     if not g or abs(g["levels"]["buy_below"] - gn * 2 / 3) > 1e-6 or "3분의 2" not in g["entry"]:
         out.append(f"  [계획·그레이엄] 그레이엄 수의 2/3 이하에서 산다가 아닙니다: {g}")
     b = R.trade_plan("buffett", r, None, ctx)
-    if not b or abs(b["levels"]["buy_below"] - 100.0 * R.per_cap("buffett", ctx) / 10.0) > 1e-6 or "목표가 없음" not in b["target"]:
-        out.append(f"  [계획·버핏] PER 상한 가격·'영원히 보유'가 틀립니다: {b}")
+    if not b or abs(b["levels"]["buy_below"] - 100.0 * R.per_cap("buffett", ctx) / 10.0) > 1e-6 or "target" in b or "20.0%인 ROE" not in b["stop"]:
+        out.append(f"  [계획·버핏] PER 상한 가격과 이 회사의 ROE·이익률로 적어야 합니다(목표가는 없음): {b}")
     ly = R.trade_plan("lynch", dict(r, eps_g=97.0), None, ctx)
-    if not ly or "PEG 0.20" not in ly["entry"] or ly["levels"] or "PEG 이 2를 넘으면" not in ly["target"]:
+    if not ly or "PEG 0.20" not in ly["entry"] or ly["levels"] or "지금의 10.0배" not in ly["target"]:
         out.append(f"  [계획·린치] PEG 조건(가격으로 바꾸지 않기)이 틀립니다: {ly}")
     tp = R.trade_plan("templeton", r, None, ctx)
     if not tp or "시장 보통(20.0배)에 다가가면(지금 10.0배)" not in tp.get("target", "") or "target" in tp["levels"]:
@@ -1247,6 +1249,12 @@ def check_investor_concrete() -> list[str]:
     br = R.trade_plan("soros", r, dict(t, setups=["breakout_20d"]), ctx)
     if not br or br["levels"]["entry"] != 100.0 or "넘었다" not in br["entry"]:
         out.append("  [계획·소로스] 오늘 돌파했으면 지금 값으로 진입해야 합니다")
+    # 회사가 달라도 똑같은 줄은 계획이 아니라 구호다(2026-12-27: 한 페이지에 같은 문장이 여덟 번씩 나왔다)
+    r2 = dict(r, per=13.0, pbr=1.3, roe=27.0, opm=31.0, debt=55.0, eps_g=33.0, rev_g=41.0, price=250.0, off_hi=-44.0, fcf_y=8.0, vs200=21.0)
+    for p in R.SCREENS:
+        a, z = (R.trade_plan(p, x, None, ctx) or {} for x in (dict(r, vs200=9.0), r2))
+        if (same := [k for k in ("entry", "target", "stop") if a.get(k) and a.get(k) == z.get(k)]):
+            out.append(f"  [계획·되풀이] {p}: 회사가 달라도 똑같은 줄 {[a[k] for k in same]}")
     if R.trade_plan("dalio", r, None, ctx) is not None or R.trade_plan("graham", dict(r, price=None), None, ctx):
         out.append("  [계획] ETF 거장·가격 없는 종목엔 계획을 만들지 않아야 합니다")
     bear = R.bear_case(dict(r, debt=200.0, eps_g=-30.0, per=50.0), {"rsi": 78.0, "vs_ma200": 50.0},
@@ -1280,9 +1288,11 @@ def check_investor_concrete() -> list[str]:
     x = {"plan": so, "bear": bear, "tech": {"line": T.summary_text(T.analyze(crash, [c_ + 1 for c_ in crash],
                                                                             [c_ - 1 for c_ in crash]))}}
     box = I._plan_box(x)
-    for need in ("원칙을 숫자로 옮긴 계획", "사는 때", "손절·무효화", "손익비 1:2", "📈 기술 신호", "RSI", "⚖️ 반대 논리", "투자 권유가 아니며"):
+    for need in ("이 회사에 대 본 계획", "가상 · 권유 아님", "사는 때", "손절·무효화", "손익비 1:2", "📈 기술 신호", "RSI", "⚖️ 반대 논리"):
         if need not in box:
             out.append(f"  [계획 화면] '{need}' 가 없습니다")
+    if "투자 권유가 아니며" not in R.PLAN_NOTE or "PLAN_NOTE" not in inspect.getsource(masters_page.section):
+        out.append("  [계획 화면] 가상의 계산이고 권유가 아니라는 설명은 카드 묶음 위에 한 번 적어야 합니다")
     if I._plan_box({}) or I._plan_box({"plan": None, "bear": [], "tech": None}):
         out.append("  [계획 화면] 내용이 없으면 상자를 만들지 않아야 합니다")
     try:
@@ -1677,6 +1687,7 @@ def check_investor_coverage() -> list[str]:
     ① 12-11·12 실행: 거래소 목록이 404·오류로 실패해 한국 종목 0개 — 페이지는 '통과한 종목이 없다'고 잘못 적었다.
     ② 한국 PER 을 PBR÷ROE 로만 계산해 자본이 줄어든 회사(인적분할)가 실제보다 비싸게 나왔다.
     ③ 빠진 대형주의 이유를 페이지에서 볼 수 없었다. ④ 예약이 8~17시간 늦어 장중·주말에 돌았다."""
+    import re
     import datetime as _dt
     import investor_rules as R
     import investors as I
@@ -1744,8 +1755,13 @@ def check_investor_coverage() -> list[str]:
         out.append(f"  [대형주] 그레이엄 탈락 이유가 '비싸서'가 아닙니다: {v['graham']}")
     if v["soros"]["state"] != "fail" or v["soros"].get("kind") != "주가 흐름":
         out.append(f"  [대형주] 소로스 탈락(1년 하락)이 '주가 흐름'이 아닙니다: {v['soros']}")
-    if v["dalio"]["state"] != "skip" or len(b["verdicts"]) != len(R.INVESTORS):
-        out.append("  [대형주] 달리오·보글은 '해당 없음'으로, 13명 모두 보여야 합니다")
+    if set(v) != set(R.SCREENS) or len(v) != 11:
+        out.append("  [대형주] 종목을 고르는 11명만 모두 보여야 합니다(달리오·보글은 종목을 고르지 않는다)")
+    for x in got:                       # '9위인데 15위 안만 고른다'며 떨어뜨리면 앞뒤가 맞지 않는다(2026-12-27 삼성전자)
+        w = next(y for y in x["verdicts"] if y["pid"] == "simons")
+        k = re.search(r"가운데 (\d+)위 — (\d+)위 안만", w["why"])
+        if w["state"] == "fail" and (not k or int(k[1]) <= int(k[2])):
+            out.append(f"  [대형주] 사이먼스는 점수가 몇 위라 떨어졌는지 맞게 적어야 합니다: {x['t']} {w}")
     s0 = next(x for x in R.bigcap_review(rows, picks, {}, ctx, n=10) if x["t"] == "S0")
     if {x["pid"]: x for x in s0["verdicts"]}["fisher"]["state"] != "pick":
         out.append("  [대형주] 그 거장이 고른 종목은 '골랐음'이어야 합니다")
@@ -1944,7 +1960,9 @@ def check_tech_section() -> list[str]:
                               "src": "ai"}},
            "issues": {}, "market": {"S&P500": {"date": "2026-12-07"}}}
     html = I.render_tech(res)
-    for need in ("최근 상장 기술 스타트업", "거장 13명 중 <b>4명</b> 통과", "✅ 통과", "❌ 탈락", "➖ 해당 없음",
+    if "종목을 고르지 않아요" in html:
+        out.append("  [기술 화면] 종목을 고르지 않는 달리오·보글은 종목마다 되풀이해 적지 않아야 합니다")
+    for need in ("최근 상장 기술 스타트업", "거장 11명 가운데 <b>4명</b> 통과", "✅ 통과", "❌ 탈락",
                  "PER 35.0배 — 10배 상한보다 비싸요", "💡 쉽게 말하면", "독보적", "투자 권유가 아니라", "🌐 AI·반도체",
                  "2025.03.28 상장", "2017년 설립", "왜 저평가 후보인가", "PSR 3.2배", "상장 첫날 대비 -35%", "조심할 점",
                  "보호예수"):

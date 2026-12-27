@@ -196,10 +196,12 @@ def etf_tickers(etf: dict) -> list[str]:
 def market_views(px: dict[str, dict], rows: dict[str, list[dict]], etf: dict) -> dict[str, dict[str, Any]]:
     """달리오(위험의 몫)·보글(시장을 이긴 종목 수) — 종목이 아니라 시장 전체를 센 카드."""
     out: dict[str, dict[str, Any]] = {"dalio": {}, "bogle": {}, "odds": {}}
+    split: dict[str, Any] = {}
     for m, bench in (("KR", KR_BENCH), ("US", US_BENCH)):
         ps = {r["t"]: px[r["t"]]["a"] for r in rows[m] if r["t"] in px}
         out["odds"][m] = B.odds(ps, (px.get(bench) or {}).get("a"), {r["t"]: r["name"] for r in rows[m]})      # 경제 뉴스의 계기판도 이 숫자를 쓴다
-        out["bogle"][m] = L.bogle_view(out["odds"][m], m)
+        out["bogle"][m] = L.bogle_view(out["odds"][m], m, out["odds"].get("KR") if m == "US" else None)
         parts = [(x["role"], _etf_t(x, m), x["weight"]) for x in (etf.get("dalio") or {}).get(m, [])]
-        out["dalio"][m] = L.dalio_view(B.risk_split({role: px[t]["a"] for role, t, _ in parts if t in px}, {role: w for role, t, w in parts if t in px}), m)
+        split[m] = B.risk_split({role: px[t]["a"] for role, t, _ in parts if t in px}, {role: w for role, t, w in parts if t in px})
+        out["dalio"][m] = L.dalio_view(split[m], m, split.get("KR") if m == "US" else None)
     return out

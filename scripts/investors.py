@@ -998,8 +998,8 @@ def _plan_box(x: dict) -> str:
     steps = "".join(f'<li><b>{label}</b> {E(plan[k])}</li>'
                     for label, k in (("사는 때", "entry"), ("파는 때", "target"), ("손절·무효화", "stop"), ("손익비", "rr"))
                     if plan.get(k))
-    return ('<div class="plan"><p class="plan-h">🧭 원칙을 숫자로 옮긴 계획</p>' + (f'<ul class="pl-steps">{steps}</ul>' if steps else "")
-            + f'{_tech_bear(x)}<p class="pl-note">{E(R.PLAN_NOTE)}</p></div>')
+    return ('<div class="plan">' + (f'<p class="plan-h">🧭 이 회사에 대 본 계획 <small>가상 · 권유 아님</small></p><ul class="pl-steps">{steps}</ul>' if steps else "")
+            + f'{_tech_bear(x)}</div>')
 
 
 def _held_list(held: list[dict], pid: str, date: str, issues: dict, profiles: dict | None = None) -> str:
@@ -1013,14 +1013,15 @@ def _held_list(held: list[dict], pid: str, date: str, issues: dict, profiles: di
             f'<ul>{lis}</ul><p class="issue-view">{E(held[0]["view"]["text"])}</p></div>')
 
 
-def _etf_list(rows: list[dict], show_weight: bool) -> str:
-    """ETF 목록. 2026-12-08: 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 줄바꿈되는 목록으로 바꾸고 각 몫의 역할을 붙였다."""
+def _etf_list(rows: list[dict], show_weight: bool, explain: bool = True) -> str:
+    """ETF 목록. 2026-12-08: 4칸 표가 휴대폰에서 카드 밖으로 넘쳤다 — 줄바꿈되는 목록으로 바꾸고 각 몫의 역할을 붙였다.
+    explain: 같은 카드의 두 번째 나라에서는 몫의 역할을 다시 적지 않는다."""
     if not rows:
         return '<p class="empty">ETF 가격을 받지 못했습니다.</p>'
     lis = []
     for r in rows:
         role = (f'<span class="etf-role">{E(r.get("role", ""))} {r["weight"]:g}%</span>' if show_weight else "")
-        why = R.ROLE_REASON.get(r.get("role", ""), "") if show_weight else R.BOGLE_REASON
+        why = "" if not explain else R.ROLE_REASON.get(r.get("role", ""), "") if show_weight else R.BOGLE_REASON
         lis.append(f'<li>{role}<b class="etf-name">{E(r["name"])}</b>'
                    f'<span class="etf-ret">1개월 {_chg(r.get("m1"))} · 1년 {_chg(r.get("y1"))}</span>'
                    + (f'<p class="reason">{E(why)}</p>' if why else "") + "</li>")
@@ -1228,7 +1229,7 @@ def render_bigcaps(res: dict) -> str:
 
     def card(m: str, x: dict) -> str:
         mm = x.get("m") or {}
-        vs = x["verdicts"]
+        vs = [v for v in x["verdicts"] if v["state"] != "skip"]
         cnt = {k: sum(1 for v in vs if v["state"] == k) for k in STATE_TXT}
         chips = "".join(
             f'<li class="{STATE_TXT[v["state"]][0]}" style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">'
@@ -1242,8 +1243,7 @@ def render_bigcaps(res: dict) -> str:
         if cnt["pick"]:
             bits.append(f"{who('pick')}{_topic(who('pick'))} 오늘 골랐습니다.")
         if cnt["rank"]:
-            bits.append(f"{who('rank')}{_topic(who('rank'))} 기준은 통과했지만 점수 순위에서 밀렸습니다"
-                        " — 거장마다 2~3곳만 고르기 때문입니다.")
+            bits.append(f"{who('rank')}{_topic(who('rank'))} 기준은 통과했지만 점수 순위에서 밀렸습니다.")
         if cnt["hold"]:
             bits.append(f"{who('hold')}{_topic(who('hold'))} 숫자로는 통과지만 이슈 때문에 보류했습니다.")
         if x.get("kinds"):
@@ -1252,7 +1252,7 @@ def render_bigcaps(res: dict) -> str:
             rest = ", ".join(f"{k} {n}명" for k, n in x["kinds"][1:3])
             bits.append(f"가장 많이 걸린 곳은 '{top_k}'({top_n}명) — 예: {R.BY_ID[ex['pid']]['short']} "
                         f"'{ex['why']}'." + (f" 그 밖에 {rest}." if rest else ""))
-        score = (f'<p class="tech-score">거장 13명 중 골랐음 <b>{cnt["pick"]}</b> · 통과했지만 순위 밖 <b>{cnt["rank"]}</b>'
+        score = (f'<p class="tech-score">{len(vs)}명 가운데 고른 사람 <b>{cnt["pick"]}</b> · 통과했지만 순위 밖 <b>{cnt["rank"]}</b>'
                  + (f' · <span class="w-hold">이슈 보류 {cnt["hold"]}</span>' if cnt["hold"] else "")
                  + f' · 기준 미달 {cnt["fail"]}</p>')
         return (f'<article class="tech big"><div class="pk-head"><b>{E(x["name"])}</b><span class="code">{E(x["code"])}</span>'
@@ -1276,7 +1276,7 @@ def render_bigcaps(res: dict) -> str:
         return f'<div class="tech-col"><h3>{title}</h3>{body}</div>'
     return (f'<section aria-labelledby="big-h"><h2 id="big-h">대형주는 왜 안 골랐나 — 시가총액 상위 {R.BIG_N}곳</h2>'
             f'<p class="comic-note">덩치가 크거나 많이 오른 종목이 거장 픽에 없다고 해서 빠뜨린 것은 아닙니다. '
-            f'시장마다 시가총액 상위 {R.BIG_N}곳을 거장 13명의 기준(오늘 금리 반영)에 하나씩 대입했습니다. '
+            f'시장마다 시가총액 상위 {R.BIG_N}곳을, 종목을 고르는 거장 11명의 기준(오늘 금리 반영)에 하나씩 대입했습니다(달리오·보글은 시장 전체를 담아 빠집니다). '
             f'가치파는 <b>이미 많이 오른 비싼 종목</b>을 사지 않고, 추세파는 <b>1년 수익률과 평균선</b>을 보며, '
             f'거장마다 기준을 통과한 종목 가운데 <b>점수 순으로 2~3곳만</b> 고르기 때문에 '
             f"'통과했지만 순위 밖'인 경우가 많습니다. 투자 권유가 아니라 기준을 대입한 결과입니다.</p>"
@@ -1292,18 +1292,19 @@ def render_tech(res: dict) -> str:
 
     def card(m: str, x: dict) -> str:
         mm = x.get("m") or {}
-        ok_ = [v for v in x["verdicts"] if v["ok"] is True]
-        hold = [v for v in x["verdicts"] if v.get("hold")]       # 숫자는 통과, 그 거장의 이슈 원칙으로 보류
-        no_ = [v for v in x["verdicts"] if v["ok"] is False and not v.get("hold")]
+        vs = [v for v in x["verdicts"] if v["ok"] is not None]      # 종목을 고르지 않는 달리오·보글은 뺀다
+        ok_ = [v for v in vs if v["ok"] is True]
+        hold = [v for v in vs if v.get("hold")]       # 숫자는 통과, 그 거장의 이슈 원칙으로 보류
+        no_ = [v for v in vs if v["ok"] is False and not v.get("hold")]
 
         def state(v: dict) -> tuple[str, str]:
             if v.get("hold"):
                 return "hold", "⛔ 이슈로 보류"
-            return {True: ("pass", "✅ 통과"), False: ("fail", "❌ 탈락")}.get(v["ok"], ("skip", "➖ 해당 없음"))
+            return ("pass", "✅ 통과") if v["ok"] else ("fail", "❌ 탈락")
         chips = "".join(f'<li class="{state(v)[0]}" '
                         f'style="--c:{R.CAMPS[R.BY_ID[v["pid"]]["camp"]][1]}">{_avatar(R.BY_ID[v["pid"]], "sm")}'
                         f'<div><b>{E(R.BY_ID[v["pid"]]["short"])}</b> <span>{state(v)[1]}</span>'
-                        f'<p>{E(v["why"])}</p></div></li>' for v in x["verdicts"])
+                        f'<p>{E(v["why"])}</p></div></li>' for v in vs)
         per_txt = "적자" if x.get("loss") else R.metric_text(mm.get("per"), "x")
         grow = (f'매출성장 {R.metric_text(mm.get("rev_g"), "ps0")} · PSR {R.metric_text(mm.get("ps"), "x")} · '
                 f'PER {per_txt} · PEG {R.metric_text(mm.get("peg"), "r")} · 영업이익률 {R.metric_text(mm.get("opm"), "p")} · '
@@ -1315,8 +1316,7 @@ def render_tech(res: dict) -> str:
                                       x.get("dept") or "") if t)
         sig = "".join(f"<li>{E(w)}</li>" for w in x.get("signals") or [])
         cheap = f'<div class="st-cheap"><p class="st-h">왜 저평가 후보인가</p><ul>{sig}</ul></div>' if sig else ""
-        warn = R.STARTUP_CAUTION + (" 아직 적자라 이익으로는 값을 매길 수 없습니다 — 매출이 계속 크는지가 관건입니다."
-                                    if x.get("loss") else "")
+        warn = "아직 적자라 이익으로는 값을 매길 수 없습니다. 매출이 계속 크는지가 관건입니다." if x.get("loss") else ""
         camps = {}
         for v in ok_:
             camps.setdefault(R.CAMPS[R.BY_ID[v["pid"]]["camp"]][0], []).append(R.BY_ID[v["pid"]]["short"])
@@ -1332,8 +1332,10 @@ def render_tech(res: dict) -> str:
                 f'{_price(mm, _px_date(res, m))}</div>'
                 + (f'<p class="st-meta">{E(meta)}</p>' if meta else "")
                 + f'{_company(profs.get(x["t"]))}<p class="co-m">{E(grow)}</p>{cheap}{_tech_bear(x)}'
-                f'{_latest_issues(issues.get(x["t"], []))}{mac}<p class="st-warn"><b>조심할 점</b> {E(warn)}</p>'
-                f'<p class="tech-score">거장 13명 중 <b>{len(ok_)}명</b> 통과'
+                f'{_latest_issues(issues.get(x["t"], []))}{mac}'
+                + (f'<p class="st-warn"><b>조심할 점</b> {E(warn)}</p>' if warn else "")
+                + f''
+                f'<p class="tech-score">거장 {len(vs)}명 가운데 <b>{len(ok_)}명</b> 통과'
                 + (f' · <span class="w-hold">{len(hold)}명은 이슈로 보류</span>' if hold else "") + '</p>'
                 f'<p class="easy-line"><b>💡 쉽게 말하면</b> {E(easy)}</p>'
                 f'<details class="tech-v"><summary>거장별로 보면 (통과 {len(ok_)}'
@@ -1358,8 +1360,9 @@ def render_tech(res: dict) -> str:
             f'<li>AI 기업 소개에서 기술 해자가 <b>독보적·강함</b>으로 평가됐습니다</li>'
             f'<li>실적 대비 싸다는 근거가 있습니다 — <b>PEG 1 미만</b>이거나 <b>PSR이 매출성장률÷10 이하</b>(성장률은 50%까지만 세어 많아야 5배)</li></ol>'
             f'<p class="comic-note">상장 첫날 종가보다 20% 넘게 내린 것은 덧붙는 근거로만 셉니다(신규 상장주는 대개 첫날 뒤 내려갑니다). '
-            f'근거가 많은 곳이 먼저이고, 거장 13명이 각자의 기준(오늘 금리·이슈 반영)으로 보면 어떤지도 붙였습니다. '
+            f'근거가 많은 곳이 먼저이고, 종목을 고르는 거장 11명이 각자의 기준(오늘 금리·이슈 반영)으로 보면 어떤지도 붙였습니다. '
             f'대부분의 가치파는 이익 이력이 짧은 신생 기업을 사지 않습니다. 투자 권유가 아니라 관찰입니다.</p>'
+            f'<p class="st-warn"><b>조심할 점</b> {E(R.STARTUP_CAUTION)}</p>'
             f'<div class="theme-grid">{col("KR", "한국")}{col("US", "미국")}</div></section>')
 
 
@@ -1423,10 +1426,10 @@ def render_data_alert(res: dict) -> str:
 def _card_parts(res: dict) -> dict[str, Any]:
     """masters_page 가 카드를 그릴 때 쓰는 이 페이지의 조각들."""
     dates = {m: _px_date(res, m) for m in ("KR", "US")}
-    empty = "오늘은 기준을 통과한 종목이 없습니다 — 기다리는 것도 이 방식의 일부입니다."
+    empty = "오늘은 기준을 통과한 회사가 없습니다."
 
     def etf(pid: str, m: str) -> str:
-        return _etf_list(res["etf"][pid][m], pid == "dalio")
+        return _etf_list(res["etf"][pid][m], pid == "dalio", m == "KR" or not res["etf"][pid]["KR"])
     return {"avatar": _avatar, "grid": _metric_grid, "plan": _plan_box, "issue": _issue_box, "etf": etf,
             "company": lambda prof: _company(prof, compact=True), "when": lambda m: _close_label(dates[m]) if dates[m] else "",
             "held": lambda pid, m: _held_list(res.get("holds", {}).get(m, {}).get(pid, []), pid, dates[m], res.get("issues", {}), res.get("profiles", {})),
@@ -1836,11 +1839,10 @@ def main() -> int:
     print(f"이슈 점검 {istat} · 보류 {n_hold}건")
     # 픽마다 거시·통상 한 줄(반도체 고평가 논란·통상 부담 업종일 때)
     by_t = {r["t"]: r for m in ("KR", "US") for r in rows[m]}
-    trade_text = ((mac.get("signals") or {}).get("trade") or {}).get("text", "")
     for m in ("KR", "US"):
         for pid, ps in picks[m].items():
             for x in ps:
-                note = R.macro_note(pid, M.sector_of(by_t.get(x["t"], {})), rg, trade_text)
+                note = R.macro_note(pid, M.sector_of(by_t.get(x["t"], {})), rg)
                 if note:
                     x["macro"] = note
 

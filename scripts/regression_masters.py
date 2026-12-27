@@ -266,6 +266,32 @@ def check_no_copy_paste() -> list[str]:
 
 
 # ── 3. 시장 전체 숫자 ──────────────────────────────────────────────────────
+def check_two_countries_differ() -> list[str]:
+    """달리오·보글 카드 — 두 번째 나라는 풀이를 되풀이하지 않고 앞 나라와 견준다."""
+    import investors as I
+    import master_lens as L
+    out = []
+    a = {"w": {"주식": 30, "장기채": 40, "금": 30}, "risk": {"주식": 84, "장기채": 10, "금": 6}, "months": 36, "corr": -.19, "dd": -12, "dd0": -41, "ret": 44, "ret0": 138, "y1": {"주식": 35, "장기채": -12, "금": -24}}
+    b = {**a, "risk": {"주식": 35, "장기채": 49, "금": 16}, "months": 60, "corr": .54, "dd": -19, "dd0": -20, "ret": 11, "ret0": 76, "y1": {"주식": 8, "장기채": -4, "원자재": 27, "금": -16}}
+    c = {"n": 140, "win": 63, "bench": 147, "median": 80, "mean": 160, "mean_wo_top": 90, "top": 14, "lost": 30, "years": 5.0, "again": 49, "again_n": 500, "bins": [1, 2, 3, 4, 5, 6, 7], "best": [["가", 900], ["나", 700]]}
+    d = {**c, "n": 491, "win": 175, "bench": 76, "again": 38, "again_n": 1900, "median": 41, "mean": 88, "mean_wo_top": 47, "top": 49, "lost": 110, "best": [["A", 1500], ["B", 800]]}
+    split = lambda v: {x.strip() for r in v["read"] for x in re.split(r"(?<=[.])\s+", r["t"]) if len(x) > 12}      # noqa: E731
+    for what, one, two in (("달리오", L.dalio_view(a, "KR"), L.dalio_view(b, "US", a)), ("보글", L.bogle_view(c, "KR"), L.bogle_view(d, "US", c))):
+        if (same := split(one) & split(two)):
+            out.append(f"  [{what}] 두 나라 칸에 같은 문장: {same}")
+        if "한국(" not in " ".join(r["t"] for r in two["read"]):
+            out.append(f"  [{what}] 두 번째 나라는 앞 나라와 견줘야 합니다")
+    text = L.dalio_view(b, "US", a)["read"][-1]["t"]
+    if "원자재(+27%)가 끌고 금(-16%)이" not in text:
+        out.append(f"  [조사] 괄호 앞 낱말에 맞춰야 합니다: {text}")
+    if L.dalio_view(None, "US", a) or L.bogle_view(None, "KR") or len(L.dalio_view(b, "US")["read"]) != 4:
+        out.append("  [빈 자료] 한 나라만 있어도 그대로 풀어 써야 합니다")
+    rows = [{"role": "주식", "weight": 30, "name": "가", "m1": 1.0, "y1": 2.0}]
+    if "경기가 좋아질 때" not in I._etf_list(rows, True) or "경기가 좋아질 때" in I._etf_list(rows, True, False):
+        out.append("  [자산] 몫의 역할은 첫 나라에서 한 번만 적어야 합니다")
+    return out
+
+
 def check_market_base() -> list[str]:
     """신호 성적(사이먼스)·승률(보글)·위험의 몫(달리오)·업종 견주기(템플턴)."""
     import lens_charts as G

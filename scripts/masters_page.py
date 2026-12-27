@@ -139,5 +139,5 @@ def section(res: dict, parts: dict[str, Any]) -> str:
     cards = "".join(card(p, res, parts, stances.get(p["id"])) for p in R.INVESTORS)
     return ('<section aria-labelledby="inv-h"><h2 id="inv-h">거장별로 보면</h2>'
             '<p class="comic-note">13명은 같은 회사에 서로 다른 것을 묻습니다. 최근 1년 숫자로 후보를 추린 뒤, 지난 4년 실적과 5년 주가로 그 물음에 답해 보고 남은 회사만 싣습니다. '
-            '이름을 누르면 카드로 갑니다.</p>'
+            f'이름을 누르면 카드로 갑니다. {E(R.PLAN_NOTE)}</p>'
             f'{overview(res, parts["avatar"])}{changes_box(res)}<div class="inv-grid">{cards}</div></section>')
