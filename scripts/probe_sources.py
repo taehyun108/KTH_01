@@ -436,6 +436,39 @@ def news() -> None:
         print(f"  {i:3}. {x['date'][5:]} 매체{x['n']} [{x['source']}] {x['title']} — {x['text'][:80]}")
 
 
+def history() -> None:
+    """투자 거장의 깊은 분석에 쓸 여러 해 실적 — 로그에 한 줄씩 찍는다(개발 환경에서는 야후가 막혀 있어, 규칙을 손볼 때 이 로그로 본다)."""
+    section("회사마다 여러 해 실적 — 야후")
+    import company_history as H
+    import investors as I
+    today = dt.date.today()
+    only = [t for t in os.getenv("HIST_ONLY", "").split() if t]
+    uni = {m: fn() for m, fn in (("KR", lambda: I.kr_universe(I.KR_TOP, today)), ("US", lambda: I.us_universe(I.US_MAX)))}
+    if only:
+        uni = {m: [b for b in rows if b["t"] in only] for m, rows in uni.items()}
+    cache: dict = {}
+    fund = I.load_cache()
+    for m, base in uni.items():
+        t0 = time.time()
+        rows, st = I.fetch_rows(base, fund, today)
+        print(f"  [{m}] 지표 {st} · {time.time() - t0:.0f}s", flush=True)
+        for r in rows:
+            print("DUMP|row|" + json.dumps({k: v for k, v in r.items() if k != "biz"}, ensure_ascii=False, separators=(",", ":")))
+        t0 = time.time()
+        st = H.refresh(cache, [b["t"] for b in base], today, limit=2000)
+        print(f"  [{m}] 여러 해 실적 {st} · {time.time() - t0:.0f}s", flush=True)
+    for t, v in cache.items():
+        print(f"DUMP|hist|{t}|" + json.dumps(v, ensure_ascii=False, separators=(",", ":")))
+    import yfinance as yf
+    ts = [b["t"] for rows in uni.values() for b in rows] + ["^KS11", "^GSPC", "069500.KS", "SPY", "^TNX", "KRW=X"]
+    t0 = time.time()
+    df = yf.download(ts, period="5y", interval="1mo", auto_adjust=True, progress=False, threads=True)["Close"]
+    print(f"  달마다 종가 {df.shape} · {time.time() - t0:.0f}s", flush=True)
+    print("DUMP|months|" + json.dumps([str(d)[:7] for d in df.index]))
+    for t in df.columns:
+        print(f"DUMP|px|{t}|" + json.dumps([None if v != v else float(f"{v:.5g}") for v in df[t]], separators=(",", ":")))
+
+
 def links() -> None:
     """통상현황·용어집에 적어 둔 바깥 주소가 아직 열리는지 — 기관이 홈페이지를 바꾸면 조용히 끊긴다."""
     section("바깥 링크")
@@ -469,7 +502,7 @@ def links() -> None:
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("links", links)):
+                     ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("links", links)):
         if name in which:
             try:
                 fn()

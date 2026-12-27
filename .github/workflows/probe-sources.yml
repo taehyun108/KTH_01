@@ -5,7 +5,11 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "krx·fdr·yahoo·sec·trade·invest·ipo·bars·captions·ecos·news·links 중 일부(공백 구분). 비우면 기본 5개"
+        description: "krx·fdr·yahoo·sec·trade·invest·ipo·bars·captions·ecos·news·history·links 중 일부(공백 구분). 비우면 기본 5개"
+        required: false
+        default: ""
+      tickers:
+        description: "history 에서 볼 종목(야후 기호, 공백 구분). 비우면 온 목록(30분쯤)"
         required: false
         default: ""
       news_raw:
@@ -19,7 +23,7 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,5 +35,6 @@ jobs:
           PYTHONUNBUFFERED: "1"
           ONLY: ${{ github.event.inputs.only }}
           NEWS_RAW: ${{ inputs.news_raw && '1' || '' }}
+          HIST_ONLY: ${{ inputs.tickers }}
         # 입력값은 env 로만 넘긴다(명령줄에 직접 끼우면 셸 주입 통로가 된다)
         run: PYTHONPATH=scripts python scripts/probe_sources.py $ONLY
