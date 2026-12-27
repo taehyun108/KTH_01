@@ -23,6 +23,8 @@ from master_lens import J
 RATE, FX, ECO, TRADE, ENERGY, AI, HOME, IND, GOV = (
     "금리·물가", "환율·금융", "경기·고용", "통상·관세", "에너지·원자재", "AI·반도체", "부동산·가계", "산업·기업", "정책·재정")
 
+SIGNAL_ALL = (RATE, FX, ECO, TRADE, ENERGY, AI, HOME, IND, GOV)
+
 # 손님을 직접 상대하는 업종(야후 업종 이름)
 SHOPS = {"Grocery Stores", "Discount Stores", "Department Stores", "Restaurants", "Packaged Foods", "Confectioners", "Beverages - Non-Alcoholic", "Beverages - Brewers",
          "Beverages - Wineries & Distilleries", "Apparel Retail", "Apparel Manufacturing", "Footwear & Accessories", "Household & Personal Products", "Specialty Retail",
@@ -155,7 +157,7 @@ def _key_day(kr: dict, name: str) -> str:
 def _fy(u: dict) -> str:
     """미국 정부의 회계연도는 10월에 시작한다 — '두 달 동안(10~11월)'."""
     n, m = u["months"], int(u["at"][5:7])
-    return "첫 달(10월)에" if n == 1 else f"{n}달 동안(10월~{m}월)"
+    return "첫 달(10월)에" if n == 1 else f"{('두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두')[n - 2]} 달 동안(10월부터 {m}월까지)"
 
 
 def _run(s: ED.S) -> int:
@@ -273,10 +275,10 @@ def _buffett(e: dict) -> list[dict]:
         high = sum(x < now for x in vals) / max(len(vals) - 1, 1) >= .8
         o = w.get(other)
         out.append(fact("buffett", f"gdp{m}", (FX, GOV, ECO) if m == "US" else (FX, HOME, ECO, IND), f"회사들의 몸값 ÷ 나라 경제 규모({where})", f"{now / 100:.1f}배",
-                        f"{year}년 말 값입니다. 지난 {len(vals)}년 가운데값은 {statistics.median(vals) / 100:.1f}배이고, " + (f"그 뒤로 주가지수는 {since * 100:+.0f}% 움직였습니다." if since is not None else "해마다 한 번 나옵니다.") + (f" {'한국' if other == 'KR' else '미국'}은 {o[-1][1] / 100:.1f}배입니다." if o else ""),
+                        f"지난 {len(vals)}년 가운데값은 {statistics.median(vals) / 100:.1f}배이고, " + (f"{year}년 말 뒤로 주가지수는 {since * 100:+.0f}% 움직였습니다." if since is not None else "해마다 한 번 나옵니다.") + (f" {'한국' if other == 'KR' else '미국'}은 {o[-1][1] / 100:.1f}배입니다." if o else ""),
                         "2001년 잡지 글에서 주식값이 비싼지 재는 좋은 잣대로 꼽은 비율입니다.", "경계" if high else "지켜봄",
                         "나라 경제가 버는 것보다 회사 값이 훨씬 앞서 있으니, 시장을 통째로 사기보다 기다릴 겁니다." if high else "지나치게 앞서간 자리는 아니라, 시장보다 회사 하나하나를 볼 겁니다.",
-                        f"이 비율이 {statistics.median(vals) / 100:.1f}배 가까이 내려오면" if high else "", [x for _, x in v], src="세계은행", same=f"gdp{m}"))
+                        f"이 비율이 {statistics.median(vals) / 100:.1f}배 가까이 내려오면" if high else "", [x for _, x in v], at=f"{year}년 말", src="세계은행", same=f"gdp{m}"))
     if kr and us and kr["price"][1] >= 40:
         a = _pct(kr["price"])
         out.append(fact("buffett", "price", (RATE, TRADE, ENERGY, ECO), "매출보다 이익이 더 빨리 는 회사", f"한국 {_of(kr['price'])}",
@@ -321,8 +323,8 @@ def _munger2(e: dict) -> list[dict]:
     s = e["g"].get("kcorp")
     if s:
         d = s.diff(365)
-        out.append(fact("munger", "corp", (ECO, IND, RATE), "은행 빚을 제때 못 갚는 회사(한국)", f"{s.now:.2f}%", f"기업대출 가운데 한 달 넘게 밀린 몫입니다. {_seat(s)}이고, 1년 새 {_step(d, '%p', 2)}.", "좋은 소식을 볼 때도 어디서 터질지부터 거꾸로 짚습니다.",
-                        "경계" if s.rank() >= 60 or (d or 0) > .05 else "지켜봄", "밀리는 빚이 느는 동안에는 새 투자를 늘리는 회사보다 빚을 갚는 회사를 볼 겁니다." if (d or 0) > 0 else "밀리는 빚이 줄고 있으니 급한 불은 아니라고 볼 겁니다.", f"{s.now + .15:.1f}%를 넘으면", _spark(s), _mon(s), s.src))
+        out.append(fact("munger", "corp", (ECO, IND, RATE), "은행 빚을 제때 못 갚는 회사(한국)", f"{s.now:.1f}%", f"기업대출 가운데 한 달 넘게 밀린 몫입니다. {_seat(s)}이고, 1년 새 {_step(d, '%p', 1)}.", "좋은 소식을 볼 때도 어디서 터질지부터 거꾸로 짚습니다.",
+                        "경계" if s.rank() >= 60 or (d or 0) > .05 else "지켜봄", "밀리는 빚이 느는 동안에는 새 투자를 늘리는 회사보다 빚을 갚는 회사를 볼 겁니다." if (d or 0) > 0 else "밀리는 빚이 줄고 있으니 급한 불은 아니라고 볼 겁니다.", f"{s.now + .2:.1f}%를 넘으면", _spark(s), _mon(s), s.src))
     return out
 
 
@@ -379,10 +381,10 @@ def _klarman(e: dict) -> list[dict]:
     out = []
     kr, us, hy = e["in"].get("KR"), e["in"].get("US"), e["g"].get("hy")
     if hy:
-        r, (top, when) = hy.rank(), hy.top()
-        out.append(fact("klarman", "hy", (RATE, FX, HOME, ECO, GOV), "신용이 낮은 회사가 국채보다 더 무는 이자", f"{hy.now:.2f}%p", f"{_seat(hy)} · 석 달 새 {_step(hy.diff(91), '%p', 2)}. 가장 벌어졌던 때는 {_ym(when)} {top:.1f}%p입니다.",
-                        "급하게 팔리는 빚이 그의 사냥터입니다. 이 숫자가 낮으면 급한 사람이 없다는 뜻입니다.", "기회" if r >= 80 else "지켜봄", "급하게 파는 사람이 아직 없으니 현금을 들고 있을 겁니다." if r < 80 else "급하게 팔리는 빚이 나오기 시작했으니 살 목록을 꺼낼 겁니다.",
-                        f"{top * .8:.1f}%p 위로 벌어지면" if r < 80 else "", _spark(hy), _d(hy.day), hy.src, "hy"))
+        top, when = hy.top()
+        out.append(fact("klarman", "hy", (RATE, FX, HOME, ECO, GOV), "신용이 낮은 회사가 국채보다 더 무는 이자(미국)", f"{hy.now:.2f}%p", f"석 달 새 {_step(hy.diff(91), '%p', 2)}. 지난 {hy.years()}년에 가장 벌어졌던 때는 {_ym(when)} {top:.1f}%p이고, 더 길게 보면 5%p 안팎이 보통입니다.",
+                        "급하게 팔리는 빚이 그의 사냥터입니다. 이 숫자가 낮으면 급한 사람이 없다는 뜻입니다.", "기회" if hy.now >= 6 else "지켜봄", "급하게 파는 사람이 아직 많지 않으니 살 목록만 만들어 둘 겁니다." if hy.now < 6 else "급하게 팔리는 빚이 나오기 시작했으니 만들어 둔 목록을 꺼낼 겁니다.",
+                        "6%p 위로 벌어지면" if hy.now < 6 else "5%p 아래로 돌아오면", _spark(hy), _d(hy.day), hy.src, "hy"))
     if kr and us and kr["half"][1] >= 60:
         a = _pct(kr["half"])
         out.append(fact("klarman", "half", (IND, AI, TRADE, HOME, ECO), "반 토막 났지만 현금은 버는 회사", f"한국 {_of(kr['half'])}", f"5년 최고가의 절반 아래로 떨어졌는데 네 해 평균으로는 현금을 남긴 곳입니다. 미국은 {_of(us['half'])}입니다.",
@@ -395,11 +397,12 @@ def _klarman(e: dict) -> list[dict]:
 
 def _klarman2(e: dict) -> list[dict]:
     out = []
-    s = e["g"].get("kover")
+    s, k = e["g"].get("kover"), e["kr"].get("가계대출연체율")
     if s:
-        d = s.diff(365)
-        out.append(fact("klarman", "over", (HOME, ECO, RATE), "가계 빚을 제때 못 갚는 몫(한국)", f"{s.now:.2f}%", f"은행 가계대출 가운데 한 달 넘게 밀린 몫입니다. {_seat(s)}이고, 1년 새 {_step(d, '%p', 2)}.", "급하게 팔아야 하는 사람이 늘어나는 때를 기다립니다.",
-                        "경계" if s.rank() >= 70 else "지켜봄", "밀리는 빚이 늘고 있으니, 급한 매물이 나올 때까지 살 돈을 아껴 둘 겁니다." if (d or 0) >= 0 else "밀리는 빚이 줄고 있으니 급한 매물을 기다리기에는 이르다고 볼 겁니다.", f"{s.top()[0]:.2f}%(지난 {s.years()}년의 꼭대기)에 닿으면", _spark(s), _mon(s), s.src))
+        now, at, d = (k["v"], _key_mon(k["at"]), k["v"] - (s.ago(365) or k["v"])) if k else (s.now, _mon(s), s.diff(365) or 0)
+        top = max(s.top()[0], now)
+        out.append(fact("klarman", "over", (HOME, ECO, RATE), "가계 빚을 제때 못 갚는 몫(한국)", f"{now:.2f}%" if k else f"{now:.1f}%", f"은행 가계대출 가운데 한 달 넘게 밀린 몫입니다. 1년 전에는 {s.ago(365) or 0:.1f}%, 지난 {s.years()}년의 꼭대기는 {top:.1f}%입니다.", "급하게 팔아야 하는 사람이 늘어나는 때를 기다립니다.",
+                        "경계" if s.rank() >= 70 or now >= top * .9 else "지켜봄", "밀리는 빚이 꼭대기 가까이 왔으니, 급한 매물이 나올 때까지 살 돈을 아껴 둘 겁니다." if now >= top * .85 else "밀리는 빚이 많지 않으니 급한 매물을 기다리기에는 이르다고 볼 겁니다.", f"{top + .1:.1f}%를 넘으면", _spark(s), at, s.src))
     return out
 
 
@@ -410,8 +413,8 @@ def _marks2(e: dict) -> list[dict]:
     y1 = s.pct(365) if s else None
     if y1 is not None:
         r = s.rank()
-        out.append(fact("marks", "margin", (FX, AI, IND, ECO), "빚내서 산 주식(한국)", f"1년 새 {y1:+.0f}%", f"증권사에서 빌려 산 주식의 잔고입니다. {_seat(s)}입니다." + (f" 사려고 맡겨 둔 돈은 1년 새 {wait.pct(365):+.0f}% 움직였습니다." if wait and wait.pct(365) is not None else ""), "빌린 돈으로 사는 사람이 늘 때 시장의 온도가 가장 높다고 봅니다.",
-                        "경계" if r >= 70 else "기회" if r <= 20 else "지켜봄", "빌린 돈이 이렇게 쌓인 뒤에는 작은 실망에도 팔아야 하는 사람이 많다고 볼 겁니다." if r >= 70 else "빌린 돈이 많지 않아 떠밀려 파는 사람은 적다고 볼 겁니다.", "이 잔고가 1년 전 수준으로 돌아오면" if y1 > 0 else "", _spark(s), _mon(s), s.src))
+        out.append(fact("marks", "margin", (FX, AI, IND, ECO), "빚내서 산 주식(한국)", f"{s.now / 1e12:.1f}조 원", f"증권사에서 빌려 산 주식의 잔고입니다. {_seat(s)}이고, 1년 새 {_step(y1, '%', 0, '늘었습니다', '줄었습니다')}." + (f" 사려고 맡겨 둔 돈은 {wait.now / 1e12:.0f}조 원입니다." if wait else ""), "빌린 돈으로 사는 사람이 많을 때 시장의 온도가 가장 높다고 봅니다.",
+                        "경계" if r >= 70 else "기회" if r <= 20 else "지켜봄", "빌린 돈이 이만큼 쌓여 있으면 작은 실망에도 팔아야 하는 사람이 많다고 볼 겁니다." if r >= 70 else "빌린 돈이 많지 않아 떠밀려 파는 사람은 적다고 볼 겁니다.", f"{statistics.median(s.window(10)) / 1e12:.0f}조 원(지난 {s.years()}년의 가운데) 가까이 줄면" if r >= 60 else "", _spark(s), _mon(s), s.src))
     k = e["kr"]
     a, b = (k.get("회사채수익률(3년,AA-)") or {}).get("v"), (k.get("국고채수익률(3년)") or {}).get("v")
     if a and b and 0 < a - b < 6:
@@ -431,13 +434,13 @@ def _marks(e: dict) -> list[dict]:
                         "모두가 마음을 놓은 때가 가장 조심할 때라고 봅니다.", "경계" if r < 35 else "기회" if r >= 85 else "지켜봄", "나쁜 소식에도 겁내는 사람이 적으니, 값에 위험이 덜 담겼다고 볼 겁니다." if r < 35 else "겁이 값에 꽤 담겼으니 한 걸음 다가설 만하다고 볼 겁니다." if r >= 85 else "겁도 욕심도 지나치지 않아 회사마다 따로 볼 겁니다.",
                         f"이 숫자가 {'25를 넘으면' if v.now < 25 else '20 아래로 내려오면'}", _spark(v), _d(v.day), v.src))
     if hy:
-        r = hy.rank()
-        out.append(fact("marks", "hy", (RATE, GOV, IND, HOME), "신용이 낮은 회사가 국채보다 더 무는 이자", f"{hy.now:.2f}%p", f"{_seat(hy)} · 석 달 새 {_step(hy.diff(91), '%p', 2)}.", "나쁜 대출은 좋은 시절에 나간다고 봅니다. 이 숫자가 낮으면 빌려주는 쪽이 느슨해진 때입니다.",
-                        "경계" if r < 35 else "기회" if r >= 80 else "지켜봄", "위험한 회사에도 싸게 빌려주는 때라, 사고의 씨앗이 뿌려지는 중이라고 볼 겁니다." if r < 35 else "빌려주는 쪽이 겁을 먹기 시작했으니 값을 다시 볼 겁니다." if r >= 80 else "빌려주는 쪽의 마음이 가운데쯤이라 어느 쪽으로도 크게 걸지 않을 겁니다.",
-                        f"{statistics.fmean(hy.window(3)) + 1:.1f}%p를 넘으면" if r < 80 else "", _spark(hy), _d(hy.day), hy.src, "hy"))
+        r, d = hy.rank(), hy.diff(91) or 0
+        out.append(fact("marks", "hy", (RATE, GOV, IND, HOME), "신용이 낮은 회사가 국채보다 더 무는 이자(미국)", f"{hy.now:.2f}%p", f"{_seat(hy)} · 석 달 새 {_step(d, '%p', 2)}. 더 길게 보면 5%p 안팎이 보통입니다.", "나쁜 대출은 좋은 시절에 나간다고 봅니다. 이 숫자가 낮으면 빌려주는 쪽이 느슨해진 때입니다.",
+                        "기회" if hy.now >= 6 else "경계" if r < 35 or d >= .5 else "지켜봄", "빌려주는 쪽이 겁을 먹었으니 값을 다시 볼 겁니다." if hy.now >= 6 else f"석 달 만에 {d:.2f}%p나 벌어졌으니, 느슨하던 돈줄이 조여지기 시작했다고 볼 겁니다." if d >= .5 else "위험한 회사에도 싸게 빌려주는 때라, 사고의 씨앗이 뿌려지는 중이라고 볼 겁니다." if r < 35 else "빌려주는 쪽의 마음이 가운데쯤이라 어느 쪽으로도 크게 걸지 않을 겁니다.",
+                        "6%p를 넘으면" if hy.now < 6 else "", _spark(hy), _d(hy.day), hy.src, "hy"))
     if sl:
-        out.append(fact("marks", "bank", (HOME, ECO, RATE), "대출 문턱을 높인 은행(미국)", f"{sl.now:+.1f}%p", f"높인 은행의 비율에서 낮춘 은행의 비율을 뺀 값입니다({_ym(sl.day)} 조사). 1년 전에는 {(sl.ago(365) or 0):+.1f}%p였습니다.", "주기가 어디쯤인지는 은행이 돈을 얼마나 쉽게 빌려주는지로 압니다.",
-                        "경계" if sl.now >= 20 else "지켜봄", "은행이 문턱을 " + ("높이는 중이니 버티지 못하는 곳이 나올 때를 볼 겁니다." if sl.now > 5 else "낮추는 중이니 느슨해지는 대출을 조심할 겁니다." if sl.now < 0 else "크게 바꾸지 않았으니 아직 고비는 아니라고 볼 겁니다."), "이 값이 20%p를 넘으면" if sl.now < 20 else "이 값이 0 가까이 내려오면", _spark(sl, 24), src=sl.src))
+        out.append(fact("marks", "bank", (HOME, ECO, RATE), "대출 문턱을 높인 은행(미국)", f"{sl.now:+.1f}%p", f"높인 은행의 비율에서 낮춘 은행의 비율을 뺀 값입니다. 1년 전에는 {(sl.ago(365) or 0):+.1f}%p였습니다.", "주기가 어디쯤인지는 은행이 돈을 얼마나 쉽게 빌려주는지로 압니다.",
+                        "경계" if sl.now >= 20 else "지켜봄", "은행이 문턱을 " + ("높이는 중이니 버티지 못하는 곳이 나올 때를 볼 겁니다." if sl.now > 5 else "낮추는 중이니 느슨해지는 대출을 조심할 겁니다." if sl.now < 0 else "크게 바꾸지 않았으니 아직 고비는 아니라고 볼 겁니다."), "이 값이 20%p를 넘으면" if sl.now < 20 else "이 값이 0 가까이 내려오면", _spark(sl, 24), f"{_mon(sl)} 조사", sl.src))
     if kr and us and kr["fallen"][1] >= 60:
         a, b = _pct(kr["fallen"]), _pct(us["fallen"])
         out.append(fact("marks", "fallen", (AI, IND, ECO, TRADE), "1년 최고가에서 20% 넘게 빠진 회사", f"한국 {_of(kr['fallen'])}", f"미국은 {_of(us['fallen'])}입니다. 최고가 근처(5% 안)에 있는 곳은 한국 {kr['near'][0]}곳, 미국 {us['near'][0]}곳입니다.",
@@ -530,12 +533,6 @@ def _soros2(e: dict) -> list[dict]:
         real = f" 서울 아파트값은 1년 새 {p.pct(365):+.0f}% 움직였습니다." if p and p.pct(365) is not None else ""
         out.append(fact("soros", "house", (HOME, RATE, GOV), "집값이 오를 거라고 믿는 사람(한국)", f"{s.now:.0f}", f"100보다 크면 오른다는 사람이 더 많다는 뜻입니다. {_seat(s)}이고, 반년 새 {_step(d, '', 0)}.{real}", "믿음이 값을 올리고 오른 값이 다시 믿음을 키우는 고리를 봅니다.",
                         "경계" if r >= 75 or (d or 0) <= -5 else "지켜봄", "믿음이 꺾이기 시작했는데 값은 아직 높으니, 고리가 끊기는 자리로 볼 겁니다." if (d or 0) < 0 else "믿음과 값이 서로를 밀어 올리는 중이라, 대출이 막히는 날을 지켜볼 겁니다.", "100 아래로 내려가면" if s.now >= 100 else "100을 다시 넘으면", _spark(s), _mon(s), s.src))
-    s, k = g.get("kstock"), g.get("kospi")
-    if s:
-        r, d = s.rank(), s.diff(182)
-        real = f" 코스피는 1년 새 {k.pct(365):+.0f}% 움직였습니다." if k and k.pct(365) is not None else ""
-        out.append(fact("soros", "stock", (FX, IND, ECO, AI), "주식값이 오를 거라고 믿는 사람(한국)", f"{s.now:.0f}", f"100보다 크면 오른다는 사람이 더 많다는 뜻입니다. {_seat(s)}이고, 반년 새 {_step(d, '', 0)}.{real}", "믿음이 값을 올리고 오른 값이 다시 믿음을 키우는 고리를 봅니다.",
-                        "경계" if r >= 75 or (d or 0) <= -5 else "지켜봄", "많은 사람이 이미 믿고 있으니, 믿음이 더 커질 자리가 좁다고 볼 겁니다." if r >= 75 else "믿음이 식는 중이라, 값이 그 뒤를 따라가는지 볼 겁니다." if (d or 0) < 0 else "믿음이 아직 한쪽으로 몰리지 않았으니 흐름을 따라갈 겁니다.", "100 아래로 내려가면" if s.now >= 100 else "100을 다시 넘으면", _spark(s), _mon(s), s.src))
     return out
 
 
@@ -701,7 +698,7 @@ def _count(e: dict) -> list[dict]:
         y1 = after(s, ev["hits"], sp, 365)
         if len(y1) >= 6:
             up = sum(x > 0 for x in y1)
-            out.append(fact("bogle", key, topics, f"{J(name, '이')} 지금 같을 때 사서 1년 둔 사람(미국 시장)", f"{len(y1)}번 가운데 {up}번 오름", f"{J(name, '은')} {ev['now']}. 지난 {s.years()}년에 {ev['past']} 미국 시장 전체를 사서 1년 두었다면 가운데값은 {statistics.median(y1):+.0f}%입니다.",
+            out.append(fact("bogle", key, topics, f"{J(name, '이')} 지금 같을 때, 1년 뒤 미국 시장", f"{len(y1)}번 가운데 {up}번 오름", f"{J(name, '은')} {ev['now']}. 지난 {s.years()}년에 {ev['past']} 미국 시장 전체를 사서 1년 두었다면 가운데값은 {statistics.median(y1):+.0f}%입니다.",
                             "뉴스마다 사고팔지 않고 통째로 들고 간 사람의 성적부터 봅니다.", "지켜봄", f"비슷한 때가 {len(y1)}번 있었고 그대로 둔 사람은 {up}번 웃었으니, 이번에도 손대지 않을 겁니다." if up * 3 >= len(y1) * 2 else "그대로 둔 사람도 자주 잃었으니, 견딜 수 있는 만큼만 주식에 두라고 할 겁니다.", "", at=_d(s.day), src=s.src, same=f"b_{key}"))
     return out
 

@@ -12,7 +12,7 @@
      사회적 이슈(stock_issues — 뉴스 제목·리포트)를 보고, 거장 원칙대로 보류·주의·참고를 붙인다.
      보류한 자리는 다음 후보가 채운다. 모든 픽에 현재가와 같은 지표 칸(R.METRICS)을 싣는다.
   3. 테마 — 국내 테마 ETF(이름으로 찾음)·미국 섹터/테마 ETF 의 1주·1개월·3개월 수익률 + 최근 7일 리포트 언급 수.
-  4. 토론 — 두 부분이다. ① 경제 뉴스: 오늘의 경제 뉴스 네 가지를 거장의 원칙으로 읽는다(news_debate).
+  4. 토론 — 두 부분이다. ① 경제 뉴스: 오늘의 경제 뉴스 네 가지를, 거장마다 자기가 볼 만한 실제 숫자(econ_data·econ_facts)로 읽는다(news_debate).
      ② 오늘의 한 종목: 날마다 다른 회사 하나를 두고 찬성·보류·반대 거장이 맞붙는다(deep_dive). 계산한 숫자와 기사 제목 밖의 숫자가 든
      대사는 버리고, 모델을 못 쓰면 계산한 까닭만으로 엮는다. '가상 대화·투자 권유 아님'을 페이지에 밝힌다.
   5. 결과 — site/data/investors.json, site/investors/index.html. 재무상태표 캐시는 cache/fundamentals.json.
@@ -1456,7 +1456,7 @@ def render_page(res: dict) -> str:
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" />
   <link rel="stylesheet" href="../assets/style.css?v=52" />
-  <link rel="stylesheet" href="../assets/investors.css?v=21" />
+  <link rel="stylesheet" href="../assets/investors.css?v=22" />
 </head>
 <body class="investors">
   <header class="report-hero">
@@ -1496,6 +1496,14 @@ def render_page(res: dict) -> str:
         <li>지표는 야후 파이낸스 기준입니다. 한국 종목의 PBR 은 시가총액 ÷ 지배주주지분, PER 은 시가총액 ÷ 최근 4분기 순이익으로
           계산했고(순이익을 못 받으면 PBR ÷ ROE, 적자면 비움),
           부채비율은 총부채 ÷ 총자본입니다. 성장률은 최근 분기의 전년 대비라 들쭉날쭉할 수 있습니다.</li>
+        <li><b>두 번 거릅니다.</b> 먼저 최근 1년 숫자로 거장마다 후보를 넉넉히 뽑고, 다음으로 지난 네 해 남짓의 결산과 5년 주가로
+          거장마다 다른 질문에 답해 남은 회사만 순위를 매깁니다. 한 번뿐인 이익(지분 매각 등), 호황 꼭대기의 이익, 우선주 몫은
+          빼고 셉니다. '아깝게 떨어진 회사'는 첫 번째 거름을 통과했다가 두 번째에서 걸린 곳입니다.</li>
+        <li>사이먼스 칸의 '같은 신호가 나왔던 때'는 이 페이지가 보는 회사들의 지난 5년 주가로 센 값입니다. 그사이 사라진 회사는
+          빠져 있어 실제보다 조금 좋게 나옵니다. 보글 칸의 '시장을 이긴 회사 수'도 같습니다.</li>
+        <li><b>오늘의 한 종목:</b> 45일 안에 다룬 회사는 쉬고, 의견이 가장 갈리는 회사를 날마다 하나 고릅니다. 찬성·보류·반대와 숫자는
+          모두 계산한 것이고, AI는 그 숫자와 최근 기사 제목만으로 토론을 쓴 뒤 자료와 한 줄씩 다시 맞대어 봅니다. '만약에'는 예측이 아니라
+          이익만 바꿔 본 산수입니다.</li>
         <li>'대형주는 왜 안 골랐나'는 시장마다 시가총액 상위 종목을 거장마다 같은 기준에 대입한 결과입니다. '순위 밖'은 기준을
           통과한 종목 가운데 그 거장의 점수 순위가 고르는 수(2~3곳)보다 뒤라는 뜻입니다. 한국 종목 목록은 거래소 목록(FinanceDataReader)을
           쓰고, 그게 실패하면 같은 출처의 날짜별 저장본을 씁니다.</li>
@@ -1505,9 +1513,10 @@ def render_page(res: dict) -> str:
         <li>사회적 이슈: 후보 종목마다 최근 14일 뉴스 제목(구글 뉴스)과 이 사이트 리포트에서 소송·수사·경영진·회계·수출통제·사고
           이슈를 찾고, AI가 그 회사 자체의 일인지와 심각도를 판정합니다(AI를 못 쓰면 낱말 규칙). 거장마다 원칙에 따라
           보류·주의·참고로 다루고, 보류한 자리는 다음 후보가 채웁니다.</li>
-        <li>경제 뉴스 토론: 최근 이틀의 국내·해외 경제 머리기사(구글 뉴스)와 이 사이트 리포트에서 주제가 다른 소식을 AI가 고르고,
-          책·서한·인터뷰로 알려진 원칙대로라면 거장마다 어떻게 볼지 적습니다. 근거 기사에 없는 숫자와 회사 이름, 매매 지시, 정치인에 대한
-          평가가 든 문장은 버리고, 빈자리는 그 거장의 원칙을 옮긴 기본 문장으로 채웁니다.</li>
+        <li><b>경제 뉴스 토론:</b> 최근 이틀의 국내·해외 경제 기사와 이 사이트 리포트에서 주제가 다른 소식을 AI가 고릅니다. 거장마다 여는
+          '계기판'은 한국은행·미국 재무부·연준(FRED)·뉴욕 연은·세계은행의 공개 통계, 야후 시세, 우리가 모은 {KR_TOP + 500}곳 남짓의 회사 장부로
+          계산한 실제 숫자입니다. 어떤 숫자를 누구의 계기판으로 삼을지는 책·서한·인터뷰로 알려진 원칙에 맞춰 이 사이트가 정했습니다.
+          근거 기사와 계기판에 없는 숫자·회사 이름, 매매 지시, 정치인에 대한 평가, 최근에 이미 한 말은 버리고, 남은 글을 기사와 다시 맞대어 봅니다.</li>
         <li>거시·통상: 미 10년물 금리·VIX·반도체 ETF 추세(시세)와 최근 7일 금리·AI 실적·경기·관세 뉴스(AI 요약)를 봅니다.
           그레이엄은 이익수익률이 국채 금리의 2배, 버핏은 국채 이상, 클라만은 현금흐름 수익률이 국채 이상이어야 하고,
           소로스는 반도체 추세가 꺾이면 반도체를, 드러켄밀러는 금리 상승기에 종목 수를 줄입니다.</li>
@@ -1660,8 +1669,9 @@ def scan_issues(cands: dict, today: dt.date, n_map: dict | None = None) -> tuple
         stat["queries"] += st.get("queries", 0)
         stat["fail"] += st.get("fail", 0)
         stat["flagged"] += st.get("flagged", 0)
-        # 한 번이라도 모델 판정이면 ai, 아니면 마지막 방식(rule/off/error)
-        stat["mode"] = "ai" if "ai" in (stat["mode"], st.get("mode")) else st.get("mode", stat["mode"])
+        # 한 번이라도 모델 판정이면 ai, 규칙으로 판정했으면 rule — 다시 본 후보에 기사가 없던 바퀴(none)가 앞선 판정을 덮지 않게
+        rank = ("ai", "rule", "error", "none", "off")
+        stat["mode"] = min((stat["mode"], st.get("mode") or "off"), key=lambda x: rank.index(x) if x in rank else len(rank))
     return known, stat
 
 
@@ -1685,6 +1695,16 @@ def _company_names(res: dict) -> set[str]:
     return {str(x.get("name")) for x in rows if isinstance(x, dict) and x.get("name")}
 
 
+def news_board(res: dict, today: dt.date) -> list[dict]:
+    """경제 뉴스에서 거장마다 열 계기판 — 거시 지표는 새로 받고, 회사들을 센 숫자는 저장된 것(저녁 전체 실행이 센 값)을 쓴다."""
+    import econ_data
+    import econ_facts
+    data = econ_data.collect(today)
+    board = econ_facts.build(data, res.get("inside"), (res.get("views") or {}).get("odds"), ((res.get("macro") or {}).get("facts") or {}).get("kr"))
+    print(f"계기판 — 거시 {data['stat']} · 사실 {len(board)}개(거장 {len({f['who'] for f in board})}명)")
+    return board
+
+
 def refresh_news() -> int:
     """저장된 페이지에서 경제 뉴스 부분만 새로 만든다 — 지표·종목·토론은 그대로 둔다(아침과 주말)."""
     import news_debate as N
@@ -1693,7 +1713,12 @@ def refresh_news() -> int:
         print("::warning::저장된 페이지가 없어 경제 뉴스만 새로 만들 수 없습니다")
         return 0
     today = dt.datetime.now(N.KST).date()
-    news = N.build(today, _recent_reports(today, 2), res.get("macro"), res.get("news"), _company_names(res))
+    try:
+        board = news_board(res, today)
+    except Exception as exc:  # noqa: BLE001 — 계기판이 없으면 오늘 만든 글을 그대로 둔다
+        print(f"계기판 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+        board = []
+    news = N.build(today, _recent_reports(today, 2), res.get("macro"), res.get("news"), _company_names(res), board=board)
     if not news or news == res.get("news"):
         print("경제 뉴스 — 새로 만들지 못해 그대로 둡니다")
         return 0
@@ -1861,7 +1886,11 @@ def main() -> int:
     kst = dt.datetime.now(N.KST).date()
     kept = {"dive": prev.get("dive") or {}, "dive_log": prev.get("dive_log") or []}
     res.update(safe("오늘의 한 종목", lambda: deep_dive.build(rows, facts, lctx, ctx, picks, misses, res["profiles"], prev, kst, only=os.getenv("INV_DIVE", "")), kept) if facts else kept)
-    res["news"] = safe("경제 뉴스 토론", lambda: N.build(kst, _recent_reports(kst, 2), mac, prev.get("news"), names), {})
+    from company_profiles import INDUSTRY_KO
+    import econ_facts
+    res["inside"] = (safe("시장 안쪽 숫자", lambda: econ_facts.inside(rows, facts, INDUSTRY_KO, today), {}) if facts else {}) or prev.get("inside") or {}
+    board = safe("계기판", lambda: news_board(res, today), [])
+    res["news"] = safe("경제 뉴스 토론", lambda: N.build(kst, _recent_reports(kst, 2), mac, prev.get("news"), names, board=board), {}) or prev.get("news") or {}
     _write(res)
     n = sum(len(v) for m in ("KR", "US") for v in picks[m].values())
     print(f"완료 — 픽 {n}개 · 테마 KR {len(res['themes']['KR'])}/US {len(res['themes']['US'])} · "

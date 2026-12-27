@@ -453,7 +453,7 @@ def judge(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) -> tu
     if not todo:
         return {t: [] for t in cands}, "none"
     raw = None
-    if os.getenv("INV_NO_LLM") != "1":
+    for turn in range(0 if os.getenv("INV_NO_LLM") == "1" else 2):      # 답이 깨져 오면 한 번만 더 묻는다(2026-12-27: 쉼표 하나가 빠져 온 날 후보 40곳이 낱말 규칙으로 넘어갔다)
         try:
             import generate_report as g
             from google.genai import types
@@ -461,8 +461,12 @@ def judge(cands: dict[str, list[dict]], names: dict[str, tuple[str, str]]) -> tu
             model = g._resolve_model(client)
             resp = g._generate(client, model, types, prompt_for(todo, names))
             raw = json.loads(g._strip_fences(resp.text))
+            break
+        except json.JSONDecodeError as exc:
+            print(f"  이슈 판정(모델) — 응답 JSON 이 깨졌습니다({turn + 1}/2): {str(exc)[:80]}", file=sys.stderr)
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — 모델이 없으면 낱말 규칙으로
             print(f"  이슈 판정(모델) 실패 — {type(exc).__name__}: {str(exc)[:120]}", file=sys.stderr)
+            break
     if isinstance(raw, dict):
         got = validate(raw, todo)
         return {t: got.get(t, []) for t in cands}, "ai"

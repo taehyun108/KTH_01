@@ -3,6 +3,7 @@ name: Investor debate
 # 투자 거장 토론 탭(site/investors) — 종목은 평일 장 마감 뒤 하루 한 번, 경제 뉴스 토론은 주말까지 매일 아침에도 갱신한다.
 #   지표: 야후 파이낸스(yfinance)·거래소 목록(FinanceDataReader) — 키 없음
 #   경제 뉴스: 구글 뉴스와 언론사 10곳의 경제 피드(news_debate.py) — 키 없음
+#   거시 지표: 한국은행·미국 재무부·뉴욕 연은·연준 FRED·세계은행·야후 일봉(econ_data.py) — 키 없음
 #   토론: Gemini(한도 소진 시 NVIDIA) — 둘 다 안 되면 규칙 대사로 대신한다
 on:
   schedule:
@@ -16,10 +17,15 @@ on:
   workflow_dispatch:
     inputs:
       news_only:
-        description: "경제 뉴스 토론만 새로 만든다(종목·지표는 그대로, 1분이면 끝난다)"
+        description: "경제 뉴스 토론만 새로 만든다(종목·지표는 그대로, 3분쯤)"
         type: boolean
         required: false
         default: false
+      dive:
+        description: "오늘의 한 종목을 이 회사로 다시 만든다(야후 기호 — 예: 005930.KS, NVDA). 비우면 알아서 고른다"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -98,6 +104,8 @@ jobs:
           NVIDIA_API_KEY_2: ${{ secrets.KTH_01_NVIDIA_API_KEY_2 }}
           NVIDIA_API_KEY_3: ${{ secrets.KTH_01_NVIDIA_API_KEY_3 }}
           MODE: ${{ steps.again.outputs.mode }}
+          # 입력값은 env 로만 넘긴다(명령줄에 직접 끼우면 셸 주입 통로가 된다)
+          INV_DIVE: ${{ github.event.inputs.dive }}
         run: |
           if [ "$MODE" = "news" ]; then
             PYTHONPATH=scripts python scripts/investors.py --news
@@ -113,7 +121,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add site/investors site/data/investors.json cache/fundamentals.json
           # 기업 소개 캐시는 소개 단계가 실패하면 없을 수 있다 — 있을 때만 올린다
-          for f in cache/profiles.json cache/us_new.json cache/history.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          for f in cache/profiles.json cache/us_new.json cache/history.json cache/ecos.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then
             echo "변경 사항 없음"
             exit 0

@@ -19,7 +19,7 @@ from typing import Any
 import investor_rules as R
 import lens_charts
 import master_lens as L
-from company_facts import known, ok, quarter_name, year_name
+from company_facts import implied_growth, known, ok, quarter_name, year_name
 
 E = html.escape
 REST_DAYS = 45                # 한 번 다룬 회사는 이만큼 쉰다
@@ -136,12 +136,46 @@ def headlines(t: str, name: str, m: str, today: dt.date, fetch=None, limit: int 
     return out[:limit]
 
 
+def what_if(f: dict, ctx: dict) -> dict[str, Any] | None:
+    """만약에 — 이익이 이렇게 되고 보통 값(PER)을 받으면 지금 주가에서 몇 % 인가. 예측이 아니라 산수다.
+    의견이 갈리는 까닭은 대개 '지금 이익이 보통 해의 이익인가'라서, 이익만 바꿔 가며 같은 배수를 곱해 본다.
+    보통 값은 시장의 가운데값. 은행·보험처럼 업종 전체가 낮게 거래되면 그 업종의 가운데값을 쓴다(더 낮은 쪽)."""
+    per, m = f.get("core_per"), ctx.get("median_per")
+    if not ok(per, m) or not 0 < per < 150:
+        return None
+    mine = ((ctx.get("peers") or {}).get(f.get("industry") or "") or {}).get(f.get("mkt")) or {}
+    of = "시장"
+    if mine.get("n", 0) >= 4 and mine["med"] < m:
+        m, of = mine["med"], "같은 업종"
+    m, n = min(max(m, 5.0), 30.0), len(f["days"])
+    avg, low, peak = f.get("avg_per"), f.get("min_per"), f.get("peak") or 1
+    rows: list[dict[str, Any]] = [{"k": "이익 그대로", "if": "지금 이익이 그대로 이어지면", "v": m / per}]
+    g = f.get("ni_cagr")
+    if ok(g) and 6 < g < 40 and f.get("span", 0) >= 2.5 and peak < 1.6:              # 한 해에 몇 배로 뛴 이익은 '속도'가 아니다
+        rows.append({"k": f"해마다 {g / 2:.0f}%↑", "if": f"이익이 지난 {n}년의 절반 속도(해마다 {g / 2:.0f}%)로 3년 더 늘면", "v": m / per * (1 + g / 200) ** 3})
+    if ok(avg) and avg > 0 and abs(avg / per - 1) > .15:
+        rows.append({"k": f"{n}년 평균", "if": f"이익이 지난 {n}년 평균으로 돌아가면", "v": m / avg})
+    if ok(low) and low > per * 1.15 and abs(low / (avg or 1) - 1) > .15:
+        rows.append({"k": "나빴던 해", "if": f"가장 나빴던 {year_name(f['min_day'])}만큼만 벌면", "v": m / low})
+    if len(rows) < 2:
+        return None
+    for x in rows:
+        x["v"] = round((x["v"] - 1) * 100)
+    share = per / m * 100                                             # 이 값이 맞으려면 앞으로 꾸준히 벌어야 하는 이익 ÷ 지금 이익
+    mean = (f"지금 주가는 앞으로의 이익이 지금의 {share:.0f}%쯤으로 내려앉는다고 보는 값입니다." if share < 92 else f"지금 주가는 앞으로 이익이 지금의 {share / 100:.1f}배로 늘어난다고 보는 값입니다." if share >= 200 else f"지금 주가는 앞으로 이익이 지금보다 {share - 100:.0f}%쯤 더 늘어난다고 보는 값입니다." if share > 108 else
+            "지금 주가는 지금 이익이 그대로 이어진다고 보는 값입니다.")
+    need = implied_growth(per)
+    nine = "" if not ok(need) else (f"이 값에 사서 해마다 9%를 벌려면 이익이 10년 동안 해마다 {need:.0f}%씩 늘어야 합니다." if need >= .5 else "이 값이면 이익이 10년 동안 제자리여도 해마다 9%를 버는 셈이 나옵니다.") + " 10년 뒤 이익의 15배에 판다고 놓은 계산입니다."
+    return {"m": round(m, 1), "of": of, "rows": rows, "mean": mean, "need": nine}
+
+
 def payload(m: str, r: dict, f: dict, ss: list[dict], prof: dict | None, news: list[dict], ctx: dict) -> dict[str, Any]:
     prof = prof or {}
     return {
         "회사": ko_name(r["t"], r["name"]), "나라": "한국" if m == "KR" else "미국", "하는 일": prof.get("what") or "", "시장에서의 자리": prof.get("position") or "", "강점": prof.get("moat") or "",
         "시가총액": L.amt(f["mcap"], m), "주가": price_line(f), "PER": L.x_(f.get("core_per")), "시장 보통 PER": L.x_(ctx.get("median_per")), "PBR": L.x_(f.get("pbr")),
         "해마다": table(f), "분기 영업이익": quarters(f),
+        "만약에(예측이 아니라 산수)": [f"{x['if']} 지금 주가에서 {x['v']:+.0f}% — {w['of']} 보통 PER {w['m']:.1f}배를 받는다고 놓음" for x in w["rows"]] + [w["mean"], w["need"]] if (w := what_if(f, ctx)) else [],
         "거장": [{"id": s["pid"], "이름": R.BY_ID[s["pid"]]["short"], "묻는 것": L.METHOD[s["pid"]]["q"], "태도": STANCE[s["s"]], "계산한 사실": s["facts"] + ([f"1년 기준: {s['rule']}"] if s["rule"] else [])} for s in ss],
         "기사": [f"{i}. ({x['date'][5:].replace('-', '/')} {x['source']}) {x['title']}" for i, x in enumerate(news, 1)],
     }
@@ -154,17 +188,18 @@ def prompt_for(p: dict[str, Any]) -> str:
         "[쓸 것]\n"
         "- title: 이 회사의 핵심 쟁점을 담은 제목 28자 이내(회사 이름은 빼고, 이 회사에만 맞는 말로)\n"
         "- lead: 이 회사에 무슨 일이 있었는지 2~3문장, 200자 이내. '해마다'와 '주가'의 흐름을 이야기로 잇는다. 까닭은 '기사'에 적힌 것만 쓴다(없으면 까닭을 말하지 않는다).\n"
-        "- rounds: 쟁점 3개. 쟁점마다 q(물음 한 문장, 40자 이내)와 lines 2~3개. 쟁점끼리 겹치지 않는다. 예: 이 이익이 계속되나 / 값에 무엇이 담겼나 / 틀렸을 때 얼마나 다치나. 이 회사 사정에 맞는 물음으로 바꾼다.\n"
+        "- rounds: 쟁점 3개. 쟁점마다 q(물음 한 문장, 40자 이내)와 lines 2~3개. 쟁점끼리 겹치지 않는다. 예: 이 이익이 계속되나 / 값에 무엇이 담겼나 / 틀렸을 때 얼마나 다치나. 이 회사 사정에 맞는 물음으로 바꾼다. "
+        "q 는 아래 줄들이 실제로 답하는 물음이어야 한다. '만약에'가 있으면 쟁점 하나는 그 숫자로, 생각이 틀렸을 때 얼마나 다치는지를 다룬다.\n"
         "- lines: who(거장 id), to(맞받아치는 상대 id, 첫 사람은 null), text(2~3문장, 70~190자)\n"
         "- crux: 의견이 갈리는 진짜 까닭 1~2문장, 120자 이내\n"
         "- watch: 앞으로 답을 알려 줄 숫자 2~3개. what(무엇을 볼지 — 지금 값을 함께, 60자 이내), then(어떻게 되면 누구 말이 맞는지, 80자 이내)\n"
         "- easy: 이 토론을 처음 보는 사람에게 생활 속 비유로 한두 문장, 90자 이내\n\n"
         "[토론 쓰는 법]\n"
         "· 태도(찬성/보류/반대)를 바꾸지 않는다. 찬성과 반대가 쟁점마다 맞붙는다. 모두 6~9줄, 거장은 5명 이상 나온다. 한 사람이 세 번 넘게 말하지 않는다.\n"
-        "· 줄마다 그 사람의 '계산한 사실'에 있는 숫자를 하나 이상 쓰고, 그 숫자가 왜 그 결론으로 이어지는지 말한다. 남의 사실을 자기 계산처럼 말하지 않는다.\n"
-        "· to 가 있으면 상대가 바로 앞에서 든 숫자나 생각을 정확히 받아서 다르게 읽는다. '당신 말도 맞지만' 같은 빈말로 시작하지 않는다.\n"
+        "· 줄마다 그 사람의 '계산한 사실'(또는 '만약에')에 있는 숫자를 하나나 둘 쓴다. 숫자만 읊고 끝내지 않는다 — 숫자 → 그 숫자가 뜻하는 것 → 그 생각이 맞으려면 앞으로 무엇이 참이어야 하는지 → 결론으로 잇는다. 남의 사실을 자기 계산처럼 말하지 않는다.\n"
+        "· to 가 있으면 상대가 바로 앞에서 든 숫자나 전제를 콕 집어, 왜 그렇게 읽으면 안 되는지부터 말한다. 제 숫자만 따로 읊으면 맞받은 것이 아니다. '당신 말도 맞지만' 같은 빈말로 시작하지 않는다.\n"
         "· 원칙을 설명하지 말고 원칙으로 판단한다. '나는 안전마진을 중시한다'가 아니라 이 회사의 어떤 숫자 때문에 사거나 물러서는지 말한다.\n"
-        "· 말투는 사람마다 조금 다르게 하되 모두 존댓말('합니다'·'지요'). 웃음소리, 감탄사, 유행어, 따옴표 인용은 쓰지 않는다.\n"
+        "· title 을 뺀 모든 글은 존댓말('합니다'·'지요')로 쓴다. lead 도 '흔들렸다'가 아니라 '흔들렸습니다'다. 웃음소리, 감탄사, 유행어, 따옴표 인용은 쓰지 않는다. 처음 보는 사람도 알게, PEG·ROIC 같은 말은 '성장률에 견준 값'처럼 풀어 쓴다.\n"
         "· 계산한 사실의 문장을 그대로 베끼지 않는다. 같은 표현을 두 줄에서 되풀이하지 않는다.\n\n"
         "[지킬 것]\n"
         "· 숫자는 자료에 적힌 값만, 단위까지 그대로 쓴다. 새로 계산하거나 전망치를 만들지 않는다. 방향(늘었다/줄었다, 높다/낮다)을 바꾸지 않는다.\n"
@@ -203,6 +238,11 @@ def _bad(text: Any, limit: int, nums: set[str]) -> str:
 _FLIP = {"pro": re.compile(r"(?:저는|내 기준으로는?|제 기준으로는?)[^.]{0,24}(?:사지 않|지나치|물러섭|반대)"), "con": re.compile(r"(?:저는|제 기준으로는?)[^.]{0,24}(?:사겠|담겠|찬성)")}
 
 
+def _polite(s: Any) -> str:
+    from news_debate import _polite as polite
+    return polite(s)
+
+
 def validate(raw: Any, p: dict[str, Any], ss: list[dict]) -> tuple[dict[str, Any] | None, list[str]]:
     """모델이 쓴 토론에서 자료 밖 숫자·매매 지시·태도가 뒤집힌 줄을 버린다. 쟁점 둘·네 줄·네 명을 못 채우면 None."""
     drop: list[str] = []
@@ -219,7 +259,7 @@ def validate(raw: Any, p: dict[str, Any], ss: list[dict]) -> tuple[dict[str, Any
         for ln in rd.get("lines") if isinstance(rd.get("lines"), list) else []:
             if not isinstance(ln, dict) or ln.get("who") not in who:
                 continue
-            t = str(ln.get("text") or "").strip()
+            t = _polite(ln.get("text"))
             why = _bad(t, 240, nums) or ("너무 짧음" if len(t) < 40 else "") or ("태도가 뒤집힘" if (rx := _FLIP.get(who[ln["who"]])) and rx.search(t) else "")
             if not why and any(_same(t, o) for o in seen):
                 why = "앞줄과 거의 같은 말"
@@ -236,14 +276,52 @@ def validate(raw: Any, p: dict[str, Any], ss: list[dict]) -> tuple[dict[str, Any
     speakers = {ln["who"] for rd in rounds for ln in rd["lines"]}
     out: dict[str, Any] = {"rounds": rounds[:3]}
     for k, lim in (("title", 44), ("lead", 280), ("crux", 180), ("easy", 130)):
-        why = _bad(raw.get(k), lim, nums)
-        out[k] = "" if why else str(raw[k]).strip()
+        t = str(raw.get(k) or "").strip() if k == "title" else _polite(raw.get(k))
+        why = _bad(t, lim, nums)
+        out[k] = "" if why else t
         if why:
             drop.append(f"{k}: {why}")
-    out["watch"] = [{"what": str(w["what"]).strip(), "then": str(w["then"]).strip()} for w in (raw.get("watch") if isinstance(raw.get("watch"), list) else [])
+    out["watch"] = [{"what": str(w["what"]).strip(), "then": _polite(w["then"])} for w in (raw.get("watch") if isinstance(raw.get("watch"), list) else [])
                     if isinstance(w, dict) and not _bad(w.get("what"), 90, nums) and not _bad(w.get("then"), 130, nums)][:3]
     good = len(rounds) >= 2 and sum(len(r["lines"]) for r in rounds) >= 4 and len(speakers) >= 4 and out["title"] and out["lead"]
     return (out if good else None), drop
+
+
+def check_prompt(talk: dict[str, Any], p: dict[str, Any]) -> str:
+    """쓴 토론을 자료와 한 줄씩 맞대어 보게 한다 — 숫자가 자료에 있어도 뜻을 거꾸로 읽거나 물음과 따로 노는 줄이 있다."""
+    rows, n = [], 0
+    for rd in talk["rounds"]:
+        rows.append(f"쟁점: {rd['q']}")
+        for ln in rd["lines"]:
+            n += 1
+            rows.append(f"[{n}] {R.BY_ID[ln['who']]['short']}" + (f" → {R.BY_ID[ln['to']]['short']}에게" if ln.get("to") else "") + f": {ln['text']}")
+    return ("너는 토론 원고를 검토하는 편집자다. 아래 줄마다 자료와 맞대어 보고, 고쳐야 할 줄만 골라라.\n"
+            "- 숫자를 거꾸로 읽었다(낮은 값을 비싸다고, 늘어난 것을 줄었다고 하는 식) 또는 다른 것의 숫자로 썼다\n"
+            "- 쟁점의 물음에 답하지 않고 다른 이야기를 한다\n"
+            "- 상대가 하지 않은 말을 한 것처럼 받았다\n"
+            "- 자료의 태도(찬성/보류/반대)와 결론이 반대다\n"
+            "표현이 서툴거나 짧은 것은 고칠 까닭이 아니다. 의견의 옳고 그름도 따지지 않는다.\n"
+            '출력: {"bad": [{"n": 3, "why": "한 문장"}]} JSON 하나만. 고칠 줄이 없으면 {"bad": []}.\n\n토론:\n' + "\n".join(rows) + "\n\n자료:\n" + json.dumps(p, ensure_ascii=False))
+
+
+def drop_lines(talk: dict[str, Any], raw: Any) -> tuple[dict[str, Any] | None, list[str]]:
+    """검토에서 걸린 줄을 뺀다. 검토를 못 했으면(답이 없거나 깨짐) 그대로 둔다 — 숫자는 앞에서 이미 확인했다."""
+    marks = {x["n"]: str(x.get("why") or "")[:80] for x in (raw.get("bad") if isinstance(raw, dict) and isinstance(raw.get("bad"), list) else []) if isinstance(x, dict) and isinstance(x.get("n"), int)}
+    if not marks:
+        return talk, []
+    n, rounds, drop = 0, [], []
+    for rd in talk["rounds"]:
+        keep = []
+        for ln in rd["lines"]:
+            n += 1
+            if n in marks:
+                drop.append(f"{ln['who']}: {marks[n]} — {ln['text'][:40]}")
+            else:
+                keep.append({**ln, "to": ln["to"] if any(x["who"] == ln.get("to") for x in keep) else None})
+        if len(keep) >= 2:
+            rounds.append({**rd, "lines": keep})
+    good = len(rounds) >= 2 and sum(len(r["lines"]) for r in rounds) >= 4
+    return ({**talk, "rounds": rounds} if good else None), drop
 
 
 def _same(a: str, b: str) -> bool:
@@ -301,10 +379,14 @@ def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: d
         except Exception as exc:  # noqa: BLE001
             print(f"  오늘의 한 종목 — 회사 소개 실패({type(exc).__name__})", file=sys.stderr)
     news = news_fn(r["t"], r["name"], m, today)
-    p = payload(m, r, f, ss, prof, news, ctx[m])
+    p = payload(m, r, f, ss, prof, news, lctx[m])
     talk, by, drop = None, "rule", []
     for _ in range(2):
-        talk, drop = validate(ask_fn(prompt_for(p)), p, ss)
+        note = "\n\n앞선 원고에서 버린 까닭(되풀이하지 않는다):\n" + "\n".join(f"- {x}" for x in drop[:6]) if drop else ""
+        talk, drop = validate(ask_fn(prompt_for(p) + note), p, ss)
+        if talk:
+            talk, bad = drop_lines(talk, ask_fn(check_prompt(talk, p)))
+            drop += bad
         if talk:
             by = "ai"
             break
@@ -316,7 +398,7 @@ def build(rows: dict, facts: dict, lctx: dict, ctx: dict, picks: dict, misses: d
         print(f"  오늘의 한 종목 — 버린 줄 {len(drop)}개: {'; '.join(drop[:4])}")
     charts = [c for c in (L.fisher(f, lctx[m]) or {}, L.druckenmiller(f, lctx[m]) or {}, L.lynch(f, lctx[m]) or {}, L.marks(f, lctx[m]) or {}) if c.get("chart")]
     dive = {"date": today.isoformat(), "m": m, "t": r["t"], "code": r.get("code", r["t"]), "name": ko_name(r["t"], r["name"]), "by": by, "px": R.metrics_of(r), "prof": prof or {},
-            "stances": [{k: s[k] for k in ("pid", "s", "head")} | {"why": s["facts"][0]} for s in ss], "charts": [c["chart"] for c in charts][:4], "table": table(f),
+            "stances": [{k: s[k] for k in ("pid", "s", "head")} | {"why": s["facts"][0]} for s in ss], "if": what_if(f, lctx[m]), "charts": [c["chart"] for c in charts][:4], "table": table(f),
             "news": [{k: x.get(k, "") for k in ("title", "url", "source", "date")} for x in news[:5]], **talk}
     print(f"오늘의 한 종목 — {r['name']}({'AI' if by == 'ai' else '계산한 까닭만'}) · 찬성 {sum(s['s'] == 'pro' for s in ss)} 보류 {sum(s['s'] == 'wait' for s in ss)} 반대 {sum(s['s'] == 'con' for s in ss)} · 기사 {len(news)}건")
     return {"dive": dive, "dive_log": (log + [{"date": today.isoformat(), "m": m, "t": r["t"], "name": ko_name(r["t"], r["name"])}])[-KEEP_LOG:]}
@@ -336,7 +418,13 @@ def render(d: dict | None, avatar, log: list[dict] | None = None) -> str:
         if not who:
             continue
         lis = "".join(f'<li style="--c:{R.CAMPS[R.BY_ID[s["pid"]]["camp"]][1]}">{avatar(R.BY_ID[s["pid"]], "sm")}<p><b>{E(R.BY_ID[s["pid"]]["short"])}</b> {E(s["head"])}</p></li>' for s in who)
-        board += f'<details class="dv-col {CSS[k]}"{" open" if k != "con" or len(who) <= 3 else ""}><summary>{label} {len(who)}명</summary><ul>{lis}</ul></details>'
+        board += f'<details class="dv-col {CSS[k]}" open><summary>{label} {len(who)}명</summary><ul>{lis}</ul></details>'
+    w, when = d.get("if") or {}, ""
+    if w.get("rows"):
+        bars = lens_charts.svg({"t": "div", "title": "만약에 — 지금 주가에서 몇 %", "left": 84, "rows": [[x["k"], x["v"], int(i == 0)] for i, x in enumerate(w["rows"])]})
+        when = (f'<div class="dv-if" style="--c:#0369a1">{bars}<div><p class="dv-mean">{E(w["mean"])}</p><ul>'
+                + "".join(f'<li><span>{E(x["if"])}</span> <b>{x["v"]:+.0f}%</b></li>'.replace("-", "−") for x in w["rows"])
+                + f'</ul><p>예측이 아니라 산수입니다. {w["of"]} 보통 값(이익의 {w["m"]:.1f}배)을 받는다고 놓고 이익만 바꿔 봤습니다. {E(w.get("need") or "")}</p></div></div>')
     talk = ""
     for i, rd in enumerate(d["rounds"], 1):
         talk += f'<h4 class="round"><span>쟁점 {i}</span></h4><p class="dv-q">{E(rd["q"])}</p>'
@@ -363,7 +451,7 @@ def render(d: dict | None, avatar, log: list[dict] | None = None) -> str:
         + f'<h4 class="dv-title">{E(d["title"])}</h4><p class="dv-lead">{E(d["lead"])}</p></div>'
         f'<div class="dv-charts" style="--c:#0369a1">{"".join(lens_charts.svg(c) for c in d.get("charts") or [])}</div>'
         + (f'<details class="dv-table"><summary>해마다 숫자 표로 보기</summary><div class="scroll">{tab}</div></details>' if tab else "")
-        + f'<div class="dv-board">{board}</div><div class="panel dv-panel">{talk}</div>'
+        + f'{when}<div class="dv-board">{board}</div><div class="panel dv-panel">{talk}</div>'
         + (f'<p class="nt-split"><b>갈리는 진짜 까닭</b> {E(d["crux"])}</p>' if d.get("crux") else "")
         + (f'<div class="dv-watch"><h4>무엇을 보면 답이 나오나</h4><ul>{watch}</ul></div>' if watch else "")
         + (f'<p class="nt-easy"><b>💡 쉽게 말하면</b> {E(d["easy"])}</p>' if d.get("easy") else "")

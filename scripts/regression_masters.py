@@ -435,6 +435,127 @@ def check_deep_dive() -> list[str]:
     return out
 
 
+def check_what_if() -> list[str]:
+    """만약에 — 이익만 바꿔 본 산수가 맞고, 한 해에 뛴 이익을 '속도'로 늘려 보지 않으며, 은행은 은행끼리 견준다."""
+    import deep_dive as V
+    out = []
+    ctx = {"median_per": 20.0, "peers": {"Banks - Regional": {"KR": {"n": 5, "med": 8.0, "pers": []}}, "Semiconductors": {"KR": {"n": 9, "med": 40.0, "pers": []}}}}
+    base = {"mkt": "KR", "industry": "Semiconductors", "days": ["2022-12-31", "2023-12-31", "2024-12-31", "2025-12-31"], "core_per": 10.0, "avg_per": 25.0, "min_per": 100.0, "min_day": "2023-12-31", "peak": 2.5, "ni_cagr": 30.0, "span": 3.9}
+    w = V.what_if(base, ctx)
+    if not w or [(x["k"], x["v"]) for x in w["rows"]] != [("이익 그대로", 100), ("4년 평균", -20), ("나빴던 해", -80)] or w["of"] != "시장" or "지금의 50%쯤으로 내려앉는다" not in w["mean"]:
+        out.append(f"  [정점] 이익 그대로 ×2, 평균이면 −20%, 나빴던 해면 −80% 이고 성장 가정은 빼야 합니다: {w}")
+    steady = V.what_if({**base, "peak": 1.2, "ni_cagr": 20.0, "core_per": 30.0, "avg_per": 36.0, "min_per": 45.0}, ctx)
+    if [x["v"] for x in steady["rows"]] != [-33, -11, -44, -56] or "50%쯤 더 늘어난다" not in steady["mean"] or "해마다 17%씩" not in steady["need"]:
+        out.append(f"  [꾸준함] 꾸준히 큰 회사는 절반 속도로 세 해 더 큰 경우도 보여야 합니다: {steady}")
+    bank = V.what_if({**base, "industry": "Banks - Regional", "core_per": 8.0, "avg_per": 10.0, "min_per": 13.0, "peak": 1.2}, ctx)
+    if bank["m"] != 8.0 or bank["of"] != "같은 업종" or "그대로 이어진다고" not in bank["mean"]:
+        out.append(f"  [은행] 업종 전체가 낮게 거래되면 그 업종의 보통 값으로 재야 합니다: {bank}")
+    far = V.what_if({**base, "core_per": 60.0}, ctx)
+    if "지금의 3.0배로 늘어난다" not in far["mean"]:
+        out.append(f"  [비싼 회사] {far['mean']}")
+    for bad in ({"core_per": None}, {"core_per": 400.0}, {"core_per": -3.0}, {"avg_per": None, "min_per": None}):
+        if V.what_if({**base, **bad}, ctx):
+            out.append(f"  [모름] 이익이 없거나 견줄 해가 없으면 만들지 않아야 합니다: {bad}")
+    return out
+
+
+def check_dive_review() -> list[str]:
+    """쓴 토론을 자료와 한 번 더 맞대어 본다 — 걸린 줄은 빼고, 많이 걸리면 까닭을 적어 다시 쓰게 한다. 말투는 모두 존댓말."""
+    import contextlib
+    import io
+    import deep_dive as V
+    out = []
+    rows, facts, lctx, ctx = _market()
+    line = lambda who, k, to=None: {"who": who, "to": to, "text": f"{k} 이익이 되풀이되는지를 먼저 가려야 한다. 그 답에 따라 지금 값의 뜻이 달라진다."}      # noqa: E731
+    talk = {"title": "쟁점", "rounds": [{"q": "물음 하나", "lines": [line("munger", "가나다"), line("lynch", "라마바", "munger"), line("graham", "사아자", "lynch")]}, {"q": "물음 둘", "lines": [line("marks", "차카타"), line("fisher", "파하거", "marks")]}]}
+    one, drop = V.drop_lines(talk, {"bad": [{"n": 1, "why": "숫자를 거꾸로 읽음"}]})
+    if not one or [ln["who"] for ln in one["rounds"][0]["lines"]] != ["lynch", "graham"] or one["rounds"][0]["lines"][0]["to"] is not None or one["rounds"][0]["lines"][1]["to"] != "lynch" or "거꾸로" not in drop[0]:
+        out.append(f"  [빼기] 걸린 줄만 빼고, 없어진 상대에게 하던 말은 상대 표시를 지워야 합니다: {one}")
+    if V.drop_lines(talk, {"bad": [{"n": 4, "why": "x"}, {"n": 1, "why": "y"}]})[0] is not None:
+        out.append("  [빼기] 쟁점이 하나만 남으면 다시 써야 합니다")
+    for junk in (None, [], {"bad": "x"}, {"bad": [1, {"n": "a"}]}, {"bad": [{"n": 99}]}):
+        if (V.drop_lines(talk, junk)[0] or {}).get("rounds") != talk["rounds"]:
+            out.append(f"  [빼기] 엉뚱한 검토 답에 멀쩡한 줄이 빠졌습니다: {junk}")
+    if "[4] 막스" not in V.check_prompt(talk, {"자료": 1}) or "→ 멍거에게" not in V.check_prompt(talk, {}):
+        out.append("  [검토] 줄마다 번호와 상대를 보여 줘야 합니다")
+    r = next(x for x in rows["KR"] if x["t"] == "PEAK")
+    ids = [s["pid"] for s in V.stances(r, facts["PEAK"], lctx["KR"], ctx["KR"])]
+    words = ("공장과 설비를 줄이지 않은 까닭", "손님이 다시 주문할 날짜", "창고에 남은 물건의 나이", "빚을 갚고 남는 현금의 자리", "경쟁자가 값을 내린 지역", "주주에게 돌아온 몫의 크기")
+    say = lambda i, to=None: {"who": ids[i % len(ids)], "to": to, "text": f"{words[i]}부터 물어야 한다. {words[i][::-1]} 다음에야 값을 말할 수 있다."}      # noqa: E731
+    raw = {"title": "정점인가", "lead": "이익이 크게 늘었다. 주가는 흔들렸다.", "crux": "이익이 이어지는지다.", "easy": "성수기 매출과 같다.", "watch": [],
+           "rounds": [{"q": "이어지나", "lines": [say(0), say(1, ids[0])]}, {"q": "담겼나", "lines": [say(2), say(3, ids[2])]}, {"q": "다치나", "lines": [say(4), say(5, ids[4])]}]}
+    asked: list = []
+
+    def ask(answers):
+        left = list(answers)
+
+        def fn(p):
+            asked.append(p)
+            return left.pop(0)
+        return fn
+
+    def build(answers):
+        asked.clear()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return V.build(rows, facts, lctx, ctx, {"KR": {}, "US": {}}, {"KR": {}, "US": {}}, {"PEAK": {"what": "칩을 만든다"}}, {}, TODAY, ask_fn=ask(answers), news_fn=lambda *a: [], only="PEAK")["dive"]
+    d = build([raw, {"bad": [{"n": 1, "why": "물음에 답하지 않음"}, {"n": 3, "why": "거꾸로"}]}, raw, {"bad": []}])
+    if d["by"] != "ai" or len(asked) != 4 or "물음에 답하지 않음" not in asked[2] or len(d["rounds"]) != 3:
+        out.append(f"  [다시 쓰기] 많이 걸리면 까닭을 적어 한 번 더 써야 합니다: {d['by']} · {len(asked)}번")
+    d = build([raw, None])
+    if d["by"] != "ai" or len(asked) != 2 or d["lead"] != "이익이 크게 늘었습니다. 주가는 흔들렸습니다." or not all("물어야 합니다" in ln["text"] for rd in d["rounds"] for ln in rd["lines"]) or d["title"] != "정점인가":
+        out.append(f"  [말투] 도입 글과 대사를 존댓말로 맞춰야 합니다: {d['lead']} / {d['rounds'][0]['lines'][0]['text']}")
+    if "만약에(예측이 아니라 산수)" not in asked[0] or not (d.get("if") or {}).get("rows"):
+        out.append("  [만약에] 산수를 글쓰기 자료와 화면에 함께 넘겨야 합니다")
+    import investors as I
+    page = V.render(d, I._avatar)
+    for need in ("예측이 아니라 산수입니다", "만약에", "지금 주가는", 'class="dv-col bad" open'):
+        if need not in page:
+            out.append(f"  [화면] '{need}' 가 없습니다")
+    return out
+
+
+def check_issue_judge_asks_twice() -> list[str]:
+    """이슈 판정 답이 깨져 오면 한 번만 더 묻는다. 뒤따른 빈 바퀴가 앞선 판정 방식을 덮지 않는다(2026-12-27)."""
+    import contextlib
+    import io
+    import sys
+    import types
+    import investor_rules as R
+    import investors as I
+    import stock_issues as S
+    out, asked = [], []
+    cands = {"NVDA": [{"title": "Nvidia receives DOJ subpoena", "url": "https://x", "source": "R", "date": "2026-12-20", "kind": "news"}]}
+    real = {k: sys.modules.get(k) for k in ("generate_report", "google", "google.genai")}
+    try:
+        for texts, want in ((['{"a": [1,}', "{}"], "ai"), (['{"a"', "{broken"], "rule")):
+            left = list(texts)
+            asked.clear()
+            fake = types.SimpleNamespace(_get_client=lambda: None, _resolve_model=lambda c: "m", _strip_fences=lambda t: t, _generate=lambda *a, **k: asked.append(1) or types.SimpleNamespace(text=left.pop(0)))
+            sys.modules.update({"generate_report": fake, "google": types.SimpleNamespace(genai=types.SimpleNamespace(types=None)), "google.genai": types.SimpleNamespace(types=None)})
+            with contextlib.redirect_stderr(io.StringIO()):
+                mode = S.judge(cands, {"NVDA": ("Nvidia", "US")})[1]
+            if mode != want or len(asked) != 2:
+                out.append(f"  [깨진 답] {texts}: {mode} · {len(asked)}번 (기대 {want} · 2번)")
+    finally:
+        for k, v in real.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+    saved = (S.scan, R.pending)
+    try:
+        for modes, want in ((("rule", "none"), "rule"), (("none", "ai"), "ai"), (("ai", "error"), "ai"), (("none",), "none"), (("error", "none"), "error")):
+            left, turn = list(modes), list(range(len(modes)))
+            R.pending = lambda *_a: {"A": ("가", "KR")} if turn and turn.pop(0) is not None else {}
+            S.scan = lambda need, today: ({t: [] for t in need}, {"mode": left.pop(0)})
+            got = I.scan_issues({}, TODAY)[1]["mode"]
+            if got != want:
+                out.append(f"  [방식] {modes} → {got} (기대 {want})")
+    finally:
+        S.scan, R.pending = saved
+    return out
+
+
 def check_lens_charts() -> list[str]:
     """그림 — 적자 막대·빈 해·아주 큰 값에서도 그려지고, 읽어 주는 글(aria-label)에 값이 들어 있다."""
     import lens_charts as G

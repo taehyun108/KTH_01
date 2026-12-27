@@ -18,8 +18,31 @@ ITEMS = [_news(1, "뉴욕유가 중동 충돌 격화에 급등…WTI 3.27%↑"),
          _news(7, "유가 급등에 한전 요금 인상…한국 경제 부담")]
 
 
-def _v(who: str, text: str = "기름값이 올라도 값을 올려 받을 수 있는 사업인지 물을 겁니다.", stance: str = "지켜봄") -> dict:
-    return {"who": who, "stance": stance, "text": text}
+def _deck() -> list[dict]:
+    """시험용 계기판 — 거장마다 하나, 버핏·소로스는 둘. 숫자는 이 시험에서만 쓰는 값이다."""
+    import econ_facts as F
+    import investor_rules as R
+    every = tuple(F.SIGNAL_ALL)
+    made = [F.fact(p["id"], "one", every, f"{p['short']}의 숫자", f"{40 + i}곳", f"한 해 전에는 {60 + i}곳이었습니다.", "낮을수록 조심할 때로 봅니다.", ("기회", "지켜봄", "경계")[i % 3],
+                   f"{p['short']}의 셈으로는 {40 + i}곳이라 서두르지 않을 겁니다.", "이 수가 바뀌면", [3, 2, 1], "12/22", "시험", f"s{i}") for i, p in enumerate(R.INVESTORS)]
+    return made + [F.fact(w, "two", every, "두 번째 숫자", "7곳", "견줄 값입니다.", "읽는 법입니다.", "기회", "두 번째 셈입니다.", same=f"t_{w}") for w in ("buffett", "soros")]
+
+
+def _k(who: str, key: str = "one") -> str:
+    return f"K{[f['id'] for f in _deck()].index(f'{who}.{key}') + 1}"
+
+
+# 사람마다 다른 문장 — 같은 말을 되풀이하면 버려지므로 시험에서도 달라야 한다
+_SAY = {"buffett": "기름값이 올라 원가가 뛰어도 손님이 떠나지 않는 가게인지, 값표를 바꾼 날의 매출부터 들여다볼 겁니다.", "dalio": "기름값이 물가를 밀어 올리는 동안 빚 많은 나라의 채권은 덜 담고, 원유와 금을 섞어 버티는 쪽을 택할 만합니다.",
+        "soros": "유가가 오른다는 믿음이 선물 주문을 부르고 그 주문이 다시 유가를 밀지만, 끊기는 날에는 가장 먼저 내릴 듯합니다.", "bogle": "기름값 소식에 사고팔았다면 수수료만 남았을 겁니다. 통째로 든 사람은 이번에도 자리를 지킬 만합니다.",
+        "graham": "유가가 올라 이익이 반으로 줄어도 재산이 빚보다 많은 회사만 남기고, 나머지는 목록에서 지울 겁니다.", "munger": "기름값이 오르면 누가 먼저 망하는지부터 적어 볼 겁니다. 항공사와 화학 회사가 그 종이의 맨 위에 있을 듯합니다."}
+
+
+def _v(who: str, text: str = "", stance: str = "", key: str = "one") -> dict:
+    import investor_rules as R
+    order = [p["id"] for p in R.INVESTORS]
+    say = text or _SAY.get(who) or f"유가가 오른 날 {R.BY_ID[who]['name']}의 장부에서는 {'운송비 전기료 포장재 난방비 물류비 임대료 인건비'.split()[order.index(who) % 7]}부터 살피고, {who * 3} 쪽 셈을 다시 해 볼 겁니다."
+    return {"k": _k(who, key), "stance": stance or ("경계" if order.index(who) % 2 else "지켜봄"), "text": say}
 
 
 def _item(src=(1,), topic="에너지·원자재", title="국제유가 급등", what="중동 충돌로 뉴욕 유가가 3.27% 올랐습니다.", views=None, **kw) -> dict:
@@ -97,75 +120,134 @@ def check_news_feed_parse() -> list[str]:
     return out
 
 
+def _check(raw, items=None, facts="", companies=None, have=None, log=None):
+    import news_debate as N
+    return N.validate(raw, ITEMS if items is None else items, facts, companies, have, _deck(), log)
+
+
 def check_news_validation() -> list[str]:
     """근거에 없는 숫자·회사, 매매 지시, 정치인 평가, 따옴표 인용은 싣지 않는다."""
-    import news_debate as N
     out = []
 
     def views(*texts, src=(1,), companies=None, facts=""):
         """둘은 늘 통과하는 사람(버핏·달리오), 나머지는 시험할 문장."""
         who = ["soros", "marks"][:len(texts)]
-        got = N.validate({"items": [_item(src, views=[_v("buffett"), _v("dalio")] + [_v(w, t) for w, t in zip(who, texts)])]}, ITEMS, facts, companies)
+        got = _check({"items": [_item(src, views=[_v("buffett"), _v("dalio")] + [_v(w, t) for w, t in zip(who, texts)])]}, None, facts, companies)
         return [v["text"] for it in got["items"] for v in it["views"]][2:]
-    good = "소로스라면 유가가 물가 기대를 바꾸고, 바뀐 기대가 다시 유가를 밀어 올리는지 볼 겁니다."
+    good = "소로스라면 유가가 물가에 대한 기대를 바꾸고, 바뀐 기대가 다시 유가를 밀어 올리는지 며칠의 거래를 더 볼 겁니다."
     for head in ("소로스라면 ", "이라면 ", "라면, "):
         if views(good.replace("소로스라면 ", head)) != [good.replace("소로스라면 ", "")]:
             out.append(f"  [생각] 이름표와 겹치는 말머리는 떼고 실어야 합니다: {views(good.replace('소로스라면 ', head))}")
-    for what, text in (("없는 숫자", "유가가 90달러를 넘을지 볼 겁니다."), ("매매 지시", "에너지 주식을 사십시오."), ("정치인", "트럼프의 정책이 문제라고 여길 겁니다."),
-                       ("정당", "민주당 탓이라고 할 겁니다."), ("인용", "“시장은 늘 틀린다는 것을 기억하라”고 말할 겁니다."), ("너무 긺", "유가" * 90)):
+    pad = " 유가가 오르면 운송비가 따라 오르는 회사부터 하나씩 짚어 볼 겁니다."
+    for what, text in (("없는 숫자", "유가가 90달러를 넘을지 볼 겁니다." + pad), ("매매 지시", "에너지 주식을 사십시오." + pad), ("정치인", "트럼프의 정책이 문제라고 여길 겁니다." + pad),
+                       ("정당", "민주당 탓이라고 할 겁니다." + pad), ("인용", "“시장은 늘 틀린다는 것을 기억하라”고 말할 겁니다." + pad), ("너무 긺", "유가" * 120), ("너무 짧음", "유가를 볼 겁니다.")):
         if views(text):
             out.append(f"  [생각] {what}: 실으면 안 됩니다 — {text[:30]}")
-    if not views("급하게 팔아야 하는 사람이 나올 때까지 기다릴 겁니다."):
+    if not views("급하게 팔아야 하는 사람이 나올 때까지 기다릴 겁니다." + pad):
         out.append("  [생각] '팔아야 하는 사람'은 매매 지시가 아닙니다")
+    if not views("이미 " + _deck()[[f["id"] for f in _deck()].index("soros.one")]["value"] + "으로 줄어든 자리라 더 볼 겁니다." + pad):
+        out.append("  [생각] 자기 계기판에 적힌 숫자는 쓸 수 있어야 합니다")
     firms = {"삼성전자", "한국전력", "한국가스공사"}
-    if views("삼성전자 같은 회사를 떠올릴 겁니다.", companies=firms) or not views("삼성전자 공장의 전기료를 볼 겁니다.", src=(1, 6), companies=firms):
+    if views("삼성전자 같은 회사를 떠올릴 겁니다." + pad, companies=firms) or not views("삼성전자 공장의 전기료를 볼 겁니다." + pad, src=(1, 6), companies=firms):
         out.append("  [생각] 회사 이름은 근거 기사에 있을 때만 쓸 수 있습니다")
-    if not views("한국전력이 버틸 수 있을지 볼 겁니다.", src=(1, 7), companies=firms) or views("한국가스공사가 버틸 수 있을지 볼 겁니다.", src=(1, 7), companies=firms):
+    if not views("한국전력이 버틸 수 있을지 볼 겁니다." + pad, src=(1, 7), companies=firms) or views("한국가스공사가 버틸 수 있을지 볼 겁니다." + pad, src=(1, 7), companies=firms):
         out.append("  [생각] 기사가 줄여 쓴 이름(한전)은 같은 회사로, '한국'만 겹치는 회사는 다른 회사로 봐야 합니다")
-    if not views("10년물 금리 5.01%와 견줄 겁니다.", facts="미 10년물 금리 5.01%"):
+    if not views("10년물 금리 5.01%와 견줄 겁니다." + pad, facts="미 10년물 금리 5.01%"):
         out.append("  [생각] 함께 넘긴 지표의 숫자는 쓸 수 있어야 합니다")
 
     def titles(*its):
-        return [x["title"] for x in N.validate({"items": list(its)}, ITEMS)["items"]]
+        return [x["title"] for x in _check({"items": list(its)})["items"]]
+    pair = lambda a, b: [_v("buffett", stance=a), _v("graham", stance=b)]                    # noqa: E731
     for what, it in (("근거 번호 없음", _item(src=())), ("없는 번호", _item(src=(99,))), ("기사에 없는 숫자", _item(what="유가가 5% 올랐습니다.")),
                      ("기사와 무관", _item(title="비트코인 폭락", what="가상자산 거래소가 문을 닫았습니다.")), ("한 낱말만 겹침", _item(title="비트코인 급등", what="가상자산 거래소가 문을 닫았습니다.")), ("분류 밖", _item(topic="연예")),
-                     ("한 학파뿐", _item(views=[_v("buffett"), _v("graham")])), ("한 명뿐", _item(views=[_v("buffett")]))):
+                     ("학파도 결론도 같은 둘", _item(views=pair("경계", "경계"))), ("한 명뿐", _item(views=[_v("buffett")])), ("없는 계기판", _item(views=[_v("buffett"), {"k": "K99", "stance": "경계", "text": _SAY["dalio"]}]))):
         if titles(it):
             out.append(f"  [뉴스] {what}: 실으면 안 됩니다")
-    if titles(_item(), _item()) != ["국제유가 급등"]:
+    if not titles(_item(views=pair("경계", "기회"))):
+        out.append("  [뉴스] 같은 학파라도 결론이 갈리면 견줄 만합니다")
+    if titles(_item(), _item(views=[_v("munger"), _v("bogle")])) != ["국제유가 급등"]:
         out.append("  [뉴스] 같은 기사를 두 번 다루면 안 됩니다")
-    if N.validate({"items": [_item(what="중동 충돌로 유가가 급등해 삼성전자가 공장을 멈췄습니다.")]}, ITEMS, "", {"삼성전자"})["items"]:
+    if _check({"items": [_item(what="중동 충돌로 유가가 급등해 삼성전자가 공장을 멈췄습니다.")]}, companies={"삼성전자"})["items"]:
         out.append("  [뉴스] 기사에 없는 회사의 일을 사실처럼 적으면 안 됩니다")
     for order in ((1, 2, 3), (2, 1, 3)):
-        side = [x["title"] for it in N.validate({"items": [_item(order)]}, ITEMS)["items"] for x in it["src"]]
+        side = [x["title"] for it in _check({"items": [_item(order)]})["items"] for x in it["src"]]
         if side != [ITEMS[0]["title"], ITEMS[2]["title"]]:
             out.append(f"  [근거] 그 뉴스와 겹치는 말이 없는 한국어 기사는 근거에서 빼야 합니다: {side}")
-    plain = N.validate({"items": [_item(what="중동 충돌로 유가가 3.27% 급등했다. 물가 걱정이 커진다.", views=[_v("buffett", "값을 올려 받을 수 있는지 본다."), _v("dalio"), _v("soros")])]}, ITEMS)["items"][0]
-    if plain["what"] != "중동 충돌로 유가가 3.27% 급등했습니다. 물가 걱정이 커집니다." or plain["views"][0]["text"] != "값을 올려 받을 수 있는지 봅니다.":
+    plain = _check({"items": [_item(what="중동 충돌로 유가가 3.27% 급등했다. 물가 걱정이 커진다.", views=[_v("buffett", _SAY["buffett"].replace("볼 겁니다", "본다")), _v("dalio"), _v("soros")])]})["items"][0]
+    if plain["what"] != "중동 충돌로 유가가 3.27% 급등했습니다. 물가 걱정이 커집니다." or not plain["views"][0]["text"].endswith("들여다봅니다."):
         out.append(f"  [말투] 섞어 쓴 반말체를 합니다체로 맞춰야 합니다: {plain['what']} / {plain['views'][0]['text']}")
-    two = N.validate({"items": [_item((1, 4), what="중동 충돌로 유가가 3.27% 급등했고 통상본부장은 15% 관세 상한을 지키려 합니다.")]}, ITEMS)
+    two = _check({"items": [_item((1, 4), what="중동 충돌로 유가가 3.27% 급등했고 통상본부장은 15% 관세 상한을 지키려 합니다.")]})
     if two["items"] or "따로 일어난 일" not in two["dropped"][0]:
         out.append(f"  [근거] 제목끼리 겹치는 말이 없는 두 기사를 한 뉴스로 묶으면 안 됩니다: {two['dropped']}")
-    kept = N.validate({"items": [_item()]}, [_news(1, ITEMS[0]["title"], text="기사 요약문")])["items"][0]["src"][0]
+    kept = _check({"items": [_item()]}, [_news(1, ITEMS[0]["title"], text="기사 요약문")])["items"][0]["src"][0]
     if set(kept) != {"kind", "title", "url", "source", "date"}:
         out.append(f"  [근거] 남기는 자료에는 기사 요약문 없이 제목·주소만 있어야 합니다: {sorted(kept)}")
     if not titles(_item((3,), "경기·고용", "미국 소비자 신뢰 하락", "12월 소비자 신뢰지수가 92.2로 내려갔습니다.")):
         out.append("  [뉴스] 영어 기사만 근거여도 숫자가 맞으면 실어야 합니다")
-    if not titles(_item((5,), "정책·재정", "대통령, 반도체 수출 대책 발표", "대통령이 반도체 수출 대책을 발표했습니다.")):
+    if not titles(_item((5,), "정책·재정", "대통령, 반도체 수출 대책 발표", "대통령이 반도체 수출 대책을 발표했습니다.", views=[_v("buffett", "수출 대책으로 반도체 공장이 늘면 전기와 물을 대는 쪽이 먼저 바빠집니다. 그 값부터 살필 겁니다."),
+                                                                                             _v("soros", "대책 소식에 반도체 주문이 몰리면 값이 뛰고, 뛴 값이 다시 주문을 부르는지 며칠 두고 볼 듯합니다.")])):
         out.append("  [뉴스] 무슨 일인지 적는 칸에는 기사에 나온 직함을 쓸 수 있습니다")
-    three = [_item((i,), views=[_v("buffett"), _v("soros"), _v("bogle")], title=t, what=w) for i, t, w in
-             ((1, "국제유가 급등", "뉴욕 유가가 올랐습니다."), (2, "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다."), (4, "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다."))]
-    if N.validate({"items": three}, ITEMS)["items"][2:]:
-        out.append("  [뉴스] 한 사람이 세 번 나오면 안 됩니다")
-    w = N.validate({"items": [_item()], "wrap": {"same": "모두 값부터 봅니다.", "differ": "유가는 120달러로 갈 겁니다.", "ask": "내 살림은 괜찮을까요?"}}, ITEMS)["wrap"]
-    if set(w) != {"same", "ask"} or N.validate({"items": [_item()], "wrap": {"ask": "내 살림을 점검해야 합니다."}}, ITEMS)["wrap"]:
+    w = _check({"items": [_item()], "wrap": {"one": "모두 값부터 봅니다.", "ask": "유가가 120달러가 돼도 괜찮을까요?"}})["wrap"]
+    if set(w) != {"one"} or _check({"items": [_item()], "wrap": {"ask": "내 살림을 점검해야 합니다."}})["wrap"]:
         out.append(f"  [정리] 근거 없는 숫자가 든 정리와 질문이 아닌 '물어볼 것'은 빼야 합니다: {w}")
-    for junk in (None, [], {"items": "x"}, {"items": [1, {"src": "a"}]}, {"items": [_item(views=["x", {"who": None}])]}):
+    for junk in (None, [], {"items": "x"}, {"items": [1, {"src": "a"}]}, {"items": [_item(views=["x", {"k": None}, {"k": "아무거나"}])]}, {"items": [_item(chain="x")]}):
         try:
-            if N.validate(junk, ITEMS)["items"]:
+            if _check(junk)["items"] and junk["items"][0].get("chain") != "x":
                 out.append(f"  [깨진 응답] {junk}")
         except Exception as exc:  # noqa: BLE001
             out.append(f"  [깨진 응답] 멈췄습니다 — {type(exc).__name__}: {junk}")
+    return out
+
+
+def check_news_says_something_new() -> list[str]:
+    """날마다 같은 말을 하지 않는다 — 며칠 전에 한 말, 어느 뉴스에나 붙는 간판 문구, 같은 계기판, 세 번째 등장은 버린다.
+    2026-12-27 사용자: '같은 내용을 복붙하는 느낌이야'. 열사흘 치 글 145문장 가운데 68문장이 이 검사에 걸렸다."""
+    import econ_facts as F
+    import news_debate as N
+    out = []
+    names = lambda got: [[v["who"] for v in it["views"]] for it in got["items"]]              # noqa: E731
+    log = [{"who": "soros", "text": _SAY["soros"].replace("듯합니다", "것입니다"), "fact": "soros.two", "at": "2026-12-21 07:00 KST"}]
+    if names(_check({"items": [_item()]})) != [["buffett", "dalio", "soros"]] or names(_check({"items": [_item()]}, log=log)) != [["buffett", "dalio"]]:
+        out.append("  [며칠 전] 그 사람이 최근에 한 말과 거의 같은 문장은 버려야 합니다")
+    if names(_check({"items": [_item()]}, log=[dict(log[0], who="marks")])) != [["buffett", "dalio", "soros"]]:
+        out.append("  [며칠 전] 다른 사람이 며칠 전에 한 말까지 막으면 쓸 말이 없습니다")
+    sign = "유가가 오르는 동안에는 안전마진이 넉넉한지부터 확인하고, 기름을 많이 쓰는 회사는 뒤로 미룰 겁니다."
+    again = [_v("buffett", sign), _v("dalio", "원유 소식에도 안전마진을 챙기며 여러 나라의 채권과 금에 고루 나눠 담는 쪽을 택할 만합니다."), _v("soros"), _v("bogle")]
+    if names(_check({"items": [_item(views=again)]})) != [["buffett", "soros", "bogle"]]:
+        out.append(f"  [간판 문구] '안전마진' 같은 말은 한 페이지에 한 번만 봐줍니다: {names(_check({'items': [_item(views=again)]}))}")
+    if names(_check({"items": [_item(views=again)]}, log=[{"who": "buffett", "text": "언제나 안전마진을 본다."}])) != [["dalio", "soros", "bogle"]]:
+        out.append("  [간판 문구] 며칠 전에 그 말을 한 사람은 또 쓰지 못합니다")
+    for text in ("시장 소음에 흔들리지 않고", "바겐헌팅 기회를 찾아", "재귀성에 주목해", "10년 뒤를 내다보며", "현금을 쥐고 기다리며", "통계적 규칙만 세며", "이번엔 다르다는 말을 경계하며"):
+        if not N.SIGNS.search(text):
+            out.append(f"  [간판 문구] '{text}' 를 알아보지 못합니다")
+    three = [_item((i,), t2, t, w, views=vs) for i, t2, t, w, vs in (
+        (1, "에너지·원자재", "국제유가 급등", "뉴욕 유가가 올랐습니다.", [_v("buffett"), _v("dalio")]),
+        (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.", [_v("buffett", "가계대출이 다시 불어나면 이자를 내느라 외식과 여행부터 줄이니, 꼭 사야 하는 물건을 파는 가게를 볼 겁니다.", key="two"), _v("soros", "대출이 집값을 올리고 오른 집값이 다시 대출을 부르는 고리가 이어지는 동안에는 끊길 날짜부터 짚어 볼 겁니다.")]),
+        (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.", [_v("buffett", "관세가 붙어도 값을 올려 받는 물건인지, 통상 협상이 끝난 뒤에도 그 손님이 남을지를 장부로 확인할 겁니다."), _v("munger")]))]
+    got = names(_check({"items": three}))
+    if len(got) != 2 or sum(x.count("buffett") for x in got) != 2:
+        out.append(f"  [되풀이] 한 사람은 두 번까지, 한 계기판은 한 번만 나와야 합니다: {got}")
+    if names(_check({"items": [_item(views=[_v("buffett"), {**_v("buffett", "유가가 오른 날의 전기료 고지서를 모아 어느 공장이 먼저 멈출지 순서를 매겨 볼 겁니다.", key="two")}, _v("dalio")])]})) != [["buffett", "dalio"]]:
+        out.append("  [되풀이] 한 뉴스에 같은 사람이 두 번 나오면 안 됩니다")
+    copy = [_v("buffett"), _v("dalio", _SAY["buffett"]), _v("soros")]
+    if names(_check({"items": [_item(views=copy)]})) != [["buffett", "soros"]]:
+        out.append("  [되풀이] 앞에서 한 말을 다른 사람 이름으로 또 실으면 안 됩니다")
+    # 계기판은 돌아가며 연다 — 사람마다 가진 것의 절반까지, 최근에 연 것부터 덮는다
+    deck = [F.fact("marks", k, (F.RATE,), k, "1", "2", "3", "경계", "4") for k in "abcd"] + [F.fact("dalio", "x", (F.RATE,), "x", "1", "2", "3", "경계", "4")]
+    for seen, want in (("", "abcd"), ("a", "bcd"), ("ab", "cd"), ("abc", "ad"), ("abca", "bd"), ("aaab", "cd")):
+        left = "".join(f["name"] for f in F.menu(deck, [{"who": "marks", "fact": f"marks.{k}"} for k in seen]) if f["who"] == "marks")
+        if left != want:
+            out.append(f"  [계기판] {seen or '처음'} 다음에는 {want} 가 남아야 합니다: {left}")
+    if not [f for f in F.menu(deck, [{"who": "dalio", "fact": "dalio.x"}] * 3) if f["who"] == "dalio"]:
+        out.append("  [계기판] 계기판이 하나뿐인 사람은 덮지 않아야 합니다")
+    # 번지는 길 — 세 칸 이상, 첫 칸은 뉴스의 일
+    way = ["뉴욕 유가가 3.27% 올랐습니다", "2. 운송비가 따라 오르기 쉽다", "배달비와 난방비가 늘 수 있습니다"]
+    chain = lambda c: _check({"items": [_item(chain=c)]})["items"][0]["chain"]                # noqa: E731
+    if chain(way) != ["뉴욕 유가가 3.27% 올랐습니다", "운송비가 따라 오르기 쉽습니다", "배달비와 난방비가 늘 수 있습니다"]:
+        out.append(f"  [번지는 길] 번호를 떼고 말투를 맞춰 실어야 합니다: {chain(way)}")
+    for what, c in (("두 칸뿐", way[:2]), ("첫 칸이 다른 일", ["비트코인이 폭락했습니다"] + way[1:]), ("없는 숫자", way[:2] + ["물가가 9% 오릅니다"]), ("글이 아님", "유가")):
+        if chain(c):
+            out.append(f"  [번지는 길] {what}: 싣지 않아야 합니다 — {chain(c)}")
     return out
 
 
@@ -189,31 +271,20 @@ def check_news_numbers() -> list[str]:
 
 
 def check_news_build() -> list[str]:
-    """13명이 모두 나오고, AI 를 못 쓴 날에는 오늘 만든 것 → 원칙으로 만든 기본 문장 순으로 물러난다."""
+    """모자라면 한 번만 더 묻고, 기사와 맞대어 본 것만 싣고, AI 를 못 쓴 날에는 오늘 만든 것 → 계기판의 계산으로 물러난다."""
     import collections
     import contextlib
     import io
     import investor_rules as R
     import news_debate as N
     out = []
-    everyone = {p["id"] for p in R.INVESTORS}
-    spots = N.fill_masters([dict(_item(), topic=t, views=[_v(w) for w in who.split()]) for t, who in (
-        ("정책·재정", "buffett graham"), ("AI·반도체", "munger lynch dalio"), ("환율·금융", "soros druckenmiller simons bogle klarman"))])
-    # 피셔는 어울리는 AI·반도체에, 막스는 환율·금융이 다 차서 다음으로 어울리는 AI·반도체에, 템플턴은 어울리는 주제가 없어 사람이 적은 곳에
-    if [{v["who"] for v in x["views"] if v.get("basic")} for x in spots] != [{"templeton"}, {"fisher", "marks"}, set()] or set(N.FIT) != everyone or not {t for f in N.FIT.values() for t in f} <= set(N.TOPICS):
-        out.append(f"  [빈자리] 기본 문장은 어울리는 주제에 붙이되 한 뉴스에 몰리지 않아야 합니다: {[len(x['views']) for x in spots]}")
-    if set(N.LENS) != everyone or {w for _, _, vs in N.FALLBACK.values() for w, _, _ in vs} != everyone:
-        out.append("  [원칙] 13명 모두 뉴스를 읽는 눈과 기본 문장이 있어야 합니다")
-    for text in [b for _, b in N.LENS.values()] + [t for _, _, vs in N.FALLBACK.values() for _, _, t in vs]:
-        if (why := N._wrong(text, 150, {"10"})):
-            out.append(f"  [기본 문장] {why}: {text}")
     now = dt.datetime(2026, 12, 23, 9, 20, tzinfo=N.KST)
     sig = {"rates": {"view": "up", "text": "금리가 오를 거라는 예상이 많습니다.", "src": [{"title": "금리", "url": "https://a", "source": "뉴시스", "date": "2026-12-22"}]},
            "growth": {"view": "slowing", "text": "소비가 식고 있습니다.", "src": [{"title": "소비", "url": "https://b", "source": "YTN", "date": "2026-12-22"}]}}
     asked: list = []            # 글을 써 달라고 물은 것
     checked: list = []          # 기사와 맞대어 달라고 물은 것
 
-    def build(answer, prev=None, macro=None, n=6, marks=()):
+    def build(answer, prev=None, macro=None, n=6, marks=(), board=None):
         """answer: 답 하나(늘 같은 답) 또는 차례대로 줄 답 목록. marks: 대조 답을 차례대로(없으면 모두 맞음)."""
         left, verdicts = (list(answer) if isinstance(answer, list) else None), list(marks)
 
@@ -224,21 +295,34 @@ def check_news_build() -> list[str]:
             asked.append(p)
             return left.pop(0) if left is not None else answer
         with contextlib.redirect_stdout(io.StringIO()):
-            return N.build(now.date(), None, macro, prev, None, now, lambda *a: (ITEMS, {"news": n, "reports": 0, "fail": 0}), ask)
-    two = {"items": [_item(), _item((2,), "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.")], "wrap": {}}
+            return N.build(now.date(), None, macro, prev, None, now, lambda *a: (ITEMS, {"news": n, "reports": 0, "fail": 0}), ask, board=_deck() if board is None else board)
+    news = ((1, "에너지·원자재", "국제유가 급등", "중동 충돌로 뉴욕유가가 급등했습니다.", "buffett dalio soros"), (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다.", "graham munger bogle"),
+            (3, "경기·고용", "미국 소비 심리 하락", "소비자 신뢰지수가 92.2로 내려갔습니다.", "lynch fisher simons"), (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.", "templeton klarman druckenmiller"))
+    order = [p["id"] for p in R.INVESTORS]
+    things = ("쌀값과 보리값 콩기름 밀가루 두부집 떡방앗간", "버스요금과 택시비 자전거 주차장 고속도로 휴게소", "전세금과 월세 도배지 이삿짐 중개료 관리비", "배추밭과 과수원 비료값 농약통 경운기 품앗이", "학원비와 교복 급식비 참고서 실내화 책가방",
+              "병원비와 약국 보험료 안경점 치과 물리치료", "조선소와 제철소 용접봉 크레인 부두 컨테이너", "커피콩과 우유팩 종이컵 진열대 영수증 쿠폰", "휴대전화와 충전기 요금제 대리점 약정서 중고폰", "면세점과 여행사 비행기표 환전소 기념품 여권",
+              "정육점과 냉동고 삼겹살 도축장 사료값 축사", "신문지와 인쇄소 잉크통 배달원 구독료 폐지", "목욕탕과 이발소 수건장 온수기 비누갑 거울")
+
+    def one(i, t, n, w, who):
+        """사람마다 낱말이 다른 글 — 틀은 같고 이름만 바꾼 문장은 되풀이로 걸러지므로, 뒤집은 낱말까지 붙여 겹치지 않게 한다."""
+        say = lambda p: things[order.index(p)] + " 차례로 짚고 " + " ".join(x[::-1] for x in things[order.index(p)].split()) + " 봅니다."       # noqa: E731
+        return dict(_item((i,), t, n, w), views=[_v(p, say(p)) for p in who.split()])
+    full = {"items": [one(*x) for x in news], "wrap": {}}
+    two = {"items": full["items"][:2], "wrap": {}}
     got = build(two, macro={"facts": {"y10": 5.01, "date": "2026-12-22"}})
     if "확인된 값이라 거장의 문장에 나와도 된다: 미 10년물 금리 5.01%" not in checked[0]:
         out.append("  [대조] 글을 쓸 때 준 지표를 대조할 때도 알려 줘야 합니다 — 기준금리를 말한 문장이 '근거에 없다'고 빠졌습니다(12-23)")
-    if got.get("mode") != "ai" or {v["who"] for it in got["items"] for v in it["views"]} != everyone or got["at"] != "2026-12-23 09:20 KST":
-        out.append(f"  [AI 정리] 13명이 모두 한 번은 나와야 합니다: {got.get('mode')} {[len(i['views']) for i in got.get('items', [])]}")
-    for need in ("정치인·정당 이름과 평가는 쓰지 않는다", "실제로 한 말이 아니다", "13명이 모두 한 번 이상", "한 가지 일만", "미 10년물 금리 5.01% (12/22 기준)", N.LENS["simons"][0]):
+    if got.get("mode") != "ai" or [len(it["views"]) for it in got["items"]] != [3, 3] or got["at"] != "2026-12-23 09:20 KST" or any(not v["fact"]["value"] or v.get("basic") for it in got["items"] for v in it["views"]):
+        out.append(f"  [AI 정리] 고른 거장만 자기 계기판과 함께 나와야 합니다: {got.get('mode')} {[len(i['views']) for i in got.get('items', [])]}")
+    if [x["fact"] for x in got["log"]] != [v["fact"]["id"] for it in got["items"] for v in it["views"]] or got["log"][0]["at"] != got["at"]:
+        out.append("  [기록] 오늘 실은 말과 계기판을 남겨야 다음 날 되풀이를 막습니다")
+    for need in ("정치인·정당 이름과 평가는 쓰지 않는다", "실제로 한 말이 아니다", "한 가지 일만", "미 10년물 금리 5.01% (12/22 기준)", "어느 뉴스에나 붙는", "번지는 길", "[K1] 그레이엄", "그레이엄의 숫자: 40곳 — 한 해 전에는 60곳이었습니다."):
         if need not in asked[0]:
             out.append(f"  [물음] '{need}' 가 빠졌습니다")
-    full = {"items": [dict(_item((i,), t, n, w), views=[_v(p["id"]) for p in R.INVESTORS[k::4]]) for k, (i, t, n, w) in enumerate((
-        (1, "에너지·원자재", "국제유가 급등", "중동 충돌로 뉴욕유가가 급등했습니다."), (2, "부동산·가계", "가계대출 다시 증가", "가계대출 증가세가 다시 커졌습니다."),
-        (3, "경기·고용", "미국 소비 심리 하락", "소비자 신뢰지수가 92.2로 내려갔습니다."), (4, "통상·관세", "관세 상한 협상", "통상본부장이 관세 상한을 지키려 합니다.")))]}
-    if len(asked) != 2 or len(checked) != 1 or "뉴스 2개만 더" not in asked[1] or "이미 씀: 국제유가 급등" not in asked[1] or "graham" not in asked[1].split("아직 나오지 않은 거장")[-1]:
-        out.append(f"  [더 묻기] 뉴스가 모자라면 이미 쓴 것과 아직 안 나온 거장을 알려 주고 모자란 것만 한 번 더 물어야 합니다: {len(asked)}번 · 대조 {len(checked)}번")
+    if "13명이 모두" in asked[0] or "최근에 한 말 —" in asked[0]:
+        out.append("  [물음] 13명을 다 세우라고 하거나, 기록이 없는데 최근에 한 말을 적으면 안 됩니다")
+    if len(asked) != 2 or len(checked) != 1 or "뉴스 2개만 더" not in asked[1] or "이미 씀: 국제유가 급등" not in asked[1] or f"이미 연 계기판(또 쓰지 않는다): {_k('graham')}, {_k('buffett')}" not in asked[1]:
+        out.append(f"  [더 묻기] 뉴스가 모자라면 이미 쓴 뉴스와 계기판을 알려 주고 모자란 것만 한 번 더 물어야 합니다: {len(asked)}번 · 대조 {len(checked)}번")
     for answers, want in (([two, full], 4), ([full, two], 4), ([two, None], 2)):
         asked.clear()
         res = build(answers)
@@ -246,20 +330,29 @@ def check_news_build() -> list[str]:
             out.append(f"  [더 묻기] 쓴 것에 모자란 것을 보태고, 다 찼으면 더 묻지 않아야 합니다: 뉴스 {len(res['items'])}개 · {len(asked)}번")
         if len({x["src"][0]["url"] for x in res["items"]}) != want or max(collections.Counter(v["who"] for x in res["items"] for v in x["views"]).values()) > 2:
             out.append("  [더 묻기] 보탠 뉴스가 이미 쓴 기사를 되풀이하거나 한 사람이 세 번 나오면 안 됩니다")
+    # 다음 실행 — 최근에 한 말을 보여 주고, 연 계기판은 덮고, 기록은 이어 붙인다
+    asked.clear()
+    build(None, prev=dict(got, date="2026-12-22"), macro={"signals": sig})
+    if "최근에 한 말 —" not in asked[0] or got["log"][0]["text"][:40] not in asked[0]:
+        out.append("  [기록] 최근에 한 말을 물음에 담아야 합니다")
+    if "] 버핏 · 주제" not in asked[0] or "버핏의 숫자" in asked[0].split("[최근에 한 말")[0].split("[계기판]")[1]:
+        out.append("  [기록] 어제 연 계기판은 덮고 그 사람의 다른 계기판을 보여 줘야 합니다")
     # 기사와 맞대어 보기 — 틀렸다는 뉴스는 빼고, 까닭을 적어 다시 묻고, 다시 쓴 것도 맞대어 본다
     asked.clear()
     checked.clear()
-    wrong = {"items": [{"n": 1, "ok": False, "why": "일본이 앞섰는데 한국이 앞섰다고 적음"}, {"n": 2, "ok": True, "bad": ["buffett"]}]}
+    wrong = {"items": [{"n": 1, "ok": False, "why": "일본이 앞섰는데 한국이 앞섰다고 적음"}, {"n": 2, "ok": True, "bad": ["graham"]}]}
     res = build([full, full], marks=[wrong])
     if len(asked) != 2 or "일본이 앞섰는데" not in asked[1] or len(checked) != 2 or len(res["items"]) != 4:
         out.append(f"  [대조] 기사와 어긋난 뉴스는 까닭을 적어 다시 쓰게 해야 합니다: 물음 {len(asked)}번 · 대조 {len(checked)}번 · 뉴스 {len(res['items'])}개")
     # 2026-12-24 아침: '당장 공격 계획은 없다'는 기사를 '공격 연기'·'철회'·'유예'로 옮겨 적었다
     if any("'당장 계획 없다'를" not in p for p in (asked[0], checked[0])):
         out.append("  [말의 세기] 근거보다 세게 말하지 말라는 지시가 글쓰기와 대조에 모두 있어야 합니다")
-    if ITEMS[0]["title"] not in checked[0] or "중동 충돌로 뉴욕유가가 급등했습니다." not in checked[0]:
-        out.append("  [대조] 정리한 글과 근거 기사를 나란히 보여 줘야 합니다")
+    if "어느 뉴스에 붙여도 말이 되는" not in checked[0]:
+        out.append("  [대조] 어느 뉴스에나 붙는 뻔한 문장도 골라내게 해야 합니다")
+    if ITEMS[0]["title"] not in checked[0] or "중동 충돌로 뉴욕유가가 급등했습니다." not in checked[0] or "이 사람의 계기판 — 버핏의 숫자: 41곳" not in checked[0]:
+        out.append("  [대조] 정리한 글과 근거 기사·계기판을 나란히 보여 줘야 합니다")
     res = build([full, None], marks=[wrong])
-    if [x["title"] for x in res["items"]] != ["가계대출 다시 증가", "미국 소비 심리 하락", "관세 상한 협상"] or "buffett" in [v["who"] for v in res["items"][0]["views"] if not v.get("basic")]:
+    if [x["title"] for x in res["items"]] != ["가계대출 다시 증가", "미국 소비 심리 하락", "관세 상한 협상"] or "graham" in [v["who"] for v in res["items"][0]["views"]]:
         out.append(f"  [대조] 다시 쓰지 못한 날에도 틀린 뉴스와 문장은 싣지 않아야 합니다: {[x['title'] for x in res['items']]}")
     if len(build(full, marks=[{"items": [1, {"n": "a"}, {"n": 9, "ok": False}, {"n": 1, "ok": "false", "bad": "x"}]}])["items"]) != 4:
         out.append("  [대조] 대조 답에 엉뚱한 줄이 섞여도 멀쩡한 글은 그대로 둬야 합니다")
@@ -268,56 +361,72 @@ def check_news_build() -> list[str]:
         if build(full, marks=[junk, junk], macro={"signals": sig}).get("mode") != "rule" or build(full, prev=got, marks=[junk, junk]) != got:
             out.append(f"  [대조] 기사와 맞대어 보지 못한 글은 싣지 말고, 오늘 만든 글이 있으면 그것을 둬야 합니다: {junk}")
     easy = "기름값이 오르면 배달비도 따라 오르는 것과 같습니다."
-    res = build({"items": [dict(x, easy=easy) for x in full["items"]]}, marks=[{"items": [{"n": 1, "ok": True, "bad": ["easy"]}]}])["items"]
-    if [x["easy"] for x in res] != ["", easy, easy, easy] or f"easy: {easy}" not in checked[-1]:
-        out.append(f"  [대조] 뉴스와 다른 '쉽게 말하면'은 그 줄만 빼야 합니다: {[x['easy'] for x in res]}")
+    way = ["뉴욕 유가가 올랐습니다", "운송비가 오르기 쉽습니다", "배달비가 오를 수 있습니다"]
+    res = build({"items": [dict(full["items"][0], easy=easy, chain=way)] + full["items"][1:]}, marks=[{"items": [{"n": 1, "ok": True, "bad": ["easy", "chain"]}]}])["items"]
+    if res[0]["easy"] or res[0]["chain"] or f"easy: {easy}" not in checked[-1] or "chain: 뉴욕 유가가 올랐습니다 → 운송비가" not in checked[-1]:
+        out.append(f"  [대조] 뉴스와 다른 '쉽게 말하면'과 방향이 거꾸로인 '번지는 길'은 그 줄만 빼야 합니다: {res[0]['easy']} {res[0]['chain']}")
     rule = build(None, macro={"signals": sig})
-    if rule.get("mode") != "rule" or {v["who"] for it in rule["items"] for v in it["views"]} != everyone:
-        out.append(f"  [기본 문장] AI 를 못 쓰면 거시 요약에 원칙을 붙여야 합니다: {rule.get('mode')}")
+    said = [v["text"] for it in rule.get("items", []) for v in it["views"]]
+    if rule.get("mode") != "rule" or [len(it["views"]) for it in rule["items"]] != [3, 3] or len(set(said)) != 6 or any(len({v["stance"] for v in it["views"]}) < 2 for it in rule["items"]):
+        out.append(f"  [계산만으로] AI 를 못 쓰면 거시 요약에 결론이 다른 거장 셋의 계산을 붙여야 합니다: {rule.get('mode')} {said}")
     if build(None, prev=got, macro={"signals": sig}) != got:
         out.append("  [오늘 것 지키기] 저녁에 AI 가 막혀도 아침에 만든 정리를 지우면 안 됩니다")
     best, lite = build(full), dict(full, by="gemini-3.5-flash-lite")
-    for what, new, prev, keep in (("평소 모델이 쓴 저녁 글", lite, best, True), ("덜 채운 저녁 글", [two, None], best, True), ("꼼꼼한 모델이 다시 쓴 글", dict(full, by=N.MODELS[0]), best, False),
-                                  ("아침도 평소 모델", lite, build(lite), False), ("어제 글뿐", lite, dict(best, date="2026-12-22"), False), ("오늘은 기본 문장뿐", lite, dict(rule, date=best["date"]), False)):
+    fresh = {k: v for k, v in best.items() if k != "log"}                       # 되풀이 검사가 끼어들지 않게 기록은 비운다
+    for what, new, prev, keep in (("평소 모델이 쓴 저녁 글", lite, fresh, True), ("덜 채운 저녁 글", [two, None], fresh, True), ("꼼꼼한 모델이 다시 쓴 글", dict(full, by=N.MODELS[0]), fresh, False),
+                                  ("아침도 평소 모델", lite, dict(fresh, careful=False), False), ("어제 글뿐", lite, dict(fresh, date="2026-12-22"), False), ("오늘은 계산만으로", lite, dict(fresh, mode="rule"), False)):
         mark = dict(prev, at="앞선 글")
         if (build(new, prev=mark) == mark) != keep:
             out.append(f"  [오늘 것 지키기] {what}: {'앞선 글을 그대로 둬야' if keep else '새 글로 바꿔야'} 합니다")
     if build(None, prev=dict(got, date="2026-12-22"), macro={"signals": sig}).get("mode") != "rule" or build(None):
         out.append("  [어제 것] 어제 정리를 오늘 것처럼 두면 안 되고, 쓸 것이 없으면 비워야 합니다")
-    asked.clear()
-    build(two, n=3)
-    if asked:
-        out.append("  [기사 부족] 기사가 다섯 건도 안 되면 AI 에게 묻지 않아야 합니다")
+    for what, kw in (("기사 부족", {"n": 3}), ("계기판 없음", {"board": []})):
+        asked.clear()
+        build(two, **kw)
+        if asked:
+            out.append(f"  [{what}] 기사가 다섯 건도 안 되거나 계기판이 비었으면 AI 에게 묻지 않아야 합니다")
     return out
 
 
 def check_news_page() -> list[str]:
-    """화면 — '버핏이라면'·'실제 인물의 의견이 아닙니다'·출처 링크, 종목 토론보다 앞. 뉴스가 없으면 예전 모습 그대로."""
+    """화면 — '버핏이라면'·'실제 인물의 의견이 아닙니다'·계기판·출처 링크, 종목 토론보다 앞. 뉴스가 없으면 예전 모습 그대로."""
     import investors as I
     import news_debate as N
     out = []
     evil = _news(7, '<img src=x onerror=alert(1)>', source="<b>x</b> - y")
-    news = {"at": "2026-12-23 09:20 KST", "mode": "ai", "wrap": {"same": "값부터 봅니다."}, "items": [
-        {"topic": "에너지·원자재", "title": "유가 <급등>", "what": "올랐습니다.", "split": "", "easy": "쉽게",
+    card = {f["id"]: f for f in _deck()}
+
+    def view(who: str, stance: str, key: str = "one") -> dict:
+        return {"who": who, "stance": stance, "text": _SAY.get(who, "기름값을 볼 겁니다."), "fact": card[f"{who}.{key}"]}
+    news = {"at": "2026-12-23 09:20 KST", "mode": "ai", "wrap": {"one": "값부터 봅니다.", "ask": "괜찮을까요?"}, "items": [
+        {"topic": "에너지·원자재", "title": "유가 <급등>", "what": "올랐습니다.", "split": "", "easy": "쉽게", "chain": ["유가가 <올랐습니다>", "운송비가 오르기 쉽습니다", "배달비가 오를 수 있습니다"],
          "src": [evil, {"kind": "report", "title": "글", "url": "../news/2026-12-22-글.html", "date": "2026-12-22", "source": "이 사이트 리포트"},
                  {"kind": "news", "title": "나쁜 주소", "url": "javascript:alert(1)", "source": "z", "date": ""}],
-         "views": [_v("buffett"), _v("soros", stance="경계"), _v("templeton", stance="기회")]}]}
+         "views": [view("buffett", "지켜봄"), view("soros", "경계"), dict(view("templeton", "기회"), fact={**card["templeton.one"], "value": "<b>9</b>곳", "line": [1, 2]})]}]}
     dive = {"date": "2026-12-23", "m": "KR", "t": "A", "code": "1", "name": "가", "by": "ai", "title": "쟁점", "lead": "이야기", "stances": [], "table": [],
             "rounds": [{"q": "물음", "lines": [{"who": "buffett", "to": None, "text": "말"}]}]}
     page = I.render_debate({"news": news, "dive": dive})
     for need in ("버핏이라면", "소로스라면", "템플턴이라면", "실제 인물의 의견이 아닙니다", "가상 대화 — 실제 인물의 발언이 아닙니다", 'href="#talk-news"', 'href="#talk-stock"',
-                 "12월 23일 09:20 기준", "우리 리포트 12/22", "기회로 볼 사람", "조심할 사람", "생각이 모이는 점", 'class="nt-st bad"'):
+                 "12월 23일 09:20 기준", "우리 리포트 12/22", "이 일이 번지는 길", "버핏의 숫자", "41곳", "낮을수록 조심할 때로 봅니다.", "다시 볼 때", "이 수가 바뀌면", "오늘을 한 줄로", "스스로 물어볼 것", 'class="nt-st bad"'):
         if need not in page:
             out.append(f"  [화면] '{need}' 가 없습니다")
-    if "<img src=x" in page or "javascript:" in page or "<급등>" in page:
-        out.append("  [화면] 기사 제목·주소를 그대로 끼워 넣으면 안 됩니다")
+    if page.count('class="nt-spark"') != 2:
+        out.append(f"  [화면] 점이 셋 이상인 계기판에만 작은 선 그림을 그려야 합니다: {page.count('class=' + chr(34) + 'nt-spark')}개")
+    if "<img src=x" in page or "javascript:" in page or "<급등>" in page or "<올랐습니다>" in page or "<b>9</b>" in page:
+        out.append("  [화면] 기사 제목·주소와 모델이 쓴 글을 그대로 끼워 넣으면 안 됩니다")
     if page.index('id="talk-news"') > page.index('id="talk-stock"'):
         out.append("  [화면] 경제 뉴스가 종목 토론보다 앞에 와야 합니다")
+    old = I.render_debate({"news": {**news, "wrap": {}, "items": [{k: v for k, v in dict(it, views=[{k: v for k, v in x.items() if k != "fact"} for x in it["views"]]).items() if k != "chain"} for it in news["items"]]}, "dive": dive})
+    if "버핏이라면" not in old or "nt-way" in old or 'class="nt-g"' in old:
+        out.append("  [화면] 계기판이 없던 예전 글도 그대로 보여 줘야 합니다")
     plain = I.render_debate({"dive": dive})
     if "talk-news" in plain or "talk-nav" in plain or 'id="talk-stock"' not in plain:
         out.append("  [화면] 뉴스가 없는 날에는 뉴스 칸과 이동 단추가 없어야 합니다")
     if N._source("ABC News - Breaking News, Latest News and Videos") != "ABC News":
         out.append("  [화면] 언론사 이름 뒤의 홍보 문구를 떼야 합니다")
+    flat = N.spark([5.0, 5.0, 5.0])
+    if "NaN" in flat or "<svg" not in flat or N.spark([1.0, 2.0]):
+        out.append("  [화면] 값이 그대로여도 선 그림이 깨지지 않아야 합니다")
     return out
 
 
@@ -331,7 +440,7 @@ def check_news_refresh_only() -> list[str]:
     import investors as I
     import news_debate as N
     out = []
-    saved = (I.OUT_JSON, I.OUT_HTML, N.build, I.render_page)
+    saved = (I.OUT_JSON, I.OUT_HTML, N.build, I.render_page, I.news_board)
     before = {"generated_at": "2026-12-22 18:10 KST", "debate": [{"who": "host"}], "macro": {"facts": {}}, "picks": {"KR": {"buffett": [{"name": "기아차"}]}}}
     fresh = {"at": "2026-12-23 09:20 KST", "date": "2026-12-23", "mode": "ai", "items": [1]}
     seen: list = []
@@ -339,7 +448,8 @@ def check_news_refresh_only() -> list[str]:
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             I.OUT_JSON, I.OUT_HTML = Path(tmp) / "a.json", Path(tmp) / "p" / "index.html"
             I.render_page = lambda res: "화면"
-            N.build = lambda *a: seen.append(a) or fresh
+            N.build = lambda *a, **k: seen.append((a, k)) or fresh
+            I.news_board = lambda res, today: ["계기판"]
             if I.refresh_news() != 0 or I.OUT_JSON.exists():
                 out.append("  [뉴스만] 저장된 페이지가 없으면 아무것도 만들지 않아야 합니다")
             I.OUT_JSON.write_text(json.dumps(before, ensure_ascii=False), encoding="utf-8")
@@ -347,14 +457,23 @@ def check_news_refresh_only() -> list[str]:
             after = json.loads(I.OUT_JSON.read_text(encoding="utf-8"))
             if after != {**before, "news": fresh} or I.OUT_HTML.read_text(encoding="utf-8") != "화면":
                 out.append(f"  [뉴스만] 뉴스 말고는 그대로 두고 페이지를 다시 그려야 합니다: {after}")
-            if "기아차" not in seen[0][4]:
-                out.append("  [뉴스만] 기사에 없는 회사를 거를 이름을 넘겨야 합니다")
+            if "기아차" not in seen[0][0][4] or seen[0][1].get("board") != ["계기판"]:
+                out.append("  [뉴스만] 기사에 없는 회사를 거를 이름과 계기판을 넘겨야 합니다")
+
+            def broken(*_a):
+                raise OSError("막힘")
+            I.news_board = broken
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                I.refresh_news()
+            if seen[-1][1].get("board") != [] or "계기판 실패" not in err.getvalue():
+                out.append("  [뉴스만] 계기판을 못 만들어도 멈추지 않아야 합니다")
             I.OUT_HTML.unlink()
             I.refresh_news()
             if I.OUT_HTML.exists():
                 out.append("  [뉴스만] 바뀐 것이 없으면 다시 쓰지 않아야 합니다")
     finally:
-        I.OUT_JSON, I.OUT_HTML, N.build, I.render_page = saved
+        I.OUT_JSON, I.OUT_HTML, N.build, I.render_page, I.news_board = saved
     return out
 
 

@@ -146,7 +146,7 @@ def gauge(c: dict[str, Any]) -> tuple[str, float, str]:
 def div(c: dict[str, Any]) -> tuple[str, float, str]:
     rows, z = c["rows"], c.get("u") == "z"
     show = lambda v: f"{v:+.1f}".replace("-", "−") if z else (f"{v:+,.0f}%".replace("-", "−"))      # noqa: E731
-    left, rh = (92.0 if z else 72.0), 23.0
+    left, rh = float(c.get("left") or (92 if z else 72)), 23.0
     lo, hi = min([r[1] for r in rows] + [0]), max([r[1] for r in rows] + [0])
     span = (hi - lo) or 1
     pad = 40.0 if lo < 0 else 6.0                                            # 왼쪽은 마이너스 값이 있을 때만 숫자 자리를 둔다

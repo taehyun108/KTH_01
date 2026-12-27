@@ -16,6 +16,7 @@ CI 에서 매번 돌려 회귀를 즉시 잡는다.
   · regression_backlog.py  — 지난 영상 채우기 검사
   · regression_news.py     — 투자 거장의 경제 뉴스 토론 검사
   · regression_masters.py  — 투자 거장의 여러 해 분석·다시 거르기·오늘의 한 종목 검사
+  · regression_econ.py     — 거장마다의 계기판(거시 지표·회사들을 센 숫자) 검사
   · regression_together.py — 지난 영상 여러 편을 요청 하나로 묶어 보기 검사
   · test_harness.py        — check_* 자동 수집, 검사별 환경 격리, 집계
 
@@ -1122,7 +1123,7 @@ def main() -> int:
 
     # 검사는 check_* 이름으로 자동 수집한다 — 새 검사는 함수만 추가하면 돌고 집계에도 들어간다.
     checks = th.collect(globals(), __name__)
-    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog", "regression_news", "regression_masters", "regression_together"):
+    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog", "regression_news", "regression_masters", "regression_econ", "regression_together"):
         mod = importlib.import_module(modname)
         checks += th.collect(vars(mod), modname)
     more, n_checks, n_bad = th.run(checks)
