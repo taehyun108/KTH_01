@@ -2,10 +2,10 @@
  "date": "2026-12-26",
  "minutes": 450.1,
  "count": 9,
- "transcripts": 779,
+ "transcripts": 832,
  "requests": {
   "gemini-3.1-flash-lite": 460,
-  "gemini-3.5-flash-lite": 405,
+  "gemini-3.5-flash-lite": 455,
   "gemini-3.8-flash": 12,
   "gemini-3.6-flash": 16
  },
@@ -19,6 +19,8 @@
   "aozBx7Z0kjA": 2,
   "Wab4R2rHUqI": 2,
   "uljbMdrNeYE": 1,
-  "9xqkM7oz490": 1
+  "9xqkM7oz490": 1,
+  "tqKwh452Bk4": 1,
+  "rpG7N0fe1PE": 1
  }
 }
