@@ -386,10 +386,17 @@ def _filled(**kw) -> dict:
 
 def check_blank_report_guard() -> list[str]:
     """빈 답이 글을 덮어쓰면 안 된다 — 2026-09-12 에 제목도 내용도 없는 글이 만들어져 석 달 넘게 목록에 있었다."""
+    import inspect
     import json
     import types
     import generate_report as g
     out = []
+    if g.foreign_part(_filled()) or g.foreign_part({**_filled(), "title": "OpenAI·Anthropic 경쟁"}):
+        out.append("  [한국어] 한글이 섞인 제목을 영어로 오해했습니다")
+    if g.foreign_part({**_filled(), "title": "Brazil-Argentina Diplomatic Rift"}) != "제목" or g.foreign_part({**_filled(), "meta_description": "What it means for Korea."}) != "한 줄 소개":
+        out.append("  [한국어] 제목·소개가 통째로 영어인 글을 걸러야 합니다")
+    if "foreign_part(data)" not in inspect.getsource(g.process_video):
+        out.append("  [한국어] 올리기 직전에 확인해야 합니다")
     if g.blank_part(g.normalize_fields(_filled())):
         out.append("  [다 찬 글] 비었다고 보면 안 됩니다")
     for what, data in (("엉뚱한 모양", {"report": _filled()}), ("제목 없음", _filled(title=" ")), ("요약 없음", _filled(meta_description=None)), ("본문 없음", _filled(sections=[])),

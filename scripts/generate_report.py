@@ -1594,6 +1594,8 @@ def _doubt(data: dict[str, Any] | None, meta: dict[str, Any], others: list[str])
         return f"자막을 끝까지 본 것이 확인되지 않음(적어 낸 시각 {', '.join(evidence_times(data)) or '없음'} · 영상 {meta.get('duration')}초)"
     if not data.get("relevant"):        # 영영 보지 않게 되는 판정이라 한 편만 놓고 다시 묻는다
         return "관련 없다고 함"
+    if (odd := foreign_part(data)):
+        return f"{odd}이(가) 한국어가 아님"
     body = {k: v for k, v in data.items() if k not in ("notes", "evidence", "amounts") and not k.startswith("_")}
     if (odd := figures.mismatched([body, data.get("amounts") or []]) or figures.jumps(body) or figures.part_over_whole(body) or figures.tiny(body)):
         return f"금액이 이상함({odd[0]})"
@@ -2104,6 +2106,12 @@ def normalize_fields(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def foreign_part(data: dict[str, Any]) -> str:
+    """한글이 한 글자도 없는 칸의 이름. 2026-12-26: 한국 방송인데 제목과 요약만 영어로 나온 글이 그대로 올라갔다(3,074편 중 한 편)."""
+    names = {"title": "제목", "meta_description": "한 줄 소개", "summary": "요약"}
+    return next((name for k, name in names.items() if (t := _as_text(data.get(k)).strip()) and not re.search("[가-힣]", t)), "")
+
+
 def blank_part(data: dict[str, Any]) -> str:
     """글이라고 할 수 없게 비어 있는 자리의 이름. 다 찼으면 빈 문자열.
 
@@ -2414,6 +2422,8 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
     normalize_fields(data)
     if (blank := blank_part(data)):
         raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음")
+    if (odd := foreign_part(data)):
+        raise TryAgain(f"분석 결과의 {odd}이(가) 한국어가 아님")
     data = with_new_name(figures.fix_units(figures.korean_units(fix_misheard(data))))
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)

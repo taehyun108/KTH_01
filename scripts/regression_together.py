@@ -98,6 +98,8 @@ def check_look_together() -> list[str]:
                 out.append("  [메모의 시각] 줄머리의 시각을 다른 영상의 수치로 오해했습니다")
             for what, bad in (("답에 없음", None), ("관련 없다고 함", _report(2, "19:40", "부채 414% 증가", relevant=False)),
                               ("너무 짧음", _report(2, "19:40", "부채 414% 증가", body="짧습니다.")),
+                              ("제목이(가) 한국어가 아님", _report(2, "19:40", "부채 414% 증가", title="Brazil-Argentina Diplomatic Rift")),
+                              ("요약이(가) 한국어가 아님", _report(2, "19:40", "부채 414% 증가", summary="Ties are severely strained.")),
                               ("금액이 이상함", _report(2, "19:40", "100억 달러(약 136조 원) 투자"))):
                 kinds, alone, _ = run([a] + ([bad] if bad else []), *pair())
                 if kinds[0] != "글" or what not in kinds[1] or alone != ["B"]:
