@@ -1150,6 +1150,7 @@ def render_macro(res: dict) -> str:
     if not mac:
         return ""
     import macro as M
+    from masters_page import NOTHING
     f, sig, rg = mac.get("facts", {}), mac.get("signals", {}), mac.get("regime", {})
     tiles = []
     if f.get("y10") is not None:
@@ -1188,7 +1189,10 @@ def render_macro(res: dict) -> str:
     rows = "".join(f'<li style="--c:{R.CAMPS[p["camp"]][1]}">{_avatar(p, "sm")}<div><b>{E(p["short"])}</b> '
                    f'<span class="mac-rule">{E(rules[p["id"]]["rule"])}</span>'
                    f'<span class="mac-today">→ 오늘: {E(rules[p["id"]]["today"])}</span></div></li>'
-                   for p in R.INVESTORS if p["id"] in rules)
+                   for p in R.INVESTORS if p["id"] in rules and not NOTHING.match(rules[p["id"]]["today"]))
+    # 오늘 바뀐 것이 없는 사람까지 한 줄씩 적으면 날마다 같은 글이 된다 — 한 줄로 모은다
+    calm = "·".join(p["short"] for p in R.INVESTORS if p["id"] in rules and NOTHING.match(rules[p["id"]]["today"]))
+    rest = f'<p class="comic-note">{E(calm)}{_topic(calm)} 오늘 환경으로 기준을 바꾸지 않습니다.</p>' if calm else ""
     easy = []
     easy.append("금리가 오를 거라는 신호가 있어요. 예금 이자가 높아지면 주식은 그보다 더 벌어야 살 만해져서, "
                 "비싼 주식(PER 높은 주식)부터 부담이 커집니다." if rg.get("rate_up")
@@ -1207,7 +1211,7 @@ def render_macro(res: dict) -> str:
             f'전망은 {E(how)}한 것입니다(아래 기사 링크). 거장들은 이 환경을 자기 원칙대로 오늘의 종목 선택에 반영했습니다.</p>'
             f'<ul class="mac-tiles">{tile_html}</ul>{sig_html}'
             f'<p class="mac-eli5"><b>💡 쉽게 말하면</b> {E(" ".join(easy))}</p>'
-            f'<h3 class="metric-h">거장들은 이렇게 반영했습니다</h3><ul class="mac-rules">{rows}</ul></section>')
+            f'<h3 class="metric-h">오늘 기준이 달라진 거장</h3>' + (f'<ul class="mac-rules">{rows}</ul>' if rows else "") + rest + "</section>")
 
 
 def _topic(word: str) -> str:

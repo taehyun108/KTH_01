@@ -1629,7 +1629,7 @@ def check_macro_regime() -> list[str]:
            "macro": {"facts": f, "signals": sig, "regime": rg, "stat": {"mode": "ai"}, "stances": rules,
                      "signals_text": {"금리": "오를 것 — 금리가 더 오를 것이라는 전망"}}}
     page = I.render_page(res)
-    for need in ("오늘의 경제·통상 환경", "미 10년물 금리", "5.00%", "▲ 0.02%p", 'href="https://a"', "거장들은 이렇게 반영했습니다",
+    for need in ("오늘의 경제·통상 환경", "미 10년물 금리", "5.00%", "▲ 0.02%p", 'href="https://a"', "오늘 기준이 달라진 거장",
                  "이익수익률 10.0% 이상", "💡 쉽게 말하면", "오늘의 거시 반영", "영향 업종: 반도체·이차전지"):
         if need not in page:
             out.append(f"  [거시 화면] '{need}' 가 없습니다")
