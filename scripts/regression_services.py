@@ -563,7 +563,44 @@ def check_workflow_push_retry() -> list[str]:
         out.append("  [알림] 실제로 올라간 실행만 텔레그램을 보내야 합니다")
     # 예약이 걸러졌을 때를 대비해 하루 여러 번 돌아야 한다
     if wf.count("- cron:") < 10:
-        out.append("  [예약을 넉넉히] GitHub 는 예약을 건너뛸 수 있어 하루 10회(새 영상이 몰리는 낮에는 두 시간 간격)여야 합니다")
+        out.append("  [예약을 넉넉히] GitHub 는 예약을 건너뛰거나 몇 시간씩 늦출 수 있어 하루 10회여야 합니다")
+    return out
+
+
+def check_afternoon_runs() -> list[str]:
+    """낮에도 실행이 돈다 — 깃허브가 낮 예약을 네다섯 시간씩 늦춰, 12시 반에서 저녁 6시까지 새 영상이 기다렸다(2026-12-17~27)."""
+    import re
+    from datetime import datetime, timedelta
+    from pathlib import Path
+    import next_run as N
+    out = []
+
+    def at(text: str):
+        return N.wait_minutes(datetime.fromisoformat(text + ":00+09:00"))
+    for when, want, why in (("2026-12-27T12:25", 95, "낮 실행이 끝나면 14시를 기다린다"), ("2026-12-22T11:22", 158, "일찍 끝난 날도 14시까지 이어진다"),
+                            ("2026-12-27T14:06", 114, "14시 실행이 끝나면 16시를 기다린다"), ("2026-12-27T16:04", None, "16시 뒤에는 초기화를 기다린다"),
+                            ("2026-12-27T18:10", None, "저녁에는 예약에 맡긴다"), ("2026-12-27T09:40", None, "아침에는 다음 예약이 먼저 온다"),
+                            ("2026-07-10T11:20", 100, "서머타임에는 13시"), ("2026-07-10T13:05", 115, "서머타임에는 15시")):
+        if (got := at(when)) != want:
+            out.append(f"  [{why}] {when} → {want}분이어야 하는데 {got}")
+    # 하루를 흉내 낸다: 예약이 실제로 돌았던 시각(12월 26일) + 이 규칙으로 부른 실행 → 두 시간 반 넘게 비는 낮이 없어야 한다
+    real = [datetime.fromisoformat(f"2026-12-26T{t}:00+09:00") for t in ("09:26", "12:21", "17:44")]
+    runs, now = list(real), real[1]
+    while (wait := N.wait_minutes(now + timedelta(minutes=5))) is not None:
+        now += timedelta(minutes=5 + wait)
+        runs.append(now)
+    runs.sort()
+    gaps = [(b - a).total_seconds() / 3600 for a, b in zip(runs, runs[1:]) if a >= real[1]]
+    if max(gaps) > 2.5 or len(runs) != 5:
+        out.append(f"  [빈 낮] 낮 실행 사이가 두 시간 반을 넘습니다: {[r.strftime('%H:%M') for r in runs]}")
+    wf = (Path(__file__).resolve().parent.parent / ".github/workflows/afternoon.yml").read_text(encoding="utf-8")
+    for need, why in (('workflows: ["Build report archive"]', "발행이 끝난 신호로 깨어나야 합니다"), ("actions: write", "발행을 부를 권한이 있어야 합니다"),
+                      ("cancel-in-progress: true", "기다림은 늘 하나여야 합니다"), ("since=$(date -u -d '50 minutes ago'", "그 사이 발행이 있었으면 부르지 않아야 합니다"),
+                      ("python3 scripts/next_run.py", "언제 부를지는 next_run.py 가 정합니다")):
+        if need not in wf:
+            out.append(f"  [afternoon.yml] {why}: {need}")
+    if int((re.search(r"timeout-minutes: (\d+)", wf) or [0, 0])[1]) < N.MAX_WAIT_MIN + 15:
+        out.append("  [afternoon.yml] 기다리는 시간보다 작업 상한이 짧습니다")
     return out
 
 
