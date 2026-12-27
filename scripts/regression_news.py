@@ -293,6 +293,17 @@ def check_news_keeps_conditions() -> list[str]:
     for text, body, bad in (("연소득 7,000만 원 이하 가구", "연 소득 7,000만 원 이상 가구가 대상", True), ("3% 이상", "물가 3% 이하, 성장률 3% 이상", False), ("100 이하면 나쁨", "100 이상이면 좋음, 100 이하면 나쁨", False), ("2% 미만", "2% 이하", False), ("5% 이상", "7% 이하", False)):
         if N._flipped(text, body) != bad:
             out.append(f"  [이상·이하] '{text}' ← '{body}' 판정이 {not bad}입니다")
+    # 앞으로 할 일을 끝난 일로 — '서명 주목'인 법안을 '서명하며 규제를 강화했다'고 실은 날
+    zd = "[ZD브리핑] 트럼프 반도체 수출통제법 서명 주목…포스코 차기 회장 인선 촉각"
+    for text, body, bad in (("미국 정부가 반도체 수출 통제 법안에 서명하며 규제를 강화했습니다.", zd, True), ("미국 대중국 반도체 수출 통제 법안 서명", zd, True), ("미국 대통령이 법안에 서명할 뜻을 밝혔습니다.", zd, False), ("법안 서명을 앞두고 중국이 보복을 예고했습니다.", zd, False),
+                            ("한은이 기준금리를 인하했습니다.", "한은 기준금리 인하 전망 우세", True), ("한은이 기준금리를 인하했습니다.", "한은, 기준금리 인하했다…추가 인하 전망도", False), ("정부가 관세를 부과하기로 했습니다.", "반도체 관세 부과 검토", False), ("유가가 올랐습니다.", "감산 합의 여부 주목", False)):
+        if N._done_early(text, body) != bad:
+            out.append(f"  [때] '{text}' ← '{body[:26]}' 판정이 {not bad}입니다")
+    one = _check({"items": [_item()]})
+    late = N.drop_wrong(one, {"items": [{"n": 1, "ok": True, "when": {"src": "예정", "text": "끝남"}, "bad": []}]})
+    fine = N.drop_wrong(one, {"items": [{"n": 1, "ok": True, "when": {"src": "끝남", "text": "끝남"}, "bad": []}]})
+    if late["items"] or not fine["items"] or not N.drop_wrong(one, {"items": [{"n": 1, "ok": True, "when": "예정", "bad": []}]})["items"]:
+        out.append("  [때] 대조에서 '근거는 예정, 글은 끝남'이라고 한 뉴스만 빼야 합니다")
     items = [{**x} for x in ITEMS]
     items[0] = {**items[0], "text": f"{items[0]['text']} 정부는 유가가 100달러 이하로 내려올 때까지는 유류세를 되돌리지 않기로 했다."}
     got = N.validate({"items": [_item(what="국제 원유 선물이 크게 뛰어 정부는 유가가 100달러 이하로 내려올 때는 유류세를 되돌리지 않기로 했습니다.")]}, items, deck=_deck())
@@ -335,6 +346,16 @@ def check_news_gauge_fits() -> list[str]:
         out.append(f"  [나라] 다른 나라 계기판을 댄 글은 버려야 합니다: {got['dropped']}")
     if "나라를 맞춘다" not in N.prompt_for(items, deck=deck):
         out.append("  [나라] 물음에도 나라를 맞추라고 적어야 합니다")
+    # 숫자가 어느 쪽을 가리키는지(풀이)를 쓸 때와 대조할 때 함께 주고, 그 문장을 그대로 옮기면 버린다
+    ok_, first = _check({"items": [_item()]}), _deck()[0]
+    look = N.fact_prompt(ok_["items"], ITEMS)
+    if f"풀이: {first['say']}" not in N.board_lines(_deck()) or look.count("풀이: ") != len(ok_["items"][0]["views"]) or "풀이: 없음" in look or "까닭을 지어낸" not in look:
+        out.append("  [풀이] 쓸 때와 대조할 때 계기판의 풀이를 함께 주어야 합니다")
+    deck2 = _deck()
+    deck2[0] = {**deck2[0], "say": "기름값이 뛰면 비용을 넘기지 못하는 회사부터 이익이 줄어드니, 값을 올려도 손님이 남는 회사만 천천히 골라 볼 겁니다."}
+    copy = N.validate({"items": [_item(views=[_v(deck2[0]["who"], deck2[0]["say"]), _v("dalio"), _v("soros")])]}, ITEMS, deck=deck2)
+    if not any(x.startswith("풀이를 베낌") for x in copy["dropped"]):
+        out.append(f"  [풀이] 풀이를 그대로 옮긴 글은 버려야 합니다: {copy['dropped']}")
     return out
 
 

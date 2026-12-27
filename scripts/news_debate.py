@@ -230,6 +230,20 @@ def _flipped(text: str, src: str) -> bool:
     return any(seen.get(n.replace(",", "")) == {not up(w)} for n, w in _BOUND.findall(text))
 
 
+_STEP = "서명|발효|시행|확정|의결|통과|인상|인하|동결|승인|체결|타결|합의|도입|폐지|부과|철회|인수|합병|매각|상장|착공|가동"
+_AHEAD = re.compile(rf"({_STEP})(?:안|법|을|를|에|이|가|할|하는)?\s?(?:뜻|주목|촉각|예고|예정|앞두|앞둔|임박|초읽기|시사|검토|추진|전망|가능성|여부|논의|계획|방침|움직임|준비|기대|것|듯|하나|할까|하겠|눈앞|목전|저울질|고심|관측|유력|압박|요구|촉구)")
+_DONE = r"(?:을|를|에|이|가)?\s?(?:했|한 (?:뒤|후|데|가운데)|하며|하면서|하자|하고|해 |됐|돼|되며|되자|되면서|된 |마쳤|끝냈)"
+
+
+def _done_early(text: str, src: str) -> bool:
+    """기사에는 앞으로 할 일('서명 주목'·'인하 검토')인데 끝난 일('서명하며'·제목 끝의 '… 서명')로 적었나.
+    2026-12-27: 대통령이 '서명하겠다'고만 한 반도체 수출통제 법안을 '서명하며 규제를 강화했다'고 실었다."""
+    for n in set(_AHEAD.findall(src)):
+        if not re.search(n + _DONE, src) and re.search(rf"{n}{_DONE}|{n}[\s\"'”’.]*$", text):
+            return True
+    return False
+
+
 _BYLINE = re.compile(r"^[▲\s]*(?:\([^()]{2,24}=[^()]{2,14}\)\s*)?(?:[가-힣]{2,4}(?:\s[가-힣]{2,4})?\s?(?:기자|특파원|통신원)\s?=\s*)?")
 
 
@@ -349,7 +363,7 @@ def collect(today: dt.date, reports: list[dict] | None = None, fetch_fn=fetch) -
 # ── 2. 정리(모델 한 번) ──────────────────────────────────────────────────
 def board_lines(deck: list[dict]) -> str:
     """계기판 목록 — 번호(K1…)는 이번 물음에서만 쓴다."""
-    return "\n".join(f"[K{i}] {R.BY_ID[f['who']]['short']} · 주제 {'/'.join(f['topics'])} · {f['name']}: {f['value']} — {f['note']} (읽는 법: {f['read']} 숫자만 보면 '{f['stance']}')"
+    return "\n".join(f"[K{i}] {R.BY_ID[f['who']]['short']} · 주제 {'/'.join(f['topics'])} · {f['name']}: {f['value']} — {f['note']} (읽는 법: {f['read']} 숫자만 보면 '{f['stance']}' — 풀이: {f['say']})"
                      for i, f in enumerate(deck, 1))
 
 
@@ -382,7 +396,7 @@ def prompt_for(items: list[dict], facts: str = "", deck: list[dict] | None = Non
         f"- topic: {' / '.join(TOPICS)} 중 하나\n"
         "- title: 무슨 일인지 바로 알 수 있는 제목 30자 안팎(기사 제목을 그대로 베끼지 않는다)\n"
         "- what: 무슨 일인지 1~2문장, 120자 이내. 목록에 적힌 사실만 쓰되 기사 문장을 베끼지 않고 새로 쓴다. 이유·결과를 지어내지 않고, 누가 한 일인지(정부·의회·중앙은행·회사)와 방향(누가 앞섰는지, 올랐는지 내렸는지)을 바꾸지 않는다"
-        "(제목의 'A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다). 조건('~할 때까지', '~하지 않는 한', 이상·이하)을 빠뜨리거나 바꾸지 않는다('이하로 떨어질 때까지는 하지 않는다'를 '떨어질 때는 하지 않는다'로 쓰면 반대말이 된다). 말의 세기도 그대로 둔다 — '당장 계획 없다'를 '연기'나 '철회'로, '검토'를 '결정'으로 바꾸지 않는다. 제목과 거장의 문장도 같다.\n"
+        "(제목의 'A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다). 조건('~할 때까지', '~하지 않는 한', 이상·이하)을 빠뜨리거나 바꾸지 않는다('이하로 떨어질 때까지는 하지 않는다'를 '떨어질 때는 하지 않는다'로 쓰면 반대말이 된다). 말의 세기도 그대로 둔다 — '당장 계획 없다'를 '연기'나 '철회'로, '검토'를 '결정'으로 바꾸지 않는다. 어디까지 온 일인지도 지킨다 — '서명 주목'·'서명 예고'는 아직 서명하지 않은 것이다('서명했습니다'가 아니라 '서명을 앞두고 있습니다'). 제목과 거장의 문장도 같다.\n"
         "- src: 근거가 된 번호 1~3개. 모두 바로 그 일을 다룬 기사여야 한다. 분위기만 비슷한 기사는 넣지 않는다.\n"
         "- chain: 이 일이 번지는 길 3~4칸, 칸마다 30자 이내의 짧은 문장. 첫 칸은 기사에 적힌 일이고, 그다음은 앞 칸이 부르는 결과를 한 칸씩 잇는다(원인 → 결과를 건너뛰지 않는다). "
         "마지막 칸은 읽는 사람의 살림이나 회사의 이익에 닿아야 한다. 아직 일어나지 않은 일은 '~하기 쉽습니다', '~할 수 있습니다'로 쓴다.\n"
@@ -402,6 +416,8 @@ def prompt_for(items: list[dict], facts: str = "", deck: list[dict] | None = Non
         "· 첫 문장을 계기판 숫자 읊기로 시작하지 않는다 — 바로 위에 적혀 있다. 숫자는 까닭을 대는 자리에서 한 번만 쓴다.\n"
         + EASY_WORDS +
         "· stance 는 글의 결론과 맞아야 한다. 계기판 끝의 '숫자만 보면'은 참고일 뿐이고, 이 뉴스를 더하면 달라질 수 있다.\n"
+        "· '풀이'는 그 숫자가 어느 쪽을 가리키는지 알려 주는 참고다. 문장을 옮기지 않고 이 뉴스에 맞춰 새로 쓰되, 숫자를 풀이와 거꾸로 읽거나 풀이에 없는 까닭을 숫자의 까닭이라고 지어내지 않는다"
+        "(관세 수입이 준 것을 '무역이 줄었다는 증거'라고 하는 식 — 왜 줄었는지는 적혀 있지 않다).\n"
         "· 실제로 한 말이 아니다. '~볼 겁니다', '~따져 볼 듯합니다', '~쪽을 택할 만합니다'처럼 짐작으로 쓰고, 문장 끝을 골고루 섞는다. 따옴표로 인용하지 않는다.\n"
         "· 정치인·정당 이름과 평가는 쓰지 않는다. 정책은 경제에 주는 영향만 말한다.\n"
         "· '사라·팔아라' 같은 매매 지시, 종목 추천, 목표주가는 쓰지 않는다. 회사 이름은 근거 기사나 그 계기판에 있을 때만 쓴다.\n"
@@ -450,7 +466,7 @@ def fact_prompt(news: list[dict], items: list[dict], facts: str = "") -> str:
     for n, it in enumerate(news, 1):
         rows.append(f"[{n}]\n" + "\n".join(f"근거: {x['title']}" + (f" — {body[x['url']]}" if body.get(x["url"]) else "") for x in it["src"])
                     + f"\n제목: {it['title']}\n무슨 일: {it['what']}" + (f"\nchain: {' → '.join(it['chain'])}" if it.get("chain") else "") + "\n"
-                    + "\n".join(f"{v['who']}: {v['text']}\n   (이 사람의 계기판 — {v['fact']['name']}: {v['fact']['value']}. {v['fact']['note']} {v['fact']['read']})" for v in it["views"])
+                    + "\n".join(f"{v['who']}: {v['text']}\n   (이 사람의 계기판 — {v['fact']['name']}: {v['fact']['value']}. {v['fact']['note']} {v['fact']['read']} 풀이: {v['fact'].get('say') or '없음'})" for v in it["views"])
                     + (f"\neasy: {it['easy']}" if it.get("easy") else ""))
     return ("너는 기사 대조를 맡은 편집자다. 뉴스 정리마다 '제목'과 '무슨 일'을 '근거'와 한 문장씩 맞대어 보고 어긋난 곳을 찾아라.\n"
             "- 방향: 누가 앞섰는지, 올랐는지 내렸는지, 늘었는지 줄었는지가 근거와 같은가. 제목의 말 순서에 속지 않는다('A 다시 앞선 B'는 B가 A를 앞섰다는 뜻이다).\n"
@@ -459,15 +475,16 @@ def fact_prompt(news: list[dict], items: list[dict], facts: str = "") -> str:
             "- 까닭: 근거에 없는 원인과 결과를 이어 붙이지 않았는가. 따로 일어난 두 가지 일을 하나로 묶지 않았는가.\n"
             "- 숫자: 무엇의 숫자인지가 같은가.\n"
             "- 세기: 근거보다 세게 말하지 않았는가('당장 계획 없다'를 '연기·철회'로, '검토'를 '결정'으로, '주장'을 '사실'로 바꾼 것).\n"
+            "- 때: 그 일이 어디까지 왔는지를 근거와 정리 글에서 따로따로 읽어 when 에 적는다 — 끝남 / 예정 / 검토 / 말뿐. '서명 주목'·'인하 전망'은 끝난 일이 아니다.\n"
             "어긋난 뉴스는 ok 를 false 로 하고 why 에 무엇이 어떻게 다른지 한 문장으로 적는다. 줄여 쓴 것과 표현만 다른 것은 어긋난 것이 아니다.\n"
             "거장의 문장(id: 문장)은 의견이므로 옳고 그름을 따지지 않는다. 다만 뉴스의 사실을 거꾸로 말하거나 더 세게 바꿔 말하거나 근거에 없는 형편을 사실처럼 덧붙인 문장, "
-            "바로 아래 적힌 계기판의 숫자를 거꾸로 읽은 문장(내린 것을 올랐다고, 낮은 자리를 높은 자리라고, 절반이나 되는 것을 '뿐'이라고 하는 식), "
+            "바로 아래 적힌 계기판의 숫자를 거꾸로 읽은 문장(내린 것을 올랐다고, 낮은 자리를 높은 자리라고, 절반이나 되는 것을 '뿐'이라고 하는 식)이나 그 숫자의 까닭을 지어낸 문장('관세 수입이 줄었으니 무역이 준 것'처럼 계기판에 없는 까닭), "
             "이 뉴스가 아니라 어느 뉴스에 붙여도 말이 되는 뻔한 문장, 무엇을 볼지 말하지 않고 '신중'·'주목'·'확인' 같은 말로만 맺은 문장은 bad 에 그 id 를 적는다.\n"
             "chain 은 이 일이 번지는 길이다. 첫 칸이 근거에 없는 일이거나, 원인과 결과의 방향이 거꾸로면(금리가 올라 빚 부담이 준다고 하는 식) bad 에 chain 을 적는다.\n"
             "easy 는 쉽게 풀어 쓴 말이다. 뉴스와 다른 일을 말하거나(이미 따낸 일을 '첫 관문을 통과했다'고 하는 식) 뉴스와 이어지지 않는 엉뚱한 비유면 bad 에 easy 를 적는다.\n"
             + (f"다음 지표는 확인된 값이라 거장의 문장에 나와도 된다: {facts}\n" if facts else "")
             + "뜻은 맞는데 없는 말이나 엉뚱한 낱말, 틀린 글자가 든 거장의 문장은 bad 가 아니라 fix 에 {id: 바로잡은 문장 전체} 로 적는다('높은 번식력'→'높은 수익력'). 낱말만 바꾸고 숫자와 나머지는 그대로 둔다.\n"
-            + '출력: {"items": [{"n": 1, "ok": true, "why": "", "bad": [], "fix": {}}]} JSON 하나만.\n\n' + "\n\n".join(rows))
+            + '출력: {"items": [{"n": 1, "when": {"src": "예정", "text": "예정"}, "ok": true, "why": "", "bad": [], "fix": {}}]} JSON 하나만.\n\n' + "\n\n".join(rows))
 
 
 # ── 3. 거르기 ────────────────────────────────────────────────────────────
@@ -510,6 +527,10 @@ def drop_wrong(got: dict[str, Any], raw: Any) -> dict[str, Any]:
     keep, half, drop = [], [], list(got["dropped"])
     for n, it in enumerate(got["items"] + (got.get("half") or []), 1):
         m = marks.get(n, {})
+        when = m["when"] if isinstance(m.get("when"), dict) else {}
+        if str(when.get("text")).strip() == "끝남" and str(when.get("src")).strip() in ("예정", "검토", "말뿐"):
+            drop.append(f"앞으로 할 일을 끝난 일로 적음: {it['title']}")
+            continue
         if m.get("ok") is False:
             drop.append(f"뉴스가 기사와 다름({_clean(m.get('why'))[:80]}): {it['title']}")
             continue
@@ -539,9 +560,12 @@ def _mended(old: str, new: Any) -> str:
     return t if t and alike(t, old) >= .7 and abs(len(t) - len(old)) <= 25 and _nums(t) == _nums(old) and not _wrong(t, 230, _nums(old)) else old
 
 
+FACT_KEYS = ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same", "say")       # 글과 함께 남기는 계기판 — say 는 다음 대조에 쓴다
+
+
 def _by_code(f: dict) -> dict[str, Any]:
     """계기판에 코드가 적어 둔 풀이로 세운 사람 한 명."""
-    return {"who": f["who"], "stance": f["stance"], "text": f["say"], "basic": True, "fact": {k: f[k] for k in ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same")}}
+    return {"who": f["who"], "stance": f["stance"], "text": f["say"], "basic": True, "fact": {k: f[k] for k in FACT_KEYS}}
 
 
 def lend(items: list[dict], half: list[dict], deck: list[dict]) -> list[dict]:
@@ -689,11 +713,13 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
         if not why and re.search(r"[가-힣]", text):
             why = ("근거 기사와 겹치지 않음" if len(said & _words(text)) < 2
                    else "이상·이하가 기사와 거꾸로" if _flipped(f"{title} {what}", text)
+                   else "앞으로 할 일을 끝난 일로 적음" if _done_early(title, text) or _done_early(what, text)
                    else "기사에 없는 회사" if any(c in f"{title} {what}" and not _firm_in(c, text) for c in firms) else "")
         if why:
             toss(f"뉴스 {why}", title)
             continue
         chain = [_keep_until(t, text) for t in _chain(it.get("chain"), nums, said | _words(text))]
+        chain = [] if chain and _done_early(chain[0], text) else chain
         views, here = [], set()
         for v in it.get("views") or []:
             if not isinstance(v, dict):
@@ -710,7 +736,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
             why = ("없는 계기판" if not f else "다른 나라 계기판" if _elsewhere(f["name"], f"{title} {what}", topic) else "같은 뉴스에 두 번" if who in here else "세 번 넘게 나옴" if used[who] + (who in here) >= 2
                    else "같은 계기판을 또 엶" if f["same"] in opened else "태도 표시" if stance not in STANCES else _wrong(line, 210, nums | _nums(card))
                    or ("너무 짧음" if len(line) < 45 else "계기판을 거꾸로 읽음" if _only(line, f["value"]) else "") or ("기사에 없는 회사" if any(c in line and not _firm_in(c, f"{text} {card}") for c in firms) else "")
-                   or ("계기판 설명을 되풀이" if alike(line, card) > .6 else "예문을 베낌" if alike(line, GOOD) > .35 else "")
+                   or ("계기판 설명을 되풀이" if alike(line, card) > .6 else "예문을 베낌" if alike(line, GOOD) > .35 else "풀이를 베낌" if alike(line, f["say"]) > .6 else "")
                    or _again(who, line, log, texts, signs))
             if why:
                 toss(why, f"{who} {line}")
@@ -719,7 +745,7 @@ def validate(raw: Any, items: list[dict], facts: str = "", companies: set[str] |
                 opened.add(f["same"])
                 texts.append(line)
                 signs |= set(SIGNS.findall(line))
-                views.append({"who": who, "stance": stance, "text": line, "fact": {k: f[k] for k in ("id", "name", "value", "note", "read", "again", "line", "at", "src", "same")}})
+                views.append({"who": who, "stance": stance, "text": line, "fact": {k: f[k] for k in FACT_KEYS}})
         views = views[:3]
         full = _can_compare(views)
         if not full:
