@@ -457,8 +457,9 @@ def munger(f: dict, ctx: dict) -> dict[str, Any] | None:
                       f"빚까지 합친 돈 100원으로 해마다 {r_:.0f}원을 벌었습니다."))
     shut, open_ = sum(1 for x in paths if x[2]), [x[0] for x in paths if x[2] is False]
     pool.append(F("paths", 86, "good" if not open_ else "flat" if len(open_) == 1 else "bad",
-                  "망하는 길 다섯을 뒤졌지만 열린 곳이 없다" if not open_ and shut == 5 else f"망하는 길 다섯 가운데 열린 곳: {'·'.join(open_)}" if open_ else f"확인되는 {shut}개 길은 모두 닫혀 있다",
-                  ("다섯 길이 모두 닫혀 있습니다. 남은 것은 값뿐입니다" if not open_ else f"다섯 가운데 {shut}개는 닫혀 있고 {'·'.join(open_)} 쪽이 열려 있습니다")
+                  "망하는 길 다섯을 뒤졌지만 열린 곳이 없다" if not open_ and shut == 5 else f"망하는 길 {shut + 1}개 가운데 {shut}개는 막혔다 — 남은 곳은 {open_[0]}" if len(open_) == 1 else
+                  f"망하는 길 다섯 가운데 열린 곳: {'·'.join(open_)}" if open_ else f"확인되는 {shut}개 길은 모두 닫혀 있다",
+                  ("다섯 길이 모두 닫혀 있습니다. 남은 것은 값뿐입니다" if not open_ and shut == 5 else f"확인할 수 있는 {shut}개 길은 모두 닫혀 있습니다. 남은 것은 값뿐입니다" if not open_ else f"{shut}개는 닫혀 있고 {'·'.join(open_)} 쪽이 열려 있습니다. 거기서 무너지지 않는지가 이 회사의 물음입니다")
                   + (f" — PER {x_(f['core_per'])}." if ok(f["core_per"]) else ".")))
     score = shut * 14 - len(open_) * 18 + min(mean(roic) or 0, 40) + min(max(lo, -20), 40) * .6 - max(0, (f["core_per"] or 45) - 25) * .5
     return {"pool": pool, "checks": paths, "lines": [("이 이익률 아래면 다시 본다", p_(max(lo, 0), 0))], "score": score, "gate": not open_ or (len(open_) == 1 and lo > 8), "no": _say(pool, "이익률" in open_ and "stress", "빚" in open_ and "debt", "paths"),
