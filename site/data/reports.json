@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T04:19:16",
+  "generated_at": "2026-12-29T06:47:32",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -443,6 +443,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T23:54"
+    },
+    {
+      "id": "2026-12-28-미국의-쿠바-타격-베네수엘라와-무엇이-다를까요",
+      "date": "2026-12-28",
+      "channel": "The Wall Street Journal",
+      "title": "미국의 쿠바 타격, 베네수엘라와 무엇이 다를까요",
+      "summary": "미국의 쿠바 타격이 베네수엘라 개입과 다른 양상을 보일 가능성이 큰 이유를 짚어봅니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-28-미국의-쿠바-타격-베네수엘라와-무엇이-다를까요.html",
+      "video": "https://www.youtube.com/watch?v=1ZqejFjbkPk",
+      "video_id": "1ZqejFjbkPk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:42"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
@@ -39516,6 +39533,23 @@
       ]
     },
     {
+      "id": "2026-09-14-외국인-4조-매도와-삼중-악재에-코스피-3-대-급락-마감",
+      "date": "2026-09-14",
+      "channel": "삼프로TV",
+      "title": "외국인 4조 매도와 삼중 악재에 코스피 3%대 급락 마감",
+      "summary": "외국인 대규모 매도와 세 가지 악재가 겹치며 코스피가 3% 넘게 급락했습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-14-외국인-4조-매도와-삼중-악재에-코스피-3-대-급락-마감.html",
+      "video": "https://www.youtube.com/watch?v=54Jd2eF7gI4",
+      "video_id": "54Jd2eF7gI4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:42"
+    },
+    {
       "id": "2026-09-13-시장을-이끄는-주도주를-찾아내는-율리시즈의-투자-원칙",
       "date": "2026-09-13",
       "channel": "슈퍼개미 이세무사TV",
@@ -42070,6 +42104,23 @@
       "at": "2026-12-29T04:15"
     },
     {
+      "id": "2026-09-07-외국인-기관-동반-매수에-코스피-7천선-눈앞-ai-인프라-기대감-확산",
+      "date": "2026-09-07",
+      "channel": "삼프로TV",
+      "title": "외국인·기관 동반 매수에 코스피 7천선 눈앞…AI 인프라 기대감 확산",
+      "summary": "오픈AI의 새 모델 공개와 외국인·기관의 대규모 매수에 힘입어 코스피가 7천 선을 목전에 두고 마감했습니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-07-외국인-기관-동반-매수에-코스피-7천선-눈앞-ai-인프라-기대감-확산.html",
+      "video": "https://www.youtube.com/watch?v=uXPGOVuoX-0",
+      "video_id": "uXPGOVuoX-0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:43"
+    },
+    {
       "id": "2026-09-06-지속-가능한-수익을-만드는-삼박자-투자법",
       "date": "2026-09-06",
       "channel": "슈퍼개미 이세무사TV",
@@ -43235,6 +43286,23 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-09-03-흔들리는-증시와-두-번째-축",
+      "date": "2026-09-03",
+      "channel": "삼프로TV",
+      "title": "흔들리는 증시와 두 번째 축",
+      "summary": "장중 수직 낙하를 겪은 증시, 취약해진 수급 속 금융주가 새로운 버팀목으로 떠올랐습니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-03-흔들리는-증시와-두-번째-축.html",
+      "video": "https://www.youtube.com/watch?v=UEw7NlnNilA",
+      "video_id": "UEw7NlnNilA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:43"
+    },
+    {
       "id": "2026-09-02-미-이란-충돌과-유가-급등-채권-금리-발작이-뉴욕증시에-미친-영향",
       "date": "2026-09-02",
       "channel": "삼프로TV",
@@ -44122,6 +44190,40 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-09-01-실제-화면으로-확인하는-전자-채굴의-결과",
+      "date": "2026-09-01",
+      "channel": "슈퍼개미 이세무사TV",
+      "title": "실제 화면으로 확인하는 전자 채굴의 결과",
+      "summary": "전자 채굴의 실제 결과와 간접 채굴의 투자 아이디어를 짚어봤습니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-01-실제-화면으로-확인하는-전자-채굴의-결과.html",
+      "video": "https://www.youtube.com/watch?v=ujOo8EYkkmM",
+      "video_id": "ujOo8EYkkmM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:43"
+    },
+    {
+      "id": "2026-09-01-ai-성장은-멈추지-않는다-2028년까지-이어질-반도체-시장의-흐름",
+      "date": "2026-09-01",
+      "channel": "삼프로TV",
+      "title": "AI 성장은 멈추지 않는다, 2028년까지 이어질 반도체 시장의 흐름",
+      "summary": "AI 투자 거품 논란과 2028년 반도체 수급 전망을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-01-ai-성장은-멈추지-않는다-2028년까지-이어질-반도체-시장의-흐름.html",
+      "video": "https://www.youtube.com/watch?v=kWubsT6amQY",
+      "video_id": "kWubsT6amQY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:45"
+    },
+    {
       "id": "2026-08-31-미-연준의-금리-인상-시사와-경제-지표의-잠정치-발표",
       "date": "2026-08-31",
       "channel": "손에 잡히는 경제",
@@ -44563,6 +44665,23 @@
         "rs7GoxJV7JM",
         "gTOGk63xImk"
       ]
+    },
+    {
+      "id": "2026-08-31-9월-코스피는-박스권-횡보-업종별-순환매에-주목할-때",
+      "date": "2026-08-31",
+      "channel": "삼프로TV",
+      "title": "9월 코스피는 박스권 횡보, 업종별 순환매에 주목할 때",
+      "summary": "코스피가 횡보장에 들어설 가능성이 높은 가운데, 업종별 빠른 순환매 속에서 2차전지와 전력기기 흐름을 지켜볼 필요가 있다는 분석입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-31-9월-코스피는-박스권-횡보-업종별-순환매에-주목할-때.html",
+      "video": "https://www.youtube.com/watch?v=erSGwX9Ml_g",
+      "video_id": "erSGwX9Ml_g",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T06:45"
     },
     {
       "id": "2026-08-30-강대국을-움직이는-작은-나라들-글로벌-공급망의-숨은-변수",
