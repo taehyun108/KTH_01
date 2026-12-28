@@ -24,12 +24,11 @@
   "2026-12-25": 641,
   "2026-12-26": 401,
   "2026-12-27": 703,
-  "2026-12-28": 94
+  "2026-12-28": 99
  },
  "not_past": [
   "-12SkzoFwe4",
   "4rSebNN4qgQ",
-  "6d6s_L-CT5A",
   "6krczgbRWtQ",
   "6tKyBJVi0Rk",
   "8IGaE8Bm8s8",
@@ -55,19 +54,16 @@
   "hWOf85TBZHw",
   "i5e6vtYTWU4",
   "j0XzQOKipfM",
-  "j7-8C4JYwQc",
-  "lLuk2AiaCsc",
   "vDA5Mv5l6Po",
   "yV0XTcQXFrM",
-  "z2jhIh3qT_8",
-  "zH2kj5ScOmM"
+  "z2jhIh3qT_8"
  ],
  "alone": [],
  "no_text": {
-  "3Q-kiRNXoGw": 2,
-  "lLuk2AiaCsc": 1
+  "3Q-kiRNXoGw": 2
  },
  "items": {
+  "yTeP4Rg6uqg": "2026-12-28|2|삼프로TV",
   "E8hhVlUoYDU": "2026-12-27|0|삼프로TV",
   "85DdDq1hIuQ": "2026-12-26|0|손석희의 12시",
   "06Y-02uRZnE": "2026-12-26|0|삼프로TV",
@@ -527,11 +523,8 @@
   "lDv3eq6z5RM": "2026-07-05|0|삼프로TV",
   "RS0BllqvezA": "2026-07-05|0|언더스탠딩",
   "5AjkUul16ws": "2026-07-05|1|손석희의 12시",
-  "lLuk2AiaCsc": "2026-07-04|2|삼프로TV",
-  "eGRYtwYCOGI": "2026-07-04|2|손에 잡히는 경제",
   "NEtg_upeNy0": "2026-07-04|1|슈퍼개미 이세무사TV",
   "wqmn8co6VpM": "2026-07-03|0|손석희의 12시",
-  "j7-8C4JYwQc": "2026-07-03|2|삼프로TV",
   "dh7LuIKmLwc": "2026-07-03|0|CNBC International",
   "blC-QSVsckA": "2026-07-03|2|손석희의 12시",
   "a5eehJZ7lKA": "2026-07-03|1|삼프로TV",
@@ -545,9 +538,7 @@
   "9pGF4JoFoV0": "2026-07-03|2|삼프로TV",
   "8IGaE8Bm8s8": "2026-07-03|2|삼프로TV",
   "6krczgbRWtQ": "2026-07-03|2|삼프로TV",
-  "6d6s_L-CT5A": "2026-07-03|2|슈퍼개미 이세무사TV",
   "4rSebNN4qgQ": "2026-07-03|2|손에 잡히는 경제",
-  "zH2kj5ScOmM": "2026-07-02|2|손석희의 12시",
   "z2jhIh3qT_8": "2026-07-02|2|삼프로TV",
   "yV0XTcQXFrM": "2026-07-02|2|슈카월드",
   "vDA5Mv5l6Po": "2026-07-02|2|삼프로TV",
