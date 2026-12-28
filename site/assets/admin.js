@@ -403,7 +403,7 @@
   }
   function mailGuide() {
     const key = /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
-    return `<p class="a-off"><b>지금은 꺼져 있습니다.</b> 내 구글 계정(Gmail)이 메일을 보내도록 한 번만 이어 두면 켜집니다. PC 에서 3분쯤 걸립니다. 새로 가입할 것도, 내는 돈도 없습니다.</p>
+    return `<p class="a-off"><b>지금은 꺼져 있습니다.</b> 내 구글 계정(Gmail)이 메일을 보내도록 한 번만 이어 두면 켜집니다. PC에서 3분쯤 걸립니다. 새로 가입할 것도, 내는 돈도 없습니다.</p>
       <ol class="a-guide">
         <li><b>알림 받을 메일을 적고 코드를 복사하세요.</b>
           <form class="a-add" id="mail-copy" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="name@naver.com" aria-label="알림 받을 메일 주소" /><button class="btn solid">코드 복사</button></form>${mailNote('copy')}</li>
@@ -416,6 +416,7 @@
         <li><b><kbd>액세스 승인</kbd> 을 누르고 내 계정을 고르세요.</b>
           <span>‘Google에서 확인하지 않은 앱’이 나오면 왼쪽 아래 <kbd>고급</kbd> 을 누르고, 그 아래 <kbd>제목 없는 프로젝트(으)로 이동</kbd> 을 누릅니다. 방금 직접 붙여 넣은 코드라서 나오는 안내입니다. 다음 화면에 네모 칸이 있으면 모두 고르고 <kbd>계속</kbd> 이나 <kbd>허용</kbd> 을 누릅니다.</span></li>
         <li><b>마지막에 나온 웹 앱 URL 을 복사해 여기에 붙여 넣으세요.</b>
+          <span>바로 시험 메일이 갑니다. 메일이 오면 화면 아래에 나오는 <kbd>저장</kbd> 을 누르세요. 그래야 켜집니다.</span>
           <form class="a-add" id="mail-link" novalidate><input name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" aria-label="웹 앱 URL" /><button class="btn solid">잇기</button></form>${mailNote('link')}</li>
       </ol>
       <p class="a-note">메일 주소는 내 구글 계정 안에만 남습니다. 누구나 볼 수 있는 이 사이트에는 스크립트의 번호만 적습니다. 그 번호를 알아도 정해 둔 알림 글만 나가고, 주소는 알 수 없습니다.</p>`;
