@@ -158,7 +158,7 @@
 .a-steps { max-width: 104ch; margin: 14px 0 12px; padding-left: 20px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.7; }
 .a-steps li + li { margin-top: 5px; }
 .a-steps b { color: var(--text); }
-.a-list + .a-add { margin-top: 10px; }
+.a-list + .a-add, .a-note + .a-add { margin-top: 12px; }
 .a-plain { margin: 0; padding-left: 18px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.7; }
 .a-plain li + li { margin-top: 8px; }
 .a-plain b { color: var(--text); }
