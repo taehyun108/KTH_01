@@ -407,7 +407,8 @@ def main() -> int:
         print("GEMINI_API_KEY 미설정 — 리포트 생성 단계를 건너뜁니다.", file=sys.stderr)
         return 0
 
-    from config import BACKLOG_SINCE, MAX_AGE_DAYS
+    from config import BACKLOG_SINCE, MAX_AGE_DAYS, PAST_ON, SKIP_WORDS
+    from site_settings import skipped
     import backlog
     import fetch_history
     from fetch_history import collect_history
@@ -447,6 +448,10 @@ def main() -> int:
     if (undated := sum(1 for c in candidates if not (c.get("published") or ""))):
         print(f"  게시일을 모르는 {undated}건은 이번에 보지 않습니다" + ("" if yt_meta.available() else " — 공식 API 를 쓸 수 없습니다"))
         candidates = [c for c in candidates if c.get("published")]
+    # 관리자 페이지에서 적어 둔 '건너뛸 낱말'. 판정으로 남기지 않는다 — 낱말을 지우면 다시 보게
+    if (n_word := sum(1 for c in candidates if skipped(c.get("title") or "", SKIP_WORDS))):
+        print(f"  건너뛸 낱말이 제목에 있는 {n_word}건을 뺍니다")
+        candidates = [c for c in candidates if not skipped(c.get("title") or "", SKIP_WORDS)]
     # 회원 전용 영상은 열리지 않는다. 목록이 이상하게 길면(후보의 5분의 1 넘게) 믿지 않고 예전처럼 열어 본다.
     closed = backlog.members_only(since)
     if (n_closed := sum(1 for c in candidates if c["video_id"] in closed)) > max(20, len(candidates) // 5):
@@ -532,7 +537,9 @@ def main() -> int:
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
     try:
         more = backlog.fill(past, since, seen | judged | closed, blocked | {c["video_id"] for c in candidates},
-                            generate_report.past_room(), _round_robin, generate_report.past_capacity(), generate_report.past_share())
+                            generate_report.past_room(), _round_robin, generate_report.past_capacity(), generate_report.past_share()) if PAST_ON else []
+        if not PAST_ON:
+            print("  [지난 영상] 관리자 페이지에서 꺼 두었습니다 — 새 영상만 봅니다")
     except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
         print(f"  [지난 영상] 고르지 못했습니다 — {exc.__class__.__name__}: {str(exc)[:80]}", file=sys.stderr)
         more = []

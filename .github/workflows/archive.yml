@@ -41,7 +41,7 @@ on:
   workflow_dispatch:
     inputs:
       since:
-        description: "지난 영상을 어디까지 거슬러 채울지(YYYY-MM-DD). 비우면 scripts/config.py 의 BACKLOG_SINCE"
+        description: "지난 영상을 어디까지 거슬러 채울지(YYYY-MM-DD). 비우면 관리자 페이지에서 정한 날짜"
         required: false
         default: ""
 

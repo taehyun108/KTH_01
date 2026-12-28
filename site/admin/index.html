@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>관리자 · 이차전지 리포트 아카이브</title>
+  <link rel="stylesheet" href="../assets/style.css?v=54" />
+  <link rel="stylesheet" href="../assets/admin.css?v=1" />
+</head>
+<body class="adm">
+  <header class="site-header">
+    <div class="wrap">
+      <div class="header-top">
+        <h1>⚙️ 관리자</h1>
+        <nav class="top-nav">
+          <a class="home-btn" href="../news/" title="리포트 목록으로">홈</a>
+          <a class="home-btn" href="https://github.com/taehyun108/KTH_01/actions" target="_blank" rel="noopener" title="실행 기록 전체 보기">GitHub</a>
+          <button class="home-btn master-btn on" id="off" type="button" hidden>🔓 마스터 해제</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+  <div class="a-tabs" id="tabs" hidden><nav class="wrap" aria-label="관리 메뉴"></nav></div>
+  <main class="wrap" id="app"><p class="a-wait">확인하는 중…</p></main>
+  <div class="a-bar" id="bar" role="region" aria-label="바꾼 것" hidden></div>
+  <noscript><p class="wrap a-wait">자바스크립트를 켜야 쓸 수 있습니다.</p></noscript>
+  <script src="../assets/master.js?v=1"></script>
+  <script src="../assets/admin.js?v=1"></script>
+</body>
+</html>

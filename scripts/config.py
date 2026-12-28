@@ -1,8 +1,5 @@
 """
-파이프라인 공용 설정 — 채널 목록, 키워드, 경로.
-
-채널 ID(channel_id)는 유튜브 채널 페이지 → '정보' 탭 또는 페이지 소스에서 확인 후
-아래 CHANNELS 의 channel_id 를 채워 넣으세요. (현재는 뼈대용 placeholder)
+파이프라인 공용 설정 — 키워드, 경로, 그리고 관리자 페이지에서 고치는 설정(채널 목록 등)을 읽어 온다.
 """
 
 import os
@@ -22,33 +19,17 @@ DRAFTS_DIR = ROOT / "drafts"          # 애매한 건 수동 확인용
 SITE_BASE_URL = "https://taehyun108.github.io/KTH_01"
 
 # ---------------------------------------------------------------------------
-# RSS 소스 — 대형 경제·시사 채널 (배터리 전문 채널 아님)
-#   channel_id 는 유튜브 채널 '정보' 탭 / 페이지 소스에서 확인해 채워 넣을 것.
-#   RSS URL 패턴: https://www.youtube.com/feeds/videos.xml?channel_id=<ID>
+# 관리자 페이지에서 고치는 설정(site/data/settings.json) — 채널 목록·지난 영상·건너뛸 낱말·텔레그램.
+#   여기를 고치지 말고 관리자 페이지에서 바꾼다. 기본값과 확인 규칙은 site_settings.py 에 있다.
 # ---------------------------------------------------------------------------
-CHANNELS = [
-    # 국내 경제·시사 채널
-    {"name": "삼프로TV",            "channel_id": "UChlv4GSd7OQl3js-jkLOnFA"},
-    {"name": "슈카월드",            "channel_id": "UCsJ6RuBiTVWRX156FVbeaGg"},
-    {"name": "언더스탠딩",          "channel_id": "UCIUni4ScRp4mqPXsxy62L5w"},
-    {"name": "소수몽키",            "channel_id": "UCC3yfxS5qC6PCwDzetUuEWg"},
-    {"name": "슈퍼개미 이세무사TV",  "channel_id": "UCowHl0BGalL433P6bCBgeKA"},
-    {"name": "손석희의 12시",        "channel_id": "UCSb2WFb8m73erqFmP04Mokw"},
-    {"name": "손에 잡히는 경제",      "channel_id": "UCiYbaVEODktcsh09454Grow"},
-    # 박종훈의 지식한방 (@kpunch) — 2026-08-09 추가.
-    # 채널 id 는 PLAYBOARD 채널 페이지와 youtube.com/channel/<id>/videos('jisik-hanbang')
-    # 두 곳에서 교차 확인했다. scripts/check_channels.py 로 실제 응답도 확인할 수 있다.
-    {"name": "박종훈의 지식한방",     "channel_id": "UCOB62fKRT7b73X7tRxMuN2g"},
-    # 전인구경제연구소는 사용자 요청으로 제외됨.
-    # 해외 거시경제·시사 채널 (영어) — 자막/키워드는 영문 처리
-    {"name": "Patrick Boyle",       "channel_id": "UCASM0cgfkJxQ1ICmRilfHLw"},
-    {"name": "Economics Explained", "channel_id": "UCZ4AMrDcNrfy3X6nsU8-rPg"},
-    {"name": "ColdFusion",          "channel_id": "UC4QZ_LsYcvcq7qOsOhpAX4A"},
-    {"name": "Money & Macro",       "channel_id": "UCCKpicnIwBP3VPxBAZWDeNA"},
-    {"name": "The Plain Bagel",     "channel_id": "UCFCEuCsyWP0YkP3CZ3Mr01Q"},
-    {"name": "CNBC International",   "channel_id": "UCo7a6riBFJ3tkeHjvkXPn1g"},
-    {"name": "The Wall Street Journal", "channel_id": "UCK7tptUDHh-RYDsdxO1-5QQ"},
-]
+import site_settings  # noqa: E402
+
+SETTINGS = site_settings.load()
+_as_channel = lambda c: {"name": c["name"], "channel_id": c["id"]}       # noqa: E731
+CHANNELS = [_as_channel(c) for c in SETTINGS["channels"] if c["on"]]          # 켜 둔 채널만 — 새 영상도 지난 영상도 여기서 찾는다
+PAUSED = {c["name"] for c in SETTINGS["channels"] if not c["on"]}            # 꺼 둔 채널 이름 — 올린 글과 기다리던 목록은 그대로 두고 새로 보지만 않는다
+SKIP_WORDS = SETTINGS["skip_words"]
+TELEGRAM_ON = SETTINGS["telegram"]
 
 RSS_URL = "https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
 
@@ -265,7 +246,9 @@ CHANNEL_LOOKBACK = 120
 #   앞당기면 다음 실행이 그만큼 더 거슬러 목록을 받는다(유튜브 API 200유닛 안팎, 한 번만).
 #   예전에는 '한정된 쿼터를 과거 영상이 먹어 최신 영상이 밀린다'는 이유로 꺼 두었다. 이제는 앞으로 올라올 새 영상의
 #   몫을 먼저 떼어 두고(video_budget.new_room) 그 나머지만 쓰므로 켜 둔다.
-BACKLOG_SINCE = "2026-01-01"
+#   날짜와 켜고 끄기는 관리자 페이지의 '지난 영상 채우기'에서 바꾼다.
+BACKLOG_SINCE = SETTINGS["past"]["since"]
+PAST_ON = SETTINGS["past"]["on"]
 
 # RSS(최신) 수집 시 이 일수보다 오래된 영상은 후보에서 제외 — 최신 자료 우선 확보용.
 MAX_AGE_DAYS = 30

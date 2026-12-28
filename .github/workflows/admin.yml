@@ -1,0 +1,62 @@
+name: Admin request
+
+# 관리자 페이지(site/admin/)에서 [저장]·[실행]을 누르면 "[관리] …" 이슈가 열린다. 그 요청을 확인해 반영한다.
+#
+#   실제 권한은 여기서 지켜진다 — 저장소 주인이 연 이슈만 받는다. 화면의 마스터 비밀번호는 실수를 막는 자물쇠일 뿐이다.
+#   할 수 있는 일은 scripts/admin_apply.py 의 OPS 에 적힌 것뿐이고, 요청에 적힌 글은 환경변수로만 넘긴다(명령에 끼워 넣지 않는다).
+on:
+  issues:
+    types: [opened]
+  # 비밀번호를 잊었을 때: 아래 칸에 reset 이라고 적고 실행하면 처음 비밀번호로 돌아간다(저장소 주인만 실행할 수 있다)
+  workflow_dispatch:
+    inputs:
+      request:
+        description: "reset = 마스터 비밀번호를 처음 값으로. 그 밖에는 관리자 페이지가 만드는 JSON"
+        required: true
+        type: string
+
+permissions:
+  contents: write   # 설정·글 목록 커밋
+  issues: write     # 결과를 적고 이슈 닫기
+  actions: write    # 발행·배포 같은 다른 워크플로 부르기
+
+jobs:
+  apply:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.issue.title, '[관리]') &&
+       github.event.issue.user.login == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      # 두 요청이 겹치면 늦은 쪽의 올리기가 거부된다. 그때는 새로 받은 main 위에서 처음부터 다시 반영한다.
+      - name: Apply the request
+        id: apply
+        env:
+          REQUEST: ${{ inputs.request }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          WHERE: ${{ github.event_name == 'issues' && format('이슈 #{0}', github.event.issue.number) || '수동 실행' }}
+        run: |
+          for i in 1 2 3; do
+            python3 scripts/admin_apply.py apply || exit 1      # 중간에 멈췄으면 고치다 만 파일을 올리지 않는다
+            if bash scripts/push_site.sh "chore: 관리자 요청 반영 ($WHERE)"; then exit 0; fi
+            echo "다시 받아 처음부터 반영합니다 ($i/3)"
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          exit 1
+
+      - name: Start other workflows, report back and close the issue
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          COMMITTED: ${{ steps.apply.outputs.committed }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 scripts/admin_apply.py finish

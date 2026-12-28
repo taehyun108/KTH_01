@@ -1,0 +1,87 @@
+{
+ "v": 1,
+ "changed": "",
+ "channels": [
+  {
+   "id": "UChlv4GSd7OQl3js-jkLOnFA",
+   "name": "삼프로TV",
+   "on": true
+  },
+  {
+   "id": "UCsJ6RuBiTVWRX156FVbeaGg",
+   "name": "슈카월드",
+   "on": true
+  },
+  {
+   "id": "UCIUni4ScRp4mqPXsxy62L5w",
+   "name": "언더스탠딩",
+   "on": true
+  },
+  {
+   "id": "UCC3yfxS5qC6PCwDzetUuEWg",
+   "name": "소수몽키",
+   "on": true
+  },
+  {
+   "id": "UCowHl0BGalL433P6bCBgeKA",
+   "name": "슈퍼개미 이세무사TV",
+   "on": true
+  },
+  {
+   "id": "UCSb2WFb8m73erqFmP04Mokw",
+   "name": "손석희의 12시",
+   "on": true
+  },
+  {
+   "id": "UCiYbaVEODktcsh09454Grow",
+   "name": "손에 잡히는 경제",
+   "on": true
+  },
+  {
+   "id": "UCOB62fKRT7b73X7tRxMuN2g",
+   "name": "박종훈의 지식한방",
+   "on": true
+  },
+  {
+   "id": "UCASM0cgfkJxQ1ICmRilfHLw",
+   "name": "Patrick Boyle",
+   "on": true
+  },
+  {
+   "id": "UCZ4AMrDcNrfy3X6nsU8-rPg",
+   "name": "Economics Explained",
+   "on": true
+  },
+  {
+   "id": "UC4QZ_LsYcvcq7qOsOhpAX4A",
+   "name": "ColdFusion",
+   "on": true
+  },
+  {
+   "id": "UCCKpicnIwBP3VPxBAZWDeNA",
+   "name": "Money & Macro",
+   "on": true
+  },
+  {
+   "id": "UCFCEuCsyWP0YkP3CZ3Mr01Q",
+   "name": "The Plain Bagel",
+   "on": true
+  },
+  {
+   "id": "UCo7a6riBFJ3tkeHjvkXPn1g",
+   "name": "CNBC International",
+   "on": true
+  },
+  {
+   "id": "UCK7tptUDHh-RYDsdxO1-5QQ",
+   "name": "The Wall Street Journal",
+   "on": true
+  }
+ ],
+ "past": {
+  "on": true,
+  "since": "2026-01-01"
+ },
+ "skip_words": [],
+ "telegram": true
+}

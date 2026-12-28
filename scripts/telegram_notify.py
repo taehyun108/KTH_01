@@ -263,6 +263,10 @@ def recent_only(reports: list[dict], today: date | None = None) -> list[dict]:
 
 def _from_state() -> int:
     """run_pipeline 이 이번 실행에서 새로 만든 리포트를 골라 보낸다."""
+    from config import TELEGRAM_ON
+    if not TELEGRAM_ON:
+        print("  텔레그램: 관리자 페이지에서 꺼 두었습니다 — 알림을 보내지 않습니다")
+        return 0
     if not enabled():
         print(f"  텔레그램: {' · '.join(missing())} 미등록 — 알림을 건너뜁니다")
         return 0

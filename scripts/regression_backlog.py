@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    return {"since": "", "checked": "", "through": {}, "seen": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
 
 
 def check_backlog_listing() -> list[str]:

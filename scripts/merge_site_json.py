@@ -66,10 +66,26 @@ def merge_budget(base: dict, up: dict, mine: dict) -> dict:
     return out
 
 
+def merge_backlog(base: dict, up: dict, mine: dict) -> dict:
+    """기다리는 지난 영상 — 거의 아카이브만 쓰고 틀려도 다음 실행이 다시 받으므로 내 것을 둔다.
+
+    다만 아카이브가 도는 사이 관리자 페이지에서 뺀 채널은 되살리지 않고, 하루에 본 편수는 큰 쪽을 남긴다.
+    """
+    if not mine:
+        return up
+
+    def names(d: dict) -> set[str]:
+        return {row.split("|", 2)[2] for row in (d.get("items") or {}).values()}
+    gone, was, now = names(base) - names(up), base.get("through") or {}, up.get("through") or {}
+    a, b = up.get("seen") or {}, mine.get("seen") or {}
+    return {**mine, "through": {c: d for c, d in (mine.get("through") or {}).items() if c in now or c not in was},
+            "seen": {d: max(a.get(d, 0), b.get(d, 0)) for d in sorted({**a, **b})},
+            "items": {v: row for v, row in (mine.get("items") or {}).items() if row.split("|", 2)[2] not in gone}}
+
+
 # 파일마다 (합치는 법, 저장 형식). 형식은 각 파일을 쓰는 코드(report_archive·seen_store·video_budget·backlog)와 같아야 한다.
-#   backlog.json 은 아카이브만 쓰고, 틀려도 다음 실행이 다시 받는다 — 내 것을 그대로 둔다.
 KINDS = {
-    "backlog.json": (lambda base, up, mine: mine or up, {"indent": 1}),
+    "backlog.json": (merge_backlog, {"indent": 1}),
     "reports.json": (merge_reports, {"indent": 2}),
     "skipped.json": (merge_skipped, {"indent": 1, "sort_keys": True}),
     "video_budget.json": (merge_budget, {"indent": 1}),

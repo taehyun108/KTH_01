@@ -27,10 +27,11 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from config import (CHANNELS, DATA_DIR, KW_APPLICATION, KW_DIRECT, KW_EN_APPLICATION, KW_EN_DIRECT, KW_EN_TRADE,
-                    KW_TRADE)
+                    KW_TRADE, PAUSED, SKIP_WORDS)
+from site_settings import skipped
 
 BACKLOG_JSON = DATA_DIR / "backlog.json"
 API_URL = "https://www.googleapis.com/youtube/v3/playlistItems"
@@ -43,6 +44,8 @@ UNSCORED, HINTED = -1, -2   # 아직 점수를 안 매긴 영상 · 그중 제�
 HINT = KW_DIRECT + KW_APPLICATION + KW_TRADE + KW_EN_DIRECT + KW_EN_APPLICATION + KW_EN_TRADE
 SCORE_CALLS = 6             # 한 실행에서 점수를 매기는 데 쓸 호출 수(한 번에 80편)
 GIVE_UP = 3                 # 이만큼 열어 봐도 근거를 못 찾은 영상은 그만 본다
+PAST_AFTER = 3              # 올라온 지 이만큼(일) 넘은 것이 '지난 영상'이다 — 목록 화면의 '○○ 추가' 표시(app.js addedNote)와 같은 기준
+SEEN_DAYS = 30              # 하루에 지난 영상을 몇 편 보았는지 이만큼(일) 적어 둔다
 # 그날그날의 시황 — 지난 것은 값이 가장 빨리 떨어지고, '전체보기'는 따로 올린 꼭지들과 내용이 겹친다. 맨 뒤에 본다.
 BRIEF = re.compile(r"시황|마켓\s*워치|모닝\s*브리핑|클로징벨|전체보기|오늘의 주식|오늘아침|Market Clos", re.I)
 
@@ -121,8 +124,8 @@ def members_only(since: str, page=_page) -> set[str]:
 
 # ── 목록 파일 ────────────────────────────────────────────────────────────
 def load() -> dict:
-    """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "items"{영상: [게시일, 점수, 채널]}}"""
-    empty = {"since": "", "checked": "", "through": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "seen"{날: 그날 본 지난 영상 수}, "items"{영상: [게시일, 점수, 채널]}}"""
+    empty = {"since": "", "checked": "", "through": {}, "seen": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
     try:
         data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
         items = {}
@@ -139,6 +142,7 @@ def save(state: dict) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     BACKLOG_JSON.write_text(json.dumps(
         {"since": state["since"], "checked": state["checked"], "through": state["through"],
+         "seen": dict(sorted((state.get("seen") or {}).items())[-SEEN_DAYS:]),
          **{k: sorted(set(state.get(k) or []) & set(state["items"])) for k in ("not_past", "alone")},
          "no_text": {vid: n for vid, n in sorted((state.get("no_text") or {}).items()) if vid in state["items"]},
          "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -202,7 +206,7 @@ def score(state: dict, skip: set[str], calls: int) -> int:
     """점수가 없는 영상에 점수를 매긴다(80편에 호출 한 번). 제목에 배터리·통상 낱말이 있는 것 → 최신 순."""
     import triage
     items = state["items"]
-    wait = sorted((v for v, row in items.items() if row[1] < 0 and v not in skip), key=lambda v: items[v][0], reverse=True)
+    wait = sorted((v for v, row in items.items() if row[1] < 0 and v not in skip and row[2] not in PAUSED), key=lambda v: items[v][0], reverse=True)
     wait.sort(key=lambda v: items[v][1])
     cands = describe(state, wait[:max(0, calls) * triage.CHUNK])
     if not cands:
@@ -224,7 +228,7 @@ def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
     """
     days: dict[tuple, list[dict]] = defaultdict(list)
     for v, (day, s, name) in state["items"].items():
-        if s > 0 and v not in skip:
+        if s > 0 and v not in skip and name not in PAUSED:       # 꺼 둔 채널은 목록에만 남겨 둔다
             days[(s > 1, day, s)].append({"video_id": v, "published": day, "channel": name})      # 지난 시황(1점)은 맨 뒤
     ids: list[str] = []
     for key in sorted(days, reverse=True):
@@ -254,6 +258,12 @@ def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, sp
     if more[0] > 0:             # 너무 긴 영상을 걸러 낼 몫까지 넉넉히 고른다
         rest = pick(state, skip | more[1] | {c["video_id"] for c in got}, more[0] * 3 // 2, spread)
         got += [c for c in rest if 0 < (c.get("duration") or 0) <= more[2]][:more[0]]
+    out = [c for c in got if skipped(c["title"], SKIP_WORDS)]
+    for c in out:               # 관리자 페이지에서 적어 둔 '건너뛸 낱말' — 자리를 차지하지 않게 무관(0점)으로 적어 둔다
+        state["items"][c["video_id"]][1] = 0
+    if out:
+        print(f"  [지난 영상] 건너뛸 낱말이 제목에 있는 {len(out)}편은 보지 않습니다")
+        got = [c for c in got if not skipped(c["title"], SKIP_WORDS)]
     print(f"  [지난 영상] 점수 {n}편 새로 매김 · 이번 실행에서 최대 {len(got)}편까지 이어서 봅니다")
     return got
 
@@ -266,23 +276,34 @@ def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
             state["items"][c["video_id"]] = [day, s, c.get("channel", "")]
 
 
-def settle(state: dict, done: set[str], store: dict[str, dict]) -> None:
-    """발행했거나 판정이 끝난 영상을 목록에서 뺀다. 여러 번 열어도 근거를 못 찾은 것도 그만 본다."""
+def settle(state: dict, done: set[str], store: dict[str, dict], today: str = "") -> None:
+    """발행했거나 판정이 끝난 영상을 목록에서 뺀다. 여러 번 열어도 근거를 못 찾은 것도 그만 본다.
+
+    뺀 것 가운데 지난 영상이 몇 편인지 날마다 적어 둔다 — 관리자 페이지가 '하루 몇 편씩, 언제 끝나나'를 여기서 읽는다.
+    """
     import seen_store as ss
+    today = today or datetime.now(timezone(timedelta(hours=9))).date().isoformat()
+    past = (date.fromisoformat(today) - timedelta(days=PAST_AFTER)).isoformat()
+    n = 0
     for vid in list(state["items"]):
         e = store.get(vid) or {}
         judged = e and e.get("reason") not in ss.RETRYABLE
         tired = e.get("v") == ss.JUDGE_VERSION and int(e.get("tries") or 1) >= GIVE_UP
         if vid in done or judged or tired:
-            del state["items"][vid]
+            day, s, _ = state["items"].pop(vid)
+            n += s != 0 and day < past
+    if n:
+        seen = state.setdefault("seen", {})
+        seen[today] = seen.get(today, 0) + n
 
 
 def summary(state: dict) -> str:
-    n = Counter("wait" if row[1] < 0 else row[1] for row in state["items"].values())
+    rows = [row for row in state["items"].values() if row[2] not in PAUSED]
+    n = Counter("wait" if row[1] < 0 else row[1] for row in rows)
     left = n[3] + n[2] + n[1] + n["wait"]
-    days = [row[0] for row in state["items"].values() if row[1]]
+    days = [row[0] for row in rows if row[1]]
     return (f"남은 지난 영상 {left:,}편 (배터리·통상 {n[3]} · 경제 {n[2]} · 지난 시황 등 {n[1]} · 점수 전 {n['wait']})"
-            + (f" · {min(days)} 부터" if days else " — 목록을 다 채웠습니다. 더 거슬러 가려면 config.BACKLOG_SINCE 를 앞당기세요"))
+            + (f" · {min(days)} 부터" if days else " — 목록을 다 채웠습니다. 더 거슬러 가려면 관리자 페이지에서 날짜를 앞당기세요"))
 
 
 def count(since: str) -> int:

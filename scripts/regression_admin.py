@@ -1,0 +1,332 @@
+"""관리자 페이지 검사 — 화면(site/admin/)이 보내는 일을 처리기(admin_apply.py)가 아는가, 틀린 요청을 걸러 내는가,
+설정이 어떻게 바뀌어도 발행이 멈추지 않는가.
+
+2026-12-28 에 만들었다. 브라우저에 GitHub 토큰을 넣어 두던 방식과, 코드에 적혀 있던 마스터 비밀번호를 없애면서.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _read(path: str) -> str:
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def _code(js: str) -> str:
+    """// 로 시작하는 주석 줄을 뺀다 — 주석 속 언급을 코드로 오인하지 않게."""
+    return "\n".join(line for line in js.splitlines() if not line.strip().startswith("//"))
+
+
+def check_admin_page_wiring() -> list[str]:
+    """토큰 버튼 자리에 관리자 탭이 있고, 비밀번호를 거쳐야 열리고, 비밀번호·열쇠가 코드에 남아 있지 않은가."""
+    out = []
+    page, app, master, admin = _read("site/news/index.html"), _code(_read("site/assets/app.js")), _code(_read("site/assets/master.js")), _code(_read("site/assets/admin.js"))
+    nav = page[page.index('<nav class="top-nav">'):page.index("</nav>")]
+    if "gh-token" in page + app or "토큰" in nav:
+        out.append("  [토큰 버튼] 2026-12-28 에 없앤 것이 다시 들어왔습니다")
+    if 'href="../admin/"' not in nav or nav.index('id="admin-btn"') < nav.index('id="master-btn"'):
+        out.append("  [관리자 탭] 목록 화면 위쪽, 마스터 단추 다음에 있어야 합니다")
+    for name, text in (("app.js", app), ("master.js", master), ("admin.js", admin)):
+        if re.search(r"MASTER_PW|window\.prompt|Bearer|Authorization", text):
+            out.append(f"  [{name}] 비밀번호나 GitHub 열쇠를 브라우저 코드에서 다루면 안 됩니다(사이트도 저장소도 공개입니다)")
+    if "Master.ask(" not in app[app.index("async function openAdmin"):app.index("function requestSend")]:
+        out.append("  [관리자 탭] 마스터 모드가 꺼져 있으면 비밀번호부터 물어야 합니다")
+    if "Master.recheck().then((on) => (on ? open() : locked()))" not in admin:
+        out.append("  [관리자 화면] 주소로 바로 들어와도 마스터 모드가 아니면 잠겨 있어야 합니다")
+    for html in ("site/news/index.html", "site/admin/index.html"):
+        order = re.findall(r'<script src="../assets/(\w+)\.js', _read(html))
+        if len(order) != 2 or order[0] != "master":
+            out.append(f"  [{html}] master.js 를 먼저 불러야 합니다: {order}")
+    vers = {html: re.findall(r"assets/(style\.css|master\.js)\?v=(\d+)", _read(html)) for html in ("site/news/index.html", "site/admin/index.html")}
+    if len({tuple(sorted(v)) for v in vers.values()}) != 1:
+        out.append(f"  [버전] 두 화면이 같은 style.css·master.js 를 불러야 합니다: {vers}")
+    # 카드의 단추 셋은 모두 GitHub 요청으로 나간다. 끝난 뒤에는 자료만 다시 받는다 — init() 을 다시 부르면 단추가 두 번씩 눌린다
+    for fn in ("requestSend", "requestDelete", "requestSummary"):
+        m = re.search(rf"function {fn}\([\s\S]*?\n\}}", app)
+        if not m or "Master.request(" not in m[0]:
+            out.append(f"  [{fn}] Master.request 로 보내야 합니다")
+    if "async function reload()" not in app or "master:done" not in app:
+        out.append("  [목록 화면] 요청이 끝나면 reload() 로 자료만 다시 받아야 합니다")
+    if 'content="noindex"' not in _read("site/admin/index.html"):
+        out.append("  [관리자 화면] 검색에 나오지 않게 noindex 가 있어야 합니다")
+    return out
+
+
+def check_admin_ops_agree() -> list[str]:
+    """화면이 보내는 일·한도·주기가 처리기와 워크플로에 적힌 것과 같은가."""
+    import admin_apply as A
+    import site_settings as S
+    import video_budget as V
+    out = []
+    js, flows = _read("site/assets/admin.js"), ROOT / ".github/workflows"
+    sent = set(re.findall(r"op: '([\w.]+)'", js)) | set(re.findall(r"'(channel\.(?:on|off))'", js))
+    if sent - set(A.OPS):
+        out.append(f"  [모르는 일] 화면은 보내는데 admin_apply.OPS 에 없습니다: {sorted(sent - set(A.OPS))}")
+    if (unused := set(A.OPS) - sent - {"password.reset"}):
+        out.append(f"  [쓰지 않는 일] admin_apply.OPS 에만 있습니다: {sorted(unused)}")
+    rows = re.findall(r"^    \['(\w+)', '[^']+', '[^']+', '[^']+', '([\w-]+\.yml)', '([^']+)'\],$", js, re.M)
+    if {(k, f) for k, f, _ in rows} != {(k, v[0]) for k, v in A.RUNS.items()}:
+        out.append(f"  [실행 목록] 화면 {[(k, f) for k, f, _ in rows]} 과 admin_apply.RUNS 가 다릅니다")
+    uses = [(v[0], set(v[1])) for v in A.RUNS.values()] + [("send-report.yml", {"report_id"}), ("summarize-url.yml", {"video_url"}), ("admin.yml", {"request"})]
+    for f, inputs in uses:
+        text = (flows / f).read_text(encoding="utf-8") if (flows / f).exists() else ""
+        block = text[text.find("workflow_dispatch:"):text.find("\npermissions:")] if "workflow_dispatch:" in text else ""
+        if not block or any(f"      {i}:" not in block for i in inputs):
+            out.append(f"  [{f}] workflow_dispatch 로 부를 수 있고 {sorted(inputs) or '빈'} 입력을 받아야 합니다")
+    n = len(re.findall(r"^    - cron:", (flows / "archive.yml").read_text(encoding="utf-8"), re.M))
+    if (said := next((a for k, _, a in rows if k == "archive"), "")) != f"하루 {n}번":
+        out.append(f"  [새 글 발행] archive.yml 의 예약은 {n}번인데 화면에는 '{said}'")
+    want = f"const LIMIT = {{ channels: {S.MAX_CHANNELS}, words: {S.MAX_WORDS}, posts: {A.MAX_POSTS}, since: '{S.EARLIEST}' }};"
+    if want not in js:
+        out.append(f"  [한도] 화면의 LIMIT 이 달라졌습니다. 이래야 합니다: {want}")
+    quota = {m: int(q) for m, q in re.findall(r"\['(gemini-[\w.-]+)', (\d+), '", js)}
+    if quota != {**V.DAILY_REQUESTS, **{m: V.OTHER_DAILY for m in V.RESERVED if m not in V.DAILY_REQUESTS}}:
+        out.append(f"  [무료 한도] 화면의 QUOTA 가 video_budget 과 다릅니다: {quota}")
+    if "Admin request" not in _read(".github/workflows/pages.yml"):
+        out.append("  [배포] 관리자 요청이 끝나면 pages.yml 이 깨어나야 합니다(Actions 가 올린 커밋은 push 로 배포를 깨우지 못합니다)")
+    return out
+
+
+def check_admin_gate() -> list[str]:
+    """누구나 이슈를 열 수 있는 공개 저장소다 — 주인이 연 것만 받고, 요청에 적힌 글을 명령에 끼워 넣지 않는가."""
+    import admin_apply as A
+    out = []
+    wf = _read(".github/workflows/admin.yml")
+    cond = wf[wf.index("    if: >-"):wf.index("    runs-on:")]
+    if not re.search(r"workflow_dispatch' \|\|\s*\(startsWith\(github\.event\.issue\.title, '\[관리\]'\) &&\s*github\.event\.issue\.user\.login == github\.repository_owner\)", cond):
+        out.append("  [권한] 저장소 주인이 연 '[관리]' 이슈만 받아야 합니다")
+    for step in re.findall(r"run: (?:\|\n((?:          .*\n|\n)+)|(.*))", wf):
+        if "${{" in "".join(step):
+            out.append(f"  [명령 끼워 넣기] run 안에 ${{{{ }}}} 를 쓰면 안 됩니다. 환경변수로 넘기세요: {''.join(step).strip()[:80]}")
+    if "types: [opened]" not in wf or "edited" in wf:
+        out.append("  [이슈] 처음 열릴 때 한 번만 받아야 합니다")
+    lock = json.loads(_read("site/data/lock.json"))
+    if set(lock) != {"v", "salt", "iter", "hash", "first"} or not re.fullmatch(r"[0-9a-f]{64}", lock["hash"]) or not re.fullmatch(r"[0-9a-f]{32}", lock["salt"]) or lock["iter"] < 300_000:
+        out.append("  [lock.json] 모양이 틀렸습니다 — 아무도 관리자 화면을 열지 못합니다")
+    js = _read("site/assets/master.js")
+    if f"const ROUNDS = {A.FIRST_LOCK['iter']};" not in js or "name: 'PBKDF2', hash: 'SHA-256'" not in js or "}, key, 256)" not in js:
+        out.append("  [비밀번호] 화면과 처리기가 해시를 만드는 법이 달라졌습니다")
+    return out
+
+
+def _ask(path: str, **q: str) -> list[dict]:
+    """유튜브 대신 — '@없음' 은 없는 채널, '@빈곳' 은 영상이 없는 채널."""
+    if path == "videos":
+        return [{"snippet": {"channelId": "UC" + "v" * 22}}] if q["id"] == "dQw4w9WgXcQ" else []
+    if q.get("forHandle") == "@없음":
+        return []
+    cid = q.get("id") or "UC" + ("e" if q.get("forHandle") == "@빈곳" else "n") * 22
+    return [{"id": cid, "snippet": {"title": "새 <채널>\n이름"}, "statistics": {"videoCount": "0" if "e" * 22 in cid else "321"}}]
+
+
+def check_admin_channel_lookup() -> list[str]:
+    """채널을 여러 모양으로 적어도 찾고, 엉뚱한 글은 거절하는가."""
+    import admin_apply as A
+    out = []
+    for text, want in (("https://www.youtube.com/@%EC%8A%88%EC%B9%B4", "n"), ("@syuka", "n"), ("https://youtube.com/channel/UC" + "x" * 22 + "?x=1", "x"), ("UC" + "x" * 22, "x"),
+                       ("https://youtu.be/dQw4w9WgXcQ?si=1", "v"), ("https://www.youtube.com/live/dQw4w9WgXcQ", "v"), ("youtube.com/c/abc", "n"), ("슈카월드", "n"),
+                       ("@없음", ""), ("https://youtu.be/xxxxxxxxxxx", ""), ("", ""), ("javascript:alert(1)", ""), ("두 낱말", ""), ("a" * 400, "")):
+        try:
+            got = A.find_channel(text, _ask)[0][2:3]
+        except A.Refused:
+            got = ""
+        if got != want:
+            out.append(f"  [채널 찾기] {text[:50]!r} → {got!r} (바라던 것 {want!r})")
+    return out
+
+
+def check_admin_carry_out() -> list[str]:
+    """일 하나하나를 확인하고 한다 — 틀린 것만 빼고 나머지는 하고, 한 일과 못 한 일을 사실대로 적는가."""
+    import copy
+    import tempfile
+    import admin_apply as A
+    import backlog
+    import report_archive
+    import seen_store
+    import site_settings as S
+    out: list[str] = []
+    first, second = S.DEFAULT["channels"][0], S.DEFAULT["channels"][1]
+    waiting = {"since": "2026-01-01", "checked": "", "through": {first["id"]: "2026-12-27", second["id"]: "2026-12-27"},
+               "items": {"a": ["2026-05-01", 2, first["name"]], "b": ["2026-05-02", 2, second["name"]]}}
+    kept: list = []
+    posts = [{"id": f"글-{i}", "video_id": f"v{i}", "title": f"제목 {i}"} for i in range(4)]
+    swap = {(A, "find_channel"): lambda t, ask=None, f=A.find_channel: f(t, _ask), (backlog, "load"): lambda: waiting, (backlog, "save"): kept.append,
+            (report_archive, "load"): lambda: posts, (report_archive, "remove_video_ids"): lambda v: [p for p in posts if p["video_id"] in v],
+            (seen_store, "load"): dict, (seen_store, "save"): kept.append}
+    old = {k: getattr(*k) for k in swap}
+    with tempfile.TemporaryDirectory() as tmp:
+        lock, A.LOCK = A.LOCK, Path(tmp) / "lock.json"
+        try:
+            for (mod, name), fn in swap.items():
+                setattr(mod, name, fn)
+
+            def do(*ops: dict) -> A.Desk:
+                return A.carry_out(A.parse("사람이 읽는 글\n```json\n" + json.dumps({"v": 1, "ops": list(ops)}, ensure_ascii=False) + "\n```\n꼬리말"), copy.deepcopy(S.DEFAULT), "2026-12-28")
+            d = do({"op": "channel.off", "id": first["id"]}, {"op": "channel.add", "url": "@new"}, {"op": "past", "on": True, "since": "2025-11-01"}, {"op": "past", "on": True, "since": "2031-01-01"},
+                   {"op": "skip_words", "words": ["생중계", " 생중계 ", ""]}, {"op": "skip_words", "words": ["가"]}, {"op": "telegram", "on": "아니"}, {"op": "bogus"}, {"op": "channel.off", "id": "없는 채널"})
+            if len(d.done) != 4 or len(d.failed) != 5 or d.cfg["channels"][0]["on"] or d.cfg["channels"][-1] != {"id": "UC" + "n" * 22, "name": "새 채널 이름", "on": True} or d.cfg["past"]["since"] != "2025-11-01" or d.cfg["skip_words"] != ["생중계"] or d.cfg["telegram"] is not True:
+                out.append(f"  [설정 바꾸기] 되는 것만 해야 합니다: {d.done} / {d.failed}")
+            d = do({"op": "channel.add", "url": first["id"]}, {"op": "channel.add", "url": "@빈곳"})
+            if d.dirty or "이미" not in d.done[0] or "영상이 없는" not in d.failed[0]:
+                out.append(f"  [채널 추가] 이미 있거나 빈 채널은 넣지 않아야 합니다: {d.done} / {d.failed}")
+            d = do({"op": "channel.remove", "id": first["id"]})
+            if any(c["id"] == first["id"] for c in d.cfg["channels"]) or list(waiting["items"]) != ["b"] or list(waiting["through"]) != [second["id"]] or len(kept) != 1:
+                out.append(f"  [채널 빼기] 기다리던 영상도 함께 빼야 합니다: {waiting}")
+            d = do(*[{"op": "channel.off", "id": c["id"]} for c in S.DEFAULT["channels"]])
+            if len(d.failed) != 1 or sum(c["on"] for c in d.cfg["channels"]) != 1:
+                out.append("  [채널 끄기] 마지막 하나는 켜 둬야 합니다")
+            d = do({"op": "run", "what": "news"}, {"op": "run", "what": "rm -rf /"}, {"op": "post.send", "video": "v1"}, {"op": "post.send", "video": ""}, {"op": "post.make", "url": "https://youtu.be/dQw4w9WgXcQ"}, {"op": "post.make", "url": "https://naver.com"})
+            if [(r["file"], r["inputs"]) for r in d.runs] != [("investors.yml", {"news_only": "true"}), ("send-report.yml", {"report_id": "글-1"}), ("summarize-url.yml", {"video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"})] or len(d.failed) != 3 or d.files:
+                out.append(f"  [실행] 정해 둔 것만 불러야 합니다: {d.runs} / {d.failed}")
+            d = do({"op": "post.delete", "videos": ["v0", "v2"]}, {"op": "post.delete", "videos": ["없음"]}, {"op": "post.delete", "videos": []}, {"op": "post.delete", "videos": ["v1"] * (A.MAX_POSTS + 1)})
+            if len(d.done) != 1 or "2편" not in d.done[0] or len(d.failed) != 3 or {k: v["reason"] for k, v in kept[-1].items()} != {"v0": seen_store.REASON_DELETED, "v2": seen_store.REASON_DELETED}:
+                out.append(f"  [글 지우기] 지운 영상을 적어 두고, 없는 글과 너무 많은 글은 거절해야 합니다: {d.done} / {d.failed}")
+            good = {"op": "password", "salt": "ab" * 16, "hash": "cd" * 32, "iter": 600_000}
+            d = do({**good, "hash": "1234"}, {**good, "iter": 1000}, {**good, "salt": "x"})
+            if len(d.failed) != 3 or A.LOCK.exists():
+                out.append("  [비밀번호] 모양이 틀린 해시를 적으면 아무도 들어가지 못합니다")
+            do(good)
+            now = json.loads(A.LOCK.read_text(encoding="utf-8"))
+            if (now["hash"], now["first"]) != ("cd" * 32, False):
+                out.append(f"  [비밀번호 바꾸기] {now}")
+            A.carry_out(A.parse(" reset "), copy.deepcopy(S.DEFAULT))
+            if json.loads(A.LOCK.read_text(encoding="utf-8")) != A.FIRST_LOCK:
+                out.append("  [비밀번호를 잊었을 때] reset 으로 처음 값으로 돌아가야 합니다")
+        finally:
+            A.LOCK = lock
+            for (mod, name), fn in old.items():
+                setattr(mod, name, fn)
+    for text in ("", "안녕하세요", "```json\n{깨짐}\n```", '{"ops": []}', '{"ops": ["글"]}', "x" * (A.MAX_BODY + 1), json.dumps({"ops": [{"op": "run"}] * (A.MAX_OPS + 1)})):
+        try:
+            A.parse(text)
+            out.append(f"  [요청 읽기] 거절해야 합니다: {text[:30]!r}")
+        except A.Refused:
+            pass
+    return out
+
+
+def check_admin_report() -> list[str]:
+    """이슈에 적는 결과 — 올라가지 않은 것을 '반영했다'고 하지 않는가."""
+    import os
+    import tempfile
+    import admin_apply as A
+    out: list[str] = []
+    note = {"done": ["채널 끄기: 가"], "failed": [], "files": True, "runs": [{"file": "archive.yml", "inputs": {}, "say": "새 글 발행"}]}
+    calls: list = []
+
+    def send(method: str, path: str, body: dict) -> int:
+        calls.append((method, path, body))
+        return 204 if "dispatches" in path else 200
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ.update(RUNNER_TEMP=tmp, ISSUE_NUMBER="7", COMMITTED="true")
+        A._note_path().write_text(json.dumps(note), encoding="utf-8")
+        A.finish(send)
+        said = calls[1][2]["body"] if len(calls) > 1 else ""
+        if [c[1] for c in calls] != ["actions/workflows/archive.yml/dispatches", "issues/7/comments", "issues/7"] or not said.startswith("✅") or "시작했습니다" not in said or calls[2][2]["state"] != "closed":
+            out.append(f"  [결과] {calls}")
+        calls.clear()
+        os.environ["COMMITTED"] = "false"           # 올리지 못했다 — 이어서 부를 일도 부르지 않는다
+        A.finish(send)
+        said = calls[0][2].get("body", "")
+        if [c[1] for c in calls] != ["issues/7/comments", "issues/7"] or not said.startswith("⚠️ 반영하지 못했습니다") or "올리지 못했습니다: 채널 끄기" not in said:
+            out.append(f"  [올리지 못했을 때] {calls}")
+        calls.clear()
+        A._note_path().unlink()                      # 처리하다 멈췄다
+        A.finish(send)
+        if not calls or not calls[0][2].get("body", "").startswith("⚠️"):
+            out.append(f"  [멈췄을 때] 이슈에 알리고 닫아야 합니다: {calls}")
+    ok, text = A.report_text({**note, "failed": ["없는 채널"]}, True, [("새 글 발행", 204), ("배포", 403)])
+    if ok or not text.startswith("⚠️ 일부만") or "배포 — 시작하지 못했습니다(403)" not in text:
+        out.append(f"  [일부만 됐을 때] {text}")
+    # 화면(master.js)은 첫 글자로 잘됐는지 가린다
+    if "/^(⚠️|⏳)/" not in _read("site/assets/master.js"):
+        out.append("  [화면] 결과의 첫 글자로 성공을 가리는 규칙이 바뀌었습니다")
+    return out
+
+
+def check_settings_never_stop_publishing() -> list[str]:
+    """설정 파일이 깨져도 그 부분만 기본값으로 — 발행이 통째로 멈추면 안 된다."""
+    import contextlib
+    import copy
+    import io
+    import tempfile
+    import site_settings as S
+    out: list[str] = []
+    live = json.loads(_read("site/data/settings.json"))
+    for key in S.KEYS:
+        if (why := S.wrong(key, live.get(key), "2099-12-31")):
+            out.append(f"  [settings.json] '{key}' 가 틀렸습니다 — {why}")
+    if any(S.wrong(k, S.DEFAULT[k]) for k in S.KEYS):
+        out.append("  [기본 설정] 스스로의 규칙을 어깁니다")
+    good = copy.deepcopy(S.DEFAULT) | {"telegram": False, "skip_words": ["생중계"], "past": {"on": False, "since": "2026-03-01"}}
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()):
+        p = Path(tmp) / "s.json"
+
+        def load(text: str) -> dict:
+            p.write_text(text, encoding="utf-8")
+            return S.load(p)
+        for text in ("", "{깨짐", "[]", "null"):
+            if load(text) != S.DEFAULT:
+                out.append(f"  [깨진 파일] 기본 설정으로 가야 합니다: {text!r}")
+        for key, bad in (("channels", []), ("channels", [{**c, "on": False} for c in S.DEFAULT["channels"]]), ("channels", [{"id": "UC1", "name": "가", "on": True}]), ("channels", [S.DEFAULT["channels"][0]] * 2),
+                         ("past", {"on": True, "since": "어제"}), ("past", {"on": 1, "since": "2026-01-01"}), ("past", {"on": True, "since": "2999-01-01"}), ("skip_words", ["가"]), ("skip_words", "생중계"), ("telegram", "true")):
+            got = load(json.dumps(good | {key: bad}, ensure_ascii=False))
+            if got[key] != S.DEFAULT[key] or any(got[k] != good[k] for k in S.KEYS if k != key):
+                out.append(f"  [{key}={str(bad)[:40]}] 그 부분만 기본값으로 가야 합니다")
+            try:
+                S.save(good | {key: bad}, p)
+                out.append(f"  [{key}={str(bad)[:40]}] 틀린 값은 저장하지 않아야 합니다")
+            except ValueError:
+                pass
+        S.save(good, p)
+        if {k: S.load(p)[k] for k in S.KEYS} != {k: good[k] for k in S.KEYS}:
+            out.append("  [저장과 읽기] 같은 값이 나와야 합니다")
+    for title, words, want in (("[생 중계] 오늘의 증시", ["생중계"], "생중계"), ("Weekly LIVE show", ["live"], "live"), ("배터리 이야기", ["생중계"], ""), ("", ["생중계"], "")):
+        if S.skipped(title, words) != want:
+            out.append(f"  [건너뛸 낱말] {title!r} {words}")
+    return out
+
+
+def check_settings_reach_the_pipeline() -> list[str]:
+    """꺼 둔 채널의 지난 영상은 고르지도 세지도 않고, 본 편수를 날마다 적고, 동시에 고쳐도 뺀 채널이 되살아나지 않는가."""
+    import tempfile
+    import backlog as B
+    import merge_site_json as M
+    from regression_backlog import _fresh_state
+    out: list[str] = []
+    state = _fresh_state() | {"items": {"a": ["2026-05-01", 2, "가"], "b": ["2026-05-02", 2, "나"], "c": ["2026-12-27", 3, "가"], "d": ["2026-05-03", 0, "가"], "e": ["2026-05-04", 2, "가"]}}
+    saved = B.PAUSED, B.describe, B.BACKLOG_JSON
+    try:
+        B.PAUSED, B.describe = {"나"}, lambda s, vids: [{"video_id": v} for v in vids]
+        if [c["video_id"] for c in B.pick(state, set(), 10, lambda rows, *a: rows)] != ["c", "e", "a"]:
+            out.append("  [꺼 둔 채널] 지난 영상을 고르지 않아야 합니다")
+        if "3편" not in B.summary(state).split("(")[0]:
+            out.append(f"  [꺼 둔 채널] 남은 영상으로 세지 않아야 합니다: {B.summary(state)}")
+        B.settle(state, {"a", "c", "d"}, {}, "2026-12-28")
+        B.settle(state, {"e"}, {}, "2026-12-28")
+        if state["seen"] != {"2026-12-28": 2} or list(state["items"]) != ["b"]:
+            out.append(f"  [본 편수] 지난 영상만 날마다 세야 합니다(새 영상 c, 관계없는 d 는 빼고 두 편): {state['seen']}")
+        with tempfile.TemporaryDirectory() as tmp:
+            B.BACKLOG_JSON = Path(tmp) / "b.json"
+            state["seen"] = {f"2026-{m:02d}-{d:02d}": 1 for m in (10, 11) for d in range(1, 29)}
+            B.save(state)
+            if len(B.load()["seen"]) != B.SEEN_DAYS or "2026-11-28" not in B.load()["seen"]:
+                out.append("  [본 편수] 최근 것만 남겨야 합니다")
+    finally:
+        B.PAUSED, B.describe, B.BACKLOG_JSON = saved
+    base = {"through": {"UCa": "1", "UCb": "1"}, "seen": {"27": 5}, "items": {"x": "2026-05-01|2|가", "y": "2026-05-02|2|나"}}
+    up = {"through": {"UCa": "1"}, "seen": {"27": 5, "28": 1}, "items": {"x": "2026-05-01|2|가"}}               # 그 사이 관리자가 '나'를 뺐다
+    mine = {"through": {"UCa": "2", "UCb": "2", "UCc": "2"}, "seen": {"27": 9}, "items": {"y": "2026-05-02|3|나", "z": "2026-05-03|2|다"}}
+    got = M.merge_backlog(base, up, mine)
+    if got["items"] != {"z": "2026-05-03|2|다"} or got["through"] != {"UCa": "2", "UCc": "2"} or got["seen"] != {"27": 9, "28": 1}:
+        out.append(f"  [동시에 고칠 때] 뺀 채널이 되살아납니다: {got}")
+    if M.merge_backlog(base, up, {}) != up or M.merge_backlog({}, {}, mine)["items"] != mine["items"]:
+        out.append("  [동시에 고칠 때] 한쪽이 비었을 때")
+    run = _read("scripts/run_pipeline.py")
+    if "if PAST_ON else []" not in run or "SKIP_WORDS" not in run or "if not TELEGRAM_ON:" not in _read("scripts/telegram_notify.py"):
+        out.append("  [파이프라인] 지난 영상·건너뛸 낱말·텔레그램 설정을 따라야 합니다")
+    return out

@@ -89,60 +89,6 @@ def check_gh_fallback() -> list[str]:
     return out
 
 
-# GitHub 로그인 없이 바로 처리되는 경로(URL 등록·텔레그램 전송) — 2026-09-22.
-# 토큰을 이 브라우저에만 저장해 API 로 이슈를 만들고 끝날 때까지 지켜보는 방식이라,
-# ① 필요한 조각이 다 있는지 ② 토큰을 URL 에 실어 보내 로그에 남기지 않는지
-# ③ requestSummary·requestSend 가 실제로 이 경로를 쓰는지를 확인한다.
-# 실제 create→poll→close→comment 흐름 자체는 Node 로 코드를 그대로 실행해
-# 네트워크를 흉내 낸 시나리오 4개(무토큰·성공·401·타임아웃)로 이미 검증했다.
-def check_gh_token_flow() -> list[str]:
-    from pathlib import Path
-    js = (Path(__file__).resolve().parent.parent
-          / "site" / "assets" / "app.js").read_text(encoding="utf-8")
-    out = []
-    for needle, why in (
-        ("LS_GH_TOKEN", "토큰 저장 키가 없습니다"),
-        ("function ghToken()", "토큰 조회 함수가 없습니다"),
-        ("function configureGhToken()", "토큰 설정 UI 함수가 없습니다"),
-        ("function ghApiCall(", "GitHub API 호출 함수가 없습니다"),
-        ("function ghRunAndWait(", "이슈 생성·대기 함수가 없습니다"),
-        ("function runOrOpenIssue(", "토큰 유무에 따라 갈라 주는 함수가 없습니다"),
-    ):
-        if needle not in js:
-            out.append(f"  [{why}] {needle!r} 가 사라졌습니다")
-    if "getElementById('gh-token-btn')" not in js:
-        out.append("  [토큰 설정 버튼 배선] init() 이 gh-token-btn 을 연결하지 않습니다")
-
-    # 토큰은 반드시 Authorization 헤더로만 보낸다 — URL 쿼리에 실으면
-    # 브라우저 기록·Referer·서버 로그에 그대로 남는다.
-    if "Authorization" not in js or "Bearer ${ghToken()" not in js:
-        out.append("  [토큰을 Authorization 헤더로 보내지 않습니다]")
-    if re.search(r"[?&]token=\$\{ghToken", js):
-        out.append("  [토큰이 URL 쿼리로 새고 있습니다 — 헤더로만 보내야 합니다]")
-
-    # requestSummary·requestSend 가 실제로 이 경로를 쓰는지 — 함수만 만들어 두고
-    # 안 불러 쓰면 아무 의미가 없다. 통짜 주석 줄 속 언급까지 코드로 오인하지
-    # 않도록 걷어내고 검사한다(check_name_fix_actually_fixes 와 같은 함정).
-    # 줄 끝에 붙는 // 는 URL(https://...) 과 겹칠 수 있어 건드리지 않는다 —
-    # '//' 로 시작하는 줄 전체만 걷어낸다.
-    def _code_only(text: str) -> str:
-        return "\n".join(l for l in text.splitlines() if not l.strip().startswith("//"))
-
-    m = re.search(r"async function requestSummary\(\)[\s\S]*?\n\}", js)
-    if not m or "runOrOpenIssue" not in _code_only(m.group(0)):
-        out.append("  [requestSummary 가 runOrOpenIssue 를 쓰지 않습니다]")
-    m = re.search(r"async function requestSend\([\s\S]*?\n\}", js)
-    if not m or "runOrOpenIssue" not in _code_only(m.group(0)):
-        out.append("  [requestSend 가 runOrOpenIssue 를 쓰지 않습니다]")
-
-    # init() 을 두 번 부를 일이 없어야 한다 — '성공 후 init() 재호출'로 고치면
-    # 이벤트 리스너가 중복 등록된다. reload() 로 데이터만 다시 받고, 리스너
-    # 등록은 init() 에서 한 번만 하는 구조여야 한다.
-    if "async function reload()" not in js:
-        out.append("  [reload() 가 없습니다 — 재요청 뒤 init() 을 통째로 다시 부르면 리스너가 중복됩니다]")
-    return out
-
-
 # 워크플로에 권한 한 줄이 없으면 예비 경로는 403 으로 전부 실패한다.
 # 코드만 있고 권한이 빠지는 조합이 가장 알아채기 어렵다.
 # 텔레그램 알림이 <이차전지와 연결되는 글만> 보내는가, 그리고 <커밋 뒤>에 도는가.

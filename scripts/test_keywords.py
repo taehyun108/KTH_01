@@ -25,8 +25,11 @@ CI 에서 매번 돌려 회귀를 즉시 잡는다.
 from __future__ import annotations
 
 import datetime as _dt
+import os
 import re
 import sys
+
+os.environ["KTH_SETTINGS"] = "default"      # 관리자가 채널을 끄거나 날짜를 바꿔도 이 검사는 늘 같은 설정으로 돈다(발행 앞의 문이라 멈추면 안 된다)
 
 from fetch_history import is_short
 from fetch_rss import match_candidate
@@ -1123,7 +1126,7 @@ def main() -> int:
 
     # 검사는 check_* 이름으로 자동 수집한다 — 새 검사는 함수만 추가하면 돌고 집계에도 들어간다.
     checks = th.collect(globals(), __name__)
-    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog", "regression_news", "regression_masters", "regression_econ", "regression_together"):
+    for modname in ("regression_services", "regression_data", "regression_yield", "regression_backlog", "regression_news", "regression_masters", "regression_econ", "regression_together", "regression_admin"):
         mod = importlib.import_module(modname)
         checks += th.collect(vars(mod), modname)
     more, n_checks, n_bad = th.run(checks)

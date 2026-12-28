@@ -11,7 +11,7 @@ on:
       - "site/**"
       - ".github/workflows/pages.yml"
   workflow_run:
-    workflows: ["Build report archive", "Summarize submitted URL", "Delete report", "Investor debate"]
+    workflows: ["Build report archive", "Summarize submitted URL", "Delete report", "Investor debate", "Admin request"]
     types: [completed]
   workflow_dispatch:
   # 배포가 실패하면 다음 커밋이 있을 때까지 사이트가 옛 내용에 머문다.
@@ -28,12 +28,14 @@ jobs:
   deploy:
     # 투자 거장 워크플로는 리포트 아카이브가 끝날 때마다 깨어나 대부분 '이미 최신'으로 건너뛴다(2026-12-14~).
     # 새 커밋 없이 끝난 그 실행(실행 시점 커밋 = 지금 main)으로는 배포하지 않는다.
+    # 이슈가 하나 열리면 이슈를 기다리는 워크플로 넷이 모두 깨고, 자기 일이 아닌 셋은 건너뛴다(skipped) — 그것으로도 배포하지 않는다.
     # 동시성 그룹도 작업 단위로 옮겼다 — 워크플로 단위면 건너뛸 실행까지 그룹에 들어가, 바로 앞에서 아카이브가 건
     # 진짜 배포를 취소했다(12-14: 아카이브가 돌 때마다 '취소됨' 1건).
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.name != 'Investor debate' ||
-      github.event.workflow_run.head_sha != github.sha
+      (github.event.workflow_run.conclusion != 'skipped' &&
+       (github.event.workflow_run.name != 'Investor debate' ||
+        github.event.workflow_run.head_sha != github.sha))
     # 동시 배포 1건만 유지
     concurrency:
       group: pages

@@ -77,6 +77,65 @@ html { -webkit-text-size-adjust: 100%; }
 .icon-btn.del { color: var(--c-macro, #e11d48); }
 .icon-btn.del:hover { background: #fee2e2; }
 
+/* ---------- 마스터 비밀번호 창 · GitHub 요청 진행 칸 (master.js — 목록과 관리자 화면이 함께 쓴다) ---------- */
+.btn {
+  padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); color: var(--text-dim); font: inherit; font-size: 0.88rem; font-weight: 600;
+  line-height: 1.4; text-align: center; white-space: nowrap; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.btn.solid { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
+.btn.solid:hover { border-color: var(--accent-deep); background: var(--accent-deep); }
+.btn.danger { border-color: #be123c; background: #be123c; color: #fff; }
+.btn.danger:hover { background: #9f1239; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, .mdlg-pw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mdlg {
+  width: min(400px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(15,23,42,.35);
+}
+.mdlg::backdrop { background: rgba(15,23,42,.5); }
+.mdlg h2 { margin: 0 0 6px; font-size: 1.12rem; letter-spacing: -0.02em; }
+.mdlg-why { margin: 0 0 12px; color: var(--text-dim); font-size: 0.88rem; line-height: 1.6; }
+.mdlg-pw {
+  width: 100%; margin-top: 4px; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 10px;
+  font: inherit; font-size: 16px; color: var(--text); background: var(--surface);       /* 16px 보다 작으면 아이폰이 화면을 확대한다 */
+}
+.mdlg-err { min-height: 1.5em; margin: 6px 0 0; color: #be123c; font-size: 0.84rem; line-height: 1.5; }
+.mdlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.rq {
+  position: fixed; z-index: 40; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom)); width: min(390px, calc(100vw - 24px));
+  padding: 15px 18px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); box-shadow: 0 14px 44px rgba(15,23,42,.22); font-size: 0.88rem; line-height: 1.6;
+}
+.rq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.rq-head strong { font-size: 0.95rem; }
+.rq-x { padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--text-faint); font: inherit; cursor: pointer; }
+.rq-x:hover { background: var(--surface-2); color: var(--text); }
+.rq ol { margin: 0; padding: 0; list-style: none; counter-reset: rq; }
+.rq li { position: relative; padding: 0 0 9px 28px; color: var(--text-faint); counter-increment: rq; }
+.rq li:last-child { padding-bottom: 0; }
+.rq li::before {
+  content: counter(rq); position: absolute; left: 0; top: 2px; width: 19px; height: 19px; border-radius: 50%;
+  background: var(--surface-2); color: var(--text-dim); font-size: 0.7rem; font-weight: 700; line-height: 19px; text-align: center;
+}
+.rq li.past::before { content: "✓"; background: var(--accent-soft); color: var(--accent-deep); }
+.rq li.now { color: var(--text); }
+.rq li.now::before { background: var(--accent-strong); color: #fff; }
+.rq.done li.now::before { content: "✓"; background: #0f766e; }
+.rq.bad li.now::before, .rq.late li.now::before { content: "!"; background: #b45309; }
+.rq a { color: var(--accent-strong); text-decoration: underline; }
+.rq a.rq-go {
+  display: inline-block; margin: 7px 0 4px; padding: 8px 15px; border-radius: 10px;
+  background: var(--accent-strong); color: #fff; font-weight: 700; text-decoration: none;
+}
+.rq-dim { color: var(--text-faint); font-size: 0.82rem; }
+.rq-text { max-height: 40vh; overflow-y: auto; overflow-wrap: anywhere; }
+.rq-text b { display: block; }
+.rq-li { display: block; padding-left: 12px; text-indent: -10px; color: var(--text-dim); }
+.rq-li::before { content: "· "; }
+@media (max-width: 640px) { .rq { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); } }
+
 /* ---------- 용어집 ---------- */
 .hero-sub {
   margin: 10px 0 0; color: rgba(255,255,255,.9);
