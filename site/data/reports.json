@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T10:48:15",
+  "generated_at": "2026-12-28T10:51:15",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -34,6 +34,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T10:39"
+    },
+    {
+      "id": "2026-12-28-미국-증시와-반대로-가는-국내-시장-바닥은-어디일까요",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "미국 증시와 반대로 가는 국내 시장, 바닥은 어디일까요",
+      "summary": "미국 증시와 디테일이 다른 국내 증시의 흐름과 반도체 시장을 점검합니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-28-미국-증시와-반대로-가는-국내-시장-바닥은-어디일까요.html",
+      "video": "https://www.youtube.com/watch?v=j2N8e4cNW5A",
+      "video_id": "j2N8e4cNW5A",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:51"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
