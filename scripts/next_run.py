@@ -6,9 +6,9 @@
   늦는 것은 예약뿐이다. 예약 실행이 끝났다는 신호(workflow_run)와 직접 부르기(workflow_dispatch)는 바로 듣는다.
 
 하는 일
-  예약 발행이 끝나면 깨어나, 다음 때까지 기다렸다가 발행을 부른다. 끝나는 것을 지켜보고 사이트 배포까지 부른 뒤 다음 때를 또 기다린다.
-  ※ 끝까지 지켜보는 까닭: 자동 작업의 토큰으로 부른 실행은 끝나도 다른 작업을 깨우지 않는다. 처음에는 부르기만 했더니, 새 글 45편이
-    저장만 되고 사이트에는 나오지 않았다(2026-12-27 15:59 시험).
+  예약 발행이 끝나면 깨어나, 다음 때까지 기다렸다가 발행을 부르고 다음 때를 또 기다린다.
+  ※ 자동 작업의 토큰으로 부른 실행은 끝나도 다른 작업을 깨우지 않는다. 처음에는 부르기만 했더니, 새 글 45편이 저장만 되고 사이트에는
+    나오지 않았다(2026-12-27 15:59 시험). 그래서 그런 실행은 archive.yml 이 끝에 배포를 직접 부른다.
 
 언제 부르나
   하루 한도가 초기화되기 세 시간 전과 한 시간 전 — 겨울에는 14시와 16시, 미국 서머타임에는 13시와 15시(한국 시각).
@@ -31,8 +31,6 @@ from video_budget import hours_to_reset
 BEFORE_RESET = (3.0, 1.0)       # 초기화까지 남은 시간 — 이만큼 남았을 때 부른다
 MAX_WAIT_MIN = 170              # 낮 실행은 이르면 11시 19분에 끝났다(12월 12~27일). 작업 하나는 여섯 시간을 넘길 수 없어 11시 10분부터만 기다린다
 QUIET_MIN = 50                  # 이 안에 시작한 발행이 있으면 부르지 않는다
-WATCH_MIN = 60                  # 부른 발행이 끝나기를 기다리는 상한. 보통 3~15분이다
-POLL_SEC = 30
 
 
 def wait_minutes(now: datetime | None = None) -> int | None:
@@ -49,31 +47,15 @@ def _github(path: str, start: bool = False) -> dict:
     return json.loads(out) if out.strip() else {}
 
 
-def _runs(call) -> list[dict]:
-    return call("archive.yml/runs?per_page=5").get("workflow_runs") or []
-
-
-def publish(call=_github, sleep=time.sleep, now=lambda: datetime.now(timezone.utc)) -> bool:
-    """발행을 부르고, 끝나면 사이트에 배포한다. 방금 다른 발행이 있었으면 부르지 않고 False."""
-    known = _runs(call)
+def publish(call=_github, now=lambda: datetime.now(timezone.utc)) -> bool:
+    """발행을 부른다. 방금 다른 발행이 있었으면 부르지 않고 False."""
+    known = call("archive.yml/runs?per_page=5").get("workflow_runs") or []
     since = (now().astimezone(timezone.utc) - timedelta(minutes=QUIET_MIN)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if any(r["status"] != "completed" or r["created_at"] > since for r in known):
         print("방금 다른 발행이 있어 부르지 않습니다", flush=True)
         return False
     call("archive.yml/dispatches", start=True)
     print("발행을 불렀습니다", flush=True)
-    old = {r["id"] for r in known}
-    for _ in range(WATCH_MIN * 60 // POLL_SEC):
-        sleep(POLL_SEC)
-        try:
-            mine = [r for r in _runs(call) if r["id"] not in old]
-        except (subprocess.SubprocessError, ValueError):
-            continue                # 잠깐 답이 없었다 — 다음 번에 다시 본다
-        if mine and all(r["status"] == "completed" for r in mine):
-            print(f"발행이 끝났습니다({mine[0].get('conclusion')})", flush=True)
-            break
-    call("pages.yml/dispatches", start=True)            # 끝을 못 봤어도 부른다 — 그때까지 저장된 글은 사이트에 나온다
-    print("사이트 배포를 불렀습니다", flush=True)
     return True
 
 

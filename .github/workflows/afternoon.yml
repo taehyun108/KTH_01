@@ -17,7 +17,7 @@ on:
         default: ""
 
 permissions:
-  actions: write      # 발행과 배포를 부른다
+  actions: write      # 발행을 부른다
   contents: read
 
 # 기다리는 사이 예약 발행이 끝나면, 앞의 기다림은 버리고 그때부터 다시 센다

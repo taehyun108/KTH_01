@@ -29,6 +29,7 @@ on:
 
 permissions:
   contents: write
+  actions: write    # 자동 작업이 부른 실행은 끝에 배포를 직접 부른다(맨 아래)
 
 jobs:
   # 가벼운 확인만 — 공유 동시성 그룹 밖에서 돈다. 건너뛰는 실행이 그룹에 들어가 대기 중인 아카이브 실행을
@@ -144,3 +145,10 @@ jobs:
           done
           echo "::error::5회 시도했지만 push 하지 못했습니다"
           exit 1
+
+      # 관리자 페이지에서 부른 실행은 끝나도 pages.yml 을 깨우지 못한다(archive.yml 과 같은 까닭) — 직접 부른다
+      - name: Deploy (자동 작업이 불렀을 때)
+        if: steps.again.outputs.run == 'true' && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main

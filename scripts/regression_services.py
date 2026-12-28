@@ -534,8 +534,8 @@ def check_afternoon_runs() -> list[str]:
         if (got := N.wait_minutes(at(when))) != want:
             out.append(f"  [{why}] {when} → {want}분이어야 하는데 {got}")
 
-    def world(start: str, runs=(), takes: float = 6, fail=()):
-        """가짜 깃허브. (한 일들, 시계, 부르는 함수, 자는 함수) — takes: 부른 발행이 끝나기까지 걸리는 분."""
+    def world(start: str, runs=(), fail=()):
+        """가짜 깃허브. (한 일들, 시계, 부르는 함수, 자는 함수) — 부른 발행은 6분 뒤에 끝난다."""
         t = [at(start)]
         did: list = []
         book = [dict(r) for r in runs]
@@ -546,7 +546,7 @@ def check_afternoon_runs() -> list[str]:
             if start:
                 did.append((t[0].strftime("%H:%M"), path.split(".")[0]))
                 if path.startswith("archive"):
-                    book.insert(0, {"id": 1000 + len(did), "created_at": t[0].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "_end": t[0] + timedelta(minutes=takes)})
+                    book.insert(0, {"id": 1000 + len(did), "created_at": t[0].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "_end": t[0] + timedelta(minutes=6)})
                 return {}
             return {"workflow_runs": [{**r, "status": r.get("status") or ("completed" if t[0] >= r["_end"] else "in_progress")} for r in book]}
 
@@ -557,29 +557,32 @@ def check_afternoon_runs() -> list[str]:
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         # 하루를 흉내 낸다: 12시 21분 예약 실행이 12시 25분에 끝난 뒤
         did, clock, call, sleep = world("2026-12-27T12:25", [old])
-        code = N.main(sleep=sleep, clock=clock, go=lambda: N.publish(call, sleep, clock))
-        if [(h, w) for h, w in did] != [("14:00", "archive"), ("14:06", "pages"), ("16:00", "archive"), ("16:06", "pages")] or code:
-            out.append(f"  [낮 하루] 14시와 16시에 부르고, 끝날 때마다 사이트에 배포해야 합니다(2026-12-27 시험에서는 45편이 저장만 됐다): {did}")
-        did, clock, call, sleep = world("2026-12-27T14:00", [old], takes=500)
-        N.publish(call, sleep, clock)
-        if [w for _, w in did] != ["archive", "pages"] or not at("2026-12-27T14:59") < clock() < at("2026-12-27T15:05"):
-            out.append(f"  [끝나지 않는 발행] 한 시간까지만 지켜보고 배포는 해야 합니다: {did} {clock():%H:%M}")
+        code = N.main(sleep=sleep, clock=clock, go=lambda: N.publish(call, clock))
+        if did != [("14:00", "archive"), ("16:00", "archive")] or code:
+            out.append(f"  [낮 하루] 14시와 16시에 불러야 합니다: {did}")
         for what, r in (("도는 중", {"id": 2, "status": "in_progress", "created_at": "2026-12-27T01:00:00Z"}), ("방금 끝남", {"id": 2, "status": "completed", "created_at": "2026-12-27T04:20:00Z"})):
             did, clock, call, sleep = world("2026-12-27T14:00", [r, old])
-            if N.publish(call, sleep, clock) or did:
+            if N.publish(call, clock) or did:
                 out.append(f"  [다른 발행이 {what}] 겹쳐 부르지 않아야 합니다: {did}")
         did, clock, call, sleep = world("2026-12-27T12:25", [old], fail=("archive.yml/dispatches",))
-        code = N.main(sleep=sleep, clock=clock, go=lambda: N.publish(call, sleep, clock))
+        code = N.main(sleep=sleep, clock=clock, go=lambda: N.publish(call, clock))
         if did or not code or clock() < at("2026-12-27T16:00"):
             out.append(f"  [부르기 실패] 다음 때에 다시 해 보고, 끝에는 실패로 알려야 합니다: {did} {code} {clock():%H:%M}")
-    wf = (Path(__file__).resolve().parent.parent / ".github/workflows/afternoon.yml").read_text(encoding="utf-8")
-    for need, why in (('workflows: ["Build report archive"]', "예약 발행이 끝난 신호로 깨어나야 합니다"), ("actions: write", "발행과 배포를 부를 권한이 있어야 합니다"),
+    flows = Path(__file__).resolve().parent.parent / ".github/workflows"
+    # 자동 작업이 부른 실행은 끝나도 배포를 깨우지 못한다 — 사이트를 고치는 두 워크플로가 직접 불러야 한다(2026-12-27 시험에서는 45편이 저장만 됐다)
+    for name in ("archive.yml", "investors.yml"):
+        text = (flows / name).read_text(encoding="utf-8")
+        step = text[text.find("- name: Deploy (자동 작업이 불렀을 때)"):].split("- name: Notify", 1)[0]
+        if "github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]'" not in step or "pages.yml/dispatches" not in step or "  actions: write" not in text or text.find("- name: Deploy (자동") < text.find("- name: Commit"):
+            out.append(f"  [{name}] 자동 작업이 부른 실행은 커밋한 뒤 배포를 직접 불러야 합니다")
+    wf = (flows / "afternoon.yml").read_text(encoding="utf-8")
+    for need, why in (('workflows: ["Build report archive"]', "예약 발행이 끝난 신호로 깨어나야 합니다"), ("actions: write", "발행을 부를 권한이 있어야 합니다"),
                       ("cancel-in-progress: true", "기다림은 늘 하나여야 합니다"), ('python3 scripts/next_run.py "$FIRST"', "언제, 무엇을 부를지는 next_run.py 가 정합니다")):
         if need not in wf:
             out.append(f"  [afternoon.yml] {why}: {need}")
-    # 가장 이른 시작(14시에서 MAX_WAIT_MIN 전)부터 16시 발행이 끝날 때까지가 작업 하나의 상한 여섯 시간 안이어야 한다
+    # 가장 이른 시작(14시에서 MAX_WAIT_MIN 전)부터 16시 발행을 부를 때까지가 작업 하나의 상한 여섯 시간 안이어야 한다
     limit = int((re.search(r"timeout-minutes: (\d+)", wf) or [0, 0])[1])
-    if not N.MAX_WAIT_MIN + 120 + N.WATCH_MIN <= limit <= 360:
+    if not N.MAX_WAIT_MIN + 120 + 10 <= limit <= 360:
         out.append(f"  [afternoon.yml] 작업 상한 {limit}분이 기다리는 시간보다 짧습니다")
     return out
 

@@ -47,6 +47,7 @@ on:
 
 permissions:
   contents: write   # 새 리포트/인덱스를 main 에 커밋
+  actions: write    # 자동 작업이 부른 실행은 끝에 배포를 직접 부른다(맨 아래)
   # GitHub Models 예비 추론 경로. 이 한 줄이 있어야 GITHUB_TOKEN 이 추론 권한을 얻는다.
   # 별도 API 키가 필요 없다 — Actions 가 넣어 주는 토큰을 그대로 쓴다.
   # Gemini 무료 한도가 바닥났을 때만(모델에 따라 하루 20건) 여기로 넘어간다.
@@ -185,8 +186,13 @@ jobs:
         if: always()
         run: |
           bash scripts/push_site.sh "chore: update battery report archive"
-      # main 에 커밋이 push 되면 pages.yml 이 자동으로 재배포합니다.
-      # (archive.yml 은 push 로 트리거되지 않으므로 [skip ci] 불필요)
+      # 이 실행이 끝나면 pages.yml 이 깨어나 사이트에 올린다. 다만 자동 작업(관리자 페이지·낮 실행)이 부른 실행은 끝나도
+      # 다른 작업을 깨우지 못해(GitHub 가 막아 둔 것) 여기서 직접 부른다. 그러지 않으면 글이 저장만 되고 사이트에는 나오지 않는다.
+      - name: Deploy (자동 작업이 불렀을 때)
+        if: ${{ always() && steps.commit.outputs.committed == 'true' && github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/dispatches" -f ref=main
 
       # ※ 반드시 커밋 <뒤>다. 사이트에 실제로 올라간 리포트만 알려야 링크가 살아 있다.
       #   시크릿이 없으면 아무 일도 하지 않고 지나가며, 전송이 실패해도
