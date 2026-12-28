@@ -237,7 +237,7 @@ def check_order_keeps_going() -> list[str]:
     never = [film(70, 6, 30, why="예약"), film(71, 6, 30, why="회원 전용"), film(72, 6, 30, why="다시 볼 날을 기다림"), {**film(73, 6, 30, why="꺼 둔 채널"), "ch": "마"}]
     mixed = [*never, *(film(i, 5 + i * 2, (40, 90, 20, 150)[i % 4]) for i in range(40))]
     got = play(mixed, workers=3)
-    if got["left"] or got["order"]["newer"] or got["order"]["why"] or "남김없이" not in got["log"]:
+    if got["left"] or got["order"]["again"] != 1 or got["order"]["why"] or got["order"]["next"]:      # 1 은 다시 볼 날을 기다리는 v72
         out.append(f"  [한산할 때] 한도가 넉넉하면 남기지 말아야 합니다: {len(got['left'])}편 남음 · {got['order']}")
     if (got := play([film(i, 5 + i, 30, known=False) for i in range(20)], mute=1.0))["left"]:
         out.append(f"  [선별이 실패한 날] 점수를 못 매긴 영상은 '모름'으로 열어 봐야 합니다: {len(got['left'])}편 남음")
@@ -250,7 +250,7 @@ def check_order_keeps_going() -> list[str]:
         out.append(f"  [주력 모델의 몫이 끝남] 다른 모델이 볼 수 있는 영상은 이어서 봐야 합니다: {len(got['left'])}편 남음")
     line = [*short[:8], film(50, 12, 95), film(51, 13, 95), *short[9:]]       # v07 과 같은 날의 긴 방송(v50)
     got = play(line, used=spent, workers=3)
-    if set(got["opened"]) != {f"v{i:02}" for i in range(8)} or got["order"]["newer"] or not got["order"]["why"] or not got["order"]["next"][0].startswith(ago(12)):
+    if set(got["opened"]) != {f"v{i:02}" for i in range(8)} or got["order"]["again"] or not got["order"]["why"] or not got["order"]["next"][0].startswith(ago(12)):
         out.append(f"  [긴 방송에 막힘] 그날까지만 보고 멈추고, 까닭과 다음 차례를 적어야 합니다: {got['opened']} {got['order']}")
     # 새 영상을 열지 못했으면 지난 영상도 열지 않는다. 볼 수 있는 새 영상은 이어서 본다
     got = play([film(60, 0, 95, cand=True), film(61, 1, 30, cand=True), *short], used=spent)

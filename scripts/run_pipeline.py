@@ -717,11 +717,10 @@ def main() -> int:
     past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     held = (stop.get("late") or stop.get("why") or ("일일 쿼터 소진" if quota_hit else "")).split("(")[0]
-    aside = seen_store.blocked_ids(skip_store) | closed
-    if not filling:             # 지난 영상 채우기를 꺼 두었으면 최근 30일 후보만 본다 — 목록에 남은 것은 순서를 따질 대상이 아니다
-        aside |= set(past["items"]) - {c["video_id"] for c in fresh}
-    order_line = backlog.watch(past, line, {v for v, c in waiting.items() if c.get("late")} | unread, aside,
-                               held or "열었지만 끝까지 보지 못해 다음 실행에서 다시 봄", tried=again | unread)
+    # 지난 영상 채우기를 꺼 두었으면 최근 30일 후보만 본다 — 목록에 남은 것은 순서를 따질 대상이 아니다
+    aside = closed if filling else closed | (set(past["items"]) - {c["video_id"] for c in fresh})
+    order_line = backlog.watch(past, line, {v for v, c in waiting.items() if c.get("late")} | unread, aside, held,
+                               tried=again | unread | seen_store.blocked_ids(skip_store))
     backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()

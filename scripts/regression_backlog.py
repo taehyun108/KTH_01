@@ -123,17 +123,21 @@ def check_newest_first() -> list[str]:
         # 실행이 끝날 때 스스로 점검해 적는다 — 더 최근인데 남긴 것이 있으면 숨기지 않는다. 줄에 세우지도 않은 것(e2)까지 센다
         line = [{"video_id": v, "published": d} for v, d in (("a", "2026-12-20"), ("b", "2026-12-18"), ("c", "2026-11-02"), ("d", "2026-08-13"))]
         left = {"b": ["2026-12-18", 1, "가"], "막힘": ["2026-12-25", 2, "가"], "무관": ["2026-12-26", 0, "가"], "e": ["2026-07-02", 2, "나"]}
-        order = {"at": "2026-12-28T18:29", "n": 3, "from": "2026-12-20", "to": "2026-08-13", "newer": 1, "passed": 1, "why": "구글이 붐벼 미룸", "next": ["2026-12-18|가", "2026-07-02|나"]}
-        for what, more, tried, want, words in (("앞지름", {}, set(), {}, ("남은 1편(구글이 붐벼 미룸)", "‼ 그중 1편")), ("열어는 봄", {}, {"b"}, {"passed": 0}, ("남은 1편(구글이 붐벼 미룸)",)),
-                                               ("줄에 없던 것", {"e2": ["2026-10-01", -1, "나"]}, {"b"}, {"newer": 2, "next": ["2026-12-18|가", "2026-10-01|나", "2026-07-02|나"]}, ("남은 2편", "‼ 그중 1편"))):
+        order = {"at": "2026-12-28T18:29", "n": 3, "from": "2026-12-20", "to": "2026-08-13", "again": 0, "passed": 1, "why": "구글이 붐벼 미룸", "next": ["2026-12-18|가", "2026-07-02|나"]}
+        for what, more, tried, want, words in (
+                ("앞지름", {}, set(), {}, ("여기서 멈춘 까닭: 구글이 붐벼 미룸", "‼ 더 최근인 1편")),
+                # 열어 봤지만 못 본 것은 '미룬 것'이 아니다 — 까닭을 섞어 적지 않고, 다음 차례는 아직 안 연 것이다
+                ("열어는 봄", {}, {"b"}, {"again": 1, "passed": 0, "why": "", "next": ["2026-07-02|나"]}, ("최근인 1편은 열어 봤지만 끝까지 보지 못해",)),
+                ("다시 볼 날을 기다림", {"막힘2": ["2026-12-19", 2, "가"]}, {"b", "막힘2"}, {"again": 2, "passed": 0, "why": "", "next": ["2026-07-02|나"]}, ("최근인 2편은 열어 봤지만",)),
+                ("줄에 없던 것", {"e2": ["2026-10-01", -1, "나"]}, {"b"}, {"again": 1, "why": "", "next": ["2026-10-01|나", "2026-07-02|나"]}, ("최근인 1편은 열어 봤지만", "‼ 더 최근인 1편"))):
             state = _fresh_state() | {"items": left | more}
             said = B.watch(state, line, {"b"}, {"막힘"}, "구글이 붐벼 미룸", "2026-12-28T18:29", tried)
-            if state["order"] != order | want or any(w not in said for w in words) or ("‼" in said) != bool(state["order"]["passed"]):
+            if state["order"] != order | want or any(w not in said for w in words) or ("‼" in said) != bool(state["order"]["passed"]) or "남김없이" in said:
                 out.append(f"  [순서 점검 · {what}] 본 날짜·남긴 것·다음 차례를 사실대로 적어야 합니다: {state['order']} / {said}")
         state = _fresh_state() | {"items": {"d": ["2026-08-13", 2, "가"]}}
-        for what, args, words in (("멈춤", (line, {"d"}, set(), "구글이 붐벼 미룸"), "남김없이 봄(여기서 멈춘 까닭: 구글이 붐벼 미룸)"), ("다 봄", (line[:3], set(), {"d"}), "더 최근 것은 남김없이 봄"),
+        for what, args, words in (("멈춤", (line, {"d"}, set(), "구글이 붐벼 미룸"), "남김없이 봄 · 여기서 멈춘 까닭: 구글이 붐벼 미룸"), ("다 봄", (line[:3], set(), {"d"}), "더 최근 것은 남김없이 봄"),
                                   ("하나도 못 봄", ([], set(), set()), "본 지난 영상 없음"), ("막혀서 못 봄", (line, {"a", "b", "c", "d"}, set(), "한도 소진"), "없음(한도 소진)")):
-            if not (said := B.watch(state, *args)).endswith(words) or state["order"]["newer"]:
+            if not (said := B.watch(state, *args)).endswith(words) or state["order"]["again"] or state["order"]["passed"]:
                 out.append(f"  [순서 점검 · {what}] 로그 한 줄에 사실대로 적어야 합니다: {said}")
         if B.misplaced(line) != 0 or B.misplaced(line[::-1]) != 3:
             out.append("  [어긋난 곳 세기] 날짜가 거꾸로 간 곳을 세지 못합니다")

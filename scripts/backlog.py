@@ -10,7 +10,7 @@
   not_past 는 지난 영상용 모델(generate_report.PAST_MODEL)이 끝까지 봤는지 확인되지 않은 영상들이다. 그 모델에게 시각 없는 자막이 가는 것은
   영상마다 정해져 있어 다시 물어도 같다 — 주력·예비 모델이 본다.
   no_text 는 주력 모델이 자막을 끝까지 봤는지 확인하지 못한 횟수다. 두 번이면 자막은 그만 묻고 남는 화면·음성 분으로만 본다.
-  order 는 마지막 실행이 지난 영상을 어느 날짜부터 어디까지 보았고, 더 최근인데 남긴 것이 몇 편인지다(watch). 관리자 페이지가 그대로 보여 준다.
+  order 는 마지막 실행이 지난 영상을 어느 날짜부터 어디까지 보았고, 더 최근인데 남긴 것이 몇 편이며 왜 멈췄는지다(watch). 관리자 페이지가 그대로 보여 준다.
   alone 은 다른 영상과 묶어 보다 어긋난 영상들이다. 회원 전용 영상 하나가 섞이면 묶음이 통째로 열리지 않으므로 다음 실행에서도 한 편씩 본다.
   영상마다 [게시일, 채널, 점수] 셋뿐이다. 제목·설명은 볼 차례가 왔을 때 공식 API 로 다시 받는다(50편에 1유닛).
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
@@ -292,24 +292,26 @@ def misplaced(line: list[dict]) -> int:
 def watch(state: dict, line: list[dict], left: set[str], skip: set[str], why: str = "", now: str = "", tried: set[str] = frozenset()) -> str:
     """이번 실행이 지난 영상을 정말 최신 날짜부터 보았는지 스스로 점검한 한 줄. 관리자 페이지가 읽게 state["order"] 에도 적는다.
 
-    line: 줄 세운 지난 영상 · left: 그중 보지 못한 것 · skip: 다음 실행에서도 볼 수 없는 것 · why: 보지 못한 까닭 · tried: 열어는 보았지만 끝내 못 본 것.
-    newer 는 본 것보다 최근인데 남은 편수, passed 는 그중 <열어 보지도 않은> 것이다. passed 는 늘 0 이어야 한다(open_ahead 의 gate).
+    line: 줄 세운 지난 영상 · left: 그중 보지 못한 것 · skip: 볼 대상이 아닌 것 · why: 줄 끝까지 가지 못하고 멈춘 까닭 ·
+    tried: 열어 봤지만 끝까지 보지 못해 다시 볼 것(붐빔 · 자막이 끝까지 확인되지 않음 · 다시 볼 날을 기다림).
+    again 은 이번에 본 것보다 최근인데 tried 라서 남은 편수, passed 는 <열어 보지도 않고> 앞지른 편수다. passed 는 늘 0 이어야 한다(open_ahead 의 gate).
     남은 것은 줄이 아니라 목록 전체에서 센다 — 줄에 세우지도 않고 앞지른 것까지 잡으려고.
     왜 두는가 — 순서가 어긋나도 로그에는 '최신 날짜부터'라고만 찍혀, 사용자가 화면을 보고 알려 줄 때까지 몰랐다(2026-12-28).
     """
     seen = [(c.get("published") or "")[:10] for c in line if c["video_id"] not in left]
     rows = sorted(((day, max(1, s), name, v) for v, (day, s, name) in _waiting(state, skip).items()), reverse=True)
     newer = [v for day, _, _, v in rows if seen and day > min(seen)]
-    passed = len([v for v in newer if v not in tried])
-    why = why if newer or left else ""
+    again = sum(v in tried for v in newer)
+    passed, why = len(newer) - again, why if left - tried else ""
     state["order"] = {"at": now or datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")[:16], "n": len(seen),
-                      "from": max(seen, default=""), "to": min(seen, default=""), "newer": len(newer), "passed": passed, "why": why,
-                      "next": [f"{day}|{name}" for day, _, name, _ in rows[:3]]}
+                      "from": max(seen, default=""), "to": min(seen, default=""), "again": again, "passed": passed, "why": why,
+                      "next": [f"{day}|{name}" for day, _, name, v in rows if v not in tried][:3]}
     if not seen:
         return "이번 실행에서 본 지난 영상 없음" + (f"({why})" if why else "")
     return (f"지난 영상 {len(seen)}편을 {max(seen)} → {min(seen)} 차례로 봄"
-            + (f" · 그보다 최근인데 남은 {len(newer)}편({why or '까닭 모름'})" if newer else " · 더 최근 것은 남김없이 봄" + (f"(여기서 멈춘 까닭: {why})" if why else ""))
-            + (f" ‼ 그중 {passed}편은 열어 보지도 않고 앞질렀습니다 — 순서가 어긋났습니다" if passed else ""))
+            + (f" · 그보다 최근인 {again}편은 열어 봤지만 끝까지 보지 못해 다시 볼 것" if again else "" if passed else " · 더 최근 것은 남김없이 봄")
+            + (f" · 여기서 멈춘 까닭: {why}" if why else "")
+            + (f" ‼ 더 최근인 {passed}편을 열어 보지도 않고 앞질렀습니다 — 순서가 어긋났습니다" if passed else ""))
 
 
 def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
