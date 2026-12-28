@@ -246,6 +246,8 @@ def check_past_model() -> list[str]:
             cfg = sent[0][1]
             level = str(getattr(cfg.thinking_config.thinking_level, "value", cfg.thinking_config.thinking_level)).lower() if cfg.thinking_config else ""
             item = cfg.response_schema.properties["videos"].items.properties
+            if cfg.max_output_tokens < 65536:
+                out.append(f"  [답의 길이] 생각한 몫도 여기서 빠진다 — 모자라면 긴 방송의 글이 쓰다 잘립니다: {cfg.max_output_tokens}")
             if list(item["evidence"].properties) != ["last_lines", "last_times"]:
                 out.append(f"  [응답의 틀] 자막의 끝 줄을 통째로 받아야 합니다: {list(item['evidence'].properties)}")
             if sent[0][0] != past or level != "high" or "amounts" not in item or item["sections"].min_items != 4 or not item["sections"].items.properties["body"].min_items:
