@@ -323,6 +323,9 @@ def check_transcript_evidence() -> list[str]:
                           ({"last_lines": ["71:40 안전 뭐 이런 거 너무 신경 쓰지 마세요", "71:51 자 오늘 여기까지 듣겠습니다 코스피가 7,선으로"]}, 4339, True),
                           ({"last_lines": ["072:01.4 네 여기까지 듣도록 하겠습니다", "072:11.0"]}, 4328, True), ({"last_lines": ["[71:51] 고맙습니다"]}, 4339, True),
                           ({"last_lines": ["01:21:40 고맙습니다", "01:21:51 네"]}, 4339, False),
+                          # 줄에서 시각을 빼먹었으면 따로 적은 시각을 본다
+                          ({"last_lines": ["7,선으로 그래도 마무리가", "두 분 고맙습니다 감사합니다"], "last_times": ["71:51", "72:01"]}, 4339, True),
+                          ({"last_lines": ["두 분 고맙습니다 감사합니다"], "last_times": ["01:21:51"]}, 4339, False), ({"last_lines": ["56:50 음."], "last_times": ["72:01"]}, 4335, False),
                           # 시각 없는 자막 — 말 속의 숫자나 시각을 끝 시각으로 읽지 않는다
                           ({"last_lines": ["네 감사합니다", "코스피는 7,220선에서 마쳤습니다", "내일 뵙겠습니다"]}, 4339, False), ({"last_lines": ["거래대금은 12,345.6억 원이었습니다"]}, 7425, False), ({"last_lines": []}, 4339, False),
                           ({"last_lines": ["확인 불가", "N/A"]}, 4339, False),
@@ -330,7 +333,7 @@ def check_transcript_evidence() -> list[str]:
                           ({"last_lines": re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES)}, 4339, False)):
         if g.transcript_seen({"evidence": ev}, dur) is not want:
             out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
-    if '"last_lines"' not in g.TRANSCRIPT_RULES or "last_times" in g.TRANSCRIPT_RULES or not re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES):
+    if g.TRANSCRIPT_RULES.find('"last_lines"') not in range(g.TRANSCRIPT_RULES.find('"last_times"')) or not re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES):
         out.append("  [지시문] 끝 시각만 옮기게 하면 시·분으로 바꾸다 틀립니다 — 끝 줄을 통째로 베끼게 하고, 예시를 보여야 합니다")
     if "길이" in g.TRANSCRIPT_RULES:
         out.append("  [자막 확인] 프롬프트에 영상 길이를 적으면 확인이 무의미해집니다")

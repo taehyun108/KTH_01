@@ -18,7 +18,7 @@ def _report(n: int, last: str, memo: str, body: str = "", **kw) -> dict:
             "overview": {"topic": "t", "channel": "c", "key_figures": memo, "impact": "i", "tickers": ""}, "summary": "요약입니다.",
             "sections": [{"heading": f"소제목 {i}", "body": text} for i in range(3)], "battery_implication": "시사점입니다.",
             "implication": {"chain": [], "segments": [], "direction": "중립", "counterpoint": "c", "watch": []},
-            "glossary": [], "evidence": {"last_lines": [f"{last} 네 고맙습니다"], "last_words": "끝"}, **kw}
+            "glossary": [], "evidence": {"last_lines": [f"{last} 네 고맙습니다"], "last_times": [last]}, **kw}
 
 
 def _video(vid: str, minutes: float, day: str = "2026-10-01", channel: str = "가", **kw) -> dict:
@@ -246,7 +246,7 @@ def check_past_model() -> list[str]:
             cfg = sent[0][1]
             level = str(getattr(cfg.thinking_config.thinking_level, "value", cfg.thinking_config.thinking_level)).lower() if cfg.thinking_config else ""
             item = cfg.response_schema.properties["videos"].items.properties
-            if list(item["evidence"].properties) != ["last_lines", "last_words"]:
+            if list(item["evidence"].properties) != ["last_lines", "last_times"]:
                 out.append(f"  [응답의 틀] 자막의 끝 줄을 통째로 받아야 합니다: {list(item['evidence'].properties)}")
             if sent[0][0] != past or level != "high" or "amounts" not in item or item["sections"].min_items != 4 or not item["sections"].items.properties["body"].min_items:
                 out.append(f"  [묻는 방식] 깊이 생각하게 하고, 본문은 문장 목록·금액은 자막 그대로 받아야 합니다: {sent[0][0]} {level!r} {sorted(item)}")
@@ -259,7 +259,7 @@ def check_past_model() -> list[str]:
                 out.append(f"  [예비 모델이 한 편만] 한 편용 틀로 물어야 합니다: {sent[0][0]} {sorted(item)}")
             # 이 모델에게는 시각 없는 음성 인식본이 갈 때가 있다 — 날짜·이름을 잘못 들은 곳이 섞여 쓰지 않는다
             for times in ([], ["04:18 네"], ["N/A"], ["네 감사합니다"]):
-                meta, got = run({**good, "evidence": {"last_lines": times, "last_words": "감사합니다"}})
+                meta, got = run({**good, "evidence": {"last_lines": times, "last_times": times}})
                 if not isinstance(got, g.TryAgain) or meta.get("alone") or g.fits_past(meta) or not g.goes_with([], meta, g.SPARE_MODELS[0]):
                     out.append(f"  [시각이 맞지 않는 답 {times}] 버리고, 다른 모델에게 넘겨야 합니다: {got}")
             meta, got = run({**good, "amounts": [{"said": "100억 달러 136조원", "means": "100억 달러(136조 원)"}]})

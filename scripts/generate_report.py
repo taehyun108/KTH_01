@@ -1259,16 +1259,17 @@ def _clocks(text: Any) -> set[int]:
 
 
 def evidence_times(data: dict[str, Any]) -> list[str]:
-    """모델이 자막 맨 끝에서 베껴 온 줄(last_lines)마다 붙어 있는 시각. 시각이 없는 줄은 뺀다.
+    """모델이 자막 맨 끝에서 베껴 온 줄(last_lines)마다 붙어 있는 시각. 줄에서 시각을 빼먹었으면 따로 적은 시각(last_times)을 본다.
 
     2026-12-28 까지는 시각만 옮겨 적게 했다. 그러면 주력 모델이 '71:51' 을 시·분으로 바꾸다가 '1:21:51' 로 10분을 더 적었다. 끝까지 읽은 72분짜리
     마감시황을 '못 봤다'며 버린 답이 하룻밤에 열세 번이었다. 줄째로 베끼게 하니 '71:51 자 오늘 여기까지 듣겠습니다' 로 적힌 그대로 온다.
     """
     ev = data.get("evidence")
-    if isinstance(ev, dict):
-        ev = ev.get("last_lines") or ev.get("last_times") or ev.get("last_time")
-    found = (_CLOCK.search(str(x)) for x in (ev if isinstance(ev, (list, tuple)) else [ev]) if x)
-    return [m.group() for m in found if m]
+    for part in ([ev.get("last_lines"), ev.get("last_times") or ev.get("last_time")] if isinstance(ev, dict) else [ev]):
+        found = (_CLOCK.search(str(x)) for x in (part if isinstance(part, (list, tuple)) else [part]) if x)
+        if (times := [m.group() for m in found if m]):
+            return times
+    return []
 
 
 def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
@@ -1391,9 +1392,9 @@ TRANSCRIPT_RULES = """
 · 자동 생성 자막이라 소리가 비슷한 말로 잘못 적힌 곳이 있다(하나에어로스페이스 → 한화에어로스페이스, 해안 → 혜안). 뜻에 맞게 바로잡고, 사람·회사 이름은 제목·설명에 적힌 표기를 우선한다. 확신이 없는 이름은 쓰지 않는다.
 · 수치는 이렇게 읽는다. 자막은 000 을 자주 빠뜨린다 — '5,억 달러'는 5,000억 달러, '2,억'은 2,000억이다. 영어 billion 은 10억, trillion 은 1조다 — 63 billion dollars 는 630억 달러. 말하다 고치면('1억 달러… 1천억 달러라 그러면 136조 원') 고친 쪽이 맞다. 같은 금액을 두 통화로 적을 때는 서로 맞는지 확인한다. 그래도 앞뒤가 맞지 않는 수치는 쓰지 않는다. 영상에서 말하지 않은 환산은 하지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
-  "evidence": {"last_lines": ["자막의 맨 끝 세 줄을 <줄 앞에 붙은 시각까지 글자 하나 바꾸지 않고> 그대로 베낀 것", "…", "…"], "last_words": "맨 마지막 줄에서 한 말 그대로 15자 안팎"}
-  시각은 분이 60을 넘어도 시간으로 고쳐 적지 않는다 — '187:05 네 고맙습니다' 는 그대로 '187:05 네 고맙습니다' 다.
-· 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_lines 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다. 줄에 시각이 없으면 지어 붙이지 않는다."""
+  "evidence": {"last_lines": ["자막의 맨 끝 세 줄. 줄마다 <맨 앞의 시각부터> 글자 하나 바꾸지 않고 그대로 베낀다", "…", "…"], "last_times": ["그 세 줄의 시각만 한 번 더, 적힌 그대로", "…", "…"]}
+  줄 앞의 시각을 빼먹지 않는다. 분이 60을 넘어도 시간으로 고쳐 적지 않는다 — '187:05 네 고맙습니다' 는 그대로 '187:05 네 고맙습니다', 시각은 '187:05' 다.
+· 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_lines 와 last_times 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다. 시각이 붙지 않은 자막이면 지어 붙이지 않는다."""
 
 
 def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str = "battery",
@@ -1493,7 +1494,7 @@ def several_schema(types, n: int, deep: bool = False, short: bool = False):
         implication=obj(chain=many(text, 4), segments=many(one_of("광물", "소재", "셀", "장비", "전기차", "ESS", "데이터센터", "재활용"), 3),
                         direction=one_of("긍정", "부정", "엇갈림", "중립"), counterpoint=text, watch=many(obj(what=text, why=text), 3)),
         glossary=many(obj(term=text, desc=text, analogy=text), 3),
-        evidence=obj(last_lines=many(text, 3), last_words=text)), n, n))
+        evidence=obj(last_lines=many(text, 3), last_times=many(text, 3))), n, n))
 
 
 def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "", think: str = "",
