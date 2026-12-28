@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T09:12:43",
+  "generated_at": "2026-12-28T10:48:15",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,23 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "1월 증시, 마지막 고비가 온다…내년 봄 유동성 반전 가능할까?",
+      "summary": "1월 증시의 고비와 금리·유가 흐름을 짚어보고, 내년 봄 유동성 반전 가능성을 점검합니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까.html",
+      "video": "https://www.youtube.com/watch?v=rQPxVkV9kkc",
+      "video_id": "rQPxVkV9kkc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:39"
+    },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
       "date": "2026-12-27",
@@ -61649,6 +61666,99 @@
       ]
     },
     {
+      "id": "2026-07-06-삼성전자-실적은-좋은데-반도체-주가가-시원하게-오르지-못하는-이유",
+      "date": "2026-07-06",
+      "channel": "삼프로TV",
+      "title": "삼성전자 실적은 좋은데… 반도체 주가가 시원하게 오르지 못하는 이유",
+      "summary": "반도체 실적이 좋아도 주가가 쉽게 움직이지 않는 이유는 무엇일까요? 수급과 시장의 시선을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-07-06-삼성전자-실적은-좋은데-반도체-주가가-시원하게-오르지-못하는-이유.html",
+      "video": "https://www.youtube.com/watch?v=-hL6VXX8PEE",
+      "video_id": "-hL6VXX8PEE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:39"
+    },
+    {
+      "id": "2026-07-06-ai-투자-속도-조절-시작될까-빅테크의-변심이-던진-신호",
+      "date": "2026-07-06",
+      "channel": "소수몽키",
+      "title": "AI 투자 속도 조절 시작될까, 빅테크의 변심이 던진 신호",
+      "summary": "AI 인프라 투자 속도 조절 우려와 빅테크의 지출 통제 흐름",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-07-06-ai-투자-속도-조절-시작될까-빅테크의-변심이-던진-신호.html",
+      "video": "https://www.youtube.com/watch?v=1ChpzZrW0Yo",
+      "video_id": "1ChpzZrW0Yo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:39"
+    },
+    {
+      "id": "2026-07-06-엔화-약세에-붐비는-일본-그리고-트럼프-특수-노리는-멕시코의-관광-풍경",
+      "date": "2026-07-06",
+      "channel": "손석희의 12시",
+      "title": "엔화 약세에 붐비는 일본, 그리고 트럼프 특수 노리는 멕시코의 관광 풍경",
+      "summary": "엔화 약세로 관광객이 몰린 일본과, 미국 입국 장벽을 피해 특수를 노리는 멕시코의 풍경을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-06-엔화-약세에-붐비는-일본-그리고-트럼프-특수-노리는-멕시코의-관광-풍경.html",
+      "video": "https://www.youtube.com/watch?v=IdKZQWMWHpA",
+      "video_id": "IdKZQWMWHpA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:39"
+    },
+    {
+      "id": "2026-07-06-오픈ai가-미국-정부에-지분-5-를-주겠다고-나선-까닭은-무엇일까요",
+      "date": "2026-07-06",
+      "channel": "손석희의 12시",
+      "title": "오픈AI가 미국 정부에 지분 5%를 주겠다고 나선 까닭은 무엇일까요?",
+      "summary": "오픈AI의 미국 정부 지분 5% 제공 제안과 AI 산업의 구조적 변화를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-06-오픈ai가-미국-정부에-지분-5-를-주겠다고-나선-까닭은-무엇일까요.html",
+      "video": "https://www.youtube.com/watch?v=ikzSbNpmRDM",
+      "video_id": "ikzSbNpmRDM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:48",
+      "with": [
+        "17vXCf8931k",
+        "fuuSxYhBaCE"
+      ]
+    },
+    {
+      "id": "2026-07-06-삼성전자-실적-발표-앞둔-증시-지금의-흔들림은-무엇을-뜻할까요",
+      "date": "2026-07-06",
+      "channel": "삼프로TV",
+      "title": "삼성전자 실적 발표 앞둔 증시, 지금의 흔들림은 무엇을 뜻할까요?",
+      "summary": "삼성전자 실적 발표를 앞두고 반도체 시장을 흔드는 주요 이슈와 대응 전략을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-06-삼성전자-실적-발표-앞둔-증시-지금의-흔들림은-무엇을-뜻할까요.html",
+      "video": "https://www.youtube.com/watch?v=17vXCf8931k",
+      "video_id": "17vXCf8931k",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:48",
+      "with": [
+        "ikzSbNpmRDM",
+        "fuuSxYhBaCE"
+      ]
+    },
+    {
       "id": "2026-07-05-70년-전통-엘칸토의-변신-ai-시대-제화-산업의-생존-전략",
       "date": "2026-07-05",
       "channel": "삼프로TV",
@@ -61736,6 +61846,27 @@
       "src": "gemini-transcript",
       "at": "2026-12-28T00:33",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-07-04-반도체-조정은-정말-끝을-의미할까요-지금-시장을-보는-눈",
+      "date": "2026-07-04",
+      "channel": "슈퍼개미 이세무사TV",
+      "title": "반도체 조정은 정말 끝을 의미할까요? 지금 시장을 보는 눈",
+      "summary": "반도체 조정 장세 속에서 투자자들이 주목해야 할 실적 흐름과 포트폴리오 전략을 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-07-04-반도체-조정은-정말-끝을-의미할까요-지금-시장을-보는-눈.html",
+      "video": "https://www.youtube.com/watch?v=fuuSxYhBaCE",
+      "video_id": "fuuSxYhBaCE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T10:48",
+      "with": [
+        "ikzSbNpmRDM",
+        "17vXCf8931k"
+      ]
     },
     {
       "id": "2026-07-03-광물에서-모터까지-완성차를-지탱하는-공급망의-힘",
