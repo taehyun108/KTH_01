@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T07:43:51",
+  "generated_at": "2026-12-29T08:54:45",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -477,6 +477,40 @@
       "scope": "battery",
       "src": "gemini-video",
       "at": "2026-12-29T07:39"
+    },
+    {
+      "id": "2026-12-28-미국의-쿠바-전격-공습과-cxmt-군사기업-제외-그리고-ai-통제-흐름",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "미국의 쿠바 전격 공습과 CXMT 군사기업 제외, 그리고 AI 통제 흐름",
+      "summary": "미국의 쿠바 공습 배경과 CXMT 군사기업 명단 제외 소식, 그리고 오픈AI의 AI 사용권 통제 움직임을 전해 드립니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-28-미국의-쿠바-전격-공습과-cxmt-군사기업-제외-그리고-ai-통제-흐름.html",
+      "video": "https://www.youtube.com/watch?v=lap0jSOPTPI",
+      "video_id": "lap0jSOPTPI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T08:52"
+    },
+    {
+      "id": "2026-12-28-내년-상반기-증시-반등-올까-1월-fomc와-시장의-함정",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "내년 상반기 증시 반등 올까? 1월 FOMC와 시장의 함정",
+      "summary": "내년 1월 말 FOMC와 빅테크 실적을 앞두고 시장의 변동성과 3월 피벗(통화정책 전환) 가능성을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-28-내년-상반기-증시-반등-올까-1월-fomc와-시장의-함정.html",
+      "video": "https://www.youtube.com/watch?v=LGiCh8MyaMI",
+      "video_id": "LGiCh8MyaMI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video",
+      "at": "2026-12-29T08:54"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
