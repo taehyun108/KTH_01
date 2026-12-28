@@ -35,11 +35,11 @@ ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 # 물어볼 모델. 앞에서부터 묻고, 답이 없으면 다음으로 넘어간다. 이름 뒤 ~off 는 '생각하기'를 끄고 묻는다는 표시다.
 # 무료 서버의 모델은 예고 없이 멈추거나 사라진다. 하나만 믿었다가 여러 번 당했다(10/28 단종, 12/7 시간 초과).
 #   2026-12-28: bolt-e4b 가 한 줄짜리 요청에도 60초 동안 답이 없어, 주간 통상 점검의 요약이 12/21 부터 비어 있었다.
-#   이 경로가 하는 일 두 가지로 15개를 몇 번씩 재서 골랐다(model-benchmark.yml 의 spare-watch · spare-long):
+#   이 경로가 하는 일 두 가지로 14개를 재고, 나은 것은 여러 번 재서 골랐다(model-benchmark.yml 의 spare-watch · spare-long):
 #     소식 30건 한 줄 요약 — super-vl-120b~off 12~20초·28~30건(여섯 번 모두 성공, 문장도 가장 낫다)
 #                            inkling-2-mini 56~88초·27~29건 / nano-omni~off 8~12초·29건(대신 '규정 수정 발표'처럼 토막말)
 #     자막 3만 자 리포트   — 아직 믿을 만하지 않다. super-vl 세 번 중 한 번, inkling 두 번 중 한 번만 온전했다(nano-omni 는 한 번 재서 온전)
-#   나머지는 답이 없거나(bolt-e4b·minimax·kimi·step-5·inkling-2-small), 되다 말다 하거나(qwen4·glm-5.3), 제목을 그대로
+#   나머지는 90초 안에 답이 없거나(bolt-e4b·minimax·kimi·step-5·laguna·inkling-2-small), 되다 말다 하거나(qwen4·glm-5.3), 제목을 그대로
 #   되돌려주었다(lightning). 생각하기를 켜 두면 생각하는 데 글자를 다 써서 90초 안에 끝내지 못한다.
 #   바꿀 때는 카탈로그 목록이 아니라 위 시험으로 고른다.
 MODELS = ["nvidia/nemotron-3.5-super-vl-120b-a12b~off", "thinkingmachines/inkling-2-mini",
