@@ -6,7 +6,7 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "seen": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    return {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
 
 
 def check_backlog_listing() -> list[str]:
@@ -85,8 +85,72 @@ def check_backlog_listing() -> list[str]:
     return out
 
 
+def check_newest_first() -> list[str]:
+    """[약속] 최신 영상부터. 지난 영상끼리는 날짜보다 앞서는 기준이 하나도 없다 — 무엇을 넣어도 날짜가 거꾸로 가지 않아야 한다.
+
+    예외를 하나씩 적어 시험하면 새로 생긴 예외를 못 잡는다(2026-12-28: 검사가 '지난 시황은 맨 뒤'라는 예외까지 정답으로 지키고 있었다).
+    그래서 점수·채널·날짜를 마구 섞은 목록 300벌로 <규칙 자체>를 시험한다.
+    """
+    import random
+    import backlog as B
+    import run_pipeline as R
+    import seen_store as ss
+    from datetime import date, timedelta
+    out: list[str] = []
+    saved = B.describe
+    B.describe = lambda state, vids: [{"video_id": v, "published": state["items"][v][0], "channel": state["items"][v][2]} for v in vids]
+    rnd = random.Random(1228)
+    try:
+        for turn in range(300):
+            items = {f"v{i}": [(date(2026, 7, 1) + timedelta(days=rnd.randrange(170))).isoformat(), rnd.choice((0, 1, 1, 2, 3)), rnd.choice("가나다라")]
+                     for i in range(rnd.randrange(2, 60))}
+            state, n = _fresh_state() | {"items": items}, rnd.randrange(1, 70)
+            got = B.pick(state, set(), n, R._round_robin)
+            want = sorted((r[0] for r in items.values() if r[1]), reverse=True)[:n]
+            if [c["published"] for c in got] != want:
+                out.append(f"  [고르기] 최신 날짜부터 {n}편이어야 합니다: {[c['published'] for c in got][:6]} (기대 {want[:6]})")
+                break
+            cand = [{"video_id": v, "published": r[0], "channel": r[2], "description": "글" * rnd.choice((0, 300)), "duration": rnd.choice((300, 4000))} for v, r in items.items() if r[1]]
+            line = R.order_candidates(cand, float("inf"), lambda v: v.endswith("3"), scores={v: r[1] for v, r in items.items()}, since="2026-12-26")
+            if B.misplaced(line) or len(line) != len(cand):
+                out.append(f"  [줄 세우기] 날짜가 거꾸로 간 곳이 {B.misplaced(line)}곳 있습니다: {[c['published'] for c in line][:8]}")
+                break
+        # 실제로 어긋났던 날의 모양 — 7월 배터리·경제 영상이 있어도 12월 시황이 먼저다
+        real = {"7월배터리": ["2026-07-30", 3, "가"], "7월경제": ["2026-07-31", 2, "가"], "12월시황": ["2026-12-18", 1, "가"], "8월시황": ["2026-08-03", 1, "나"]}
+        got = [c["video_id"] for c in B.pick(_fresh_state() | {"items": real}, set(), 9, R._round_robin)]
+        if got != ["12월시황", "8월시황", "7월경제", "7월배터리"]:
+            out.append(f"  [2026-12-28 의 실수] 12월 → 8월 → 7월이어야 합니다: {got}")
+        # 실행이 끝날 때 스스로 점검해 적는다 — 더 최근인데 남긴 것이 있으면 숨기지 않는다
+        line = [{"video_id": v, "published": d} for v, d in (("a", "2026-12-20"), ("b", "2026-12-18"), ("c", "2026-11-02"), ("d", "2026-08-13"))]
+        state = _fresh_state() | {"items": {"b": ["2026-12-18", 1, "가"], "막힘": ["2026-12-25", 2, "가"], "무관": ["2026-12-26", 0, "가"], "e": ["2026-07-02", 2, "나"]}}
+        said = B.watch(state, line, {"b"}, {"막힘"}, "구글이 붐벼 미룸", "2026-12-28T18:29")
+        if state["order"] != {"at": "2026-12-28T18:29", "n": 3, "from": "2026-12-20", "to": "2026-08-13", "newer": 1, "why": "구글이 붐벼 미룸", "next": ["2026-12-18|가", "2026-07-02|나"]}:
+            out.append(f"  [순서 점검] 본 날짜·남긴 것·다음 차례를 적어야 합니다: {state['order']}")
+        if "남은 1편(구글이 붐벼 미룸)" not in said or "남김없이" not in B.watch(state, line, {"d"}, set()) or "없음" not in B.watch(state, [], set(), set()):
+            out.append(f"  [순서 점검] 로그 한 줄에 사실대로 적어야 합니다: {said}")
+        if B.misplaced(line) != 0 or B.misplaced(line[::-1]) != 3:
+            out.append("  [어긋난 곳 세기] 날짜가 거꾸로 간 곳을 세지 못합니다")
+        # 제목만 보고 뺀 영상은 '아직 안 본 영상'이 아니다
+        state = _fresh_state() | {"items": {"노래": ["2026-12-22", B.UNSCORED, "가"], "새것": ["2026-12-22", B.UNSCORED, "가"]}}
+        B.settle(state, set(), {"노래": {"reason": ss.REASON_OFFTOPIC, "v": 2}}, "2026-12-28")
+        if [r[1] for r in state["items"].values()] != [0, B.UNSCORED] or "남은 지난 영상 1편" not in B.summary(state):
+            out.append(f"  [남은 편수] 제목만 보고 뺀 영상을 남은 것으로 셌습니다: {B.summary(state)}")
+        # 자막이 아직 없어 못 본 최근 영상은 이틀 뒤에 다시 — 이레를 묶어 두면 더 오래된 영상보다 늦게 올라온다
+        ago = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+        store = {"이틀": {"reason": ss.REASON_NO_CONTEXT, "v": 2, "tries": 1, "date": ago(2)}, "하루": {"reason": ss.REASON_NO_CONTEXT, "v": 2, "tries": 1, "date": ago(1)},
+                 "두번째": {"reason": ss.REASON_NO_CONTEXT, "v": 2, "tries": 2, "date": ago(6)}, "제목": {"reason": ss.REASON_OFFTOPIC, "v": 2, "tries": 1, "date": ago(6)}}
+        if ss.blocked_ids(store) != {"하루", "두번째", "제목"}:
+            out.append(f"  [다시 보기] 처음 못 본 것만 이틀 뒤에 풀어야 합니다: {ss.blocked_ids(store)}")
+    finally:
+        B.describe = saved
+    src = (B.DATA_DIR.parent.parent / "scripts/run_pipeline.py").read_text(encoding="utf-8")
+    if "backlog.misplaced(line)" not in src or "backlog.watch(past, line" not in src or "순서 점검:" not in src:
+        out.append("  [파이프라인] 시작할 때 줄을 확인하고, 끝날 때 순서 점검을 적어야 합니다")
+    return out
+
+
 def check_backlog_choice() -> list[str]:
-    """점수는 한 번만 매기고, 최신 날짜부터(지난 시황은 맨 뒤) 고르고, 끝난 영상은 목록에서 뺀다."""
+    """점수는 한 번만 매기고, 최신 날짜부터 고르고, 끝난 영상은 목록에서 뺀다."""
     import contextlib
     import io
     import json
@@ -123,26 +187,26 @@ def check_backlog_choice() -> list[str]:
             # 주력 모델 몫이 없어도 지난 영상용 모델의 몫만큼은 — 오늘 어긋난 영상과 너무 긴 영상은 빼고
             more = [[c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, room, R._round_robin, room, (n, {"bat"}, sec))]
                     for room, n, sec in ((0, 2, 3600), (0, 9, 600), (1, 2, 3600))]
-        if got != ["eco", "eco2", "bat", "close"] or again != got:
-            out.append(f"  [고르는 순서] 점수가 아니라 최신 날짜부터, 지난 시황만 맨 뒤여야 합니다: {got} {again}")
+        if got != ["close", "eco", "eco2", "bat"] or again != got:
+            out.append(f"  [고르는 순서] 점수·시황과 상관없이 최신 날짜부터여야 합니다: {got} {again}")
         days = {"a3": ["2026-11-02", 3, "가"], "a2": ["2026-11-02", 2, "가"], "b2": ["2026-11-02", 2, "나"], "a2b": ["2026-11-02", 2, "가"],
                 "old3": ["2026-07-05", 3, "다"], "mid": ["2026-10-01", 2, "가"], "brief": ["2026-11-03", 1, "가"]}
         with contextlib.redirect_stdout(io.StringIO()):
             title.update(dict.fromkeys(days, "금리 이야기"))
             line = [c["video_id"] for c in B.pick(_fresh_state() | {"items": days}, set(), 9, R._round_robin)]
             two = [c["video_id"] for c in B.pick(_fresh_state() | {"items": days}, {"a3"}, 2, R._round_robin)]
-        if line[0] != "a3" or set(line[1:3]) != {"a2", "b2"} or line[3:] != ["a2b", "mid", "old3", "brief"] or len(two) != 2 or "mid" in two:
+        if line[:2] != ["brief", "a3"] or set(line[2:4]) != {"a2", "b2"} or line[4:] != ["a2b", "mid", "old3"] or len(two) != 2 or "mid" in two:
             out.append(f"  [같은 날] 같은 날이면 점수가 높은 것부터 채널을 번갈아, 다음은 그 전날이어야 합니다: {line} {two}")
         # 파이프라인이 다시 세우는 순서도 같아야 한다
         queue = [c["video_id"] for c in R.order_candidates([{"video_id": v, "published": d, "channel": ch, "description": ""} for v, (d, _, ch) in days.items()],
                                                            float("inf"), lambda v: False, scores={v: r[1] for v, r in days.items()}, since="2026-12-01")]
-        if queue[0] != "a3" or set(queue[1:3]) != {"a2", "b2"} or queue[3:] != line[3:]:
+        if queue[:2] != line[:2] or set(queue[2:4]) != {"a2", "b2"} or queue[4:] != line[4:]:
             out.append(f"  [같은 순서] 고른 순서와 줄 세운 순서가 다릅니다: {line} {queue}")
         if len(asked) != 1 or asked[0][0] != "bat":
             out.append(f"  [점수] 배터리 낱말이 있는 것부터, 한 번만 물어야 합니다: {asked}")
         if none:
             out.append(f"  [한도] 쓸 요청이 없으면 아무것도 고르지 않아야 합니다: {none}")
-        if more != [["eco", "eco2"], [], ["eco", "eco2", "close"]]:
+        if more != [["close", "eco"], [], ["close", "eco", "eco2"]]:
             out.append(f"  [지난 영상용 모델의 몫] 주력 모델이 고른 것 뒤에 겹치지 않게 이어야 합니다: {more}")
         if {"short", "gone"} & set(st["items"]) or st["items"]["cook"][1] != 0:
             out.append(f"  [빼기] 쇼츠·지워진 영상은 빼고 무관한 것은 0점으로 남겨야 합니다: {st['items']}")

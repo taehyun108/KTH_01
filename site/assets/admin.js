@@ -60,25 +60,26 @@
     const ch = new Map(), months = new Map(), days = new Map();
     const at = (m, k, blank) => { if (!m.has(k)) m.set(k, blank()); return m.get(k); };
     const chan = (n) => at(ch, n, () => ({ n: 0, left: 0, last: '' }));
-    const month = (d) => at(months, d.slice(0, 7), () => ({ n: 0, left: 0, late: 0 }));
+    const month = (d) => at(months, d.slice(0, 7), () => ({ n: 0, left: 0 }));
     for (const r of S.posts) {
       const c = chan(r.channel); c.n++; if (r.date > c.last) c.last = r.date;
       month(r.date).n++;
       if (r.at) at(days, r.at.slice(0, 10), () => [0, 0])[Date.parse(r.at.slice(0, 10)) - Date.parse(r.date) > 3 * DAY ? 1 : 0]++;
     }
     const on = new Set(S.base.channels.filter((c) => c.on).map((c) => c.name)), since = S.base.past.since, recent = shift(today(), -3);
-    let left = 0, late = 0;             // left: 올라온 지 사흘 넘은 '지난 영상'만 — 그보다 새것은 앞으로 볼 새 영상이다
+    let left = 0, next = '';            // left: 올라온 지 사흘 넘은 '지난 영상'만 — 그보다 새것은 앞으로 볼 새 영상이다
     for (const row of Object.values(S.back.items)) {
       const [day, score, name] = row.split('|');
       if (score === '0' || day < since) continue;        // 배터리·경제와 상관없는 영상 · 보지 않기로 한 때
       chan(name).left++;
       if (!on.has(name)) continue;
-      if (day < recent) left++;
-      if (score === '1') { late++; month(day).late++; } else month(day).left++;     // 1점 = 지난 시황(맨 나중에 본다)
+      month(day).left++;
+      if (day < recent) { left++; if (day > next) next = day; }
     }
     const seen = Object.entries(S.back.seen || {}).filter(([d]) => d < today()).sort().slice(-3).map(([, n]) => n);
     const pace = seen.length ? Math.round(seen.reduce((a, b) => a + b, 0) / seen.length) : 0;
-    S.sum = { ch, months, days, left, late, pace };
+    const order = S.back.order || {};   // 마지막 실행이 스스로 적은 순서 점검(scripts/backlog.py watch)
+    S.sum = { ch, months, days, left, pace, order, next: ((order.next || [])[0] || next).slice(0, 10) };
   }
 
   // ── 바꾼 것 ──────────────────────────────────────────────
@@ -181,19 +182,17 @@
       </div>
       ${box('최근 실행 <button type="button" class="a-text" id="again">새로 고침</button>', runList())}`;
   }
-  const monthText = (m) => `${m.slice(0, 4) === today().slice(0, 4) ? '' : `${m.slice(0, 4)}년 `}${+m.slice(5, 7)}월`;
   const monthName = (m, first) => `${first || m.endsWith('-12') ? `<small>${m.slice(0, 4)}</small>` : ''}${+m.slice(5)}월`;
   function progress(left, pace) {
-    const { months } = S.sum, past = S.base.past;
+    const { next } = S.sum, past = S.base.past;
     const goal = `${past.since.slice(0, 4)}년 ${+past.since.slice(5, 7)}월`;
     if (!past.on) return `지난 영상 채우기를 꺼 두어 새 영상만 봅니다. ${num(left)}편이 기다리고 있습니다.`;
     if (!left) return `${goal} 영상까지 다 봤습니다. 이제 새 영상만 올라옵니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
-    const now = [...months.keys()].sort().reverse().find((m) => m < today().slice(0, 7) && months.get(m).left);
-    return (now ? `지금 <b>${monthText(now)}</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal} 영상까지 다 봅니다.` : `${goal} 영상까지 볼 차례입니다.`);
+    return `<b>최신 날짜부터</b> 거꾸로 봅니다. 다음 차례는 <b>${md(next)}</b> 영상입니다. ` + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal} 영상까지 다 봅니다.` : `${goal} 영상까지 볼 차례입니다.`);
   }
   /* 달마다 올린 글과 남은 영상 — 위에서 아래로 채워 내려간다 */
   function ladder() {
-    const { months, late } = S.sum;
+    const { months, order } = S.sum;
     const from = S.base.past.since.slice(0, 7), rows = [];
     for (const m of [...months.keys()].filter((k) => k >= from).sort().reverse()) rows.push([m, months.get(m)]);
     const max = Math.max(1, ...rows.map(([, r]) => r.n + r.left));
@@ -201,7 +200,8 @@
         <i>${r.n ? `<b style="width:${r.n / max * 100}%"></b>` : ''}${r.left ? `<u style="width:${r.left / max * 100}%"></u>` : ''}</i>
         <em>${r.n ? `<span>${num(r.n)}</span>` : ''}${r.left ? `<small>${num(r.left)} 남음</small>` : ''}</em></li>`).join('')}</ol>
       <p class="a-key"><i class="k1"></i>올린 글<i class="k0"></i>아직 안 본 영상</p>
-      <p class="a-note">안 본 영상이 모두 글이 되지는 않습니다. 배터리·경제와 상관없으면 건너뜁니다.${late ? ` 그날그날의 지난 시황 ${num(late)}편은 맨 나중에 보므로 여기 넣지 않았습니다.` : ''}</p>`;
+      ${order.n ? `<p class="a-note">마지막 실행에서는 ${md(order.from)}부터 ${md(order.to)} 영상까지 ${num(order.n)}편을 봤습니다. ${order.newer ? `그보다 최근인데 남은 영상이 ${num(order.newer)}편 있습니다(${esc(order.why || '까닭 모름')}).` : '그보다 최근인 것은 남김없이 봤습니다.'}</p>` : ''}
+      <p class="a-note">안 본 영상이 모두 글이 되지는 않습니다. 배터리·경제와 상관없으면 건너뜁니다.</p>`;
   }
   function daily() {
     const { days } = S.sum, first = [...days.keys()].sort()[0] || today(), cols = [];
@@ -265,7 +265,7 @@
     const d = S.draft, b = S.base;
     let tip = '';
     if (S.sum && d.past.on && d.past.since < b.past.since) {
-      const full = [...S.sum.months.entries()].filter(([m]) => m >= b.past.since.slice(0, 7) && m < today().slice(0, 7)).map(([, r]) => r.n + r.left + r.late);
+      const full = [...S.sum.months.entries()].filter(([m]) => m >= b.past.since.slice(0, 7) && m < today().slice(0, 7)).map(([, r]) => r.n + r.left);
       const more = Math.round((Date.parse(b.past.since) - Date.parse(d.past.since)) / DAY / 30.4 * (full.reduce((x, y) => x + y, 0) / Math.max(1, full.length)));
       tip = `영상이 ${num(more)}편쯤 더 늘어납니다.${S.sum.pace ? ` 지금 속도로 ${Math.ceil(more / S.sum.pace)}일쯤 더 걸립니다.` : ''}`;
     } else if (d.past.since > b.past.since && S.back) {

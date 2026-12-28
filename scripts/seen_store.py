@@ -12,7 +12,7 @@
 재시도 정책
   · 무관(irrelevant)  — 영상 내용에 대한 판단이므로 바뀔 일이 없다. 다시 보지 않는다.
   · 근거부족(no-context) — 지금은 자막·설명을 못 구했을 뿐, 나중에 열릴 수 있다.
-    RETRY_AFTER_DAYS 가 지나면 한 번 더 시도한다.
+    첫 번은 RETRY_SOON_DAYS, 그 뒤로는 RETRY_AFTER_DAYS 가 지나면 한 번 더 시도한다.
 """
 from __future__ import annotations
 
@@ -42,8 +42,10 @@ JUDGE_VERSION = 2
 # 빈 날을 메우려고 기한 전에 다시 집어 드는 것도 이만큼까지만 — 열리지 않는 영상을 매 실행 두드리지 않는다.
 MAX_EARLY_TRIES = 3
 
-# 이 기간이 지나면 다시 본다.
+# 이 기간이 지나면 다시 본다. '근거부족'의 첫 번은 이틀이면 된다 — 대개 자막이 아직 안 만들어진 것이라 곧 풀리는데,
+# 이레를 묶어 두면 크리스마스 영상이 지난달 영상보다 늦게 올라온다(2026-12-28: 12월 24·25일 영상 두 편).
 RETRY_AFTER_DAYS = 7
+RETRY_SOON_DAYS = 2
 
 # 영구 배제하지 않고 나중에 다시 볼 사유들.
 #   · 근거부족 — 지금 자막을 못 구했을 뿐, 나중에 열릴 수 있다.
@@ -99,7 +101,8 @@ def _stale(entry: dict[str, Any]) -> bool:
         when = datetime.fromisoformat(entry.get("date", "")).date()
     except ValueError:
         return True     # 날짜가 깨졌으면 다시 본다
-    return date.today() - when >= timedelta(days=RETRY_AFTER_DAYS)
+    soon = entry.get("reason") == REASON_NO_CONTEXT and int(entry.get("tries") or 1) <= 1
+    return date.today() - when >= timedelta(days=RETRY_SOON_DAYS if soon else RETRY_AFTER_DAYS)
 
 
 def blocked_ids(store: dict[str, dict[str, Any]]) -> set[str]:

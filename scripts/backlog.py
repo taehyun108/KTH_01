@@ -10,6 +10,7 @@
   not_past 는 지난 영상용 모델(generate_report.PAST_MODEL)이 끝까지 봤는지 확인되지 않은 영상들이다. 그 모델에게 시각 없는 자막이 가는 것은
   영상마다 정해져 있어 다시 물어도 같다 — 주력·예비 모델이 본다.
   no_text 는 주력 모델이 자막을 끝까지 봤는지 확인하지 못한 횟수다. 두 번이면 자막은 그만 묻고 남는 화면·음성 분으로만 본다.
+  order 는 마지막 실행이 지난 영상을 어느 날짜부터 어디까지 보았고, 더 최근인데 남긴 것이 몇 편인지다(watch). 관리자 페이지가 그대로 보여 준다.
   alone 은 다른 영상과 묶어 보다 어긋난 영상들이다. 회원 전용 영상 하나가 섞이면 묶음이 통째로 열리지 않으므로 다음 실행에서도 한 편씩 본다.
   영상마다 [게시일, 채널, 점수] 셋뿐이다. 제목·설명은 볼 차례가 왔을 때 공식 API 로 다시 받는다(50편에 1유닛).
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
@@ -46,7 +47,8 @@ SCORE_CALLS = 6             # 한 실행에서 점수를 매기는 데 쓸 호�
 GIVE_UP = 3                 # 이만큼 열어 봐도 근거를 못 찾은 영상은 그만 본다
 PAST_AFTER = 3              # 올라온 지 이만큼(일) 넘은 것이 '지난 영상'이다 — 목록 화면의 '○○ 추가' 표시(app.js addedNote)와 같은 기준
 SEEN_DAYS = 30              # 하루에 지난 영상을 몇 편 보았는지 이만큼(일) 적어 둔다
-# 그날그날의 시황 — 지난 것은 값이 가장 빨리 떨어지고, '전체보기'는 따로 올린 꼭지들과 내용이 겹친다. 맨 뒤에 본다.
+# 그날그날의 시황 — '전체보기'는 따로 올린 꼭지들과 내용이 겹친다. 그래서 <같은 날> 영상 가운데서만 뒤에 본다.
+#   2026-12-28 까지는 날짜와 상관없이 맨 뒤였다. 사용자는 '최신 영상부터'라고만 했는데 여기서 예외를 둔 탓에, 7월 경제 영상이 12월 시황보다 먼저 올라왔다.
 BRIEF = re.compile(r"시황|마켓\s*워치|모닝\s*브리핑|클로징벨|전체보기|오늘의 주식|오늘아침|Market Clos", re.I)
 
 units = 0                   # 이번 실행에서 쓴 유튜브 API 유닛
@@ -125,7 +127,7 @@ def members_only(since: str, page=_page) -> set[str]:
 # ── 목록 파일 ────────────────────────────────────────────────────────────
 def load() -> dict:
     """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "seen"{날: 그날 본 지난 영상 수}, "items"{영상: [게시일, 점수, 채널]}}"""
-    empty = {"since": "", "checked": "", "through": {}, "seen": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    empty = {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
     try:
         data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
         items = {}
@@ -142,7 +144,7 @@ def save(state: dict) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     BACKLOG_JSON.write_text(json.dumps(
         {"since": state["since"], "checked": state["checked"], "through": state["through"],
-         "seen": dict(sorted((state.get("seen") or {}).items())[-SEEN_DAYS:]),
+         "seen": dict(sorted((state.get("seen") or {}).items())[-SEEN_DAYS:]), "order": state.get("order") or {},
          **{k: sorted(set(state.get(k) or []) & set(state["items"])) for k in ("not_past", "alone")},
          "no_text": {vid: n for vid, n in sorted((state.get("no_text") or {}).items()) if vid in state["items"]},
          "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -225,13 +227,15 @@ def score(state: dict, skip: set[str], calls: int) -> int:
 def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
     """최신 날짜부터 n편(run_pipeline.turn 과 같은 순서). 같은 날이면 점수가 높은 것부터 채널을 번갈아(spread: run_pipeline._round_robin).
 
-    2026-12-24 까지는 점수 → 채널 번갈아였다. 그러면 영상이 적은 채널은 7월까지 내려가는 동안, 하루 열 편 넘게 올리는 채널은
-    지난주 영상이 뒤에서 기다린다(사용자: '최신 영상부터 분석하고 지난 영상은 사용량이 남으면').
+    날짜를 앞서는 기준은 없다 — 사용자: '최신 영상부터 분석하고 지난 영상은 사용량이 남으면'. 두 번 어겼다.
+      2026-12-24 까지: 점수 → 채널 번갈아. 영상이 적은 채널이 7월까지 내려가는 동안 많은 채널의 지난주 영상이 기다렸다.
+      2026-12-28 까지: 지난 시황은 맨 뒤. 7월 경제 영상이 8~12월 시황 189편보다 먼저 올라왔다.
+    예외가 필요해 보이면 넣지 말고 사용자에게 먼저 묻는다(CLAUDE.md).
     """
     days: dict[tuple, list[dict]] = defaultdict(list)
     for v, (day, s, name) in state["items"].items():
         if s > 0 and v not in skip and name not in PAUSED:       # 꺼 둔 채널은 목록에만 남겨 둔다
-            days[(s > 1, day, s)].append({"video_id": v, "published": day, "channel": name})      # 지난 시황(1점)은 맨 뒤
+            days[(day, s)].append({"video_id": v, "published": day, "channel": name})
     ids: list[str] = []
     for key in sorted(days, reverse=True):
         if len(ids) >= n:
@@ -270,6 +274,31 @@ def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, sp
     return got
 
 
+def misplaced(line: list[dict]) -> int:
+    """줄 세운 지난 영상 가운데 바로 앞 영상보다 <더 최근>인 곳의 수. 0 이어야 최신 날짜부터다."""
+    days = [(c.get("published") or "")[:10] for c in line]
+    return sum(b > a for a, b in zip(days, days[1:]))
+
+
+def watch(state: dict, line: list[dict], left: set[str], skip: set[str], why: str = "", now: str = "") -> str:
+    """이번 실행이 지난 영상을 정말 최신 날짜부터 보았는지 스스로 점검한 한 줄. 관리자 페이지가 읽게 state["order"] 에도 적는다.
+
+    line: 줄 세운 지난 영상 · left: 그중 손대지 못한 것 · skip: 다음 실행에서도 볼 수 없는 것 · why: 손대지 못한 까닭.
+    왜 두는가 — 순서가 어긋나도 로그에는 '최신 날짜부터'라고만 찍혀, 사용자가 화면을 보고 알려 줄 때까지 몰랐다(2026-12-28).
+    """
+    day = lambda c: (c.get("published") or "")[:10]  # noqa: E731
+    seen = [day(c) for c in line if c["video_id"] not in left]
+    newer = sum(1 for c in line if c["video_id"] in left and day(c) > min(seen)) if seen else 0
+    rows = sorted(((d, s, name) for v, (d, s, name) in state["items"].items() if s > 0 and v not in skip and name not in PAUSED), reverse=True)
+    state["order"] = {"at": now or datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")[:16], "n": len(seen),
+                      "from": max(seen, default=""), "to": min(seen, default=""), "newer": newer, "why": why if newer else "",
+                      "next": [f"{d}|{name}" for d, _, name in rows[:3]]}
+    if not seen:
+        return "이번 실행에서 본 지난 영상 없음"
+    return (f"지난 영상 {len(seen)}편을 {max(seen)} → {min(seen)} 차례로 봄"
+            + (f" · 그보다 최근인데 남은 {newer}편({why or '까닭 모름'})" if newer else " · 더 최근 것은 남김없이 봄"))
+
+
 def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
     """후보로 올라와 점수를 받은 영상을 적어 둔다 — 다음 실행이 같은 것을 다시 묻지 않고, 후보에서 밀려나도 잊지 않는다."""
     for c in cands:
@@ -289,6 +318,8 @@ def settle(state: dict, done: set[str], store: dict[str, dict], today: str = "")
     n = 0
     for vid in list(state["items"]):
         e = store.get(vid) or {}
+        if e.get("reason") == ss.REASON_OFFTOPIC and state["items"][vid][1] < 0:
+            state["items"][vid][1] = 0      # 제목만 보고 뺀 영상 — 점수가 없으면 '아직 안 본 영상'으로 세어 남은 편수가 부풀었다
         judged = e and e.get("reason") not in ss.RETRYABLE
         tired = e.get("v") == ss.JUDGE_VERSION and int(e.get("tries") or 1) >= GIVE_UP
         if vid in done or judged or tired:

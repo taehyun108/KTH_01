@@ -294,13 +294,12 @@ def _short_first(items: list, cap: float) -> list:
 
 
 def turn(c: dict, since: str, empty: set[str], scores: dict[str, int]) -> tuple:
-    """볼 차례(큰 것부터) — 새 영상 → 빈 날을 메울 영상 → 지난 영상. 셋 다 최신 날짜부터, 같은 날이면 점수가 높은 것부터.
+    """볼 차례(큰 것부터) — 새 영상 → 빈 날을 메울 영상(최근 닷새 안) → 지난 영상. 셋 다 최신 날짜부터, 같은 날이면 점수가 높은 것부터.
 
-    지난 시황·전체보기(1점)는 날짜와 상관없이 맨 뒤다. 새 영상일 때는 그날 시황도 그날 몫으로 본다.
+    지난 영상끼리는 날짜보다 앞서는 기준이 없다(backlog.pick 의 설명).
     """
     day, s = (c.get("published") or "")[:10], max(1, scores.get(c["video_id"], 1))
-    new = day >= since
-    return new, day in empty, new or s > 1, day, s
+    return day >= since, day in empty, day, s
 
 
 def order_candidates(fresh: list, cap: float, has_cache, report: bool = False,
@@ -557,6 +556,11 @@ def main() -> int:
         c["alone"] = c["video_id"] in single
     fresh, tiers = order_candidates(fresh, cap, transcript_cache.has, report=True,
                                     empty_dates=empty, scores=scores, since=recent)
+    line = [c for c in fresh if c["late"]]
+    if (bad := backlog.misplaced(line)):        # 있어서는 안 되는 일 — 순서를 정하는 곳이 또 어긋나도 여기서 바로 세운다
+        print(f"  ‼ 지난 영상 줄이 날짜순이 아닙니다({bad}곳) — 최신 날짜부터 다시 세웁니다", file=sys.stderr)
+        line.sort(key=lambda c: (c.get("published") or "")[:10], reverse=True)
+        fresh = [c for c in fresh if not c["late"]] + line
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
     n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
     print(f"  처리 순서: 최근 {NEW_DAYS}일 영상 {n_new}건 먼저 · 이어서 지난 영상 {len(fresh) - n_new}건을 최신 날짜부터"
@@ -677,6 +681,8 @@ def main() -> int:
     past["no_text"] = {v: n for v, n in blind.items() if v in late_ids or v in (past.get("no_text") or {})}
     past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
+    held = (stop.get("late") or stop.get("why") or ("일일 쿼터 소진" if quota_hit else "")).split("(")[0]
+    order_line = backlog.watch(past, line, {v for v, c in waiting.items() if c.get("late")}, seen_store.blocked_ids(skip_store) | closed, held)
     backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()
@@ -695,7 +701,8 @@ def main() -> int:
         print("  멈춘 이유: 없음 — 새 영상을 끝까지 처리했습니다"
               + (f". {n_defer}건은 열어 봤지만 다 확인하지 못해 다음 실행이 다시 봅니다" if n_defer else ""))
     print(f"  지난 영상: {backlog.summary(past)}"
-          + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({(stop.get('late') or stop.get('why') or '한도').split('(')[0]})" if n_late else ""))
+          + (f" · 이번에 고른 것 중 {n_late}편은 못 봄({held or '한도'})" if n_late else ""))
+    print(f"  순서 점검: {order_line}")
     print(f"  영상 직접 분석: 성공 {v_ok}건 / 실패 {v_fail}건 (실행당 상한 {VIDEO_ANALYSIS_MAX}건)")
     # 하루치 영상 예산을 다음 실행에 넘긴다 — 컨테이너가 매번 새로 뜨므로 파일로만 이어진다.
     try:
