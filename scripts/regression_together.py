@@ -217,7 +217,7 @@ def check_past_model() -> list[str]:
     held = [set(b) for b in boxes]
     past, sent = g.PAST_MODEL, []
 
-    def run(answer, late=True):
+    def run(answer, late=True, model=past):
         _limits(g)
         sent.clear()
 
@@ -229,7 +229,7 @@ def check_past_model() -> list[str]:
         g._get_client = lambda: NS(models=NS(generate_content=call))
         meta = {**_video("A", 40), "late": late}
         try:
-            got = g.look_together([meta], past)[0]
+            got = g.look_together([meta], model)[0]
         except g.InsufficientContext as exc:
             got = exc
         return meta, got
@@ -250,6 +250,11 @@ def check_past_model() -> list[str]:
                 out.append(f"  [묻는 방식] 깊이 생각하게 하고, 본문은 문장 목록·금액은 자막 그대로 받아야 합니다: {sent[0][0]} {level!r} {sorted(item)}")
             if not isinstance(got, dict) or got["sections"][0]["body"].count("5,000억 달러") != 2 or "amounts" in got or got.get("_with") or got["_by"] != past:
                 out.append(f"  [자막이 빠뜨린 000] '5,억 달러'는 5,000억 달러로 올려야 합니다: {got if not isinstance(got, dict) else got['sections'][0]['body'][:60]}")
+            # 구글이 붐벼 예비 모델이 한 편만 볼 때도 본문을 문장 목록으로 받는다 — 여러 편용 틀로 물으면 짧게 쓴다
+            meta, got = run(good, model=g.SPARE_MODELS[0])
+            item = sent[0][1].response_schema.properties["videos"].items.properties
+            if sent[0][0] != g.SPARE_MODELS[0] or "amounts" not in item or item["sections"].min_items != 4 or not isinstance(got, dict) or got["_by"] != g.SPARE_MODELS[0]:
+                out.append(f"  [예비 모델이 한 편만] 한 편용 틀로 물어야 합니다: {sent[0][0]} {sorted(item)}")
             # 이 모델에게는 시각 없는 음성 인식본이 갈 때가 있다 — 날짜·이름을 잘못 들은 곳이 섞여 쓰지 않는다
             for times in ([], ["04:18"], ["N/A"]):
                 meta, got = run({**good, "evidence": {"last_times": times, "last_words": "감사합니다"}})
@@ -289,15 +294,30 @@ def check_past_model() -> list[str]:
         new = {**_video("새", 12), "late": False, "prime": True}
         if R._team_up(line, new, True, lambda v: False) != ([new], past) or len(line) != 1:
             out.append("  [새 영상] 주력 모델이 볼 수 없을 때는 배터리 영상이라도 지난 영상용 모델이 한 편씩 바로 보아야 합니다")
-        for m in ({**a, "prime": True}, _video("김", 90)):
+        # 지난 영상용 모델이 못 보는 영상 — 예비 모델이 곧 끝나면 기다렸다 맡긴다. 지나치면 그보다 오래된 영상까지 이번에 못 본다
+        line = deque([_video("Z", 200, channel="나")])       # 함께 담을 수 없는 영상
+        for what, m in (("배터리를 직접 다룬 것", {**a, "prime": True}), ("긴 방송", _video("김", 90))):
+            g._lent.update(g.SPARE_MODELS)
+            if R._team_up(line, m, True, lambda v: False) is not None:
+                out.append(f"  [{what}] 일하고 있는 예비 모델이 끝나기를 기다려야 합니다")
+            g._lent.clear()
+            if R._team_up(line, m, True, lambda v: False) != ([m], g.SPARE_MODELS[0]) or len(line) != 1:
+                out.append(f"  [{what}] 함께 담을 것이 없어도 한 편만 예비 모델에게 맡겨야 합니다")
+            g._lent.clear()
+            g._resting.update(g.SPARE_MODELS)
             if R._team_up(line, m, True, lambda v: False) != ([m], ""):
-                out.append("  [맡기지 못할 영상] 예비 모델이 끝나기를 기다리지 말고 지나쳐야 뒤의 영상이 이어집니다")
+                out.append(f"  [{what}] 맡길 모델이 없으면 기다리지 말아야 합니다")
+            g._resting.clear()
+            if R._team_up(line, m, False, lambda v: False) != ([m], ""):
+                out.append(f"  [{what}] 주력 모델이 볼 수 있으면 예비 모델의 몇 안 되는 몫을 한 편에 쓰지 않습니다")
+        if R._team_up(line, {**_video("김", 90), "alone": True}, True, lambda v: False)[1]:
+            out.append("  [한 번 어긋난 영상] 주력 모델이 봐야 합니다")
         # 언제까지 맡기나
         for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.RESERVED[past]})),
                             ("붐빔", lambda: g._past_tries.extend([True] * g.PAST_BAD + [False] * (g.PAST_OF - g.PAST_BAD))), ("화면·음성으로 볼 때", lambda: setattr(g, "VIDEO_LAYER", "av"))):
             _limits(g)
             setup()
-            if g.past_model() or g.past_share()[0]:
+            if g.past_model():
                 out.append(f"  [{what}] 더 맡기지 않아야 합니다")
             g.VIDEO_LAYER = "transcript"
         _limits(g)
@@ -306,7 +326,7 @@ def check_past_model() -> list[str]:
             out.append("  [평소] 몇 번 실패한 것으로는 멈추지 말고, 투자 거장·선별이 쓸 몫은 남겨야 합니다")
         # 어긋난 영상은 따로 기억한다(실행이 끝나면 backlog.json 에 남는다)
         vb.note_no_text(g.day_budget(), "A", "not_past")
-        if vb.no_text(g.day_budget(), "A") or g.past_share()[1] != {"A"}:
+        if vb.no_text(g.day_budget(), "A") or g.fits_past(_video("A", 40)) or not g.fits_past(_video("B", 40)):
             out.append("  [기억] 자막이 없다는 기록과 섞지 말아야 합니다 — 주력 모델은 그 영상을 볼 수 있습니다")
     finally:
         for n, v in saved.items():
@@ -319,7 +339,7 @@ def check_past_model() -> list[str]:
 
 
 def check_teams_in_queue() -> list[str]:
-    """줄 세우기 — 새 영상은 늘 한 편씩 먼저, 지난 영상만 묶고, 한 편의 실패가 다른 편을 끌고 가지 않는다."""
+    """줄 세우기 — 새 영상은 늘 한 편씩 먼저, 지난 영상만 묶고, 한 편의 실패가 다른 편을 끌고 가지 않고, 지나친 영상보다 오래된 것은 열지 않는다."""
     import time
     import run_pipeline as R
     out: list[str] = []
@@ -348,7 +368,8 @@ def check_teams_in_queue() -> list[str]:
 
     def two(queue, meta, held, has_text):
         return ([meta, queue.popleft()], "예비") if queue and queue[0].get("late") else ([meta], "")
-    metas = [{"video_id": "새1"}, {"video_id": "새2"}, *({"video_id": f"옛{i}", "late": True} for i in range(1, 4))]
+    metas = [{"video_id": "새1", "published": "2026-12-28"}, {"video_id": "새2", "published": "2026-12-27"},
+             *({"video_id": f"옛{i}", "late": True, "published": f"2026-12-{20 - i}"} for i in range(1, 4))]
     got, why = drive(metas, two)
     if seen != [("", ["새1"]), ("", ["새2"]), ("예비", ["옛1", "옛2"]), ("", ["옛3"])] or why:
         out.append(f"  [묶어 열기] 새 영상은 한 편씩, 지난 영상만 묶어야 합니다: {seen}")
@@ -367,25 +388,58 @@ def check_teams_in_queue() -> list[str]:
             lent[0] = True
             return [meta, queue.popleft()], "예비"
         return [meta], ""
-    line = [{"video_id": f"옛{i}", "late": True} for i in (1, 3, 4, 5)]
+    line = [{"video_id": f"옛{i}", "late": True, "published": f"2026-12-{20 - i}"} for i in (1, 3, 4, 5)]
     got, why = drive(line, one_at_a_time, hold="붐빔", workers=3, after=lambda: (time.sleep(0.03), lent.__setitem__(0, False)))
     if set(got) != {"옛1", "옛3", "옛4", "옛5"}:
         out.append(f"  [기다렸다 잇기] 예비 모델이 하나 끝나면 다음 묶음을 맡겨야 합니다: {sorted(got)}")
     got, _ = drive(line, lambda *a: None, hold="붐빔")
     if got:
         out.append("  [기다렸다 잇기] 기다릴 것이 없으면 멈추지 말고 지나쳐야 합니다")
-    # 주력 모델의 하루 몫이 끝나면 새 영상도 지난 영상도 다른 모델 몫으로 이어 간다. 한 번 접은 뒤에는 다시 열 수 있다고 나와도 돌아가지 않는다
-    opened: list = []
-    stop: dict = {}
-    line = [{"video_id": "새2", "prime": True}, {"video_id": "옛1", "late": True}, {"video_id": "새1"}, {"video_id": "옛2", "late": True, "prime": True},
-            {"video_id": "옛3", "late": True}]
-    for meta, looked in R.open_ahead(deque(line), lambda m: opened.append("주력"), can_open=lambda: bool(opened), has_text=lambda v: False,
-                                     time_left=lambda: True, stop=stop, workers=1, why=lambda: "한도 소진",
-                                     team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
-                                     together=lambda team, model: opened.append(team[0]["video_id"]) or [team[0]["video_id"]]):
-        looked()
-    if opened != ["옛1", "새1", "옛3"] or stop.get("why") != "한도 소진":
-        out.append(f"  [주력 모델의 몫이 끝난 뒤] 다른 모델이 볼 수 있는 것은 이어 가야 합니다: {opened} {stop}")
+    # 주력 모델의 하루 몫이 끝나면 새 영상도 지난 영상도 다른 모델 몫으로 이어 간다. 한 번 접은 뒤에는 다시 열 수 있다고 나와도 돌아가지 않는다.
+    # 다른 모델도 못 보는 영상(prime)을 지나치면 같은 날 영상까지만 본다 — 그보다 오래된 것을 열면 앞지르는 것이다(2026-12-28 까지는 이어 갔다)
+    def after_quota(line, back=(), workers=1, can=lambda opened: False):
+        """back: 한 번 어긋나 줄 끝에 다시 끼워 넣을 영상 · can: 주력 모델이 열 수 있다고 답하는 때"""
+        opened, stop, queue, again = [], {}, deque(line), set(back)
+        for meta, looked in R.open_ahead(queue, lambda m: opened.append("주력"), can_open=lambda: can(opened), has_text=lambda v: False,
+                                         time_left=lambda: True, stop=stop, workers=workers, why=lambda: "한도 소진",
+                                         team_up=lambda q, m, held, h: ([m], "" if m.get("prime") or not held else "다른"),
+                                         together=lambda team, model: opened.append(team[0]["video_id"]) or [team[0]["video_id"]]):
+            looked()
+            if meta["video_id"] in again:
+                again.discard(meta["video_id"])
+                queue.append(meta)
+        return opened, stop
+
+    def m(vid, day, **k):
+        return {"video_id": vid, "published": f"2026-12-{day}", "late": vid[0] == "옛", **k}
+    opened, stop = after_quota([m("새1", 28), m("새2", 27), m("옛1", 20), m("옛2", 19, prime=True), m("옛3", 19), m("옛4", 18)])
+    if opened != ["새1", "새2", "옛1", "옛3"] or stop != {"why": "한도 소진", "late": "한도 소진"}:
+        out.append(f"  [주력 모델의 몫이 끝난 뒤] 다른 모델이 볼 수 있는 데까지, 지나친 영상과 같은 날까지만 봐야 합니다: {opened} {stop}")
+    opened, stop = after_quota([m("새2", 28, prime=True), m("새1", 27), m("새0", 26, prime=True), m("옛1", 20)], can=bool)
+    if opened != ["새1"]:
+        out.append(f"  [새 영상을 지나친 뒤] 볼 수 있는 새 영상만 이어서 보고, 지난 영상은 열지 않아야 합니다: {opened}")
+    opened, stop = after_quota([m("옛1", 20), m("옛0", 21, prime=True)], back=["옛1"], workers=2)
+    if opened != ["옛1"]:
+        out.append(f"  [다시 끼운 영상] 그 사이 더 최근 영상을 지나쳤으면 다시 열지 않아야 합니다: {opened}")
+    # 함께 담을 영상은 줄에서 이어지는 것만 — 담지 못하는 영상을 건너뛰고 더 오래된 것을 끌어오지 않는다
+    import generate_report as g
+    from regression_yield import _keep_limits, _limits
+    back, lent = _keep_limits(g), set(g._lent)
+    try:
+        _limits(g)
+        g._lent.clear()
+        film = lambda vid, day, minutes, ch: {**_video(vid, minutes, channel=ch), "published": f"2026-12-{day}", "late": True}  # noqa: E731
+        for what, rest, want in (("바로 이어짐", [film("B", 18, 30, "나"), film("C", 11, 30, "다")], ["A", "B", "C"]), ("긴 방송이 가로막음", [film("X", 19, 200, "나"), film("C", 18, 30, "다")], ["A"]),
+                                 ("같은 날의 긴 방송", [film("X", 19, 200, "나"), film("C", 19, 30, "다"), film("D", 18, 30, "라")], ["A", "C"])):
+            queue = deque(rest)
+            team, model = R._team_up(queue, film("A", 20, 30, "가"), False, lambda v: False)
+            if [x["video_id"] for x in team] != want or len(queue) != len(rest) + 1 - len(want):
+                out.append(f"  [함께 담기 · {what}] {want} 이어야 합니다: {[x['video_id'] for x in team]} {model}")
+            g._lent.clear()
+    finally:
+        back()
+        g._lent.clear()
+        g._lent.update(lent)
     # 주력 모델이 열 수 있으면 새 영상은 다른 모델에게 묻지 않는다
     asked: list = []
     for meta, looked in R.open_ahead(deque([{"video_id": "새1"}, {"video_id": "옛1", "late": True}]), lambda m: None, can_open=lambda: True, has_text=lambda v: False,

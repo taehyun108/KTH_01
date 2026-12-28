@@ -45,8 +45,8 @@ def check_backlog_listing() -> list[str]:
                 out.append(f"  [첫 목록] 기준일까지, 이미 본 것은 빼고 받아야 합니다: {sorted(st['items'])}")
             if ("UULFaaa", 2) not in asked or ("UULFaaa", 3) in asked:
                 out.append(f"  [멈추는 곳] 한 쪽이 통째로 기준일보다 오래되면 멈춰야 합니다: {asked}")
-            if st["items"].get("b2026-12-22", ["", 0])[1] != B.HINTED or st["items"].get("a2026-12-23", ["", 0])[1] != B.UNSCORED:
-                out.append("  [먼저 매길 영상] 제목에 배터리 낱말이 있는 영상을 표시해야 합니다")
+            if {row[1] for row in st["items"].values()} != {B.UNSCORED}:       # b2026-12-22 의 제목은 '전고체 배터리'
+                out.append(f"  [먼저 매길 영상] 제목에 배터리 낱말이 있다고 먼저 매기지 않습니다 — 순서는 날짜뿐입니다: {st['items']}")
             asked.clear()
             if B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-23") or asked:
                 out.append(f"  [하루 한 번] 같은 날에는 다시 받지 않아야 합니다: {asked}")
@@ -120,14 +120,21 @@ def check_newest_first() -> list[str]:
         got = [c["video_id"] for c in B.pick(_fresh_state() | {"items": real}, set(), 9, R._round_robin)]
         if got != ["12월시황", "8월시황", "7월경제", "7월배터리"]:
             out.append(f"  [2026-12-28 의 실수] 12월 → 8월 → 7월이어야 합니다: {got}")
-        # 실행이 끝날 때 스스로 점검해 적는다 — 더 최근인데 남긴 것이 있으면 숨기지 않는다
+        # 실행이 끝날 때 스스로 점검해 적는다 — 더 최근인데 남긴 것이 있으면 숨기지 않는다. 줄에 세우지도 않은 것(e2)까지 센다
         line = [{"video_id": v, "published": d} for v, d in (("a", "2026-12-20"), ("b", "2026-12-18"), ("c", "2026-11-02"), ("d", "2026-08-13"))]
-        state = _fresh_state() | {"items": {"b": ["2026-12-18", 1, "가"], "막힘": ["2026-12-25", 2, "가"], "무관": ["2026-12-26", 0, "가"], "e": ["2026-07-02", 2, "나"]}}
-        said = B.watch(state, line, {"b"}, {"막힘"}, "구글이 붐벼 미룸", "2026-12-28T18:29")
-        if state["order"] != {"at": "2026-12-28T18:29", "n": 3, "from": "2026-12-20", "to": "2026-08-13", "newer": 1, "why": "구글이 붐벼 미룸", "next": ["2026-12-18|가", "2026-07-02|나"]}:
-            out.append(f"  [순서 점검] 본 날짜·남긴 것·다음 차례를 적어야 합니다: {state['order']}")
-        if "남은 1편(구글이 붐벼 미룸)" not in said or "남김없이" not in B.watch(state, line, {"d"}, set()) or "없음" not in B.watch(state, [], set(), set()):
-            out.append(f"  [순서 점검] 로그 한 줄에 사실대로 적어야 합니다: {said}")
+        left = {"b": ["2026-12-18", 1, "가"], "막힘": ["2026-12-25", 2, "가"], "무관": ["2026-12-26", 0, "가"], "e": ["2026-07-02", 2, "나"]}
+        order = {"at": "2026-12-28T18:29", "n": 3, "from": "2026-12-20", "to": "2026-08-13", "newer": 1, "passed": 1, "why": "구글이 붐벼 미룸", "next": ["2026-12-18|가", "2026-07-02|나"]}
+        for what, more, tried, want, words in (("앞지름", {}, set(), {}, ("남은 1편(구글이 붐벼 미룸)", "‼ 그중 1편")), ("열어는 봄", {}, {"b"}, {"passed": 0}, ("남은 1편(구글이 붐벼 미룸)",)),
+                                               ("줄에 없던 것", {"e2": ["2026-10-01", -1, "나"]}, {"b"}, {"newer": 2, "next": ["2026-12-18|가", "2026-10-01|나", "2026-07-02|나"]}, ("남은 2편", "‼ 그중 1편"))):
+            state = _fresh_state() | {"items": left | more}
+            said = B.watch(state, line, {"b"}, {"막힘"}, "구글이 붐벼 미룸", "2026-12-28T18:29", tried)
+            if state["order"] != order | want or any(w not in said for w in words) or ("‼" in said) != bool(state["order"]["passed"]):
+                out.append(f"  [순서 점검 · {what}] 본 날짜·남긴 것·다음 차례를 사실대로 적어야 합니다: {state['order']} / {said}")
+        state = _fresh_state() | {"items": {"d": ["2026-08-13", 2, "가"]}}
+        for what, args, words in (("멈춤", (line, {"d"}, set(), "구글이 붐벼 미룸"), "남김없이 봄(여기서 멈춘 까닭: 구글이 붐벼 미룸)"), ("다 봄", (line[:3], set(), {"d"}), "더 최근 것은 남김없이 봄"),
+                                  ("하나도 못 봄", ([], set(), set()), "본 지난 영상 없음"), ("막혀서 못 봄", (line, {"a", "b", "c", "d"}, set(), "한도 소진"), "없음(한도 소진)")):
+            if not (said := B.watch(state, *args)).endswith(words) or state["order"]["newer"]:
+                out.append(f"  [순서 점검 · {what}] 로그 한 줄에 사실대로 적어야 합니다: {said}")
         if B.misplaced(line) != 0 or B.misplaced(line[::-1]) != 3:
             out.append("  [어긋난 곳 세기] 날짜가 거꾸로 간 곳을 세지 못합니다")
         # 제목만 보고 뺀 영상은 '아직 안 본 영상'이 아니다
@@ -172,21 +179,23 @@ def check_backlog_choice() -> list[str]:
     try:
         B._meta.clear()
         yt_meta.available = lambda: True
-        yt_meta.fetch = lambda ids: {v: {"title": title[v], "description": "설명", "published": "2026-10-06", "live": "none",
+        yt_meta.fetch = lambda ids: {v: {"title": title[v], "description": "설명", "published": {"bat": "2026-08-02"}.get(v, ""), "live": "none",
                                          "duration": 50 if v == "short" else 900} for v in ids if v in title}
         triage.rank, triage.LAST = rank, "새 영상 줄"
         B.refresh = lambda *a, **k: 0
         st = _fresh_state()
         st["items"] = {"eco": ["2026-11-01", -1, "가"], "eco2": ["2026-10-30", -1, "가"], "close": ["2026-11-20", -1, "가"],
-                       "bat": ["2026-08-01", B.HINTED, "나"], "cook": ["2026-11-21", -1, "가"], "short": ["2026-11-22", -1, "가"],
+                       "bat": ["2026-08-01", -1, "나"], "cook": ["2026-11-21", -1, "가"], "short": ["2026-11-22", -1, "가"],
                        "gone": ["2026-11-23", -1, "가"], "wait": ["2026-11-24", 2, "가"]}
         with contextlib.redirect_stdout(io.StringIO()):
             got = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
             again = [c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, 100, R._round_robin)]
             none = B.fill(st, "2026-07-01", set(), {"wait"}, 0, R._round_robin)
-            # 주력 모델 몫이 없어도 지난 영상용 모델의 몫만큼은 — 오늘 어긋난 영상과 너무 긴 영상은 빼고
-            more = [[c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, room, R._round_robin, room, (n, {"bat"}, sec))]
-                    for room, n, sec in ((0, 2, 3600), (0, 9, 600), (1, 2, 3600))]
+            some = [[c["video_id"] for c in B.fill(st, "2026-07-01", set(), {"wait"}, n, R._round_robin)] for n in (1, 3)]
+            # 선별이 실패한 날 — 점수가 없다고 빼면 더 오래된 영상이 먼저 간다
+            triage.rank = lambda cands: {}
+            blank = _fresh_state() | {"items": {"eco": ["2026-11-01", -1, "가"], "eco2": ["2026-10-30", 2, "가"]}}
+            unknown = [c["video_id"] for c in B.fill(blank, "2026-07-01", set(), set(), 9, R._round_robin)]
         if got != ["close", "eco", "eco2", "bat"] or again != got:
             out.append(f"  [고르는 순서] 점수·시황과 상관없이 최신 날짜부터여야 합니다: {got} {again}")
         days = {"a3": ["2026-11-02", 3, "가"], "a2": ["2026-11-02", 2, "가"], "b2": ["2026-11-02", 2, "나"], "a2b": ["2026-11-02", 2, "가"],
@@ -202,12 +211,15 @@ def check_backlog_choice() -> list[str]:
                                                            float("inf"), lambda v: False, scores={v: r[1] for v, r in days.items()}, since="2026-12-01")]
         if queue[:2] != line[:2] or set(queue[2:4]) != {"a2", "b2"} or queue[4:] != line[4:]:
             out.append(f"  [같은 순서] 고른 순서와 줄 세운 순서가 다릅니다: {line} {queue}")
-        if len(asked) != 1 or asked[0][0] != "bat":
-            out.append(f"  [점수] 배터리 낱말이 있는 것부터, 한 번만 물어야 합니다: {asked}")
+        if len(asked) != 1 or asked[0] != ["cook", "close", "eco", "eco2", "bat"]:
+            out.append(f"  [점수] 배터리 낱말과 상관없이 최신 날짜부터, 한 번만 물어야 합니다: {asked}")
         if none:
             out.append(f"  [한도] 쓸 요청이 없으면 아무것도 고르지 않아야 합니다: {none}")
-        if more != [["close", "eco"], [], ["close", "eco", "eco2"]]:
-            out.append(f"  [지난 영상용 모델의 몫] 주력 모델이 고른 것 뒤에 겹치지 않게 이어야 합니다: {more}")
+        if some != [["close"], ["close", "eco", "eco2"]] or unknown != ["eco", "eco2"]:
+            out.append(f"  [줄 세울 편수] 최신 날짜부터 빈틈없이 그만큼만 담아야 합니다: {some} {unknown}")
+        # 다 담지 못했으면 어디서 끊겼는지 안다 — 못 담은 것 가운데 가장 최근 날짜(예약 영상·이미 본 것·무관은 빼고)
+        if [B.edge(st, have, {"wait"}) for have in (set(), {"close"}, {"close", "eco", "eco2", "bat"})] != ["2026-11-20", "2026-11-01", ""] or st["items"]["bat"][0] != "2026-08-02":
+            out.append(f"  [끊긴 곳] 줄에 못 담은 영상의 날짜를 알아야 앞지르지 않습니다: {st['items']}")
         if {"short", "gone"} & set(st["items"]) or st["items"]["cook"][1] != 0:
             out.append(f"  [빼기] 쇼츠·지워진 영상은 빼고 무관한 것은 0점으로 남겨야 합니다: {st['items']}")
         if triage.LAST != "새 영상 줄":
@@ -588,7 +600,7 @@ def check_past_waits_for_calm() -> list[str]:
     boxes = [(b, b.copy()) for b in (g._crowd, g._recent, g._MODEL_SPENT, g._MODEL_BLOCKED, g._share, g._sent)]
     saved = (vb.hours_to_reset, vb.past_room, g._day_budget)
 
-    def case(fails: int, oks: int, hours: float = 20, left: int = 50, room: int = 80, spent=()) -> str:
+    def case(fails: int, oks: int, hours: float = 20, left: int = 50, room: int = 80, spent=(), need: int = 10**6) -> str:
         for b, _ in boxes:
             b.clear()
         g._MODEL_SPENT.update(spent)
@@ -596,11 +608,13 @@ def check_past_waits_for_calm() -> list[str]:
         vb.hours_to_reset, vb.past_room = (lambda now=None: hours), (lambda st, m, now=None: room)
         for k in range(fails + oks):
             g._note_result(k < fails)
-        return g.past_hold()
+        return g.past_hold(need)
     try:
         g._day_budget = {"date": vb._today(), "minutes": 0.0, "count": 0, "transcripts": 0, "requests": {}}
         for what, got, want in (("한산함", case(3, 9), ""), ("붐빔", case(7, 5), "붐비는"), ("아직 모름", case(6, 1), ""), ("초기화 직전", case(12, 0, hours=4), ""), ("예전 일", case(12, 12), ""),
-                                ("실행 몫 끝", case(0, 12, left=0), "이번 실행 몫"), ("새 영상 몫만 남음", case(0, 12, room=0), "새 영상 몫"), ("한도 끝", case(0, 12, spent=[main]), "한도 소진")):
+                                ("실행 몫 끝", case(0, 12, left=0), "이번 실행 몫"), ("새 영상 몫만 남음", case(0, 12, room=0), "새 영상 몫"), ("한도 끝", case(0, 12, spent=[main]), "한도 소진"),
+                                # 붐벼도 남은 한도로 다 볼 수 있으면 미루지 않는다 — 열둘 가운데 다섯 번 답하면 한 편에 1.3 × 12/5 = 3.1번
+                                ("붐비지만 조금 남음", case(7, 5, need=20), ""), ("붐비고 한도가 모자람", case(7, 5, need=30), "붐비는"), ("한 번도 답이 없음", case(12, 0, need=10), "붐비는")):
             if bool(got) != bool(want) or want not in got:
                 out.append(f"  [{what}] {got!r} (기대 {want!r})")
         case(12, 0)

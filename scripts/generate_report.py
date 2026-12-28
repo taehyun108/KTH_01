@@ -1065,6 +1065,7 @@ _window = 10                            # 이만큼 보내 보고 판단한다(�
 #   지난 영상을 처음 채운 12-23 17시 실행도 153번 보내 66번만 답을 받았다.
 CROWD_BAD, CROWD_OF = 7, 12     # 최근 열두 번 가운데 일곱 번이 실패하면 붐비는 것으로 본다
 CROWD_UNTIL_H = 5.5             # 초기화까지 이보다 덜 남았으면 붐벼도 쓴다 — 남긴 한도는 사라진다
+TRIES_EACH = 1.3                # 한 편을 끝내는 데 받는 답의 수 — 미심쩍어 다시 묻는 것까지. 2026-12-28 낮 실행 일곱 번에서는 42편에 48번(1.15)이었다
 _crowd: deque = deque(maxlen=CROWD_OF)
 
 
@@ -1103,12 +1104,17 @@ def past_room() -> int:
     return max(0, min(requests_left(main), video_budget.past_room(day_budget(), main)))
 
 
-def crowded() -> bool:
-    """지난 영상을 뒤로 미룰 만큼 구글이 붐비는가."""
+def crowded(need: int = 10**6) -> bool:
+    """지난 영상을 뒤로 미룰 만큼 구글이 붐비는가. need: 주력 모델이 봐야 할 지난 영상이 몇 편 남았나(모르면 많다고 본다).
+
+    미루는 까닭은 하나, 같은 한도로 더 많이 올리려는 것이다. 지금 실패율로도 남은 것을 다 볼 만큼 한도가 넉넉하면 미루지 않는다.
+    """
     import video_budget
     with _count_lock:
         last = list(_crowd)
-    return len(last) == CROWD_OF and sum(last) >= CROWD_BAD and video_budget.hours_to_reset() > CROWD_UNTIL_H
+    if len(last) < CROWD_OF or sum(last) < CROWD_BAD or video_budget.hours_to_reset() <= CROWD_UNTIL_H:
+        return False
+    return video_budget.past_room(day_budget(), TRANSCRIPT_MODELS[0]) < need * TRIES_EACH * len(last) / max(1, len(last) - sum(last))
 
 
 # 지난 영상은 예비 모델의 남는 한도부터 쓴다. 주력 모델이 끝날 때만 꺼내 쓰던 것이라 날마다 거의 그대로 사라지고 있었다.
@@ -1149,19 +1155,14 @@ def lend(model: str) -> None:
         _lent.add(model)
 
 
-def past_share() -> tuple[int, set[str], int]:
-    """지난 영상용 모델이 이번 실행에서 볼 수 있는 편수, 그 모델에게는 맡기지 않을 영상들, 맡길 수 있는 길이(초)."""
-    return (requests_left(PAST_MODEL) if past_model() else 0), set(day_budget().get("not_past") or {}), PAST_MAX_MIN * 60
-
-
 def past_capacity() -> int:
-    """이번 실행에서 주력·예비 모델이 지난 영상을 많아야 몇 편 볼 수 있는가 — 줄 세울 편수. 지난 영상용 모델 몫은 past_share."""
-    return TOGETHER * (past_room() + sum(requests_left(m) for m in _spares()))
+    """이번 실행에서 모든 모델이 지난 영상을 많아야 몇 편 볼 수 있는가 — 줄 세울 편수."""
+    return TOGETHER * (past_room() + sum(requests_left(m) for m in _spares())) + (requests_left(PAST_MODEL) if past_model() else 0)
 
 
-def past_hold() -> str:
-    """이번 실행에서 지난 영상을 <주력 모델로> 더 열지 않는 까닭 — 실행 결산에 그대로 적는다. 열어도 되면 빈 문자열."""
-    if crowded():
+def past_hold(need: int = 10**6) -> str:
+    """이번 실행에서 지난 영상을 <주력 모델로> 더 열지 않는 까닭 — 실행 결산에 그대로 적는다. 열어도 되면 빈 문자열. need 는 crowded 참고."""
+    if crowded(need):
         return "구글이 붐비는 시간이라 한산할 때로 미룸"
     if past_room() > 0:
         return ""
@@ -1547,6 +1548,12 @@ def fits_past(m: dict[str, Any]) -> bool:
                 and not video_budget.no_text(day_budget(), vid) and not video_budget.no_text(day_budget(), vid, "not_past"))
 
 
+def fits_spare(m: dict[str, Any]) -> bool:
+    """영상 m 한 편만 예비 모델에게 맡겨도 되는가 — 주력 모델이 붐빌 때 맨 앞의 영상을 멈추지 않으려고 쓴다. 한 번 어긋난 영상은 주력 모델이 본다."""
+    import video_budget
+    return bool(m.get("duration") and not m.get("alone") and not video_budget.no_text(day_budget(), m["video_id"]))
+
+
 def goes_with(team: list[dict[str, Any]], m: dict[str, Any], model: str) -> bool:
     """영상 m 을 team 과 한 요청에 담아 model 에게 맡겨도 되는가."""
     import video_budget
@@ -1633,7 +1640,7 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
     try:
         if _video_used >= VIDEO_ANALYSIS_MAX or requests_left(model) <= 0:
             raise TryAgain("함께 볼 모델의 이번 몫을 다 썼습니다")
-        got = analyze_several(metas, scope, model, **({"think": PAST_THINK, "deep": True} if past else {}))
+        got = analyze_several(metas, scope, model, think=PAST_THINK if past else "", deep=past or len(metas) == 1)
     except NotAttempted:
         raise
     except VideoQuotaExhausted as exc:

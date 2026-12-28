@@ -179,10 +179,16 @@ def _round_robin(items: list, cap: float) -> list:
     return out
 
 
+def _day(m: dict) -> str:
+    return (m.get("published") or "")[:10]
+
+
 def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict], str] | None:
     """영상 meta 를 맡길 모델과, 지난 영상이면 한 요청에 함께 담을 영상들. (영상들, 맡길 모델) — 주력 모델이 한 편씩 볼 것이면 ([meta], "").
 
-    held: 주력 모델로는 더 열지 않는 때. 그때 예비 모델이 다른 묶음을 보고 있으면 None — 끝나기를 기다렸다 이어서 맡긴다.
+    held: 주력 모델로는 더 열지 않는 때. 그때는 예비 모델에게 한 편만이라도 맡긴다. 예비 모델이 다른 영상을 보고 있으면 None —
+    끝나기를 기다렸다 이어서 맡긴다. 지나치면 그보다 오래된 영상도 이번 실행에서는 열지 못한다(open_ahead 의 gate).
+    함께 담을 영상은 줄에서 바로 이어지는 것만 고른다. 담지 못하는 영상을 건너뛰고 더 오래된 것을 끌어오면 그 영상을 앞지른다.
     """
     g = generate_report
     if not meta.get("late"):                # 새 영상 — 주력 모델이 볼 수 없는 때에만 부른다. 한 편씩, 지난 영상용 모델에게
@@ -192,18 +198,21 @@ def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict]
             if g.fits_past(meta):
                 return [meta], model
             continue
-        team, at = [meta], []
+        team, at, stay = [meta], [], ""     # stay: 담지 못한 영상의 날짜 — 이보다 오래된 것은 끌어오지 않는다(같은 날은 괜찮다)
         for i, m in enumerate(islice(queue, TEAM_WITHIN)):
-            if len(team) < g.TOGETHER and not has_text(m["video_id"]) and g.goes_with(team, m, model):
+            if len(team) == g.TOGETHER or _day(m) < stay:
+                break
+            if not has_text(m["video_id"]) and g.goes_with(team, m, model):
                 team.append(m)
                 at.append(i)
-        if at:
+            else:
+                stay = max(stay, _day(m))
+        if at or (held and g.fits_spare(meta)):
             for i in reversed(at):
                 del queue[i]
             g.lend(model)
             return team, model
-    # 지난 영상용 모델이 일할 수 있는 동안에는 기다리지 않는다 — 맡기지 못할 한 편 때문에 뒤에 선 영상들까지 선다
-    return None if held and g.spare_soon() and not g.past_model() else ([meta], "")
+    return None if held and g.spare_soon() and g.fits_spare(meta) else ([meta], "")
 
 
 def _one_of(done, i: int):
@@ -223,10 +232,22 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
     받는 쪽이 queue 뒤에 다시 넣으면 그것도 이어서 연다. rest 는 '쉬었더니 다시 열 수 있게 됐는가'를 답한다.
     더 열지 않게 된 까닭은 <그 순간의> why() 를 stop["why"] 에 남긴다 — 끝나고 물으면 상태가 바뀌어 엉뚱한 답이 나온다.
     late 표시가 있는 지난 영상은 late_hold() 가 비었을 때만 연다. 까닭이 있으면 지나치고, 뒤에 새 영상이 남아 있으면 그것은 이어서 본다.
+    열지 못하고 지나친 영상이 있으면, 그보다 오래된 지난 영상은 다른 모델이 볼 수 있어도 열지 않는다(gate) — '최신 영상부터'에는 예외가 없다.
+      2026-12-28: 줄은 12월부터 섰는데, 주력 모델이 붐벼 긴 방송 162편을 지나치는 사이 짧은 영상을 보는 모델이 8월·7월을 먼저 올렸다.
     team_up·together: 지난 영상을 다른 모델에게 맡기거나 한 요청에 묶는 함수와 그것을 여는 함수. 주력 모델이 쉬거나 하루 몫을 다 쓴
-    뒤에도(stop["why"]) 다른 모델 몫으로는 이어서 본다. 새 영상은 그때만 다른 모델에게 맡긴다.
+    뒤에도(stop["why"]) 다른 모델이 볼 수 있는 데까지는 이어서 본다. 새 영상은 그때만 다른 모델에게 맡긴다.
     """
     running: dict = {}
+    gate = ""           # 열지 못하고 지나친 영상 가운데 가장 최근 날짜
+
+    def leave(m: dict, reason: str) -> None:
+        """영상 m 을 이번에는 지나친다. 그보다 오래된 지난 영상도 줄에서 뺀다 — 다음 실행이 m 부터 이어서 본다."""
+        nonlocal gate
+        stop.setdefault("late", reason)
+        gate = max(gate, _day(m))
+        keep = [x for x in queue if not x.get("late") or _day(x) >= gate]
+        queue.clear()
+        queue.extend(keep)
     with ThreadPoolExecutor(workers or WORKERS) as pool:
         while queue or running:
             while queue and len(running) < (workers or WORKERS):
@@ -235,6 +256,8 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                     queue.clear()
                     break
                 meta = queue.popleft()
+                if meta.get("late") and _day(meta) < gate:      # 지나친 뒤에 다시 보려고 끼워 넣은 것
+                    continue
                 if has_text(meta["video_id"]):
                     yield meta, None
                     continue
@@ -250,12 +273,13 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                         running[pool.submit(together, team, model)] = team
                         continue
                     if meta.get("late") and (hold := late_hold()):
-                        stop.setdefault("late", hold)
+                        leave(meta, hold)
                         continue
                 if able or (not stop.get("why") and rest and rest()):
                     running[pool.submit(look, meta)] = meta
                 else:
-                    stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 것과, 다른 모델이 볼 지난 영상만 이어 간다
+                    stop.setdefault("why", why())       # 뒤에 집 PC 자막이 있는 새 영상과, 다른 모델이 볼 수 있는 것만 이어 간다
+                    leave(meta, stop["why"])
             if running:
                 done, _ = wait(running, return_when=FIRST_COMPLETED)
                 for f in done:
@@ -534,9 +558,10 @@ def main() -> int:
 
     # 지난 영상 — 최신 목록에서 밀려난 것과 30일보다 오래된 것. 앞으로 올라올 새 영상의 몫을 빼고 남은 요청으로만 본다.
     judged = {v for v, e in skip_store.items() if e.get("reason") not in seen_store.RETRYABLE}
+    filling = PAST_ON and yt_meta.available()
     try:
         more = backlog.fill(past, since, seen | judged | closed, blocked | {c["video_id"] for c in candidates},
-                            generate_report.past_room(), _round_robin, generate_report.past_capacity(), generate_report.past_share()) if PAST_ON else []
+                            generate_report.past_capacity(), _round_robin) if PAST_ON else []
         if not PAST_ON:
             print("  [지난 영상] 관리자 페이지에서 꺼 두었습니다 — 새 영상만 봅니다")
     except Exception as exc:  # noqa: BLE001 — 지난 영상은 덤이다. 여기서 틀어져도 새 영상은 그대로 본다
@@ -561,6 +586,12 @@ def main() -> int:
         print(f"  ‼ 지난 영상 줄이 날짜순이 아닙니다({bad}곳) — 최신 날짜부터 다시 세웁니다", file=sys.stderr)
         line.sort(key=lambda c: (c.get("published") or "")[:10], reverse=True)
         fresh = [c for c in fresh if not c["late"]] + line
+    # 몫이 모자라 줄에 담지 못한 영상이 있으면, 그보다 오래된 것은 이번에 보지 않는다 — 열면 그 영상을 말없이 앞지른다
+    if filling and (edge := backlog.edge(past, {c["video_id"] for c in fresh}, seen | judged | closed | blocked)):
+        if (n_cut := sum(1 for c in line if _day(c) < edge)):
+            print(f"  [지난 영상] {edge} 영상을 줄에 다 담지 못해, 그보다 오래된 {n_cut}편은 다음 실행에서 봅니다")
+            line = [c for c in line if _day(c) >= edge]
+            fresh = [c for c in fresh if not c["late"]] + line
     n_new = sum(1 for c in fresh if (c.get("published") or "")[:10] >= recent)
     n3, n2 = (sum(1 for c in fresh if scores.get(c["video_id"]) == k) for k in (3, 2))
     print(f"  처리 순서: 최근 {NEW_DAYS}일 영상 {n_new}건 먼저 · 이어서 지난 영상 {len(fresh) - n_new}건을 최신 날짜부터"
@@ -603,7 +634,7 @@ def main() -> int:
         # 판정도 함께 남긴다 — 다음 실행이 같은 영상을 처음부터 다시 물어보지 않게 한다.
         seen_store.save(skip_store)
 
-    queue, again = deque(fresh), set()
+    queue, again, unread = deque(fresh), set(), set()       # again: 한 번 더 본 것 · unread: 열어 봤지만 끝내 못 본 것
 
     def put_back(meta: dict) -> None:
         """이번 실행에서 다시 볼 영상을 남은 새 영상 뒤, 지난 영상 몇 편 다음에 끼운다.
@@ -615,7 +646,7 @@ def main() -> int:
 
     opened = open_ahead(queue, look_at_video, can_open=video_left, has_text=transcript_cache.has,
                         time_left=lambda: time.monotonic() - started <= budget, stop=stop, rest=wait_out_overload, why=why_stopped,
-                        late_hold=generate_report.past_hold,
+                        late_hold=lambda: generate_report.past_hold(sum(1 for c in waiting.values() if c.get("late") and not generate_report.fits_past(c))),
                         team_up=_team_up, together=generate_report.look_together)
     for meta, looked in opened:
         waiting.pop(meta["video_id"], None)
@@ -646,6 +677,7 @@ def main() -> int:
             # 오늘 못 본 것뿐이다 — 판정으로 남기지 않는다.
             # 남기면 7일짜리 차단이 걸려, 원인이 사라진 뒤에도 계속 묻힌다.
             n_defer += not meta.get("late")
+            unread.add(meta["video_id"])
             print(f"  – 보류(판정 안 남김): {meta['title'][:38]} — {exc}", file=sys.stderr)
         except InsufficientContext as exc:
             n_skip += 1
@@ -655,16 +687,19 @@ def main() -> int:
         except Throttled:
             # 분당 제한 등 — 이 건만 건너뛰고 계속 간다(실행 전체를 접지 않는다)
             n_error += 1
+            unread.add(meta["video_id"])
             print(f"  – 건너뜀(일시 제한): {meta['title'][:38]}", file=sys.stderr)
         except QuotaExhausted:
             quota_hit = True
             waiting[meta["video_id"]] = meta
+            unread.add(meta["video_id"])
             print(f"  ! 일일 쿼터 소진 — 이번 실행 조기 종료 (성공 {len(new_reports)}건 저장)",
                   file=sys.stderr)
             opened.close()
             break
         except Exception as exc:  # noqa: BLE001
             n_error += 1
+            unread.add(meta["video_id"])
             print(f"  ! 실패 {meta.get('video_id')}: {' '.join(str(exc).split())[:120]}",
                   file=sys.stderr)
 
@@ -682,7 +717,11 @@ def main() -> int:
     past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     held = (stop.get("late") or stop.get("why") or ("일일 쿼터 소진" if quota_hit else "")).split("(")[0]
-    order_line = backlog.watch(past, line, {v for v, c in waiting.items() if c.get("late")}, seen_store.blocked_ids(skip_store) | closed, held)
+    aside = seen_store.blocked_ids(skip_store) | closed
+    if not filling:             # 지난 영상 채우기를 꺼 두었으면 최근 30일 후보만 본다 — 목록에 남은 것은 순서를 따질 대상이 아니다
+        aside |= set(past["items"]) - {c["video_id"] for c in fresh}
+    order_line = backlog.watch(past, line, {v for v, c in waiting.items() if c.get("late")} | unread, aside,
+                               held or "열었지만 끝까지 보지 못해 다음 실행에서 다시 봄", tried=again | unread)
     backlog.save(past)
     # 한 줄 결산 — '왜 오늘 업데이트가 적은지'를 로그 한 줄로 알 수 있게 한다
     v_ok, v_fail = video_usage()

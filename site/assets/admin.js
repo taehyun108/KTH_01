@@ -190,9 +190,17 @@
     if (!left) return `${goal} 영상까지 다 봤습니다. 이제 새 영상만 올라옵니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
     return `<b>최신 날짜부터</b> 거꾸로 봅니다. 다음 차례는 <b>${md(next)}</b> 영상입니다. ` + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal} 영상까지 다 봅니다.` : `${goal} 영상까지 볼 차례입니다.`);
   }
+  /* 마지막 실행이 지난 영상을 어디부터 어디까지 봤고 왜 멈췄나 — 순서가 어긋났으면 숨기지 않는다 */
+  function lastRun(o) {
+    const why = o.why ? esc(o.why) : '';
+    if (!o.n) return `마지막 실행에서는 지난 영상을 보지 않았습니다${why ? `. 까닭은 '${why}'입니다` : ''}.`;
+    return `마지막 실행에서는 ${md(o.from)}부터 ${md(o.to)} 영상까지 ${num(o.n)}편을 봤습니다. `
+      + (o.newer ? `그보다 최근인데 남은 영상이 ${num(o.newer)}편 있습니다(${why || '까닭 모름'}).` : `그보다 최근인 것은 남김없이 봤습니다.${why ? ` 거기서 멈춘 까닭은 '${why}'입니다.` : ''}`)
+      + (o.passed ? ` <b>이 가운데 ${num(o.passed)}편은 열어 보지도 않고 건너뛰었습니다. 순서가 어긋난 것이니 고쳐야 합니다.</b>` : '');
+  }
   /* 달마다 올린 글과 남은 영상 — 위에서 아래로 채워 내려간다 */
   function ladder() {
-    const { months, order } = S.sum;
+    const { months, left, order } = S.sum;
     const from = S.base.past.since.slice(0, 7), rows = [];
     for (const m of [...months.keys()].filter((k) => k >= from).sort().reverse()) rows.push([m, months.get(m)]);
     const max = Math.max(1, ...rows.map(([, r]) => r.n + r.left));
@@ -200,7 +208,7 @@
         <i>${r.n ? `<b style="width:${r.n / max * 100}%"></b>` : ''}${r.left ? `<u style="width:${r.left / max * 100}%"></u>` : ''}</i>
         <em>${r.n ? `<span>${num(r.n)}</span>` : ''}${r.left ? `<small>${num(r.left)} 남음</small>` : ''}</em></li>`).join('')}</ol>
       <p class="a-key"><i class="k1"></i>올린 글<i class="k0"></i>아직 안 본 영상</p>
-      ${order.n ? `<p class="a-note">마지막 실행에서는 ${md(order.from)}부터 ${md(order.to)} 영상까지 ${num(order.n)}편을 봤습니다. ${order.newer ? `그보다 최근인데 남은 영상이 ${num(order.newer)}편 있습니다(${esc(order.why || '까닭 모름')}).` : '그보다 최근인 것은 남김없이 봤습니다.'}</p>` : ''}
+      ${order.at && (order.n || left) ? `<p class="a-note">${lastRun(order)}</p>` : ''}
       <p class="a-note">안 본 영상이 모두 글이 되지는 않습니다. 배터리·경제와 상관없으면 건너뜁니다.</p>`;
   }
   function daily() {

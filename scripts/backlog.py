@@ -30,8 +30,7 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
-from config import (CHANNELS, DATA_DIR, KW_APPLICATION, KW_DIRECT, KW_EN_APPLICATION, KW_EN_DIRECT, KW_EN_TRADE,
-                    KW_TRADE, PAUSED, SKIP_WORDS)
+from config import CHANNELS, DATA_DIR, PAUSED, SKIP_WORDS
 from site_settings import skipped
 
 BACKLOG_JSON = DATA_DIR / "backlog.json"
@@ -41,8 +40,7 @@ MAX_PAGES = 200             # 채널 하나에 1만 편 — 멈추지 않는 목
 TIMEOUT_SEC = 30
 OVERLAP_DAYS = 3            # 이어 받을 때 겹쳐 보는 날수(예약 공개로 순서가 어긋난 영상을 놓치지 않게)
 
-UNSCORED, HINTED = -1, -2   # 아직 점수를 안 매긴 영상 · 그중 제목에 배터리·전력·통상 낱말이 있어 먼저 매길 영상
-HINT = KW_DIRECT + KW_APPLICATION + KW_TRADE + KW_EN_DIRECT + KW_EN_APPLICATION + KW_EN_TRADE
+UNSCORED = -1               # 아직 점수를 안 매긴 영상
 SCORE_CALLS = 6             # 한 실행에서 점수를 매기는 데 쓸 호출 수(한 번에 80편)
 GIVE_UP = 3                 # 이만큼 열어 봐도 근거를 못 찾은 영상은 그만 본다
 PAST_AFTER = 3              # 올라온 지 이만큼(일) 넘은 것이 '지난 영상'이다 — 목록 화면의 '○○ 추가' 표시(app.js addedNote)와 같은 기준
@@ -156,7 +154,6 @@ def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "
 
     known: 이미 발행했거나 판정이 끝난 영상. since 를 앞당기면 그 달까지 처음부터 다시 받고, 늦추면 그보다 앞선 영상은 그 자리에서 뺀다.
     """
-    from fetch_rss import _hits_in
     from video_budget import _today
     today = today or _today()
     items, through = state["items"], state["through"]
@@ -173,9 +170,9 @@ def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "
         done = "" if wider else through.get(cid) or ""
         start = max(since, (date.fromisoformat(done) - timedelta(days=OVERLAP_DAYS)).isoformat()) if done else since
         vids, ok = uploads(ch, start, page)
-        for vid, day, title in vids:
+        for vid, day, _ in vids:
             if vid not in items and vid not in known:
-                items[vid] = [day, HINTED if _hits_in(title, HINT) else UNSCORED, ch["name"]]
+                items[vid] = [day, UNSCORED, ch["name"]]
                 added += 1
         through[cid] = today if ok else done    # 받다 만 채널은 다음 날 그 자리부터 다시
     state.update(since=since, checked=today)
@@ -183,6 +180,12 @@ def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "
 
 
 _meta: dict[str, dict] = {}         # 이번 실행에서 이미 받아 둔 제목·설명·길이
+_later: set[str] = set()            # 예약·방송 중이라 이번에는 볼 수 없는 영상
+
+
+def _waiting(state: dict, skip: set[str]) -> dict[str, list]:
+    """앞으로 볼 지난 영상 {id: [게시일, 점수, 채널]} — 무관(0점)·이미 봤거나 다시 볼 날을 기다리는 것(skip)·꺼 둔 채널은 뺀다."""
+    return {v: row for v, row in state["items"].items() if row[1] != 0 and v not in skip and v not in _later and row[2] not in PAUSED}
 
 
 def describe(state: dict, vids: list[str]) -> list[dict]:
@@ -199,19 +202,24 @@ def describe(state: dict, vids: list[str]) -> list[dict]:
             m = got.get(v)
             if not m or is_short(m["duration"], m["title"], m["description"]):
                 items.pop(v, None)
-            elif m["live"] == "none":   # 예약·방송 중인 것은 끝난 뒤에
+            elif m["live"] == "none":
                 _meta[v] = {"video_id": v, "title": m["title"], "description": m["description"], "channel": items[v][2],
                             "published": m["published"] or items[v][0], "duration": m["duration"],
                             "link": f"https://www.youtube.com/watch?v={v}"}
+                items[v][0] = _meta[v]["published"][:10]        # 줄 세우는 날짜와 적어 둔 날짜가 하루라도 다르면 순서 점검이 어긋난다
+            else:                       # 예약·방송 중인 것은 끝난 뒤에
+                _later.add(v)
     return [_meta[v] for v in vids if v in _meta]
 
 
 def score(state: dict, skip: set[str], calls: int) -> int:
-    """점수가 없는 영상에 점수를 매긴다(80편에 호출 한 번). 제목에 배터리·통상 낱말이 있는 것 → 최신 순."""
+    """점수가 없는 영상에 최신 날짜부터 점수를 매긴다(80편에 호출 한 번).
+
+    2026-12-28 까지는 제목에 배터리·통상 낱말이 있는 것부터 매겼다. 점수를 받은 것만 줄에 섰으므로, 7월 배터리 영상이 점수를 기다리는 12월 영상을 앞질렀다.
+    """
     import triage
     items = state["items"]
-    wait = sorted((v for v, row in items.items() if row[1] < 0 and v not in skip and row[2] not in PAUSED), key=lambda v: items[v][0], reverse=True)
-    wait.sort(key=lambda v: items[v][1])
+    wait = sorted((v for v, row in _waiting(state, skip).items() if row[1] < 0), key=lambda v: items[v][0], reverse=True)
     cands = describe(state, wait[:max(0, calls) * triage.CHUNK])
     if not cands:
         return 0
@@ -225,17 +233,17 @@ def score(state: dict, skip: set[str], calls: int) -> int:
 
 
 def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
-    """최신 날짜부터 n편(run_pipeline.turn 과 같은 순서). 같은 날이면 점수가 높은 것부터 채널을 번갈아(spread: run_pipeline._round_robin).
+    """최신 날짜부터 빈틈없이 n편(run_pipeline.turn 과 같은 순서). 같은 날이면 점수가 높은 것부터 채널을 번갈아(spread: run_pipeline._round_robin).
 
+    점수를 못 매긴 영상도 '모름'(1점)으로 세운다 — 빼 두면 더 오래된 영상이 먼저 간다.
     날짜를 앞서는 기준은 없다 — 사용자: '최신 영상부터 분석하고 지난 영상은 사용량이 남으면'. 두 번 어겼다.
       2026-12-24 까지: 점수 → 채널 번갈아. 영상이 적은 채널이 7월까지 내려가는 동안 많은 채널의 지난주 영상이 기다렸다.
       2026-12-28 까지: 지난 시황은 맨 뒤. 7월 경제 영상이 8~12월 시황 189편보다 먼저 올라왔다.
     예외가 필요해 보이면 넣지 말고 사용자에게 먼저 묻는다(CLAUDE.md).
     """
     days: dict[tuple, list[dict]] = defaultdict(list)
-    for v, (day, s, name) in state["items"].items():
-        if s > 0 and v not in skip and name not in PAUSED:       # 꺼 둔 채널은 목록에만 남겨 둔다
-            days[(day, s)].append({"video_id": v, "published": day, "channel": name})
+    for v, (day, s, name) in _waiting(state, skip).items():
+        days[(day, max(1, s))].append({"video_id": v, "published": day, "channel": name})
     ids: list[str] = []
     for key in sorted(days, reverse=True):
         if len(ids) >= n:
@@ -244,26 +252,27 @@ def pick(state: dict, skip: set[str], n: int, spread) -> list[dict]:
     return describe(state, ids)
 
 
-def fill(state: dict, since: str, known: set[str], skip: set[str], room: int, spread, most: int = 0,
-         more: tuple[int, set[str], int] = (0, set(), 0)) -> list[dict]:
-    """이번 실행에서 볼 지난 영상. room: 지난 영상에 쓸 수 있는 주력 모델 요청 수 · most: 많아야 몇 편까지 줄 세울지(예비 모델 몫까지, 비우면 room).
+def edge(state: dict, have: set[str], skip: set[str]) -> str:
+    """줄에 담지 못한 영상 가운데 가장 최근 날짜(다 담았으면 빈 문자열). 이보다 오래된 지난 영상을 이번에 열면 그 영상을 앞지른다."""
+    return max((row[0] for v, row in _waiting(state, skip).items() if v not in have), default="")
 
-    more: 지난 영상용 모델이 더 볼 수 있는 편수 · 그 모델에게는 맡기지 않을 영상들 · 맡길 수 있는 길이(초). generate_report.past_share 가 정한다.
-    주력 모델의 몫이 끝난 낮에도 이만큼은 이어서 채운다.
-    known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것). 둘 다 0 이면 목록만 챙긴다.
+
+def fill(state: dict, since: str, known: set[str], skip: set[str], most: int, spread) -> list[dict]:
+    """이번 실행에서 볼 지난 영상 — 최신 날짜부터 빈틈없이 most 편(모든 모델이 볼 수 있는 편수, generate_report.past_capacity). 0 이면 목록만 챙긴다.
+
+    known: 발행했거나 판정이 끝난 영상 · skip: 그 밖에 이번에 건너뛸 영상(재시도 대기 · 이미 후보인 것).
+    어느 모델이 못 보는 영상(긴 방송 등)도 줄에서 빼지 않는다. 2026-12-28 까지는 지난 영상용 모델이 볼 수 있는 것만 더 골라 담았는데,
+    그러면 줄에 없는 최근 영상을 말없이 앞지르고 순서 점검(watch)에도 잡히지 않는다.
     """
+    import triage
     import yt_meta
     if not yt_meta.available():
         return []
     if (added := refresh(state, since, known)):
         print(f"  [지난 영상] {since} 이후 올라온 영상 {added}편을 목록에 더했습니다 (유튜브 API {units}유닛)")
     skip = skip | known
-    n = score(state, skip, min(SCORE_CALLS, max(room, more[0]) // 15))
-    most = max(room, most)
+    n = score(state, skip, min(SCORE_CALLS, -(-most // triage.CHUNK)))
     got = pick(state, skip, most, spread) if most > 0 else []
-    if more[0] > 0:             # 너무 긴 영상을 걸러 낼 몫까지 넉넉히 고른다
-        rest = pick(state, skip | more[1] | {c["video_id"] for c in got}, more[0] * 3 // 2, spread)
-        got += [c for c in rest if 0 < (c.get("duration") or 0) <= more[2]][:more[0]]
     out = [c for c in got if skipped(c["title"], SKIP_WORDS)]
     for c in out:               # 관리자 페이지에서 적어 둔 '건너뛸 낱말' — 자리를 차지하지 않게 무관(0점)으로 적어 둔다
         state["items"][c["video_id"]][1] = 0
@@ -280,23 +289,27 @@ def misplaced(line: list[dict]) -> int:
     return sum(b > a for a, b in zip(days, days[1:]))
 
 
-def watch(state: dict, line: list[dict], left: set[str], skip: set[str], why: str = "", now: str = "") -> str:
+def watch(state: dict, line: list[dict], left: set[str], skip: set[str], why: str = "", now: str = "", tried: set[str] = frozenset()) -> str:
     """이번 실행이 지난 영상을 정말 최신 날짜부터 보았는지 스스로 점검한 한 줄. 관리자 페이지가 읽게 state["order"] 에도 적는다.
 
-    line: 줄 세운 지난 영상 · left: 그중 손대지 못한 것 · skip: 다음 실행에서도 볼 수 없는 것 · why: 손대지 못한 까닭.
+    line: 줄 세운 지난 영상 · left: 그중 보지 못한 것 · skip: 다음 실행에서도 볼 수 없는 것 · why: 보지 못한 까닭 · tried: 열어는 보았지만 끝내 못 본 것.
+    newer 는 본 것보다 최근인데 남은 편수, passed 는 그중 <열어 보지도 않은> 것이다. passed 는 늘 0 이어야 한다(open_ahead 의 gate).
+    남은 것은 줄이 아니라 목록 전체에서 센다 — 줄에 세우지도 않고 앞지른 것까지 잡으려고.
     왜 두는가 — 순서가 어긋나도 로그에는 '최신 날짜부터'라고만 찍혀, 사용자가 화면을 보고 알려 줄 때까지 몰랐다(2026-12-28).
     """
-    day = lambda c: (c.get("published") or "")[:10]  # noqa: E731
-    seen = [day(c) for c in line if c["video_id"] not in left]
-    newer = sum(1 for c in line if c["video_id"] in left and day(c) > min(seen)) if seen else 0
-    rows = sorted(((d, s, name) for v, (d, s, name) in state["items"].items() if s > 0 and v not in skip and name not in PAUSED), reverse=True)
+    seen = [(c.get("published") or "")[:10] for c in line if c["video_id"] not in left]
+    rows = sorted(((day, max(1, s), name, v) for v, (day, s, name) in _waiting(state, skip).items()), reverse=True)
+    newer = [v for day, _, _, v in rows if seen and day > min(seen)]
+    passed = len([v for v in newer if v not in tried])
+    why = why if newer or left else ""
     state["order"] = {"at": now or datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")[:16], "n": len(seen),
-                      "from": max(seen, default=""), "to": min(seen, default=""), "newer": newer, "why": why if newer else "",
-                      "next": [f"{d}|{name}" for d, _, name in rows[:3]]}
+                      "from": max(seen, default=""), "to": min(seen, default=""), "newer": len(newer), "passed": passed, "why": why,
+                      "next": [f"{day}|{name}" for day, _, name, _ in rows[:3]]}
     if not seen:
-        return "이번 실행에서 본 지난 영상 없음"
+        return "이번 실행에서 본 지난 영상 없음" + (f"({why})" if why else "")
     return (f"지난 영상 {len(seen)}편을 {max(seen)} → {min(seen)} 차례로 봄"
-            + (f" · 그보다 최근인데 남은 {newer}편({why or '까닭 모름'})" if newer else " · 더 최근 것은 남김없이 봄"))
+            + (f" · 그보다 최근인데 남은 {len(newer)}편({why or '까닭 모름'})" if newer else " · 더 최근 것은 남김없이 봄" + (f"(여기서 멈춘 까닭: {why})" if why else ""))
+            + (f" ‼ 그중 {passed}편은 열어 보지도 않고 앞질렀습니다 — 순서가 어긋났습니다" if passed else ""))
 
 
 def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
