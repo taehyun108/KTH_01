@@ -1,11 +1,11 @@
 {
  "date": "2026-12-28",
- "minutes": 283.0,
- "count": 5,
- "transcripts": 325,
+ "minutes": 351.5,
+ "count": 7,
+ "transcripts": 365,
  "requests": {
-  "gemini-3.1-flash-lite": 173,
-  "gemini-3.5-flash-lite": 379,
+  "gemini-3.1-flash-lite": 193,
+  "gemini-3.5-flash-lite": 411,
   "gemini-3.8-flash": 13,
   "gemini-3.6-flash": 16
  },
@@ -18,9 +18,13 @@
   "NijesuISUBo": 2,
   "bjedg0h70n4": 1,
   "4TPTIfp9UNo": 1,
-  "y6GEyRfUHyQ": 1,
+  "y6GEyRfUHyQ": 2,
   "M8tOaDd32do": 1,
   "8viBAmh4erw": 2,
-  "a4BfrCSGItE": 1
+  "a4BfrCSGItE": 2,
+  "ejUQ3GgdLbM": 1,
+  "mpI8pBO6gjw": 1,
+  "q-ngkHmHOiU": 1,
+  "3DRXH3gqgLs": 1
  }
 }

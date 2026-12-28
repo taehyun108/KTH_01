@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T06:47:32",
+  "generated_at": "2026-12-29T07:43:51",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -460,6 +460,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T06:42"
+    },
+    {
+      "id": "2026-12-28-뉴욕증시-트럼프-쿠바-공습과-지정학적-불안-속-낙폭-만회",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "뉴욕증시, 트럼프 쿠바 공습과 지정학적 불안 속 낙폭 만회",
+      "summary": "트럼프의 쿠바 공습과 미·중 긴장으로 뉴욕증시가 하락 출발 후 낙폭을 좁혔습니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-28-뉴욕증시-트럼프-쿠바-공습과-지정학적-불안-속-낙폭-만회.html",
+      "video": "https://www.youtube.com/watch?v=ejUQ3GgdLbM",
+      "video_id": "ejUQ3GgdLbM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video",
+      "at": "2026-12-29T07:39"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
@@ -24578,6 +24595,23 @@
       "at": "2026-12-28T23:56"
     },
     {
+      "id": "2026-10-26-5500선-무너진-코스피-빅테크-실적-발표와-미국-중간선거-앞두고-눈치보기-장세",
+      "date": "2026-10-26",
+      "channel": "삼프로TV",
+      "title": "5500선 무너진 코스피…빅테크 실적 발표와 미국 중간선거 앞두고 눈치보기 장세",
+      "summary": "코스피가 5500선을 내주며 약세로 마감한 가운데, 이번 주 줄줄이 이어지는 빅테크 실적과 미국 중간선거를 앞둔 시장 분위기를 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-10-26-5500선-무너진-코스피-빅테크-실적-발표와-미국-중간선거-앞두고-눈치보기-장세.html",
+      "video": "https://www.youtube.com/watch?v=bjedg0h70n4",
+      "video_id": "bjedg0h70n4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:38"
+    },
+    {
       "id": "2026-10-25-초한전쟁-그-이후의-이야기-한나라의-수도와-통치-체제",
       "date": "2026-10-25",
       "channel": "손석희의 12시",
@@ -27971,6 +28005,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T22:27"
+    },
+    {
+      "id": "2026-10-16-코스피-2-대-반등에도-웃지-못한-이유-외국인-순매수-전환-과연-바닥일까요",
+      "date": "2026-10-16",
+      "channel": "삼프로TV",
+      "title": "코스피 2%대 반등에도 웃지 못한 이유…외국인 순매수 전환, 과연 바닥일까요",
+      "summary": "코스피가 오랜만에 반등했으나 뒷심이 부족했고, 외국인 매수에도 시장의 안도감은 아직 이르다는 진단입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-10-16-코스피-2-대-반등에도-웃지-못한-이유-외국인-순매수-전환-과연-바닥일까요.html",
+      "video": "https://www.youtube.com/watch?v=WAeqx24SI_U",
+      "video_id": "WAeqx24SI_U",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:39"
     },
     {
       "id": "2026-10-15-끝없이-무너지는-코스피와-반도체-비정상적인-시장에서-대형주를-봐야-하는-이유",
@@ -36858,6 +36909,24 @@
       ]
     },
     {
+      "id": "2026-09-21-코스피-7-000선-돌파-반도체는-달렸지만-배터리는-왜-주춤할까요",
+      "date": "2026-09-21",
+      "channel": "삼프로TV",
+      "title": "코스피 7,000선 돌파, 반도체는 달렸지만 배터리는 왜 주춤할까요?",
+      "summary": "코스피 7,000선 돌파와 반도체 중심의 시장 흐름, 그리고 미·중 관계 속 배터리 업종의 고민을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-21-코스피-7-000선-돌파-반도체는-달렸지만-배터리는-왜-주춤할까요.html",
+      "video": "https://www.youtube.com/watch?v=VhBdv2a2qQg",
+      "video_id": "VhBdv2a2qQg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:37",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-09-20-학점과-대학-간판-대신-무엇을-볼까요-일본-기업의-채용-문화",
       "date": "2026-09-20",
       "channel": "언더스탠딩",
@@ -41245,6 +41314,23 @@
       "at": "2026-12-29T02:21"
     },
     {
+      "id": "2026-09-09-미국-속-작은-한국어-마을-숲속의-호수-다프나-주르-촌장-인터뷰",
+      "date": "2026-09-09",
+      "channel": "손석희의 12시",
+      "title": "미국 속 작은 한국어 마을 '숲속의 호수' 다프나 주르 촌장 인터뷰",
+      "summary": "미국 스탠퍼드대 한국어 마을 '숲속의 호수' 촌장 다프나 주르 교수가 전하는 한국어 학습의 현주소와 K-문화 확산 이야기입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-09-미국-속-작은-한국어-마을-숲속의-호수-다프나-주르-촌장-인터뷰.html",
+      "video": "https://www.youtube.com/watch?v=8viBAmh4erw",
+      "video_id": "8viBAmh4erw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-video",
+      "at": "2026-12-29T07:37"
+    },
+    {
       "id": "2026-09-08-뉴욕증시-휴장-속-유럽-증시와-금리-에너지-시장-점검",
       "date": "2026-09-08",
       "channel": "삼프로TV",
@@ -42903,6 +42989,24 @@
       "at": "2026-12-27T11:52"
     },
     {
+      "id": "2026-09-04-금리-인상-우려-덜어낸-시장-ai와-로봇이-이끈-반등",
+      "date": "2026-09-04",
+      "channel": "삼프로TV",
+      "title": "금리 인상 우려 덜어낸 시장, AI와 로봇이 이끈 반등",
+      "summary": "금리 인상 우려가 완화되며 반도체와 로봇주를 중심으로 시장이 반등했습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-04-금리-인상-우려-덜어낸-시장-ai와-로봇이-이끈-반등.html",
+      "video": "https://www.youtube.com/watch?v=KkSFE9N8g2k",
+      "video_id": "KkSFE9N8g2k",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:38",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-09-03-국채금리-급등과-증시-자금-이탈-그리고-sk하이닉스의-일본-투자-움직임",
       "date": "2026-09-03",
       "channel": "손에 잡히는 경제",
@@ -43731,6 +43835,23 @@
         "e3jLOQUfkyI",
         "brB-gpMBU4k"
       ]
+    },
+    {
+      "id": "2026-09-02-외국인은-왜-돌아오지-않나-7천선-앞에서-현금을-쥐고-기다려야-하는-이유",
+      "date": "2026-09-02",
+      "channel": "삼프로TV",
+      "title": "외국인은 왜 돌아오지 않나… 7천선 앞에서 현금을 쥐고 기다려야 하는 이유",
+      "summary": "증시가 횡보하는 가운데 외국인 매도가 이어지고 있습니다. 당분간은 현금을 쥐고 관망하는 전략이 필요하다는 분석입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-09-02-외국인은-왜-돌아오지-않나-7천선-앞에서-현금을-쥐고-기다려야-하는-이유.html",
+      "video": "https://www.youtube.com/watch?v=pM0dy8MmVMY",
+      "video_id": "pM0dy8MmVMY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:37"
     },
     {
       "id": "2026-09-01-미국-g20에-대중국-공동관세-촉구-무역전쟁-확산-조심",
@@ -44684,6 +44805,26 @@
       "at": "2026-12-29T06:45"
     },
     {
+      "id": "2026-08-31-기후로-읽는-우리-역사-장수왕의-천도-뒤에-숨겨진-이야기",
+      "date": "2026-08-31",
+      "channel": "손석희의 12시",
+      "title": "기후로 읽는 우리 역사, 장수왕의 천도 뒤에 숨겨진 이야기",
+      "summary": "기후 변화가 역사 속 수많은 사건과 인류의 이동을 이끌어온 근본적인 원인이었다는 이야기죠.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-31-기후로-읽는-우리-역사-장수왕의-천도-뒤에-숨겨진-이야기.html",
+      "video": "https://www.youtube.com/watch?v=sW5PXewzNsY",
+      "video_id": "sW5PXewzNsY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:38",
+      "with": [
+        "nY6S_erfnO8"
+      ]
+    },
+    {
       "id": "2026-08-30-강대국을-움직이는-작은-나라들-글로벌-공급망의-숨은-변수",
       "date": "2026-08-30",
       "channel": "언더스탠딩",
@@ -45385,6 +45526,26 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-08-28-초조한-마음이-남긴-흔적-슈테판-슈바이크의-소설-속으로",
+      "date": "2026-08-28",
+      "channel": "손석희의 12시",
+      "title": "초조한 마음이 남긴 흔적, 슈테판 슈바이크의 소설 속으로",
+      "summary": "나약한 연민과 초조한 마음이 어떻게 비극으로 이어지는지 슈테판 슈바이크의 소설을 통해 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-28-초조한-마음이-남긴-흔적-슈테판-슈바이크의-소설-속으로.html",
+      "video": "https://www.youtube.com/watch?v=nY6S_erfnO8",
+      "video_id": "nY6S_erfnO8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:38",
+      "with": [
+        "sW5PXewzNsY"
+      ]
+    },
+    {
       "id": "2026-08-27-달러-스테이블코인-시대-원화는-어떻게-살아남아야-할까요",
       "date": "2026-08-27",
       "channel": "삼프로TV",
@@ -45772,6 +45933,23 @@
       "src": "gemini-transcript",
       "at": "2026-12-28T18:46",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-27-엔비디아-호실적에도-7천선-코앞-주춤-수급이-다음-주자로-간-까닭",
+      "date": "2026-08-27",
+      "channel": "삼프로TV",
+      "title": "엔비디아 호실적에도 7천선 코앞 주춤… 수급이 다음 주자로 간 까닭",
+      "summary": "엔비디아의 호실적 발표에도 코스피는 7천 고지를 코앞에 두고 주춤했는데요, 시장 수급이 전력기기와 이차전지 등 다른 주자로 고루 분산된 영향입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-08-27-엔비디아-호실적에도-7천선-코앞-주춤-수급이-다음-주자로-간-까닭.html",
+      "video": "https://www.youtube.com/watch?v=uxhvm-xu3KI",
+      "video_id": "uxhvm-xu3KI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40"
     },
     {
       "id": "2026-08-26-미국-국채-바이백과-금리-인하-자산-시장의-흐름을-읽는-법",
@@ -46192,6 +46370,23 @@
       "src": "gemini-transcript",
       "at": "2026-12-28T18:47",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-26-엔비디아-실적-경계감-속-양시장-혼조-현대차-인베스터데이-실망감에-하락",
+      "date": "2026-08-26",
+      "channel": "삼프로TV",
+      "title": "엔비디아 실적 경계감 속 양시장 혼조…현대차 인베스터데이 실망감에 하락",
+      "summary": "코스피는 올랐지만 현대차는 인베스터데이 실망감에 밀렸는데요, 이번 주 엔비디아 실적과 중동 소식에 시장 시선이 쏠려 있습니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-08-26-엔비디아-실적-경계감-속-양시장-혼조-현대차-인베스터데이-실망감에-하락.html",
+      "video": "https://www.youtube.com/watch?v=maP6KmOuhiI",
+      "video_id": "maP6KmOuhiI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:41"
     },
     {
       "id": "2026-08-25-미국-국채-금리가-오르는-구조적-이유와-자산-시장에-미치는-영향",
@@ -46666,6 +46861,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T06:06"
+    },
+    {
+      "id": "2026-08-25-반도체-노이즈-속-시장의-반등-원전과-건설이-이끈-종목-장세",
+      "date": "2026-08-25",
+      "channel": "삼프로TV",
+      "title": "반도체 노이즈 속 시장의 반등, 원전과 건설이 이끈 종목 장세",
+      "summary": "반도체 노이즈와 원전 기대감이 공존한 시장, 전약후강의 흐름을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-25-반도체-노이즈-속-시장의-반등-원전과-건설이-이끈-종목-장세.html",
+      "video": "https://www.youtube.com/watch?v=UFzzAG1ueQc",
+      "video_id": "UFzzAG1ueQc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:38",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-24-중국-로봇-기업의-가파른-성장세와-피지컬-ai의-진화",
@@ -47929,6 +48142,24 @@
       ]
     },
     {
+      "id": "2026-08-21-주주환원-쏠림에-갈린-시장-삼성sdi는-투자-자금-확보",
+      "date": "2026-08-21",
+      "channel": "삼프로TV",
+      "title": "주주환원 쏠림에 갈린 시장, 삼성SDI는 투자 자금 확보",
+      "summary": "주주환원 정책 기대감에 대형주로 수급이 쏠리며 코스피는 올랐지만, 코스닥은 소외됐습니다. 삼성SDI는 지분 매각으로 배터리 투자 재원을 확보했네요.",
+      "category": "korea-market",
+      "relation": "direct",
+      "url": "2026-08-21-주주환원-쏠림에-갈린-시장-삼성sdi는-투자-자금-확보.html",
+      "video": "https://www.youtube.com/watch?v=SDXXH2TjdL4",
+      "video_id": "SDXXH2TjdL4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:39",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-08-20-중국-외교-수장의-방한과-미-국채-금리가-던지는-경제적-의미",
       "date": "2026-08-20",
       "channel": "손석희의 12시",
@@ -48387,6 +48618,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T06:07"
+    },
+    {
+      "id": "2026-08-20-비트코인-반등과-반도체-정상화-유동성-장세가-열릴까요",
+      "date": "2026-08-20",
+      "channel": "삼프로TV",
+      "title": "비트코인 반등과 반도체 정상화, 유동성 장세가 열릴까요",
+      "summary": "미국 국채 금리 안정과 비트코인 반등으로 글로벌 유동성이 풀리면서 국내 반도체 주가도 안정을 찾는 모습입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-08-20-비트코인-반등과-반도체-정상화-유동성-장세가-열릴까요.html",
+      "video": "https://www.youtube.com/watch?v=QmgxlfipbtU",
+      "video_id": "QmgxlfipbtU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40"
     },
     {
       "id": "2026-08-19-금리와-유가가-흔드는-증시-배터리-산업이-마주한-기회와-우려",
@@ -49266,6 +49514,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T18:27",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-18-7천-선-줬다-뺏은-코스피-매크로-공포가-ai를-덮쳤다",
+      "date": "2026-08-18",
+      "channel": "삼프로TV",
+      "title": "7천 선 줬다 뺏은 코스피, 매크로 공포가 AI를 덮쳤다",
+      "summary": "금리·엔캐리 트레이드 우려에 7천 선 내준 코스피, 매크로가 AI 성장세를 덮은 하루입니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-08-18-7천-선-줬다-뺏은-코스피-매크로-공포가-ai를-덮쳤다.html",
+      "video": "https://www.youtube.com/watch?v=bcw_9hEL8Xc",
+      "video_id": "bcw_9hEL8Xc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:39",
       "by": "gemini-3.1-flash-lite"
     },
     {
@@ -50842,6 +51108,24 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-08-13-ai-데이터센터가-이끄는-증시-반등-외국인-수급의-변화를-읽어라",
+      "date": "2026-08-13",
+      "channel": "삼프로TV",
+      "title": "AI 데이터센터가 이끄는 증시 반등, 외국인 수급의 변화를 읽어라",
+      "summary": "AI 데이터센터 투자 열풍과 외국인 수급 개선으로 코스피가 6,800선을 회복했습니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-08-13-ai-데이터센터가-이끄는-증시-반등-외국인-수급의-변화를-읽어라.html",
+      "video": "https://www.youtube.com/watch?v=i0daARsLUF4",
+      "video_id": "i0daARsLUF4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-08-12-자영업자-세제-혜택-줄고-실업급여는-넓어지고-최근-주요-경제-이슈-정리",
       "date": "2026-08-12",
       "channel": "손에 잡히는 경제",
@@ -51410,6 +51694,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T16:41"
+    },
+    {
+      "id": "2026-08-12-외국인은-왜-망설일까-삼성전자-50만-원-가려면-넘어야-할-고개",
+      "date": "2026-08-12",
+      "channel": "삼프로TV",
+      "title": "외국인은 왜 망설일까… 삼성전자 50만 원 가려면 넘어야 할 고개",
+      "summary": "외국인들이 국내 시장을 주저하는 이유와 삼성전자·하이닉스의 주주 환원 정책을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-08-12-외국인은-왜-망설일까-삼성전자-50만-원-가려면-넘어야-할-고개.html",
+      "video": "https://www.youtube.com/watch?v=_-YwmXSAcQU",
+      "video_id": "_-YwmXSAcQU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40"
+    },
+    {
+      "id": "2026-08-12-삼성전자와-하이닉스가-이끈-코스피-반등-지금은-추격-매수보다-현금을-챙길-때",
+      "date": "2026-08-12",
+      "channel": "삼프로TV",
+      "title": "삼성전자와 하이닉스가 이끈 코스피 반등, 지금은 추격 매수보다 현금을 챙길 때",
+      "summary": "코스피가 삼성전자와 SK하이닉스 중심의 강세로 반등했지만, 대외 변수와 과열 신호를 고려해 추격 매수보다는 현금 비중을 챙길 때라는 분석입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-12-삼성전자와-하이닉스가-이끈-코스피-반등-지금은-추격-매수보다-현금을-챙길-때.html",
+      "video": "https://www.youtube.com/watch?v=9UtyoY9dV_A",
+      "video_id": "9UtyoY9dV_A",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:43"
     },
     {
       "id": "2026-08-11-반도체-펀더멘털은-이상-없으며-ai-에이전트가-이끌-새로운-수요는-이제-시작입니다",
@@ -52321,6 +52639,23 @@
       "at": "2026-12-27T18:00"
     },
     {
+      "id": "2026-08-10-하반기-코스피-vs-코스닥-승자는-금리-부담-낮아질-때-당장-담아야-할-주식",
+      "date": "2026-08-10",
+      "channel": "삼프로TV",
+      "title": "하반기 코스피 vs 코스닥 승자는? 금리 부담 낮아질 때 당장 담아야 할 주식",
+      "summary": "하반기 증시 흐름과 코스닥 반등 가능성을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-10-하반기-코스피-vs-코스닥-승자는-금리-부담-낮아질-때-당장-담아야-할-주식.html",
+      "video": "https://www.youtube.com/watch?v=KdwqPsXIGgo",
+      "video_id": "KdwqPsXIGgo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40"
+    },
+    {
       "id": "2026-08-09-연봉-4억-줘도-사람-없다-목수-싹쓸이한-빅테크-데이터-센터",
       "date": "2026-08-09",
       "channel": "언더스탠딩",
@@ -52946,6 +53281,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T18:00"
+    },
+    {
+      "id": "2026-08-07-마감시황-흔들리는-증시-속-돋보이는-2차전지-반등의-신호일까",
+      "date": "2026-08-07",
+      "channel": "삼프로TV",
+      "title": "[마감시황] 흔들리는 증시 속 돋보이는 2차전지, 반등의 신호일까?",
+      "summary": "시장 불안 속에서도 2차전지 섹터가 강세를 보였는데요, 주요 종목들의 흐름과 향후 전망을 짚어드립니다.",
+      "category": "korea-market",
+      "relation": "direct",
+      "url": "2026-08-07-마감시황-흔들리는-증시-속-돋보이는-2차전지-반등의-신호일까.html",
+      "video": "https://www.youtube.com/watch?v=liU3Jn0wAQM",
+      "video_id": "liU3Jn0wAQM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:40",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-06-호르무즈-해협-통행료-협상-타결-가능성과-국제-유가-중동-정세의-향방",
@@ -54344,6 +54697,23 @@
       "src": "gemini-transcript",
       "at": "2026-12-28T18:50",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-04-위기의-시대-인간이-살아갈-방법과-생태학적-진실",
+      "date": "2026-08-04",
+      "channel": "손석희의 12시",
+      "title": "위기의 시대, 인간이 살아갈 방법과 생태학적 진실",
+      "summary": "최재천 교수가 바라보는 인류의 미래와 생태학적 시사점",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-04-위기의-시대-인간이-살아갈-방법과-생태학적-진실.html",
+      "video": "https://www.youtube.com/watch?v=vw_VnhcUafk",
+      "video_id": "vw_VnhcUafk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T07:41"
     },
     {
       "id": "2026-08-03-미-일-환율-흔들림과-중국-catl의-급부상-우리-배터리엔-어떤-영향을-줄까요",
