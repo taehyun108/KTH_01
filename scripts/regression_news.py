@@ -310,6 +310,8 @@ def check_news_keeps_conditions() -> list[str]:
     if not got["items"] or "내려올 때까지는" not in got["items"][0]["what"]:
         out.append(f"  [싣는 글] 뒤집힌 조건을 바로잡아 실어야 합니다: {[x['what'] for x in got['items']] or got['dropped']}")
     ask, look = N.prompt_for(items, deck=_deck()), N.fact_prompt(got["items"], items)
+    if "제목에 없는 말을 보태지 않는다" not in ask or "억지로 만들지 않는다" not in ask or "앞뒤가 맞지 않는 비유" not in look:
+        out.append("  [물음] 제목뿐인 기사에 말을 보태거나 억지 비유를 쓰지 말라고 해야 합니다")
     if "'~할 때까지'" not in ask or "'~할 때까지'" not in look or "'뿐'이라고" not in look:
         out.append("  [물음] 쓸 때와 대조할 때 모두 조건을 맞대어 보라고 해야 합니다")
     if not N._FILLER.search("OO클라우드 해킹에 공공기관 영향… 해커 형사고소") or N._FILLER.search("한미, 구속력 있는 합의문 서명") or N._FILLER.search("전기소재 수출 역대 최대"):
