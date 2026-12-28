@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T11:58:50",
+  "generated_at": "2026-12-28T12:22:55",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -102,6 +102,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T11:58"
+    },
+    {
+      "id": "2026-12-28-코인베이스-해킹-피해와-암호화폐-시장-동향",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "코인베이스 해킹 피해와 암호화폐 시장 동향",
+      "summary": "코인베이스가 성탄절 연휴 동안 8,600만 달러 규모의 해킹 피해를 입었습니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-28-코인베이스-해킹-피해와-암호화폐-시장-동향.html",
+      "video": "https://www.youtube.com/watch?v=_fGEVSQFpBM",
+      "video_id": "_fGEVSQFpBM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T12:22"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
