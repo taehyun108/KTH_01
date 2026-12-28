@@ -1301,6 +1301,9 @@ def video_usage() -> tuple[int, int]:
     return _video_used, _video_fails
 
 
+OUTPUT_MAX = 65536          # Gemini 가 한 번에 낼 수 있는 가장 긴 답(토큰)
+
+
 def _generate_from_video(client, model: str, types, prompt: str, video_url: str | list[tuple[str, str]],
                          max_retries: int = 3, layer: str = "av", force: bool = False, schema=None, think: str = ""):
     """유튜브 URL 을 그대로 Gemini 에 넘겨 자막 레이어(또는 화면·음성) 자체를 근거로 분석한다.
@@ -1326,7 +1329,8 @@ def _generate_from_video(client, model: str, types, prompt: str, video_url: str 
     contents = [types.Content(role="user", parts=parts)]
     cfg = types.GenerateContentConfig(
         response_mime_type="application/json", response_schema=schema, temperature=0.4,
-        max_output_tokens=(8192 if isinstance(video_url, str) else 24576) * (2 if think else 1),    # 생각한 몫도 여기서 빠진다
+        # 생각한 몫도 여기서 빠진다. 깊이 생각하게 할 때는 모델이 받아 주는 끝까지 준다 — 49,152 로 두었더니 70분대 방송 스무 편 가운데 네 편이 글을 쓰다 잘렸다(2026-12-29)
+        max_output_tokens=OUTPUT_MAX if think else 8192 if isinstance(video_url, str) else 24576,
         media_resolution=types.MediaResolution.MEDIA_RESOLUTION_LOW,
         **({"thinking_config": types.ThinkingConfig(thinking_level=think)} if think else {}))
     # 자막은 보통 10초 안팎이면 끝난다. 매달린 요청을 5분씩 기다리지 않고 다시 건다.
