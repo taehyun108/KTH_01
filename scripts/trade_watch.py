@@ -241,32 +241,34 @@ def summary_prompt(items: list[dict]) -> str:
     lines = "\n".join(f"{i + 1}. {it['title']} :: {it.get('desc', '')[:200]}" for i, it in enumerate(items))
     return ("아래는 배터리·통상 관련 새 소식 목록이다. 항목마다 한국어 한 문장(60자 안팎)으로 "
             "'무엇이 바뀌었거나 제안됐는지'만 요약하라. 원문에 없는 숫자·날짜·국가는 쓰지 마라. "
-            f"반드시 JSON 문자열 배열 하나만 출력하라(길이 {len(items)}, 순서 유지).\n\n{lines}")
+            f'반드시 항목 번호를 열쇠로 하는 JSON 하나만 출력하라(1~{len(items)}): {{"1": "요약", "2": "요약"}}\n\n{lines}')
 
 
 def take_summaries(items: list[dict], raw: str) -> int:
-    """받은 글에서 요약 배열을 꺼내 항목에 붙이고, 붙은 개수를 돌려준다. 개수가 어긋나면 하나도 쓰지 않는다."""
-    m = re.search(r"\[.*\]", raw, re.S)
-    arr = json.loads(m.group(0)) if m else []
-    if not isinstance(arr, list) or len(arr) != len(items):
-        raise ValueError(f"요약 {len(arr) if isinstance(arr, list) else 0}개 · 소식 {len(items)}개")
-    for it, s in zip(items, arr):
+    """받은 글에서 번호별 요약을 꺼내 항목에 붙이고, 붙은 개수를 돌려준다.
+    차례가 아니라 번호로 맞춘다 — 하나를 빠뜨려도 나머지가 한 칸씩 밀려 엉뚱한 소식에 붙지 않는다."""
+    m = re.search(r"\{.*\}", raw, re.S)
+    got = json.loads(m.group(0)) if m else None
+    if not isinstance(got, dict):
+        raise ValueError(f"번호가 달린 요약이 아닙니다({len(raw)}자)")
+    for i, it in enumerate(items, start=1):
+        s = got.get(str(i))
         it["summary"] = safe_summary(s if isinstance(s, str) else "", it)
     return sum(bool(it["summary"]) for it in items)
 
 
-def summarize(items: list[dict]) -> int:
-    if not items:
-        return 0
+def summarize(items: list[dict]) -> tuple[int, str]:
+    """(요약이 붙은 개수, 못 했으면 그 까닭). 요약이 없어도 알림은 나간다."""
     try:
         import nvidia_models
-        if not nvidia_models.available():
-            return 0
-        return take_summaries(items, nvidia_models.generate(summary_prompt(items)))
-    except Exception as exc:  # noqa: BLE001 — 요약이 없어도 알림은 나간다
+        if not items or not nvidia_models.available():
+            return 0, "" if not items else "키 없음"
+        return take_summaries(items, nvidia_models.generate(summary_prompt(items))), ""
+    except Exception as exc:  # noqa: BLE001
         # 까닭까지 남긴다 — 이름만 찍었더니 12/21 부터 모델이 답하지 않는 것을 일주일 동안 몰랐다
-        print(f"  요약 건너뜀 — {type(exc).__name__}: {' '.join(str(exc).split())[:160]}", file=sys.stderr)
-        return 0
+        why = " ".join(f"{type(exc).__name__}: {exc}".split())[:120]
+        print(f"  요약 건너뜀 — {why}", file=sys.stderr)
+        return 0, why
 
 
 # ── 날짜 점검(모델 없이) ─────────────────────────────────────────────────
@@ -338,7 +340,7 @@ def date_checks(today: dt.date, html: str) -> list[str]:
 
 # ── 이슈 본문·게시 ───────────────────────────────────────────────────────
 def build_body(today: dt.date, items: list[dict], checks: list[str], errors: list[str],
-               summarized: int) -> str:
+               summarized: int, why: str = "") -> str:
     lines = [f"통상현황 주간 점검 — {today} 기준 최근 {DAYS}일", "",
              "> 자동 수집 결과입니다. **페이지는 자동으로 고치지 않습니다.** 반영할 것을 고른 뒤 "
              "세션에서 \"통상현황 갱신해줘\"라고 하시면 1차 출처를 확인해 고칩니다.", ""]
@@ -355,7 +357,7 @@ def build_body(today: dt.date, items: list[dict], checks: list[str], errors: lis
             extra = f" — {it['summary']}" if it.get("summary") else ""
             lines.append(f"- [ ] [{title}]({it['url']}){extra} · {it['source']} · {it.get('date', '')}")
         lines.append("")
-    note = f"요약: NVIDIA {summarized}/{len(items)}건" if items else "요약 없음"
+    note = f"요약: NVIDIA {summarized}/{len(items)}건{f' (못 한 까닭 — {why})' if why else ''}" if items else "요약 없음"
     if errors:
         note += f" · 열지 못한 출처: {', '.join(errors)}"
     lines += ["---", f"<sub>{note} · 원문에 없는 숫자가 들어간 요약은 버렸습니다 · scripts/trade_watch.py</sub>"]
@@ -406,9 +408,9 @@ def main() -> int:
         except Exception as exc:
             print(f"  (이슈 목록 확인 실패 — {exc.__class__.__name__}; 그대로 진행)")
     items, errors = collect(today)
-    summarized = summarize(items)
+    summarized, why = summarize(items)
     checks = date_checks(today, TRADE_PAGE.read_text(encoding="utf-8"))
-    body = build_body(today, items, checks, errors, summarized)
+    body = build_body(today, items, checks, errors, summarized, why)
     urgent = sum(1 for c in checks if "지났" in c or "D-" in c)
     title = f"[통상 점검] {today} — 새 소식 {len(items)}건 · 날짜 확인 {urgent}건"
     print(title)

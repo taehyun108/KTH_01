@@ -673,6 +673,83 @@ def check_nvidia_timeout() -> list[str]:
     return out
 
 
+def check_nvidia_spares() -> list[str]:
+    """무료 모델 하나가 멈춰도 다음 모델이 이어받는다 — 기본 모델이 답하지 않아 주간 점검 요약이 비어 있었다(2026-12-28)."""
+    import importlib
+    import os
+    import sys
+    from types import SimpleNamespace as NS
+    import nvidia_models
+    out = []
+    saved = {k: os.environ.pop(k) for k in list(os.environ) if "NVIDIA" in k}
+    keep = sys.modules.get("requests")
+    os.environ["NVIDIA_API_KEY"] = "nvapi-test"
+    asked, dead = [], set()
+
+    def post(url, **kw):
+        asked.append(kw["json"])
+        if kw["json"]["model"] in dead:
+            raise TimeoutError("read timed out")
+        return NS(status_code=200, text="", headers={}, json=lambda: {"choices": [{"message": {"content": "좋아요"}}]})
+    try:
+        m = importlib.reload(nvidia_models)
+        sys.modules["requests"] = NS(post=post)
+        names = [x.partition("~")[0] for x in m.MODELS]
+        if len(set(names)) < 2 or m._order(None)[0] != m.DEFAULT_MODEL:
+            out.append("  [이어받기] 서로 다른 모델이 둘 이상 있어야 하고 기본 모델부터 물어야 합니다")
+        dead.add(names[0])
+        if m.generate("p") != "좋아요" or [a["model"] for a in asked] != names[:2]:
+            out.append(f"  [이어받기] 첫 모델이 답하지 않으면 다음 모델에게 물어야 합니다: {[a['model'] for a in asked]}")
+        asked.clear()
+        m.generate("p")
+        if [a["model"] for a in asked] != [names[1]]:
+            out.append("  [답한 모델부터] 같은 실행에서 멈춘 모델을 또 기다리면 안 됩니다")
+        # ~off 는 모델 이름이 아니라 '생각하기 끄기' 표시다 — 켜 두면 90초 안에 끝내지 못한다
+        asked.clear()
+        m.generate("p", "maker/some-model~off")
+        m.generate("p", "maker/some-model")
+        if [(a["model"], a.get("chat_template_kwargs")) for a in asked] != [("maker/some-model", {"enable_thinking": False}), ("maker/some-model", None)]:
+            out.append(f"  [생각하기 끄기] ~off 를 떼고 enable_thinking=False 로 물어야 합니다: {asked}")
+        # 모델을 집어 물으면 그 모델만 — 견주기 시험에서 다른 모델이 대신 답하면 안 된다
+        asked.clear()
+        try:
+            m.generate("p", names[0])
+            out.append("  [집어 묻기] 멈춘 모델을 집어 물었는데 다른 모델이 대신 답했습니다")
+        except m.NvidiaUnavailable:
+            pass
+        # 전부 멈췄으면 한 번만 돌고 이번 실행에서는 접는다
+        m = importlib.reload(nvidia_models)
+        dead.update(names)
+        asked.clear()
+        for _ in range(2):
+            try:
+                m.generate("p")
+                out.append("  [모두 멈춤] 성공으로 처리했습니다")
+            except m.NvidiaUnavailable:
+                pass
+        if len(asked) != len(names) or m.available():
+            out.append(f"  [모두 멈춤] 모델마다 한 번씩만 묻고 접어야 하는데 {len(asked)}번 물었습니다")
+        # 키가 틀렸으면 모델을 바꿔 가며 묻지 않는다
+        m = importlib.reload(nvidia_models)
+        asked.clear()
+        sys.modules["requests"] = NS(post=lambda url, **kw: asked.append(1) or NS(status_code=401, text="", headers={}))
+        try:
+            m.generate("p")
+        except m.NvidiaUnavailable:
+            pass
+        if len(asked) != 1:
+            out.append(f"  [키 오류] 모델을 바꿔도 소용없는데 {len(asked)}번 물었습니다")
+    finally:
+        os.environ.pop("NVIDIA_API_KEY", None)
+        os.environ.update(saved)
+        if keep is None:
+            sys.modules.pop("requests", None)
+        else:
+            sys.modules["requests"] = keep
+        importlib.reload(nvidia_models)
+    return out
+
+
 def check_gh_models_default_off() -> list[str]:
     """GitHub Models 는 서비스 문제로 기본 꺼짐 — 토큰이 있어도 켜지 않으면 쓰지 않는다."""
     import importlib
@@ -902,6 +979,30 @@ def check_trade_watch() -> list[str]:
         out.append("  [요약 숫자] 원문에 없는 25% 를 걸러 내지 못했습니다")
     if not tw.safe_summary("USTR, 한국산에 최대 15% 관세 제안 — 1월 5일까지 의견", item):
         out.append("  [요약 숫자] 원문에 있는 숫자('January 5' → 1월 5일)까지 버렸습니다")
+    # 요약은 번호로 맞춘다 — 하나가 빠져도 다음 소식의 요약이 밀려 붙지 않게(2026-12-28)
+    three = [{"title": "흑연 관세 인상"}, {"title": "리튬 규정"}, {"title": "코발트 조사 7건"}]
+    n = tw.take_summaries(three, '```json\n{"1": "흑연 관세를 올렸다", "3": "코발트 조사 7건을 시작했다"}\n```')
+    if (n, [x["summary"] for x in three]) != (2, ["흑연 관세를 올렸다", "", "코발트 조사 7건을 시작했다"]):
+        out.append(f"  [번호로 맞추기] 빠진 둘째만 비어야 합니다: {[x['summary'] for x in three]}")
+    if '"1"' not in tw.summary_prompt(three) or "3. 코발트 조사 7건" not in tw.summary_prompt(three):
+        out.append("  [번호로 맞추기] 항목 번호를 열쇠로 달라고 해야 합니다")
+    import nvidia_models
+    keep = nvidia_models.available, nvidia_models.generate
+    try:
+        nvidia_models.available = lambda: True
+        for raw, want in (('["차례로 준 요약"]', "번호가 달린 요약이 아닙니다"), (None, "ReadTimeout")):
+            def fake(prompt, model=None, raw=raw):
+                if raw is None:
+                    raise nvidia_models.NvidiaUnavailable("요청 실패 — ReadTimeout")
+                return raw
+            nvidia_models.generate = fake
+            n, why = tw.summarize([{"title": "t"}])
+            if n or want not in why:
+                out.append(f"  [요약 실패] 까닭을 남겨야 합니다: {n}, {why!r}")
+        if "ReadTimeout" not in tw.build_body(dt.date(2027, 1, 12), three, [], [], 0, why):
+            out.append("  [요약 실패] 이슈 끝에 까닭이 적혀야 합니다 — 이름만 찍은 로그 때문에 일주일을 몰랐습니다")
+    finally:
+        nvidia_models.available, nvidia_models.generate = keep
     html = ('<div class="callout-title">⚠ 기준일 — 2026년 12월 7일</div>'
             '<div class="callout-title">⏳ 다음 고비 — 2027년 1월 5일·10일·25일·27일</div>')
     base, nexts = tw.page_dates(html)

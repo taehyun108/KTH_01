@@ -17,8 +17,6 @@ import transcript_cache
 from nvidia_models import PROBE_CANDIDATES
 
 KEYS = ("5293", "5300", "5362")
-# NVIDIA 후보는 nvidia_models.PROBE_CANDIDATES 와 같다(카탈로그에서 수시로 은퇴하므로 한 곳에서만 고친다).
-NVIDIA = list(PROBE_CANDIDATES)
 GEMINI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
 
 
@@ -26,25 +24,6 @@ def prompt(text: str) -> str:
     return ("아래는 한국 증시 마감 방송의 자막 앞부분이다. 자막에 <실제로 나온> 내용만으로 JSON 한 개만 출력하라.\n"
             '{"title": "제목", "summary": "3문장 요약", "numbers": ["자막에 나온 수치 그대로"]}\n'
             "자막에 없는 수치·지수는 절대 만들지 마라.\n\n--- 자막 ---\n" + text)
-
-
-def chat(url: str, key: str, model: str, p: str,
-         extra: dict | None = None) -> tuple[str, int, int]:
-    import requests
-    body = {"model": model, "messages": [{"role": "user", "content": p}],
-            "max_tokens": 2000, "temperature": 0.4}
-    hdr = {"Authorization": f"Bearer {key}", "Content-Type": "application/json", **(extra or {})}
-    r = requests.post(url, headers=hdr, json=body, timeout=90)
-    if r.status_code != 200:
-        body_txt = "" if r.status_code in (401, 403) else r.text[:120]
-        raise RuntimeError(f"HTTP {r.status_code} {body_txt}".replace("\n", " "))
-    try:
-        j = r.json()
-    except ValueError:
-        raise RuntimeError(f"HTTP {r.status_code} JSON 아님 type={r.headers.get('content-type')} "
-                           f"body={r.text[:100]!r}") from None
-    u = j.get("usage", {})
-    return j["choices"][0]["message"]["content"], u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
 
 
 def gemini_call(key: str, model: str, p: str) -> tuple[str, int, int]:
@@ -312,27 +291,20 @@ def probe_spares(video: str, models: list[str]) -> None:
 # ── 무료 예비 모델 견주기(BENCH_ONLY=spare-watch · spare-long) ───────────
 #   예비 모델이 하는 두 가지 일을 그대로 시킨다. watch = 주간 통상 점검의 한 줄 요약(소식 30건 → 한국어 30문장),
 #   long = 자막 3만 자로 리포트 한 편. 2026-12-28: 기본 모델이 12/21 부터 답하지 않는 것을 이름만 찍은 로그 때문에 몰랐다.
-#   모델 이름 뒤에 ~off 를 붙이면 '생각하기'를 끄고 묻는다. 프로세스를 따로 써서 실패 셈이 서로 섞이지 않게 한다.
-SPARE_CHECK = ("nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b~off",
-               "nvidia/nemotron-3.5-super-vl-120b-a12b~off", "qwen/qwen4-35b-a3b~off", "z-ai/glm-5.3-flash~off",
-               "minimaxai/minimax-m3.1-flash", "thinkingmachines/inkling-2-mini", "thinkingmachines/inkling-2-small", "google/gemma-3-12b-it")
-
-
+#   후보는 nvidia_models.PROBE_CANDIDATES 한 곳에서만 고친다. 프로세스를 따로 써서 실패 셈이 서로 섞이지 않게 한다.
 def _spare_one(job: tuple[str, str, object]) -> str:
     import nvidia_models
     kind, name, data = job
-    model, _, off = name.partition("~")
-    extra = {"chat_template_kwargs": {"enable_thinking": False}} if off else None
     t, raw = time.time(), ""
     try:
         if kind == "watch":
             import trade_watch
             items = [dict(it) for it in data]
-            raw = nvidia_models.generate(trade_watch.summary_prompt(items), model, extra)
+            raw = nvidia_models.generate(trade_watch.summary_prompt(items), name)
             n = trade_watch.take_summaries(items, raw)
             show = "".join(f"\n      · {it['title'][:60]} → {it['summary'] or '(버림)'}" for it in items[:4] + items[-4:])
             return f"  {name:46} {time.time() - t:5.1f}s 요약 {n}/{len(items)}건{show}"
-        raw = nvidia_models.generate(g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(data, 30000), model, extra)
+        raw = nvidia_models.generate(g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(data, 30000), name)
         rep = json.loads(g._strip_fences(raw))
         miss = [k for k in ("title", "summary", "sections", "battery_implication", "implication") if not rep.get(k)]
         bad = g.unsupported_numbers(rep, {"title": "", "description": ""}, data)
@@ -360,7 +332,7 @@ def spare_check(kind: str, models: list[str]) -> None:
 def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("spare-"):
         kind, _, names = os.environ["BENCH_ONLY"][6:].partition(":")
-        spare_check(kind, [x for x in names.split(",") if x] or list(SPARE_CHECK))
+        spare_check(kind, [x for x in names.split(",") if x] or list(PROBE_CANDIDATES))
         return
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
@@ -397,36 +369,6 @@ def main() -> None:
     print(f"과제 입력 {len(text):,}자 (자막 앞부분 + 뒷부분)")
     only = os.getenv("BENCH_ONLY", "").lower()      # 예: BENCH_ONLY=gemini
     want = lambda n: not only or only == n  # noqa: E731
-    k = os.getenv("NVIDIA_API_KEY", "")
-    if k and want("nvidia"):
-        print("[NVIDIA — 무료 체험]")
-        for m in NVIDIA:
-            run(m, lambda m=m: chat("https://integrate.api.nvidia.com/v1/chat/completions", k, m, p), text, m)
-    if os.getenv("NVIDIA_API_KEY", "") and only.startswith("nvidia-long"):
-        # 실전 크기: 리포트 전체 형식(JSON_SPEC) + 자막 3만 자 — 출력이 길어 타임아웃이 나는지 본다.
-        # 'nvidia-long:<모델 id>' 로 하나만 볼 수 있다(죽은 모델마다 90초씩 기다리지 않게).
-        import nvidia_models
-        models = [only.split(":", 1)[1]] if ":" in only else NVIDIA
-        full = cached[0]
-        long_p = g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(full, 30000)
-        print(f"[NVIDIA 실전 크기] 프롬프트 {len(long_p):,}자 · 조각 간격 {nvidia_models.TIMEOUT_SEC}s · 전체 {nvidia_models.TOTAL_SEC}s")
-        need = ("title", "summary", "sections", "battery_implication", "implication")
-        for m in models:
-            t = time.time()
-            try:
-                raw = nvidia_models.generate(long_p, m)
-                try:
-                    data = json.loads(g._strip_fences(raw))
-                    miss = [k for k in need if not data.get(k)]
-                    bad = g.unsupported_numbers(data, {"title": "", "description": ""}, full)
-                    ok = (f"JSON✓ 빠진 칸 {miss or '없음'} · 섹션 {len(data.get('sections') or [])}개"
-                          f" · 환각 {len(bad)}건{bad[:4] if bad else ''}")
-                except ValueError:
-                    ok = "JSON✗"
-                print(f"  {m:42} {time.time() - t:5.1f}s 출력 {len(raw):,}자 {ok}")
-            except Exception as exc:  # noqa: BLE001
-                print(f"  {m:42} {time.time() - t:5.1f}s 실패 — {exc}")
-            nvidia_models._fails = 0
     k = os.getenv("GEMINI_API_KEY", "")
     if k and want("gemini"):
         print("[Gemini]")

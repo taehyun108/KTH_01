@@ -32,19 +32,17 @@ from key_ring import KeyRing
 
 ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 
-# 세 번 틀린 뒤 probe_working_model() 로 실제 호출해 찾아낸 값이다
-# (2026-10-28). 순서대로: llama-3.2-90b-vision-instruct 는 타임아웃,
-# llama-3.1-8b-instruct 는 단종(HTTP 410), mistral-7b-instruct-v0.3 과
-# ibm/granite-3.0-8b·3b-instruct 는 카탈로그엔 있지만 이 계정엔 배포가 안
-# 돼 있었다(HTTP 404 "Function ... Not found for account") — list_models()
-# 가 돌려주는 목록만으로는 호출 가능 여부를 알 수 없었다.
-# NVIDIA_MODEL 로 바꿀 수 있다. 또 틀리면 probe_working_model() 을 다시 돌려라.
-# 2026-12-07: minimax-m3.1-flash 가 한 줄짜리 요청에도 시간 초과라 예비 경로가 죽어 있었다(OpenAI 를 뺀 뒤로는
-#   유일한 예비다). 카탈로그 후보 8개를 같은 과제로 재 보니 nemotron-3.5-bolt-e4b 만 제대로 답했다 —
-#   6천 자 요약 2.6초·핵심수치 3/3·환각 0, 실전 크기(프롬프트 31,826자) 17.5초·JSON 필수 칸 전부·환각 0.
-#   (lightning-30b·super-120b·ultra-550b·nano-omni 는 출력 상한 2천 토큰을 다 쓰고 JSON 을 못 끝냈고,
-#    gemma-3-12b·4b 는 이 계정에 배포가 없었다(404).) 출력이 Gemini 보다 짧은 편이다.
-DEFAULT_MODEL = os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+# 물어볼 모델. 앞에서부터 묻고, 답이 없으면 다음으로 넘어간다. 이름 뒤 ~off 는 '생각하기'를 끄고 묻는다는 표시다.
+# 무료 서버의 모델은 예고 없이 멈추거나 사라진다. 하나만 믿었다가 여러 번 당했다(10/28 단종, 12/7 시간 초과).
+#   2026-12-28: bolt-e4b 가 한 줄짜리 요청에도 60초 동안 답이 없어, 주간 통상 점검의 요약이 12/21 부터 비어 있었다.
+#   이 경로가 하는 일 두 가지로 10개를 재 보니(model-benchmark.yml 의 spare-watch · spare-long):
+#     super-vl-120b~off  소식 30건 요약 12초·29건 / 자막 3만 자 리포트 25초·빠진 칸 없음·지어낸 수치 0
+#     inkling-2-mini     소식 30건 요약 56초·29건 / 리포트 57초·빠진 칸 없음·지어낸 수치 0
+#     qwen4-35b~off      소식 30건 요약 53초·30건 / 리포트 115초·지어낸 수치 1
+#   나머지는 답이 없거나 제목을 그대로 되돌려주었다. 생각하기를 켜 두면 생각하는 데 글자를 다 써서 90초 안에
+#   끝내지 못한다(12/23 에 '무료 모델 8개 모두 실패'로 나온 까닭). 바꿀 때는 카탈로그 목록이 아니라 위 시험으로 고른다.
+MODELS = ["nvidia/nemotron-3.5-super-vl-120b-a12b~off", "thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b~off"]
+DEFAULT_MODEL = os.getenv("NVIDIA_MODEL") or MODELS[0]
 # 2026-11-13: 180초 기본값 때문에 응답 없는 요청 하나가 3분을 통째로 붙잡았다(ReadTimeout 뒤 Gemini 로 감).
 # 90초로 줄인다. 너무 줄이면 긴 리포트 생성이 정상인데도 잘리므로 60초까지는 내리지 않는다.
 # 2026-11-13 실행: 프롬프트 8천~1만 자에도 90초를 다 채우고 실패(2회) + 503(1회) — 한 번도 응답하지 못했다.
@@ -54,10 +52,7 @@ TIMEOUT_SEC = int(os.getenv("NVIDIA_TIMEOUT_SEC", "60"))
 # 리포트 한 건은 출력이 수천 토큰이라 생성에만 1분이 넘는데, 그동안 한 글자도 안 오니 읽기 타임아웃에 걸렸다
 # (벤치마크는 출력이 짧아 통과했다). 스트리밍으로 받으면 TIMEOUT_SEC 는 '조각 사이 간격'에만 적용되고,
 # 전체 길이는 TOTAL_SEC 로 따로 묶는다.
-# 2026-11-15 실전 크기 시험(프롬프트 31,344자, model-benchmark only=nvidia-long):
-#   minimax-m3.1-flash 는 조각은 오지만 240초 안에 끝내지 못했고, deepseek-v4.1-flash 는 60초간 한 글자도 없었다.
-#   → 무료 NVIDIA 는 지금 이 크기의 리포트를 감당하지 못한다. 오래 기다려 봐야 낭비라 전체 상한을 90초로 두고,
-#     한 번 실패하면 그 실행에서는 접는다(FAIL_LIMIT=1) — 실행당 낭비는 최대 90초.
+# 한 모델에 쓰는 시간은 90초까지. 세 모델이 다 막히면 그 실행에서는 접는다(FAIL_LIMIT=1).
 TOTAL_SEC = int(os.getenv("NVIDIA_TOTAL_SEC", "90"))
 MAX_KEYS = 10
 
@@ -65,14 +60,19 @@ MAX_KEYS = 10
 FAIL_LIMIT = 1
 _fails = 0
 
-# 이번 실행에서 이 경로를 몇 번 썼는지.
+# 이번 실행에서 이 경로를 몇 번 썼는지, 어느 모델이 답했는지(다음부터는 그 모델에게 먼저 묻는다).
 _used = 0
+_picked = ""
 
 _ring = KeyRing("NVIDIA_API_KEY", max_keys=MAX_KEYS)
 
 
 class NvidiaUnavailable(Exception):
     """이 경로를 쓸 수 없다 — 호출자는 원래 오류를 그대로 올리면 된다."""
+
+
+class _KeyTrouble(NvidiaUnavailable):
+    """키가 틀렸거나(401) 한도가 찼다(429)."""
 
 
 def key_count() -> int:
@@ -155,12 +155,44 @@ def _read_body(res) -> str:
     return "".join(parts)
 
 
-def generate(prompt: str, model: str | None = None, extra: dict | None = None) -> str:
-    """프롬프트를 넘기고 응답 문자열을 받는다. model 을 안 주면 DEFAULT_MODEL.
-    extra 는 요청에 그대로 덧붙일 설정(예: 생각을 끄는 chat_template_kwargs).
+def _order(model: str | None) -> list[str]:
+    """물어볼 차례. 모델을 집어 주면 그것만, 아니면 이번 실행에서 답한 적 있는 모델부터."""
+    if model:
+        return [model]
+    return list(dict.fromkeys(m for m in (_picked, DEFAULT_MODEL, *MODELS) if m))
 
-    키가 여러 개면 401(키 오류)·429(한도·잔액)에서 다음 키로 갈아타며,
-    전부 막혔을 때만 예외를 올린다.
+
+def generate(prompt: str, model: str | None = None) -> str:
+    """프롬프트를 넘기고 응답 문자열을 받는다. model 을 안 주면 MODELS 를 차례로 묻는다.
+
+    전부 답이 없을 때만 예외를 올리고, 그 뒤로 이번 실행에서는 접는다(FAIL_LIMIT) — 최악이라도 한 번, 3분 남짓이다.
+    """
+    global _fails, _used, _picked
+    if not available():
+        raise NvidiaUnavailable("키가 없거나 연속 실패로 접었습니다")
+    names = _order(model)
+    for i, name in enumerate(names):
+        try:
+            text = _ask(prompt, name)
+        except _KeyTrouble:
+            raise                               # 키 문제는 모델을 바꿔도 같다
+        except NvidiaUnavailable as exc:
+            if i + 1 < len(names):
+                print(f"  [예비] NVIDIA {name} — {exc} · 다음 모델에게 묻습니다", file=sys.stderr)
+                continue
+            _fails += 1
+            raise
+        _fails = 0
+        _used += 1
+        if not model:
+            _picked = name
+        print(f"  [예비] NVIDIA({name})로 처리했습니다 — {len(text):,}자", file=sys.stderr)
+        return text
+    raise NvidiaUnavailable("물어볼 모델이 없습니다")
+
+
+def _ask(prompt: str, name: str) -> str:
+    """모델 하나에 묻는다. 키가 여러 개면 401(키 오류)·429(한도·잔액)에서 다음 키로 갈아탄다.
 
     ※ response_format 을 강제하지 않는다. NIM 뒤에 서로 다른 모델이 있어
       json_object 모드 지원 여부가 모델마다 다르다 — 지원 안 하는 모델에
@@ -168,27 +200,25 @@ def generate(prompt: str, model: str | None = None, extra: dict | None = None) -
       이미 JSON 만 출력하라고 지시하고, 호출부가 ```fence 를 벗겨 내며
       파싱하므로 강제하지 않아도 동작한다(gh_models.py 와 같은 방식).
     """
-    global _fails, _used
     import requests
 
-    mdl = model or DEFAULT_MODEL
+    mdl, _, off = name.partition("~")
+    body = {"model": mdl,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.4,
+            "max_tokens": 8192,
+            "stream": True}
+    if off:
+        body["chat_template_kwargs"] = {"enable_thinking": False}
     while True:
-        if not available():
-            raise NvidiaUnavailable("키가 없거나 연속 실패로 접었습니다")
         try:
             res = requests.post(
                 ENDPOINT,
                 headers={"Authorization": f"Bearer {token()}",
                          "Content-Type": "application/json"},
-                json={"model": mdl,
-                      "messages": [{"role": "user", "content": prompt}],
-                      "temperature": 0.4,
-                      "max_tokens": 8192,
-                      "stream": True, **(extra or {})},
-                timeout=TIMEOUT_SEC, stream=True,
+                json=body, timeout=TIMEOUT_SEC, stream=True,
             )
         except Exception as exc:  # noqa: BLE001
-            _fails += 1
             raise NvidiaUnavailable(f"요청 실패 — {exc.__class__.__name__}") from exc
 
         if res.status_code in (401, 429):
@@ -202,10 +232,9 @@ def generate(prompt: str, model: str | None = None, extra: dict | None = None) -
             #   (2026-12-07: 평가 워크플로 로그에 "Incorrect API key provided: sk-…" 가 그대로 찍혔다).
             detail = "" if res.status_code == 401 else res.text[:200].replace("\n", " ")
             hint = " — 키가 잘못됐습니다" if res.status_code == 401 else " — 한도 또는 잔액을 확인하세요"
-            raise NvidiaUnavailable(f"HTTP {res.status_code}{hint} {detail}")
+            raise _KeyTrouble(f"HTTP {res.status_code}{hint} {detail}")
 
         if res.status_code != 200:
-            _fails += 1
             # 401 이 아닌 오류 본문에는 키가 실리지 않는다(401 은 위에서 따로 처리). 다만 404 에는 계정 식별자가 있다 — 공개 로그라 가린다
             detail = re.sub(r"account '[^']*'?", "account '…'", res.text.replace("\n", " "))[:200]
             raise NvidiaUnavailable(f"HTTP {res.status_code} {detail}")
@@ -213,22 +242,13 @@ def generate(prompt: str, model: str | None = None, extra: dict | None = None) -
         try:
             text = _read_body(res)
         except NvidiaUnavailable:
-            _fails += 1
             raise
         except (KeyError, IndexError, ValueError, TypeError, json.JSONDecodeError) as exc:
-            _fails += 1
             raise NvidiaUnavailable("응답을 읽지 못했습니다") from exc
         except Exception as exc:  # noqa: BLE001 — 스트림 도중 끊김·타임아웃
-            _fails += 1
             raise NvidiaUnavailable(f"응답 도중 끊김 — {exc.__class__.__name__}") from exc
         if not text.strip():
-            _fails += 1
             raise NvidiaUnavailable("빈 응답")
-
-        _fails = 0
-        _used += 1
-        print(f"  [예비] NVIDIA({mdl})로 처리했습니다 — {len(text):,}자",
-              file=sys.stderr)
         return text
 
 
@@ -238,17 +258,16 @@ def generate(prompt: str, model: str | None = None, extra: dict | None = None) -
 # 왕복하는 대신, 쓸 만한 순서로 여러 후보를 실제로 호출해 처음 성공하는 것을
 # 찾는다. 임베딩(*-embed-*)·안전성 분류기(*nemoguard*)·코드 전용·초대형은
 # 뺐다 — 우리가 필요한 건 JSON 을 돌려주는 범용 텍스트 응답이다.
-# 2026-12-07 갱신: 예전 후보 6개는 모두 단종(HTTP 410, 9/1~11/15 은퇴)이었다. 카탈로그(32개)에
-# 남아 있는 범용 모델로 바꿨다 — 빠른 것(활성 파라미터가 작은 것)부터.
+# 앞의 셋이 다 멈췄을 때 살펴볼 후보(2026-12-28 카탈로그 33개 가운데 범용 글쓰기 모델). gemma-3 두 개는 이 계정에 배포가 없다(404).
 PROBE_CANDIDATES = [
+    *MODELS,
     "nvidia/nemotron-3.5-bolt-e4b",
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
-    "google/gemma-3-12b-it",
-    "google/gemma-3-4b-it",
-    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b~off",
+    "nvidia/nemotron-3-ultra-550b-a55b~off",
+    "z-ai/glm-5.3-flash~off",
+    "thinkingmachines/inkling-2-small",
     "minimaxai/minimax-m3.1-flash",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-    "nvidia/nemotron-3-ultra-550b-a55b",
+    "stepfun-ai/step-5-preview",
 ]
 
 
@@ -259,7 +278,7 @@ def probe_working_model(candidates: list[str] | None = None,
 
     (성공한 모델 id 또는 None, [(시도한 모델, 실패 사유) ...]) 를 돌려준다.
     한 후보의 실패가 다음 후보 시도를 막지 않도록 매번 _fails 를 0 으로 되돌린다
-    — 안 그러면 FAIL_LIMIT(3) 에 걸려 네 번째 후보부터는 시도조차 못 한다.
+    — 안 그러면 FAIL_LIMIT 에 걸려 다음 후보부터는 시도조차 못 한다.
     """
     global _fails
     tried: list[tuple[str, str]] = []
