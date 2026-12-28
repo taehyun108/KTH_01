@@ -183,11 +183,11 @@
   const monthName = (m, first) => `${first || m.endsWith('-12') ? `<small>${m.slice(0, 4)}</small>` : ''}${+m.slice(5)}월`;
   function progress(left, pace) {
     const { months } = S.sum, past = S.base.past;
-    const goal = monthText(past.since);
+    const goal = `${past.since.slice(0, 4)}년 ${+past.since.slice(5, 7)}월`;
     if (!past.on) return `지난 영상 채우기를 꺼 두어 새 영상만 봅니다. ${num(left)}편이 기다리고 있습니다.`;
     if (!left) return `${goal}까지 다 채웠습니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
     const now = [...months.keys()].sort().reverse().find((m) => m < today().slice(0, 7) && months.get(m).left);
-    return (now ? `지금 <b>${monthText(now)}</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal}까지 닿습니다.` : `목표는 ${goal}까지입니다.`);
+    return (now ? `지금 <b>${monthText(now)}</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal} 영상까지 다 봅니다.` : `${goal} 영상까지 볼 차례입니다.`);
   }
   /* 달마다 올린 글과 남은 영상 — 위에서 아래로 채워 내려간다 */
   function ladder() {
