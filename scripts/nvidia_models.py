@@ -35,13 +35,15 @@ ENDPOINT = "https://integrate.api.nvidia.com/v1/chat/completions"
 # 물어볼 모델. 앞에서부터 묻고, 답이 없으면 다음으로 넘어간다. 이름 뒤 ~off 는 '생각하기'를 끄고 묻는다는 표시다.
 # 무료 서버의 모델은 예고 없이 멈추거나 사라진다. 하나만 믿었다가 여러 번 당했다(10/28 단종, 12/7 시간 초과).
 #   2026-12-28: bolt-e4b 가 한 줄짜리 요청에도 60초 동안 답이 없어, 주간 통상 점검의 요약이 12/21 부터 비어 있었다.
-#   이 경로가 하는 일 두 가지로 10개를 재 보니(model-benchmark.yml 의 spare-watch · spare-long):
-#     super-vl-120b~off  소식 30건 요약 12초·29건 / 자막 3만 자 리포트 25초·빠진 칸 없음·지어낸 수치 0
-#     inkling-2-mini     소식 30건 요약 56초·29건 / 리포트 57초·빠진 칸 없음·지어낸 수치 0
-#     qwen4-35b~off      소식 30건 요약 53초·30건 / 리포트 115초·지어낸 수치 1
-#   나머지는 답이 없거나 제목을 그대로 되돌려주었다. 생각하기를 켜 두면 생각하는 데 글자를 다 써서 90초 안에
-#   끝내지 못한다(12/23 에 '무료 모델 8개 모두 실패'로 나온 까닭). 바꿀 때는 카탈로그 목록이 아니라 위 시험으로 고른다.
-MODELS = ["nvidia/nemotron-3.5-super-vl-120b-a12b~off", "thinkingmachines/inkling-2-mini", "qwen/qwen4-35b-a3b~off"]
+#   이 경로가 하는 일 두 가지로 15개를 몇 번씩 재서 골랐다(model-benchmark.yml 의 spare-watch · spare-long):
+#     소식 30건 한 줄 요약 — super-vl-120b~off 12~20초·28~30건(여섯 번 모두 성공, 문장도 가장 낫다)
+#                            inkling-2-mini 56~88초·27~29건 / nano-omni~off 8~12초·29건(대신 '규정 수정 발표'처럼 토막말)
+#     자막 3만 자 리포트   — 아직 믿을 만하지 않다. super-vl 세 번 중 한 번, inkling 두 번 중 한 번만 온전했다(nano-omni 는 한 번 재서 온전)
+#   나머지는 답이 없거나(bolt-e4b·minimax·kimi·step-5·inkling-2-small), 되다 말다 하거나(qwen4·glm-5.3), 제목을 그대로
+#   되돌려주었다(lightning). 생각하기를 켜 두면 생각하는 데 글자를 다 써서 90초 안에 끝내지 못한다.
+#   바꿀 때는 카탈로그 목록이 아니라 위 시험으로 고른다.
+MODELS = ["nvidia/nemotron-3.5-super-vl-120b-a12b~off", "thinkingmachines/inkling-2-mini",
+          "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning~off"]
 DEFAULT_MODEL = os.getenv("NVIDIA_MODEL") or MODELS[0]
 # 2026-11-13: 180초 기본값 때문에 응답 없는 요청 하나가 3분을 통째로 붙잡았다(ReadTimeout 뒤 Gemini 로 감).
 # 90초로 줄인다. 너무 줄이면 긴 리포트 생성이 정상인데도 잘리므로 60초까지는 내리지 않는다.
@@ -258,16 +260,15 @@ def _ask(prompt: str, name: str) -> str:
 # 왕복하는 대신, 쓸 만한 순서로 여러 후보를 실제로 호출해 처음 성공하는 것을
 # 찾는다. 임베딩(*-embed-*)·안전성 분류기(*nemoguard*)·코드 전용·초대형은
 # 뺐다 — 우리가 필요한 건 JSON 을 돌려주는 범용 텍스트 응답이다.
-# 앞의 셋이 다 멈췄을 때 살펴볼 후보(2026-12-28 카탈로그 33개 가운데 범용 글쓰기 모델). gemma-3 두 개는 이 계정에 배포가 없다(404).
+# 앞의 셋이 다 멈췄을 때 살펴볼 후보(2026-12-28 카탈로그 33개 가운데 범용 글쓰기 모델). gemma-3 두 개와 ultra-550b 는 이 계정에 배포가 없다(404).
 PROBE_CANDIDATES = [
     *MODELS,
-    "nvidia/nemotron-3.5-bolt-e4b",
+    "qwen/qwen4-35b-a3b~off",
+    "z-ai/glm-5.3-flash",
     "nvidia/nemotron-3.5-lightning-30b-a3b~off",
-    "nvidia/nemotron-3-ultra-550b-a55b~off",
-    "z-ai/glm-5.3-flash~off",
+    "nvidia/nemotron-3.5-bolt-e4b",
     "thinkingmachines/inkling-2-small",
     "minimaxai/minimax-m3.1-flash",
-    "stepfun-ai/step-5-preview",
 ]
 
 

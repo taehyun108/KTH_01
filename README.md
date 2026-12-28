@@ -249,8 +249,8 @@ Actions 탭 → **Test Telegram notification** → `Run workflow`
 > 2026-12-23 저녁 다시 시험: GitHub 서버에서 유튜브 자막은 6편 모두 차단(`probe-sources.yml` 의 `captions`).
 > 그래서 NVIDIA 가 잘 되어도 영상 글이 늘지는 않습니다 — 자막을 받아 올 길이 Gemini 뿐이기 때문입니다.
 > 2026-12-28: 무료 모델은 예고 없이 멈춥니다(12/21 부터 기본 모델이 답하지 않아 주간 통상 점검의 요약이 비었습니다).
-> 그래서 모델 셋을 차례로 묻습니다(`nvidia_models.MODELS`). '생각하기'를 끄니 실전 크기 리포트도 25초에 끝납니다
-> (`model-benchmark.yml` 의 `spare-watch`·`spare-long` 으로 다시 잴 수 있습니다).
+> 그래서 모델 셋을 차례로 묻습니다(`nvidia_models.MODELS`). 한 줄 요약은 여섯 번 모두 됐지만, 리포트처럼 긴 글은
+> 세 번 중 한 번만 온전했습니다(`model-benchmark.yml` 의 `spare-watch`·`spare-long` 으로 다시 잴 수 있습니다).
 > 걱정되면 등록하지 않으셔도 됩니다 — 없으면 그냥 꺼져 있습니다.
 
 처리 순서(텍스트)는 다음과 같습니다 — **2026-11-15 부터 Gemini 가 먼저**입니다
@@ -259,7 +259,7 @@ Gemini 1번 키 → 2번 키 → … → (한도 소진 시) NVIDIA
 
 > GitHub Models(무료)는 2026-11-13 현재 서비스가 응답하지 않아 **꺼 두었습니다.**
 > 돌아온 것을 확인하면 워크플로 env 에 `GH_MODELS_ENABLED=1` 을 넣으면 맨 앞 경로로 다시 켜집니다.
-> 기본 모델: NVIDIA `nemotron-3.5-super-vl-120b`(생각 끔) → `inkling-2-mini` → `qwen4-35b`(생각 끔) · Gemini `gemini-3.5-flash-lite`
+> 기본 모델: NVIDIA `nemotron-3.5-super-vl-120b`(생각 끔) → `inkling-2-mini` → `nemotron-3-nano-omni`(생각 끔) · Gemini `gemini-3.5-flash-lite`
 > (같은 과제로 비용·정확도를 재려면 Actions 의 **Benchmark models** 를 수동 실행).
 
 (영상 직접 분석은 이 순서와 무관하게 항상 Gemini 전용입니다.)
