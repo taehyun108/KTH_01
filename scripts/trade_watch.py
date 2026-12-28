@@ -6,8 +6,8 @@
   다룰 수 없다. 그래서 '찾아서 알려 주는 것'까지만 자동으로 하고, 반영은 사람이 확인한 뒤에 한다.
 
 하는 일
-  1. 최근 N일 새 소식 수집 — 미국 연방관보 API(USTR·ITA·BIS 공고), USTR 보도자료 RSS,
-     구글 뉴스 RSS(한국어·영어 검색어). 키가 필요 없다.
+  1. 최근 N일 새 소식 수집 — 미국 연방관보 API(USTR·ITA·BIS 공고, 곧 실릴 것 포함), USTR 보도자료 RSS,
+     구글 뉴스 RSS(한국어·영어·중국어 검색어). 키가 필요 없다.
      (정책브리핑 RSS 는 Actions(해외)에서 접속 시간 초과라 뺐다 — 2026-12-07 출처 점검.
       한국 쪽 소식은 한국어 뉴스 검색어가 대신 받는다.)
   2. 페이지의 어느 칸과 관련되는지 규칙으로 분류한다(모델 없이).
@@ -38,7 +38,7 @@ UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
 # 페이지 칸 — 제목에서 <가장 먼저> 나온 낱말의 칸으로 분류한다(같은 자리면 위에 적힌 칸).
 #   "유럽, '중국산' 규제…"는 유럽, "'한국판 IRA' 국내생산세액공제"는 한국 — 정책을 내는 쪽이 보통 먼저 나온다.
 SECTIONS: list[tuple[str, str]] = [
-    ("중국", r"중국|China|Chinese|MOFCOM|상무부|희토류|rare earth|흑연|graphite|갈륨|게르마늄|안티몬"),
+    ("중국", r"중국|China|Chinese|MOFCOM|상무부|희토류|rare earth|흑연|graphite|갈륨|게르마늄|안티몬|商务部|出口管制"),
     ("유럽", r"\bEU\b|유럽|European|Europe|배터리 ?규정|Battery Regulation|배터리 ?여권|passport|탄소발자국"
              r"|carbon footprint|CBAM|CRMA|NZIA|Industrial Accelerator|산업가속화"),
     ("일본", r"일본|Japan|Japanese"),
@@ -67,14 +67,16 @@ FEDREG_BATTERY = re.compile(r"battery|batteries|lithium|graphite|critical minera
 # 뉴스 검색어에 걸려도 정책·통상 낱말이 하나도 없으면(시황·기술 기사) 뺀다
 GNEWS_KEEP = re.compile(r"관세|규정|규제|수출통제|수출 통제|세액공제|보조금|301|232|공급망|광물|희토류|흑연|여권|탄소"
                         r"|tariff|regulation|export control|FEOC|45X|IRA|passport|CBAM|supply chain|critical mineral"
-                        r"|rare earth|graphite|local[- ]content|Made in Europe|Accelerator", re.I)
+                        r"|rare earth|graphite|local[- ]content|Made in Europe|Accelerator|出口管制|稀土|石墨", re.I)
 GNEWS_QUERIES = [
     ("배터리 관세", "ko"), ("301조 한국 관세", "ko"), ("중국 수출통제 배터리", "ko"),
     ("흑연 수출통제", "ko"), ("EU 배터리 규정", "ko"), ("국내생산세액공제", "ko"), ("45X 세액공제 FEOC", "ko"),
     ("배터리 232조", "ko"), ("USTR Section 301 Korea", "en"), ("Section 232 batteries investigation", "en"),
     ("EU Battery Regulation passport", "en"),
     ("China export controls battery graphite", "en"), ("Industrial Accelerator Act batteries", "en"),
+    ("商务部 公告 出口管制 暂停实施 锂电池", "zh"),      # 유예를 늘리는 공고는 중국어로 먼저 나온다
 ]
+GNEWS_LANG = {"ko": "hl=ko&gl=KR&ceid=KR:ko", "en": "hl=en-US&gl=US&ceid=US:en", "zh": "hl=zh-CN&gl=CN&ceid=CN:zh-Hans"}
 USTR_RSS = "https://ustr.gov/rss.xml"
 USTR_KEEP = re.compile(r"Korea|battery|batteries|critical mineral|section 301|section 232|tariff|China"
                        r"|overcapacity|export control|supply chain", re.I)
@@ -117,12 +119,35 @@ def fetch_fedreg(since: dt.date) -> list[dict]:
     return out
 
 
+def fetch_inspection() -> list[dict]:
+    """곧 실릴 관보(공람 중인 문서). 실린 것만 보면 며칠 늦는다 — 배터리 232조 의견 마감이 1월 6일에서 15일로 바뀐
+    공고는 2026-12-23 에 공람됐는데, 28일 점검 이슈에는 없었다(실리는 날은 29일, 국내 기사도 없었다)."""
+    import requests
+    r = requests.get("https://www.federalregister.gov/api/v1/public-inspection-documents/current.json",
+                     headers=UA, timeout=30)
+    r.raise_for_status()
+    out = []
+    for d in r.json().get("results", []):
+        title, day = d.get("title") or "", d.get("publication_date") or ""
+        if not {a.get("slug") for a in d.get("agencies") or []} & set(FEDREG_AGENCIES) or not FEDREG_KEEP.search(title):
+            continue
+        if FEDREG_ROUTINE.search(title) and not FEDREG_BATTERY.search(title):
+            continue
+        out.append({"title": title, "desc": f"{day} 게재 예정", "url": d.get("html_url") or "",
+                    "date": (d.get("filed_at") or day)[:10], "source": f"미국 연방관보({day} 게재 예정)", "kind": d.get("type") or "notice"})
+    return out
+
+
 def fetch_gnews(query: str, lang: str) -> list[dict]:
+    import time
     import feedparser
     import requests
-    hl = "hl=ko&gl=KR&ceid=KR:ko" if lang == "ko" else "hl=en-US&gl=US&ceid=US:en"
     q = urllib.parse.quote(f"{query} when:{DAYS}d")
-    r = requests.get(f"https://news.google.com/rss/search?q={q}&{hl}", headers=UA, timeout=30)
+    for wait in (3, 0):                                 # 검색어 열몇 개를 잇달아 물으면 한둘은 거절된다 — 한 번만 더 묻는다
+        r = requests.get(f"https://news.google.com/rss/search?q={q}&{GNEWS_LANG[lang]}", headers=UA, timeout=30)
+        if r.ok or not wait:
+            break
+        time.sleep(wait)
     r.raise_for_status()
     out = []
     for e in feedparser.parse(r.content).entries[:8]:
@@ -158,7 +183,8 @@ def collect(today: dt.date) -> tuple[list[dict], list[str]]:
     since = today - dt.timedelta(days=DAYS)
     items: list[dict] = []
     errors: list[str] = []
-    jobs = [("연방관보", lambda: fetch_fedreg(since)), ("USTR", lambda: fetch_ustr(since))]
+    jobs = [("연방관보", lambda: fetch_fedreg(since)), ("연방관보 게재 예정", fetch_inspection),
+            ("USTR", lambda: fetch_ustr(since))]
     jobs += [(f"뉴스 '{q}'", (lambda q=q, lang=lang: fetch_gnews(q, lang))) for q, lang in GNEWS_QUERIES]
     for name, fn in jobs:
         try:
@@ -177,6 +203,7 @@ def dedupe(items: list[dict]) -> list[dict]:
         seen.add(key)
         it["section"] = classify(f"{it['title']} {it.get('desc', '')}")
         out.append(it)
+    out.sort(key=lambda x: x.get("kind") == "news")     # 정부 문서를 먼저 채운다 — 기사가 많은 주에도 밀려나지 않게
     return out[:MAX_ITEMS]
 
 

@@ -953,6 +953,42 @@ def check_trade_watch() -> list[str]:
                          ["c"], [], 0)
     if "페이지는 자동으로 고치지 않습니다" not in body or "### 중국 (1)" not in body:
         out.append("  [이슈 본문] 안내 문구나 칸 제목이 빠졌습니다")
+    # 곧 실릴 관보(2026-12-28) — 배터리 232조 의견 마감 연장 공고가 23일에 공람됐는데 28일 점검이 몰랐다
+    import requests
+    import time
+    from types import SimpleNamespace as NS
+    bis, usda = [{"slug": "industry-and-security-bureau"}], [{"slug": "agriculture-department"}]
+    ext = "Request for Comments: Section 232 National Security Investigation of Imports of Batteries and their Derivatives, Extension of Comment Period"
+    docs = [{"title": ext, "agencies": bis, "filed_at": "2026-12-23T11:15:00.000-05:00", "publication_date": "2026-12-29", "html_url": "u1", "type": "Notice"},
+            {"title": "Lithium battery recycling grants", "agencies": usda, "publication_date": "2026-12-29", "html_url": "u2"},
+            {"title": "Export Administration Regulations: Combined Space Reform", "agencies": bis, "publication_date": "2026-12-29", "html_url": "u3"}]
+    keep, asked = (requests.get, time.sleep), []
+    try:
+        requests.get = lambda url, **kw: NS(ok=True, json=lambda: {"results": docs}, raise_for_status=lambda: None)
+        got = tw.fetch_inspection()
+        if [(x["url"], x["date"]) for x in got] != [("u1", "2026-12-23")] or "2026-12-29 게재 예정" not in got[0]["source"]:
+            out.append(f"  [게재 예정 관보] 상무부의 배터리 공고 하나만 공람일과 함께 나와야 합니다: {got}")
+        if got and tw.dedupe(got)[0]["section"] != "미국 관세":
+            out.append(f"  [게재 예정 관보] 배터리 232조 공고가 '{got[0]['section']}' 칸으로 갔습니다")
+        many = [{"title": f"배터리 관세 기사 {i}", "url": str(i), "date": "2026-12-28", "source": "뉴스", "kind": "news"} for i in range(tw.MAX_ITEMS + 5)]
+        if not any(x["url"] == "u1" for x in tw.dedupe(many + got)):
+            out.append("  [개수 제한] 기사가 많은 주에 정부 문서가 밀려났습니다")
+        # 구글 뉴스가 한 번 거절하면 한 번만 더 묻는다
+        time.sleep = lambda s: None
+
+        def news(url, **kw):
+            asked.append(url)
+            return NS(ok=len(asked) > 1, content=b"<rss/>", raise_for_status=lambda: None)
+        requests.get = news
+        tw.fetch_gnews("商务部 出口管制", "zh")
+        if len(asked) != 2 or "ceid=CN:zh-Hans" not in asked[0]:
+            out.append(f"  [뉴스 다시 묻기] 거절되면 한 번 더 물어야 합니다: {len(asked)}번")
+    finally:
+        requests.get, time.sleep = keep
+    if tw.classify("商务部 海关总署公告 暂停实施 出口管制") != "중국" or not tw.GNEWS_KEEP.search("商务部公布暂停稀土出口管制"):
+        out.append("  [중국어 소식] 중국 상무부 공고 기사를 중국 칸으로 보내지 못합니다")
+    if not {lang for _, lang in tw.GNEWS_QUERIES} <= set(tw.GNEWS_LANG):
+        out.append("  [뉴스 검색어] 언어 설정이 없는 검색어가 있습니다")
     return out
 
 
