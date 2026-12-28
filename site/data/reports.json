@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T18:50:08",
+  "generated_at": "2026-12-28T18:52:50",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -272,6 +272,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T18:11"
+    },
+    {
+      "id": "2026-12-28-2027년-증시-전망-박스권-하단에서-저점을-다지는-이유",
+      "date": "2026-12-28",
+      "channel": "삼프로TV",
+      "title": "2027년 증시 전망…박스권 하단에서 저점을 다지는 이유",
+      "summary": "내년 증시는 올해 하반기보다 나쁠 이유가 없으며 저점을 다지는 구간이라는 분석입니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-28-2027년-증시-전망-박스권-하단에서-저점을-다지는-이유.html",
+      "video": "https://www.youtube.com/watch?v=sPenIF6HRJ4",
+      "video_id": "sPenIF6HRJ4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:45"
     },
     {
       "id": "2026-12-27-30년-월가-베테랑이-바라본-2027년-시장-전망과-자산-전략",
@@ -9752,6 +9769,23 @@
       "at": "2026-12-25T05:09"
     },
     {
+      "id": "2026-12-02-지수는-5300선인데-내-계좌만-조용하다면-연말-랠리-탑승할-주도주-교체-매매-전략",
+      "date": "2026-12-02",
+      "channel": "삼프로TV",
+      "title": "지수는 5300선인데 내 계좌만 조용하다면? 연말 랠리 탑승할 주도주 교체 매매 전략",
+      "summary": "코스피가 반등하는 가운데 계좌가 조용하다면 반도체 주도주와 교체 매매를 고민할 시점입니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-02-지수는-5300선인데-내-계좌만-조용하다면-연말-랠리-탑승할-주도주-교체-매매-전략.html",
+      "video": "https://www.youtube.com/watch?v=m5GRXv5HIv8",
+      "video_id": "m5GRXv5HIv8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:46"
+    },
+    {
       "id": "2026-12-01-코스피-저점-확인과-반도체-변압기-섹터의-수급-흐름-점검",
       "date": "2026-12-01",
       "channel": "삼프로TV",
@@ -10196,6 +10230,23 @@
       "src": "gemini-transcript",
       "at": "2026-12-26T03:05",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-12-01-코스피-5-500선-돌파할까-젠슨-황-청문회에-달린-증시-향방",
+      "date": "2026-12-01",
+      "channel": "삼프로TV",
+      "title": "코스피 5,500선 돌파할까… 젠슨 황 청문회에 달린 증시 향방",
+      "summary": "코스피가 20일선을 돌파하며 반등세를 보인 가운데, 이번 주 젠슨 황 청문회 결과가 향후 시장 방향을 가를 핵심 변수로 꼽힙니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-01-코스피-5-500선-돌파할까-젠슨-황-청문회에-달린-증시-향방.html",
+      "video": "https://www.youtube.com/watch?v=RN5miCfwkOs",
+      "video_id": "RN5miCfwkOs",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:47"
     },
     {
       "id": "2026-11-30-국내외-증시-반등과-주요-섹터별-수급-점검",
@@ -44328,6 +44379,24 @@
       ]
     },
     {
+      "id": "2026-08-27-전기-없는-오지에서-자동차-배터리는-어떻게-쓰일까",
+      "date": "2026-08-27",
+      "channel": "손석희의 12시",
+      "title": "전기 없는 오지에서 자동차 배터리는 어떻게 쓰일까?",
+      "summary": "전기가 없는 오지에서 자동차 배터리를 활용해 통신 기기를 충전하는 모습과 그 의미를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-08-27-전기-없는-오지에서-자동차-배터리는-어떻게-쓰일까.html",
+      "video": "https://www.youtube.com/watch?v=kSKHSVswnSk",
+      "video_id": "kSKHSVswnSk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:46",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-08-26-미국-국채-바이백과-금리-인하-자산-시장의-흐름을-읽는-법",
       "date": "2026-08-26",
       "channel": "삼프로TV",
@@ -44727,6 +44796,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T18:26",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-26-헌옷은-어디로-갈까-재활용의-민낯과-생산자-책임-재활용제",
+      "date": "2026-08-26",
+      "channel": "손석희의 12시",
+      "title": "헌옷은 어디로 갈까? 재활용의 민낯과 생산자 책임 재활용제",
+      "summary": "헌옷 수출국 5위 대한민국, 버려진 옷의 행방을 추적해 드러난 재활용의 실태와 생산자 책임 재활용제 도입의 필요성을 짚어봅니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-08-26-헌옷은-어디로-갈까-재활용의-민낯과-생산자-책임-재활용제.html",
+      "video": "https://www.youtube.com/watch?v=AylO23-skzk",
+      "video_id": "AylO23-skzk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:47",
       "by": "gemini-3.1-flash-lite"
     },
     {
@@ -47366,6 +47453,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T08:56"
+    },
+    {
+      "id": "2026-08-19-sk하이닉스-40조-원-자사주-소각-주주환원-경쟁의-신호탄일까",
+      "date": "2026-08-19",
+      "channel": "삼프로TV",
+      "title": "SK하이닉스 40조 원 자사주 소각, 주주환원 경쟁의 신호탄일까?",
+      "summary": "SK하이닉스의 40조 원 자사주 소각 발표가 시장에 미치는 영향과 주주환원 정책의 흐름을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-08-19-sk하이닉스-40조-원-자사주-소각-주주환원-경쟁의-신호탄일까.html",
+      "video": "https://www.youtube.com/watch?v=c__s2MCUx18",
+      "video_id": "c__s2MCUx18",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:47",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-18-주식-시장의-변동성-속에서-길을-찾는-투자-전략",
@@ -51886,6 +51991,24 @@
       "at": "2026-12-27T20:15"
     },
     {
+      "id": "2026-08-06-반도체만-바라보시나요-시장의-변화를-읽는-현실적인-투자-전략",
+      "date": "2026-08-06",
+      "channel": "삼프로TV",
+      "title": "반도체만 바라보시나요? 시장의 변화를 읽는 현실적인 투자 전략",
+      "summary": "반도체 쏠림에서 벗어나 포트폴리오를 다변화해야 할 시점입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-06-반도체만-바라보시나요-시장의-변화를-읽는-현실적인-투자-전략.html",
+      "video": "https://www.youtube.com/watch?v=LJ6Bc8obUVc",
+      "video_id": "LJ6Bc8obUVc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:47",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-08-05-초격차-산업과-에너지-안보로-대체불가-대한민국-구축-2026년-하반기-업무보고",
       "date": "2026-08-05",
       "channel": "KTV 국민방송",
@@ -52294,6 +52417,24 @@
       "scope": "battery",
       "src": "gemini-video",
       "at": "2026-12-27T21:08"
+    },
+    {
+      "id": "2026-08-05-삼성전자-재무제표가-증명하는-시장의-바닥-지금-주목할-점은",
+      "date": "2026-08-05",
+      "channel": "삼프로TV",
+      "title": "삼성전자 재무제표가 증명하는 시장의 바닥, 지금 주목할 점은?",
+      "summary": "삼성전자 재무제표로 본 시장 바닥론과 투자 전략",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-05-삼성전자-재무제표가-증명하는-시장의-바닥-지금-주목할-점은.html",
+      "video": "https://www.youtube.com/watch?v=utlJktsG3sE",
+      "video_id": "utlJktsG3sE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:47",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-04-금리가-높은-지금-채권-투자-진짜-괜찮을까",
@@ -52808,6 +52949,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T20:15"
+    },
+    {
+      "id": "2026-08-04-1961년-핵무기-사고와-엔지니어링-안전의-교훈",
+      "date": "2026-08-04",
+      "channel": "ColdFusion",
+      "title": "1961년 핵무기 사고와 엔지니어링 안전의 교훈",
+      "summary": "1961년 핵무기 사고를 통해 본 엔지니어링 안전 설계의 중요성.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-04-1961년-핵무기-사고와-엔지니어링-안전의-교훈.html",
+      "video": "https://www.youtube.com/watch?v=a-uqfwq9Ibo",
+      "video_id": "a-uqfwq9Ibo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-03-미-일-환율-흔들림과-중국-catl의-급부상-우리-배터리엔-어떤-영향을-줄까요",
@@ -53420,6 +53579,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T20:26"
+    },
+    {
+      "id": "2026-08-03-인류가-마주한-여섯-번째-대멸종-기후-위기의-진짜-얼굴",
+      "date": "2026-08-03",
+      "channel": "손석희의 12시",
+      "title": "인류가 마주한 여섯 번째 대멸종, 기후 위기의 진짜 얼굴",
+      "summary": "기후 위기와 생물 다양성 붕괴가 인류에 던지는 경고와 산업적 시사점.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-08-03-인류가-마주한-여섯-번째-대멸종-기후-위기의-진짜-얼굴.html",
+      "video": "https://www.youtube.com/watch?v=le2y_-D9QA4",
+      "video_id": "le2y_-D9QA4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:48",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-08-02-빅테크-투자와-반도체-주가-어디를-봐야-할까요",
@@ -54530,6 +54707,24 @@
       "at": "2026-12-27T21:09"
     },
     {
+      "id": "2026-07-30-폭락장-속-투자-전략-2차전지-ess-시장의-기회를-보다",
+      "date": "2026-07-30",
+      "channel": "삼프로TV",
+      "title": "폭락장 속 투자 전략, 2차전지 ESS 시장의 기회를 보다",
+      "summary": "폭락장에서의 투자 전략과 2차전지 ESS 시장의 미래 전망을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-30-폭락장-속-투자-전략-2차전지-ess-시장의-기회를-보다.html",
+      "video": "https://www.youtube.com/watch?v=fg_tEUEg2n8",
+      "video_id": "fg_tEUEg2n8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:49",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-29-출렁이는-증시와-미국-금리-향방-배터리-시장엔-어떤-영향을-줄까요",
       "date": "2026-07-29",
       "channel": "손석희의 12시",
@@ -55391,6 +55586,42 @@
         "4yPzmAgqgEs",
         "nbvnKM8fjUQ"
       ]
+    },
+    {
+      "id": "2026-07-28-반도체-주가-급락-과도한-공포일까-빅테크-투자와-사이클-점검",
+      "date": "2026-07-28",
+      "channel": "삼프로TV",
+      "title": "반도체 주가 급락, 과도한 공포일까? 빅테크 투자와 사이클 점검",
+      "summary": "반도체 주가 하락의 배경과 빅테크 투자 지속성에 대한 분석입니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-07-28-반도체-주가-급락-과도한-공포일까-빅테크-투자와-사이클-점검.html",
+      "video": "https://www.youtube.com/watch?v=DaaqJSNcWqU",
+      "video_id": "DaaqJSNcWqU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:49",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-07-28-ai가-쓴-책과-사람이-쓴-책-그리고-테크-거부들의-새로운-자선-방식",
+      "date": "2026-07-28",
+      "channel": "손석희의 12시",
+      "title": "AI가 쓴 책과 사람이 쓴 책, 그리고 테크 거부들의 새로운 자선 방식",
+      "summary": "AI 시대, 사람의 손길이 프리미엄이 되고 테크 기업의 IPO가 새로운 자선 문화를 만듭니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-28-ai가-쓴-책과-사람이-쓴-책-그리고-테크-거부들의-새로운-자선-방식.html",
+      "video": "https://www.youtube.com/watch?v=cx8gDM2Vg_I",
+      "video_id": "cx8gDM2Vg_I",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:49",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-07-27-삼프로tv-분석-반도체-산업의-핵심-우려-요인과-ai-전력-인프라-연계-배터리-산업-시사점",
@@ -57644,6 +57875,24 @@
       ]
     },
     {
+      "id": "2026-07-23-일본-총리의-수면-논란-그리고-다시-달리는-자기부상열차",
+      "date": "2026-07-23",
+      "channel": "손석희의 12시",
+      "title": "일본 총리의 수면 논란, 그리고 다시 달리는 자기부상열차",
+      "summary": "일본 총리의 수면 논란과 함께, 일본이 추진 중인 시속 500km 자기부상열차 사업의 재개 소식을 전해 드립니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-07-23-일본-총리의-수면-논란-그리고-다시-달리는-자기부상열차.html",
+      "video": "https://www.youtube.com/watch?v=ZwNXVSkRL8g",
+      "video_id": "ZwNXVSkRL8g",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-22-뉴욕증시-반도체-반등과-관세-중동-변수-분석-이차전지-산업의-간접-시사점",
       "date": "2026-07-22",
       "channel": "삼프로TV",
@@ -59197,6 +59446,24 @@
       "at": "2026-12-28T06:34"
     },
     {
+      "id": "2026-07-18-한국-교육열의-뿌리-조선-과거시험과-일제강점기-입시-경쟁",
+      "date": "2026-07-18",
+      "channel": "손에 잡히는 경제",
+      "title": "한국 교육열의 뿌리, 조선 과거시험과 일제강점기 입시 경쟁",
+      "summary": "한국의 뜨거운 교육열, 그 뿌리는 조선 시대 과거시험과 일제강점기 입시 경쟁에 있습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-07-18-한국-교육열의-뿌리-조선-과거시험과-일제강점기-입시-경쟁.html",
+      "video": "https://www.youtube.com/watch?v=2ladPmqTIg0",
+      "video_id": "2ladPmqTIg0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-17-우크라이나-전쟁-4년-반-드론-전술의-변화와-유럽연합의-공동-대응",
       "date": "2026-07-17",
       "channel": "손석희의 12시",
@@ -59689,6 +59956,42 @@
       "at": "2026-12-28T02:34"
     },
     {
+      "id": "2026-07-16-비정상적-시장의-변동성-배터리주-대응-전략은",
+      "date": "2026-07-16",
+      "channel": "삼프로TV",
+      "title": "비정상적 시장의 변동성, 배터리주 대응 전략은?",
+      "summary": "시장 변동성이 큰 상황, 배터리 등 우량주 대응 전략은?",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-16-비정상적-시장의-변동성-배터리주-대응-전략은.html",
+      "video": "https://www.youtube.com/watch?v=fZ5IqDWDD-0",
+      "video_id": "fZ5IqDWDD-0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-07-16-브랜딩-전문가-노희영이-말하는-성공하는-브랜드-의-조건",
+      "date": "2026-07-16",
+      "channel": "손석희의 12시",
+      "title": "브랜딩 전문가 노희영이 말하는 '성공하는 브랜드'의 조건",
+      "summary": "브랜딩 전문가 노희영 대표가 말하는 성공하는 브랜드의 조건과 마케터의 자세를 전합니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-07-16-브랜딩-전문가-노희영이-말하는-성공하는-브랜드-의-조건.html",
+      "video": "https://www.youtube.com/watch?v=3ErkOnzkTOo",
+      "video_id": "3ErkOnzkTOo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-15-k-메모리-변동성-속-lg엔솔의-구글-대규모-ess-수주",
       "date": "2026-07-15",
       "channel": "삼프로TV",
@@ -60091,6 +60394,24 @@
         "FigtCBH-cGI",
         "oBEefrR5SeI"
       ]
+    },
+    {
+      "id": "2026-07-15-과도한-하락은-기회일까-이차전지-반도체-시장-점검",
+      "date": "2026-07-15",
+      "channel": "삼프로TV",
+      "title": "과도한 하락은 기회일까? 이차전지·반도체 시장 점검",
+      "summary": "시장이 비정상적으로 과도하게 하락했지만, 반도체와 이차전지 등 주요 업종은 반등 가능성이 있습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-15-과도한-하락은-기회일까-이차전지-반도체-시장-점검.html",
+      "video": "https://www.youtube.com/watch?v=HiuuS6mWYKM",
+      "video_id": "HiuuS6mWYKM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-07-14-스페인의-이민-실험-경제-성장의-동력일까",
@@ -60538,6 +60859,24 @@
         "nLDbSKlZSU4",
         "Qr3sI56Ogxg"
       ]
+    },
+    {
+      "id": "2026-07-14-반도체-소부장-3인방과-ai-데이터센터가-배터리-산업에-주는-메시지",
+      "date": "2026-07-14",
+      "channel": "삼프로TV",
+      "title": "반도체 소부장 3인방과 AI 데이터센터가 배터리 산업에 주는 메시지",
+      "summary": "반도체 소부장 기업의 경쟁력과 AI 데이터센터 성장이 배터리 산업에 미칠 영향을 분석합니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-14-반도체-소부장-3인방과-ai-데이터센터가-배터리-산업에-주는-메시지.html",
+      "video": "https://www.youtube.com/watch?v=kusArgj7avo",
+      "video_id": "kusArgj7avo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:50",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-07-13-이란-확전-위기-재점화-코스피-흔드는-진짜-이유",
@@ -62856,6 +63195,24 @@
       "at": "2026-12-28T09:12"
     },
     {
+      "id": "2026-07-07-자산운용업계의-변화-장기적-인프라-투자가-핵심인-이유",
+      "date": "2026-07-07",
+      "channel": "CNBC International",
+      "title": "자산운용업계의 변화, 장기적 인프라 투자가 핵심인 이유",
+      "summary": "자산운용업계의 통합 흐름과 장기적 관점의 투자 전략에 대해 캐피털 그룹 CEO가 전하는 메시지입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-07-07-자산운용업계의-변화-장기적-인프라-투자가-핵심인-이유.html",
+      "video": "https://www.youtube.com/watch?v=sSrHRkbYm_0",
+      "video_id": "sSrHRkbYm_0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:51",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-06-에어컨-설치비-1천만-원-폭염에-쪄-죽는-유럽",
       "date": "2026-07-06",
       "channel": "언더스탠딩",
@@ -63309,6 +63666,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T14:05"
+    },
+    {
+      "id": "2026-07-06-반도체-쏠림-속-소신-투자-낙폭-과대주를-주목할-때일까요",
+      "date": "2026-07-06",
+      "channel": "삼프로TV",
+      "title": "반도체 쏠림 속 '소신' 투자... 낙폭 과대주를 주목할 때일까요?",
+      "summary": "반도체 쏠림이 심한 시장, 소신 있는 분산 투자가 필요한 시점입니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-07-06-반도체-쏠림-속-소신-투자-낙폭-과대주를-주목할-때일까요.html",
+      "video": "https://www.youtube.com/watch?v=dbGSW7A2VIM",
+      "video_id": "dbGSW7A2VIM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:51",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-07-05-70년-전통-엘칸토의-변신-ai-시대-제화-산업의-생존-전략",
@@ -64020,6 +64395,24 @@
       ]
     },
     {
+      "id": "2026-07-02-시장-조정은-기회-반도체와-소외주를-바라보는-전략",
+      "date": "2026-07-02",
+      "channel": "삼프로TV",
+      "title": "시장 조정은 기회? 반도체와 소외주를 바라보는 전략",
+      "summary": "시장 조정은 기회입니다. 반도체는 여전히 메인 섹터지만, 낙폭이 과대했던 소외주로의 순환매 흐름에 주목해야 합니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-07-02-시장-조정은-기회-반도체와-소외주를-바라보는-전략.html",
+      "video": "https://www.youtube.com/watch?v=_fp6GmElImA",
+      "video_id": "_fp6GmElImA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:51",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-07-01-독일의-자존심-폭스바겐-창사-이래-최대-위기와-구조조정",
       "date": "2026-07-01",
       "channel": "손에 잡히는 경제",
@@ -64201,6 +64594,24 @@
         "6QFusVjQD_I",
         "E6iHOtCCq2A"
       ]
+    },
+    {
+      "id": "2026-07-01-반도체-쏠림-끝났나-삼성전자-실적-발표와-이차전지-투자-점검",
+      "date": "2026-07-01",
+      "channel": "삼프로TV",
+      "title": "반도체 쏠림 끝났나? 삼성전자 실적 발표와 이차전지 투자 점검",
+      "summary": "삼성전자 실적 발표를 앞두고 시장 변동성이 커지고 있는데요. 에코프로비엠 유상증자 이슈와 함께 투자 전략을 점검합니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-07-01-반도체-쏠림-끝났나-삼성전자-실적-발표와-이차전지-투자-점검.html",
+      "video": "https://www.youtube.com/watch?v=BLbwcim7Vcg",
+      "video_id": "BLbwcim7Vcg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-28T18:51",
+      "by": "gemini-3.1-flash-lite"
     }
   ]
 }
