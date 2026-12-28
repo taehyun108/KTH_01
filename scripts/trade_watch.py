@@ -48,8 +48,9 @@ SECTIONS: list[tuple[str, str]] = [
     #   제목이 중국 칸으로 갔다(2026-12-14 점검: 중국 칸 11건 중 7건이 미국 관세 기사).
     #   미국을 가리키는 말(美·미국·트럼프 행정부·US·U.S.)은 뒤에 관세·안보 조사 낱말이 있을 때만 잡는다
     #   — '미국 IRA 세액공제'는 그대로 보조금 칸으로 간다. 'US'는 대문자일 때만(영어 'us' 오인 방지).
-    ("미국 관세", r"(?:美|미국|트럼프 행정부|(?-i:\bUS\b)|U\.S\.)(?=.*(?:관세|안보 ?조사|232|301|쿼터|tariff))"
-                 r"|301|232|관세|tariff|USTR|무역대표|Trade Representative|CBP|customs|무역법|IEEPA|reciprocal"),
+    ("미국 관세·통제", r"(?:美|미국|트럼프 행정부|(?-i:\bUS\b)|U\.S\.)(?=.*(?:관세|안보 ?조사|232|301|쿼터|통제|규제|tariff))"
+                     r"|301|232|관세|tariff|USTR|무역대표|Trade Representative|CBP|customs|무역법|IEEPA|reciprocal"
+                     r"|bulk-power|전력망 장비|Entity List|Export Administration|국방수권법|NDAA|Defense Federal Acquisition|Adjusting Imports"),
     ("한국", r"한국판 IRA|국내생산세액공제|산업통상|산업부|재정경제부|재경부|기획재정부|기재부|특별법|국회|K-배터리"
              r"|이차전지 지원"),
 ]
@@ -57,21 +58,28 @@ SECTION_ORDER = [s for s, _ in SECTIONS] + ["기타"]
 _SEC_RE = [(name, re.compile(rx, re.I)) for name, rx in SECTIONS]
 
 FEDREG_AGENCIES = ["trade-representative-office-of-united-states", "international-trade-administration",
-                   "industry-and-security-bureau"]
+                   "industry-and-security-bureau",
+                   # 2026-12-28: 관세를 매기는 곳만 보다가 놓친 것들이 있는 곳 — 전력망 장비 규정안(에너지부), 음극재 반덤핑 부결
+                   #   (국제무역위원회), 세액공제 규칙(국세청), 국방부 배터리 조달 제한(국방조달), 행정명령·포고문(대통령실)
+                   "energy-department", "international-trade-commission", "internal-revenue-service",
+                   "defense-acquisition-regulations-system", "executive-office-of-the-president"]
+# 연방에너지규제위원회는 에너지부 밑이라 함께 오는데, 발전소 하나하나의 신고('○○ Battery Storage, LLC')가 하루 수십 건이다
+FEDREG_SKIP = "federal-energy-regulatory-commission"
 # 연방관보는 기관 공고가 많다(반덤핑 개별 건 등). 배터리·한국·핵심 조항이 걸린 것만 남긴다.
 FEDREG_KEEP = re.compile(r"Korea|battery|batteries|lithium|graphite|critical mineral|section 301|section 232"
-                         r"|foreign entity|rare earth|electric vehicle|cobalt|nickel|semiconductor", re.I)
+                         r"|foreign entity|rare earth|electric vehicle|cobalt|nickel|semiconductor"
+                         r"|anode|cathode|energy storage|bulk-power|adjusting imports", re.I)
 # 철강 반덤핑 연례 재심 같은 정례 공고는 '한국'이 들어 있어도 배터리와 무관하면 뺀다
 FEDREG_ROUTINE = re.compile(r"Antidumping|Countervailing|Sunset Review|Scope Ruling", re.I)
-FEDREG_BATTERY = re.compile(r"battery|batteries|lithium|graphite|critical mineral|cobalt|nickel|rare earth", re.I)
+FEDREG_BATTERY = re.compile(r"battery|batteries|lithium|graphite|critical mineral|cobalt|nickel|rare earth|anode|cathode", re.I)
 # 뉴스 검색어에 걸려도 정책·통상 낱말이 하나도 없으면(시황·기술 기사) 뺀다
 GNEWS_KEEP = re.compile(r"관세|규정|규제|수출통제|수출 통제|세액공제|보조금|301|232|공급망|광물|희토류|흑연|여권|탄소"
                         r"|tariff|regulation|export control|FEOC|45X|IRA|passport|CBAM|supply chain|critical mineral"
-                        r"|rare earth|graphite|local[- ]content|Made in Europe|Accelerator|出口管制|稀土|石墨", re.I)
+                        r"|rare earth|graphite|local[- ]content|Made in Europe|Accelerator|bulk-power|grid equipment|出口管制|稀土|石墨", re.I)
 GNEWS_QUERIES = [
     ("배터리 관세", "ko"), ("301조 한국 관세", "ko"), ("중국 수출통제 배터리", "ko"),
     ("흑연 수출통제", "ko"), ("EU 배터리 규정", "ko"), ("국내생산세액공제", "ko"), ("45X 세액공제 FEOC", "ko"),
-    ("배터리 232조", "ko"), ("USTR Section 301 Korea", "en"), ("Section 232 batteries investigation", "en"),
+    ("배터리 232조", "ko"), ("미국 전력망 장비 규제 ESS", "ko"), ("USTR Section 301 Korea", "en"), ("Section 232 batteries investigation", "en"),
     ("EU Battery Regulation passport", "en"),
     ("China export controls battery graphite", "en"), ("Industrial Accelerator Act batteries", "en"),
     ("商务部 公告 出口管制 暂停实施 锂电池", "zh"),      # 유예를 늘리는 공고는 중국어로 먼저 나온다
@@ -99,17 +107,17 @@ def _norm_title(t: str) -> str:
 # ── 수집 ────────────────────────────────────────────────────────────────
 def fetch_fedreg(since: dt.date) -> list[dict]:
     import requests
-    params = {"per_page": 50, "order": "newest",
+    params = {"per_page": 1000, "order": "newest",      # 기관이 늘어 한 주에 수백 건이다 — 앞에서 자르면 뒤엣것을 통째로 놓친다
               "conditions[publication_date][gte]": since.isoformat(),
               "conditions[agencies][]": FEDREG_AGENCIES,
-              "fields[]": ["title", "abstract", "publication_date", "html_url", "type", "document_number"]}
+              "fields[]": ["title", "abstract", "publication_date", "html_url", "type", "document_number", "agencies"]}
     r = requests.get("https://www.federalregister.gov/api/v1/documents.json", params=params,
                      headers=UA, timeout=30)
     r.raise_for_status()
     out = []
     for d in r.json().get("results", []):
         text = f"{d.get('title', '')} {d.get('abstract') or ''}"
-        if not FEDREG_KEEP.search(text):
+        if FEDREG_SKIP in {a.get("slug") for a in d.get("agencies") or []} or not FEDREG_KEEP.search(text):
             continue
         if FEDREG_ROUTINE.search(d.get("title", "")) and not FEDREG_BATTERY.search(text):
             continue
@@ -129,7 +137,8 @@ def fetch_inspection() -> list[dict]:
     out = []
     for d in r.json().get("results", []):
         title, day = d.get("title") or "", d.get("publication_date") or ""
-        if not {a.get("slug") for a in d.get("agencies") or []} & set(FEDREG_AGENCIES) or not FEDREG_KEEP.search(title):
+        who = {a.get("slug") for a in d.get("agencies") or []}
+        if not who & set(FEDREG_AGENCIES) or FEDREG_SKIP in who or not FEDREG_KEEP.search(title):
             continue
         if FEDREG_ROUTINE.search(title) and not FEDREG_BATTERY.search(title):
             continue

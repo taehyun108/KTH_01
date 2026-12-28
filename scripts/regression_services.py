@@ -951,7 +951,7 @@ def check_trade_watch() -> list[str]:
     import policy_facts as pf
     import trade_watch as tw
     out = []
-    cases = {"USTR Proposes Section 301 Tariffs on Korea": "미국 관세",
+    cases = {"USTR Proposes Section 301 Tariffs on Korea": "미국 관세·통제",
              "중국 상무부, 흑연 수출통제 유예 연장": "중국",
              "EU Battery Regulation: battery passport delegated act": "유럽",
              "Treasury issues FEOC guidance for the 45X credit": "미국 보조금·세제",
@@ -962,14 +962,18 @@ def check_trade_watch() -> list[str]:
              "'한국판 IRA' 국내생산세액공제 내년 도입…7개 전략산업": "한국",
              "자동차냐 배터리냐…유럽, '중국산' 규제 앞두고 갈등 고조": "유럽",
              # 2026-12-14 점검에서 중국 칸으로 갔던 것 — 미국이 주어인 관세·안보 조사 기사
-             "美, 수입배터리 등 국가안보 조사 착수…對중국 추가관세 포석": "미국 관세",
-             "미국, 수입 배터리 국가안보 조사…중국산 추가관세 겨냥": "미국 관세",
+             "美, 수입배터리 등 국가안보 조사 착수…對중국 추가관세 포석": "미국 관세·통제",
+             "미국, 수입 배터리 국가안보 조사…중국산 추가관세 겨냥": "미국 관세·통제",
              "미국 IRA 세액공제 FEOC 지침 발표": "미국 보조금·세제",
-             '트럼프 행정부 "한국이 중국산 부품 세탁...표적 관세 필요"': "미국 관세",
-             "그리어 미 무역대표 “한국이 중국산 부품 세탁해 미국에 해 끼쳐”": "미국 관세",
-             "US Trade Representative Targets South Korean Cars, Alleging Chinese Parts Laundering": "미국 관세",
+             '트럼프 행정부 "한국이 중국산 부품 세탁...표적 관세 필요"': "미국 관세·통제",
+             "그리어 미 무역대표 “한국이 중국산 부품 세탁해 미국에 해 끼쳐”": "미국 관세·통제",
+             "US Trade Representative Targets South Korean Cars, Alleging Chinese Parts Laundering": "미국 관세·통제",
              "China tells us it will keep graphite export curbs": "중국",
-             "재정경제부, 국내생산세액공제 시행준비 TF 첫 회의": "한국"}
+             "재정경제부, 국내생산세액공제 시행준비 TF 첫 회의": "한국",
+             # 2026-12-28 점검에서 중국·기타 칸으로 갔던 것 — 관세가 아니어도 미국이 막는 일이다
+             "미국 '중국 전력기기' 본격 통제…군용 배터리 규제 시작": "미국 관세·통제",
+             "Securing the United States Bulk-Power System": "미국 관세·통제",
+             "Additions and Revisions to the Entity List": "미국 관세·통제"}
     for title, want in cases.items():
         got = tw.classify(title)
         if got != want:
@@ -1069,8 +1073,21 @@ def check_trade_watch() -> list[str]:
         got = tw.fetch_inspection()
         if [(x["url"], x["date"]) for x in got] != [("u1", "2026-12-23")] or "2026-12-29 게재 예정" not in got[0]["source"]:
             out.append(f"  [게재 예정 관보] 상무부의 배터리 공고 하나만 공람일과 함께 나와야 합니다: {got}")
-        if got and tw.dedupe(got)[0]["section"] != "미국 관세":
+        if got and tw.dedupe(got)[0]["section"] != "미국 관세·통제":
             out.append(f"  [게재 예정 관보] 배터리 232조 공고가 '{got[0]['section']}' 칸으로 갔습니다")
+        # 이미 실린 관보 — 에너지부 규정안과 국제무역위원회 결정은 남기고, 발전소 하나하나의 신고는 뺀다
+        doe, ferc = {"slug": "energy-department"}, {"slug": "federal-energy-regulatory-commission"}
+        rows = [{"title": "Securing the United States Bulk-Power System", "agencies": [doe], "html_url": "a"},
+                {"title": "Sunny Battery Storage, LLC; Supplemental Notice", "agencies": [doe, ferc], "html_url": "b"},
+                {"title": "Active Anode Material From China; Determinations", "agencies": [{"slug": "international-trade-commission"}], "html_url": "c"},
+                {"title": "Energy Conservation Program: Test Procedures for Fans", "agencies": [doe], "html_url": "d"}]
+        sent = {}
+        requests.get = lambda url, **kw: sent.update(kw["params"]) or NS(json=lambda: {"results": rows}, raise_for_status=lambda: None)
+        kept = [x["url"] for x in tw.fetch_fedreg(dt.date(2026, 12, 21))]
+        if kept != ["a", "c"]:
+            out.append(f"  [관보 거르기] 전력망 장비 규정안과 음극재 결정만 남아야 합니다: {kept}")
+        if sent["per_page"] < 500 or "agencies" not in sent["fields[]"] or "energy-department" not in sent["conditions[agencies][]"]:
+            out.append("  [관보 거르기] 에너지부까지 넉넉히(한 주 수백 건) 기관 이름과 함께 받아야 합니다")
         many = [{"title": f"배터리 관세 기사 {i}", "url": str(i), "date": "2026-12-28", "source": "뉴스", "kind": "news"} for i in range(tw.MAX_ITEMS + 5)]
         if not any(x["url"] == "u1" for x in tw.dedupe(many + got)):
             out.append("  [개수 제한] 기사가 많은 주에 정부 문서가 밀려났습니다")
