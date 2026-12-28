@@ -100,15 +100,16 @@
   function edit(fn) { fn(S.draft); keep.set(DRAFT, changes().length ? { on: S.base.changed, draft: S.draft } : null); draw(); }
   function settle(settings) { S.base = settings; S.draft = { ...copy(settings), add: [] }; keep.set(DRAFT, null); }
 
-  /* 할 일을 GitHub 새 이슈로 보낸다. 끝나면 결과를 돌려준다(그만두면 null). */
-  function send(name, rows, auto = true) {
-    const code = Math.random().toString(36).slice(2, 6);
+  /* 할 일을 GitHub 새 이슈로 보낸다. 끝나면 결과를 돌려준다(그만두면 null). GitHub 는 8천 자가 넘는 주소를 받지 않는다. */
+  async function send(name, rows, auto = true) {
+    const title = `[관리] ${name} · #${Math.random().toString(36).slice(2, 6)}`;
     const said = rows.map(([, t]) => `- ${t.length > 60 ? t.slice(0, 60) + '…' : t}`);
     const list = said.length > 12 ? [...said.slice(0, 12), `- 그 밖에 ${said.length - 12}가지`] : said;
-    return Master.request({
-      name, auto, title: `[관리] ${name} · #${code}`,
-      body: `관리자 페이지에서 보낸 요청입니다. 초록 버튼을 누르면 자동으로 반영되고 이 이슈는 닫힙니다.\n\n${list.join('\n')}\n\n\`\`\`json\n${JSON.stringify({ v: 1, ops: rows.map(([op]) => op) })}\n\`\`\`\n`,
-    });
+    const body = (lines) => `관리자 페이지에서 보낸 요청입니다. 초록 버튼을 누르면 자동으로 반영되고 이 이슈는 닫힙니다.\n\n${lines.join('\n')}\n\n\`\`\`json\n${JSON.stringify({ v: 1, ops: rows.map(([op]) => op) })}\n\`\`\`\n`;
+    const text = [body(list), body([])].find((t) => Master.issueUrl(title, t).length < 7800);
+    if (text) return Master.request({ name, auto, title, body: text });
+    await sure({ title: '한 번에 보내기에는 너무 많습니다', html: '<p>일부만 되돌리고 나누어 저장해 주세요.</p>', yes: '알겠습니다' });
+    return null;
   }
   async function save() {
     const rows = changes();
@@ -165,7 +166,7 @@
           ${box('오늘의 무료 한도', `<ul class="a-quota">${QUOTA.map(([m, max, what], i) => `<li><span>${m.replace('gemini-', '').replace(/-/g, ' ')}<small>${what}</small></span><i class="a-meter"><b style="width:${spent[i] / max * 100}%"></b></i><em>${num(spent[i])} / ${num(max)}</em></li>`).join('')}</ul>`, `보낼 수 있는 요청 ${num(all)}번 가운데 ${num(used)}번을 썼습니다.`)}
         </div>
       </div>
-      ${box('최근 실행', runList())}`;
+      ${box('최근 실행 <button type="button" class="a-text" id="again">새로 고침</button>', runList())}`;
   }
   const monthName = (m, first) => `${first || m.endsWith('-12') ? `<small>${m.slice(0, 4)}</small>` : ''}${+m.slice(5)}월`;
   function progress(left, pace) {
@@ -237,7 +238,7 @@
     let plain = u; try { plain = decodeURIComponent(u); } catch { /* % 가 섞인 이름 */ }
     const id = (CH_ID.exec(plain) || [])[1];
     const known = id && S.draft.channels.find((c) => c.id === id);
-    if (known) return `'${known.name}' 은 이미 목록에 있습니다.`;
+    if (known) return `이미 목록에 있는 채널입니다: ${known.name}`;
     if (S.draft.add.includes(plain)) return '방금 넣은 주소입니다.';
     if (/\s/.test(plain) || (!id && /[/.]/.test(plain) && !/youtu\.?be/i.test(plain))) return '유튜브 채널 주소가 아닙니다. 예) https://www.youtube.com/@syukaworld';
     if (S.draft.channels.length + S.draft.add.length >= LIMIT.channels) return `채널은 ${LIMIT.channels}곳까지 넣을 수 있습니다.`;
@@ -326,7 +327,7 @@
   }
   async function tellPost() {
     const [r] = picked();
-    const got = await send('텔레그램으로 보내기', [[{ op: 'post.send', video: r.video_id }, r.title]]);
+    const got = await Master.request({ name: '텔레그램으로 보내기', title: `[전송] ${r.id}`, body: `아래 글의 전문과 영상 링크를 텔레그램으로 보내 주세요.\n\n- id: ${r.id}\n- 제목: ${r.title}\n` });
     if (got && got.ok) { S.picked.clear(); draw(); }
   }
 
@@ -410,6 +411,7 @@
     else if (d.bar === 'none') { S.picked.clear(); draw(); }
     else if (d.bar === 'drop') dropPosts();
     else if (d.bar === 'tell') tellPost();
+    else if (t.id === 'again') { S.runs = null; draw(); loadRuns(); }
     else if (t.id === 'more') { S.show += 60; $('#rows').innerHTML = postRows(); }
     else if (t.id === 'show') $$('#pw input[name]:not([name=user])').forEach((x) => { x.type = t.checked ? 'text' : 'password'; });
   }
@@ -424,7 +426,8 @@
       const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(text);
       const has = m && S.posts.find((r) => r.video_id === m[1]);
       $('#mk-err').innerHTML = !m ? '유튜브 영상 주소가 아닙니다. 예) https://www.youtube.com/watch?v=…' : has ? `이미 있는 글입니다: <a href="../news/${esc(encodeURIComponent(has.url))}" target="_blank" rel="noopener">${esc(has.title)}</a>` : '';
-      if (m && !has) send('유튜브 주소로 글 만들기', [[{ op: 'post.make', url: `https://www.youtube.com/watch?v=${m[1]}` }, `https://www.youtube.com/watch?v=${m[1]}`]]);
+      const url = m && `https://www.youtube.com/watch?v=${m[1]}`;
+      if (m && !has) Master.request({ name: '유튜브 주소로 글 만들기', title: `[요약] ${url}`, body: `아래 유튜브 영상을 이차전지 리포트로 요약해 주세요.\n\n${url}\n` }).then((got) => { if (got && got.ok) f.reset(); });
     }
   }
   function input(e) {

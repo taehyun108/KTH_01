@@ -18,6 +18,8 @@
 .a-box { margin-bottom: 16px; padding: 20px 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .a-box h2 { margin: 0; font-size: 1.08rem; letter-spacing: -0.02em; }
 .a-box h2 small { margin-left: 6px; color: var(--text-faint); font-size: 0.8rem; font-weight: 500; }
+.a-box h2 { display: flex; align-items: baseline; }
+.a-box h2 .a-text { margin: -6px -9px -6px auto; }
 .a-lead { max-width: 104ch; margin: 4px 0 0; color: var(--text-dim); font-size: 0.89rem; line-height: 1.65; }
 .a-box > h2 + :not(.a-lead), .a-box > .a-lead + * { margin-top: 14px; }
 .a-note { max-width: 104ch; margin: 10px 0 0; color: var(--text-faint); font-size: 0.8rem; line-height: 1.6; }

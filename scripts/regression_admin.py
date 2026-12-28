@@ -66,12 +66,15 @@ def check_admin_ops_agree() -> list[str]:
     sent = set(re.findall(r"op: '([\w.]+)'", js)) | set(re.findall(r"'(channel\.(?:on|off))'", js))
     if sent - set(A.OPS):
         out.append(f"  [모르는 일] 화면은 보내는데 admin_apply.OPS 에 없습니다: {sorted(sent - set(A.OPS))}")
+    for word, f in (("[전송]", "send-report.yml"), ("[요약]", "summarize-url.yml")):       # 한 편씩 보내고 만드는 일은 목록 화면과 같은 이슈로
+        if f"title: `{word} $" not in js or f"startsWith(github.event.issue.title, '{word}')" not in (flows / f).read_text(encoding="utf-8"):
+            out.append(f"  [{word}] 화면이 보내는 제목과 {f} 가 받는 제목이 같아야 합니다")
     if (unused := set(A.OPS) - sent - {"password.reset"}):
         out.append(f"  [쓰지 않는 일] admin_apply.OPS 에만 있습니다: {sorted(unused)}")
     rows = re.findall(r"^    \['(\w+)', '[^']+', '[^']+', '[^']+', '([\w-]+\.yml)', '([^']+)'\],$", js, re.M)
     if {(k, f) for k, f, _ in rows} != {(k, v[0]) for k, v in A.RUNS.items()}:
         out.append(f"  [실행 목록] 화면 {[(k, f) for k, f, _ in rows]} 과 admin_apply.RUNS 가 다릅니다")
-    uses = [(v[0], set(v[1])) for v in A.RUNS.values()] + [("send-report.yml", {"report_id"}), ("summarize-url.yml", {"video_url"}), ("admin.yml", {"request"})]
+    uses = [(v[0], set(v[1])) for v in A.RUNS.values()] + [("admin.yml", {"request"})]
     for f, inputs in uses:
         text = (flows / f).read_text(encoding="utf-8") if (flows / f).exists() else ""
         block = text[text.find("workflow_dispatch:"):text.find("\npermissions:")] if "workflow_dispatch:" in text else ""
@@ -165,7 +168,7 @@ def check_admin_carry_out() -> list[str]:
     kept: list = []
     posts = [{"id": f"글-{i}", "video_id": f"v{i}", "title": f"제목 {i}"} for i in range(4)]
     swap = {(A, "find_channel"): lambda t, ask=None, f=A.find_channel: f(t, _ask), (backlog, "load"): lambda: waiting, (backlog, "save"): kept.append,
-            (report_archive, "load"): lambda: posts, (report_archive, "remove_video_ids"): lambda v: [p for p in posts if p["video_id"] in v],
+            (report_archive, "remove_video_ids"): lambda v: [p for p in posts if p["video_id"] in v],
             (seen_store, "load"): dict, (seen_store, "save"): kept.append}
     old = {k: getattr(*k) for k in swap}
     with tempfile.TemporaryDirectory() as tmp:
@@ -181,7 +184,7 @@ def check_admin_carry_out() -> list[str]:
             if len(d.done) != 4 or len(d.failed) != 5 or d.cfg["channels"][0]["on"] or d.cfg["channels"][-1] != {"id": "UC" + "n" * 22, "name": "새 채널 이름", "on": True} or d.cfg["past"]["since"] != "2025-11-01" or d.cfg["skip_words"] != ["생중계"] or d.cfg["telegram"] is not True:
                 out.append(f"  [설정 바꾸기] 되는 것만 해야 합니다: {d.done} / {d.failed}")
             d = do({"op": "channel.add", "url": first["id"]}, {"op": "channel.add", "url": "@빈곳"})
-            if d.dirty or "이미" not in d.done[0] or "영상이 없는" not in d.failed[0]:
+            if d.dirty or "이미" not in d.done[0] or "영상이 없는 채널" not in d.failed[0]:
                 out.append(f"  [채널 추가] 이미 있거나 빈 채널은 넣지 않아야 합니다: {d.done} / {d.failed}")
             d = do({"op": "channel.remove", "id": first["id"]})
             if any(c["id"] == first["id"] for c in d.cfg["channels"]) or list(waiting["items"]) != ["b"] or list(waiting["through"]) != [second["id"]] or len(kept) != 1:
@@ -189,8 +192,8 @@ def check_admin_carry_out() -> list[str]:
             d = do(*[{"op": "channel.off", "id": c["id"]} for c in S.DEFAULT["channels"]])
             if len(d.failed) != 1 or sum(c["on"] for c in d.cfg["channels"]) != 1:
                 out.append("  [채널 끄기] 마지막 하나는 켜 둬야 합니다")
-            d = do({"op": "run", "what": "news"}, {"op": "run", "what": "rm -rf /"}, {"op": "post.send", "video": "v1"}, {"op": "post.send", "video": ""}, {"op": "post.make", "url": "https://youtu.be/dQw4w9WgXcQ"}, {"op": "post.make", "url": "https://naver.com"})
-            if [(r["file"], r["inputs"]) for r in d.runs] != [("investors.yml", {"news_only": "true"}), ("send-report.yml", {"report_id": "글-1"}), ("summarize-url.yml", {"video_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"})] or len(d.failed) != 3 or d.files:
+            d = do({"op": "run", "what": "news"}, {"op": "run", "what": "rm -rf /"}, {"op": "run"})
+            if [(r["file"], r["inputs"]) for r in d.runs] != [("investors.yml", {"news_only": "true"})] or len(d.failed) != 2 or d.files:
                 out.append(f"  [실행] 정해 둔 것만 불러야 합니다: {d.runs} / {d.failed}")
             d = do({"op": "post.delete", "videos": ["v0", "v2"]}, {"op": "post.delete", "videos": ["없음"]}, {"op": "post.delete", "videos": []}, {"op": "post.delete", "videos": ["v1"] * (A.MAX_POSTS + 1)})
             if len(d.done) != 1 or "2편" not in d.done[0] or len(d.failed) != 3 or {k: v["reason"] for k, v in kept[-1].items()} != {"v0": seen_store.REASON_DELETED, "v2": seen_store.REASON_DELETED}:

@@ -120,6 +120,9 @@ const Master = (() => {
       if (!issue) {
         const rows = await api('issues?state=all&sort=created&direction=desc&per_page=10');
         issue = rows.find((x) => x.title.trim() === title.trim() && Date.parse(x.created_at) >= since - 600e3) || null;      // 기기 시계가 몇 분 틀려도 찾는다
+        if (issue && issue.user && issue.user.login.toLowerCase() !== REPO.split('/')[0].toLowerCase()) {
+          return { issue, text: `⚠️ 저장소 주인 계정으로 보낸 요청이 아니라 처리되지 않습니다\nGitHub 에서 ${REPO.split('/')[0]} 계정으로 로그인한 뒤 다시 보내 주세요.` };
+        }
         if (issue) say('work', issue);
       } else issue = await api(`issues/${issue.number}`);
       if (issue && issue.state === 'closed') {
@@ -141,7 +144,7 @@ const Master = (() => {
       at === 0 ? `<b>GitHub 창에서 초록 버튼(Create)을 누르세요</b><br><a class="rq-go" href="${esc(job.url)}" target="_blank" rel="noopener">GitHub 창 열기 ↗</a>` : 'GitHub 에 보냈습니다',
       at < 1 ? '확인하고 반영하기' : at === 1 ? `<b>확인하고 반영하는 중입니다</b> <span class="rq-dim">보통 30초</span> ${link}` : '확인하고 반영하기',
       at < 2 ? '결과' : step === 'late' ? `<b>아직 끝나지 않았습니다</b> ${link || '초록 버튼을 누르지 않았다면 요청이 가지 않은 것입니다.'}`
-        : `<div class="rq-text">${esc(extra.text).split('\n').map((l) => (l.startsWith('- ') ? `<span class="rq-li">${l.slice(2)}</span>` : l ? `<b>${l}</b>` : '')).join('')}</div>`,
+        : `<div class="rq-text">${esc(extra.text.replace(/^[^\p{L}\p{N}]+/u, '')).split('\n').map((l) => (l.startsWith('- ') ? `<span class="rq-li">${l.slice(2)}</span>` : l ? `<b>${l}</b>` : '')).join('')}</div>`,
     ];
     panel.className = `rq ${step}`;
     panel.innerHTML = `<div class="rq-head"><strong>${esc(job.name)}</strong><button type="button" class="rq-x" aria-label="닫기">✕</button></div>

@@ -44,7 +44,7 @@ RUNS: dict[str, tuple[str, dict[str, str], str]] = {
     "trade": ("trade-watch.yml", {}, "통상 소식 점검"),
     "deploy": ("pages.yml", {}, "사이트 다시 배포"),
 }
-YT_VIDEO = re.compile(r"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})(?:[?&#/]\S*)?")
+YT_VIDEO = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})(?![\w-])")
 
 
 class Refused(Exception):
@@ -151,11 +151,11 @@ def channel_add(d: Desk, op: dict) -> str:
     old = next((c for c in d.cfg["channels"] if c["id"] == cid), None)
     if old:
         if old["on"]:
-            return f"채널 '{old['name']}' 은 이미 목록에 있습니다"
+            return f"이미 목록에 있는 채널이라 그대로 둡니다: {old['name']}"
         d.put("channels", [{**c, "on": True} if c["id"] == cid else c for c in d.cfg["channels"]])
-        return f"이미 있던 채널 '{old['name']}' 을 다시 켰습니다"
+        return f"목록에 있던 채널을 다시 켰습니다: {old['name']}"
     if not n:
-        raise Refused(f"'{title}' 은 올린 영상이 없는 채널입니다")
+        raise Refused(f"올린 영상이 없는 채널입니다: {title}")
     d.put("channels", d.cfg["channels"] + [{"id": cid, "name": name, "on": True}])
     return f"채널 추가: {name} (영상 {n:,}편)"
 
@@ -241,29 +241,11 @@ def post_delete(d: Desk, op: dict) -> str:
     return f"글 {len(gone)}편 지우기: " + " / ".join(str(r.get("title", ""))[:40] for r in gone[:5]) + (f" 외 {len(gone) - 5}편" if len(gone) > 5 else "")
 
 
-def post_send(d: Desk, op: dict) -> str:
-    import report_archive
-    vid = str(op.get("video") or "")
-    r = next((r for r in report_archive.load() if vid and r.get("video_id") == vid), None)
-    if not r:
-        raise Refused("보낼 글을 찾지 못했습니다(이미 지워졌을 수 있습니다)")
-    d.runs.append({"file": "send-report.yml", "inputs": {"report_id": r["id"]}, "say": f"텔레그램으로 보내기: {str(r.get('title', ''))[:50]}"})
-    return ""
-
-
-def post_make(d: Desk, op: dict) -> str:
-    m = YT_VIDEO.fullmatch(str(op.get("url") or "").strip())
-    if not m:
-        raise Refused("유튜브 영상 주소가 아닙니다")
-    d.runs.append({"file": "summarize-url.yml", "inputs": {"video_url": f"https://www.youtube.com/watch?v={m[1]}"}, "say": f"유튜브 주소로 글 만들기: {m[1]}"})
-    return ""
-
-
 OPS: dict[str, Callable[[Desk, dict], str]] = {
     "channel.add": channel_add, "channel.on": channel_switch(True), "channel.off": channel_switch(False), "channel.remove": channel_remove,
     "past": past, "skip_words": skip_words, "telegram": telegram,
     "password": password, "password.reset": password_reset,
-    "run": run_workflow, "post.delete": post_delete, "post.send": post_send, "post.make": post_make,
+    "run": run_workflow, "post.delete": post_delete,       # 한 편씩 보내기·만들기는 "[전송]"·"[요약]" 이슈가 맡는다(끝난 결과까지 적어 준다)
 }
 
 
