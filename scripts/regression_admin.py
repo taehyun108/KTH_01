@@ -153,7 +153,7 @@ def check_wrong_password_alert() -> list[str]:
         out.append("  [3번] 잇달아 3번 틀리면 알려야 합니다(사용자 2026-12-28)")
     if re.search(r"\bpw\b", part(js, "async function alarm(")):
         out.append("  [적은 비밀번호] 메일에 담으면 안 됩니다 — 본인이 한 글자 틀린 것일 수 있습니다")
-    if "[[{ op: 'password', ...lock }," not in admin or admin.count("do: 'keep', pw") != 2:
+    if "[[{ op: 'password', ...lock }," not in admin or admin.count("do: 'keep', pw") != 2 or admin.count("do: 'next', old, pw") != 1:
         out.append("  [맡기는 비밀번호] 내 구글 스크립트에만 보내야 합니다 — GitHub 이슈는 누구나 볼 수 있어 해시만 담습니다")
     call = part(js, "async function mailer(")
     if "body: new URLSearchParams(fields)" not in call or "headers" in call or "keepalive: true" not in call:
@@ -162,7 +162,7 @@ def check_wrong_password_alert() -> list[str]:
         out.append("  [횟수] 새로 고치면 처음부터 세게 되면 안 됩니다")
     if f"const MAILER = /^{S.ALERT_ID.pattern}$/;" not in js:
         out.append("  [스크립트 번호] 화면과 site_settings.ALERT_ID 가 받는 모양이 다릅니다")
-    if "S.gs.replace(SPOT, () => `const FIRST = ${JSON.stringify([addr])};`)" not in admin or f"SPOT = '{'const FIRST = [];'}'" not in admin:
+    if "(gs) => gs.replace(SPOT, () => `const FIRST = ${JSON.stringify([addr])};`)" not in admin or f"SPOT = '{'const FIRST = [];'}'" not in admin:
         out.append("  [코드 복사] 적은 주소를 mail.gs 의 'const FIRST = [];' 자리에 넣어 복사해야 합니다")
     for path in ("site/admin/mail.gs", "site/admin/index.html", "site/data/settings.json", "site/data/lock.json", "site/assets/admin.js", "site/assets/master.js", "README.md"):
         if (got := set(re.findall(r"[\w.+-]+@(?:naver|gmail|daum|hanmail|nate|kakao)\.\w+", _read(path))) - {"name@naver.com"}):

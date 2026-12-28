@@ -38,7 +38,7 @@ const codeOf = (g) => /확인 숫자 (\d{6})$/.exec(g.sent.at(-1).subject)[1];
 }
 { // 비밀번호 맡기기 — 맡긴 것은 정해 둔 주소로 가는 알림 메일에만 나와야 한다
   const g = google({ first: [A, B] }), PW = 'Zq<7>&"벨트 x', M = '0123456789ab', heard = [], say = (f) => { const r = g.post(f); heard.push(JSON.stringify(r)); return r; };
-  ok(say({ do: 'list' }).pw === '' && say({ do: 'list' }).v === 2, '[맡기기 전] 맡긴 것이 없다고 알려야 합니다');
+  ok(say({ do: 'list' }).pw === '' && say({ do: 'list' }).v === 3, '[맡기기 전] 맡긴 것이 없다고 알려야 합니다');
   say({ do: 'alarm', n: 3, mark: M }); ok(/맡겨 둔 비밀번호가 없어/.test(g.sent[0].body) && /reset/.test(g.sent[0].body), '[맡기기 전] 왜 못 적는지 알려야 합니다'); g.sent.length = 0;
   const a = say({ do: 'keep', pw: PW, mark: M }); ok(a.ok && g.sent.length === 1 && g.sent[0].to === 'owner1234@gmail.com' && !g.sent[0].body.includes(PW), '[맡기기] 숫자는 보내는 계정으로만 가고, 비밀번호는 적지 않습니다');
   g.pass(61); say({ do: 'alarm', n: 3, mark: M }); ok(!JSON.stringify(g.sent).includes('Zq'), '[맡기기] 숫자를 넣기 전에는 쓰지 않습니다');
@@ -51,8 +51,29 @@ const codeOf = (g) => /확인 숫자 (\d{6})$/.exec(g.sent.at(-1).subject)[1];
   g.pass(20); const z = say({ do: 'keep', pw: '' }); say({ do: 'code', id: z.id, code: codeOf(g) }); g.pass(61); say({ do: 'alarm', n: 3, mark: M }); ok(say({ do: 'list' }).pw === '' && !g.sent.at(-1).body.includes('Zq'), '[적지 않기] 지우면 다시 적지 않습니다');
   ok(!heard.join().includes('Zq'), '[답] 부른 쪽에 비밀번호를 알려 주면 안 됩니다');
 }
+{ // 비밀번호를 바꾸면 저절로 — 맡겨 둔 비밀번호를 아는 사람만 되고, 사이트에 반영되기 전에는 예전 것·뒤에는 새것이 적힌다
+  const g = google({ first: [A] }), heard = [], say = (f) => { const r = g.post(f); heard.push(JSON.stringify(r)); return r; };
+  const [M1, M2, M3, M4] = ['0123456789ab', 'abcdefabcdef', '333333333333', '444444444444'], [P1, P2, P3, P4] = ['첫것-One', '두것-Two', '셋것-Three', '넷것-Four'];
+  const mailed = (mark) => { g.pass(61); say({ do: 'alarm', n: 3, mark }); return g.sent.at(-1).body.split('\n').slice(0, 2).join('|'); }, move = (old, pw, mark) => { g.pass(3); return say({ do: 'next', old, pw, mark }); };
+  ok(move(P1, P2, M2).why === 'none', '[저절로] 맡겨 둔 것이 없으면 새로 맡기지 않습니다');
+  const a = say({ do: 'keep', pw: P1, mark: M1 }); say({ do: 'code', id: a.id, code: codeOf(g) });
+  ok(move('틀린것', P2, M2).why === 'wrong' && move('', P2, M2).why === 'wrong' && say({ do: 'list' }).next === '' && mailed(M1) === '지금 비밀번호|' + P1, '[저절로] 지금 비밀번호를 모르면 바꾸지 못해야 합니다');
+  g.sent.length = 0; ok(move(P1, P2, M2).ok && !g.sent.length && say({ do: 'list' }).next === M2, '[저절로] 숫자를 묻지 않고 새것을 받아 둡니다');
+  ok(mailed(M1) === '지금 비밀번호|' + P1 && g.sent.at(-1).body.includes('바꾸려던') && g.sent.at(-1).body.includes(P2), '[반영 전] 아직은 예전 것이 맞습니다: ' + mailed(M1));
+  ok(mailed(M2) === '지금 비밀번호|' + P2 && !g.sent.at(-1).body.includes(P1), '[반영 뒤] 끝났다고 알리지 못했어도 새것을 적어야 합니다: ' + mailed(M2));
+  g.sent.length = 0; const d = move(P2, P2, M2); ok(d.done && d.sent && g.sent.length === 1 && /바꿨습니다$/.test(g.sent[0].subject) && g.sent[0].to === A && g.sent[0].body.startsWith('새 비밀번호\n' + P2), '[끝난 뒤] 새 비밀번호를 메일로 알려야 합니다: ' + JSON.stringify(d));
+  ok(move(P2, P2, M2).done && g.sent.length === 1, '[끝난 뒤] 두 번 알려도 메일은 한 번입니다');
+  ok(move(P1, '가짜', M2).why === 'wrong' && mailed(M2) === '지금 비밀번호|' + P2, '[끝난 뒤] 예전 비밀번호로는 바꾸지 못해야 합니다(처음 비밀번호는 공개된 적이 있습니다)');
+  ok(move(P2, P3, M3).ok && move(P2, P4, M4).ok && mailed(M4) === '지금 비밀번호|' + P4 && mailed(M2) === '지금 비밀번호|' + P2, '[그만두고 다시] 바꾸다 그만둔 뒤 다른 것으로 바꿔도 맞아야 합니다');
+  ok(move(P4, P1, M1).ok && mailed(M1) === '지금 비밀번호|' + P1 && mailed(M4) === '지금 비밀번호|' + P4, '[이어서] 끝났다고 알리지 못한 채 또 바꿔도 맞아야 합니다');
+  ok(mailed('ffffffffffff').startsWith('맡겨 둔 비밀번호|') && /맞지 않을 수/.test(g.sent.at(-1).body), '[다른 곳에서 바꾼 때] 맞지 않을 수 있다고 적어야 합니다');
+  for (const f of [{ pw: '', mark: M2 }, { pw: P2, mark: 'x' }, { pw: 'x'.repeat(101), mark: M2 }]) ok(say({ do: 'next', old: P1, ...f }).why === 'bad', '[저절로] 모양이 틀린 것');
+  let n = 0; for (let i = 0; i < 60; i++) { g.pass(3); if (say({ do: 'next', old: '맞혀보기' + i, pw: P2, mark: M2 }).why === 'wrong') n++; } ok(n <= 20, `[한도] 맡겨 둔 비밀번호를 끝없이 맞혀 보게 하면 안 됩니다(${n}번)`);
+  ok(![P1, P2, P3, P4].some((x) => heard.join().includes(x)), '[답] 부른 쪽에 비밀번호를 알려 주면 안 됩니다');
+}
 { // 글을 새것으로 바꿔 붙여도 이어진다
   const g = google({ first: [A] }); g.post({ do: 'list' }); g.paste(g.code); ok(g.post({ do: 'list' }).to.join() === 'so•••34@naver.com', '[새 글] 주소를 적지 않고 붙여도 받던 주소가 남아야 합니다');
+  const k = g.post({ do: 'keep', pw: 'Keep-1', mark: '0123456789ab' }); g.post({ do: 'code', id: k.id, code: codeOf(g) }); g.paste(g.code); ok(g.post({ do: 'list' }).pw === '0123456789ab', '[새 글] 맡겨 둔 비밀번호도 남아야 합니다');
   g.paste(g.code.replace('const FIRST = [];', `const FIRST = ${JSON.stringify([A, B])};`)); ok(g.post({ do: 'list' }).to.length === 2 && g.post({ do: 'list' }).to.length === 2, '[새 글] 다른 주소를 적어 붙이면 더해야 합니다');
 }
 { // 숫자를 마구 넣는 때 · 오래 둔 때

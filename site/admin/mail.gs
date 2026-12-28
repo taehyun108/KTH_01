@@ -1,7 +1,7 @@
 /* 이차전지 리포트 — 비밀번호 오류 알림 메일
 
    마스터 비밀번호를 잇달아 3번 틀리면, 이 글을 붙여 넣은 구글 계정의 Gmail 이 정해 둔 주소로 알려 줍니다.
-   관리자 페이지에서 비밀번호를 맡겨 두면 그 메일에 지금 비밀번호도 적습니다.
+   관리자 페이지에서 비밀번호를 맡겨 두면 그 메일에 지금 비밀번호도 적습니다. 비밀번호를 바꾸면 저절로 새것을 적습니다.
    받을 주소와 비밀번호를 바꾸는 일은 관리자 페이지에서 합니다. 이 글은 고치지 않아도 됩니다.
 
    배포하면 나오는 '웹 앱 URL'은 공개된 사이트에 적힙니다. 그래서 누가 그 주소를 부르더라도
@@ -9,11 +9,12 @@
    · 받을 주소는 가린 모양(ab•••@naver.com)으로만 보입니다.
    · 맡겨 둔 비밀번호는 정해 둔 주소로 가는 알림 메일에만 적습니다. 부른 쪽에는 알려 주지 않습니다.
    · 주소나 비밀번호를 바꾸려면 이 계정의 Gmail 로 보낸 여섯 자리 숫자가 있어야 합니다.
+     맡겨 둔 비밀번호를 아는 사람은 숫자 없이 새 비밀번호로 바꿀 수 있습니다.
    · 보내는 횟수가 정해져 있습니다. */
 
 const FIRST = [];                 // 처음 받을 주소 — 관리자 페이지가 채워서 복사해 줍니다
 const MOST = 5;                   // 받을 주소는 다섯 곳까지
-const PACE = { alarm: [60, 12], test: [15, 12], ask: [15, 12] };      // [다시 보내기까지 쉬는 초, 여섯 시간에 몇 번까지]
+const PACE = { alarm: [60, 12], test: [15, 12], ask: [15, 12], next: [2, 20] };      // [다시 보내기까지 쉬는 초, 여섯 시간에 몇 번까지]
 const ADMIN = 'https://taehyun108.github.io/KTH_01/admin/#password';
 const RESET = 'https://github.com/taehyun108/KTH_01/actions/workflows/admin.yml';
 
@@ -35,16 +36,20 @@ function doPost(e) {
 function answer_(p) {
   const to = people_();
   switch (p.do) {
-    case 'list':
-      return { ok: true, v: 2, from: mask_(owner_()), to: to.map(mask_), pw: kept_().mark };
+    case 'list': {
+      const was = kept_();
+      return { ok: true, v: 3, from: mask_(owner_()), to: to.map(mask_), pw: was.mark, next: was.next ? was.next.mark : '' };
+    }
 
     case 'alarm': {
       if (!may_('alarm')) return { ok: false, why: 'soon' };
-      const n = Math.min(99, Math.max(3, parseInt(p.n, 10) || 3)), was = kept_();
-      const now = was.pw && was.mark === p.mark;           // 맡긴 뒤로 비밀번호를 바꾸지 않았다
-      return sent_(send_(to, '마스터 비밀번호를 ' + n + '번 틀렸습니다', [
-        was.pw ? [now ? '지금 비밀번호' : '맡겨 둔 비밀번호', was.pw, true] : ['지금 비밀번호', '맡겨 둔 비밀번호가 없어 적지 못했습니다. 관리자 페이지에서 맡겨 두면 다음부터 적어 보냅니다. ' + ADMIN],
-      ].concat(was.pw && !now ? [['', '맡긴 뒤에 비밀번호를 바꾸셨다면 맞지 않을 수 있습니다.']] : [], [
+      const n = Math.min(99, Math.max(3, parseInt(p.n, 10) || 3)), was = kept_(), next = was.next;
+      // 부른 화면의 자물쇠(p.mark)에 맞는 것을 고른다 — 바꾼 비밀번호가 사이트에 반영되기 전에는 예전 것, 반영된 뒤에는 새것
+      const now = next && next.mark === p.mark ? next : was.pw && was.mark === p.mark ? was : null;
+      const head = now ? [['지금 비밀번호', now.pw, true]].concat(next && now === was ? [['바꾸려던 비밀번호(바꾸기를 마치지 않았습니다)', next.pw, true]] : [])
+        : was.pw ? [['맡겨 둔 비밀번호', (next || was).pw, true], ['', '맡긴 뒤에 비밀번호를 바꾸셨다면 맞지 않을 수 있습니다.']]
+          : [['지금 비밀번호', '맡겨 둔 비밀번호가 없어 적지 못했습니다. 관리자 페이지에서 맡겨 두면 다음부터 적어 보냅니다. ' + ADMIN]];
+      return sent_(send_(to, '마스터 비밀번호를 ' + n + '번 틀렸습니다', head.concat([
         ['무슨 일', '마스터 비밀번호를 잇달아 ' + n + '번 잘못 넣었습니다.'],
         ['언제', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy년 M월 d일 HH:mm') + ' (한국 시각)'],
         ['어디서', word_(p.where)],
@@ -79,6 +84,28 @@ function answer_(p) {
       if (pw.length > 100 || (pw && !/^[0-9a-f]{12}$/.test(mark))) return { ok: false, why: 'bad' };
       if (!may_('ask')) return { ok: false, why: 'soon' };
       return ask_({ keep: { pw: pw, mark: pw ? mark : '' } }, pw ? '알림 메일에 마스터 비밀번호를 적으려면' : '알림 메일에 비밀번호를 적지 않으려면');
+    }
+
+    /* 비밀번호를 바꿀 때 화면이 저절로 부른다. 맡겨 둔 비밀번호(old)를 아는 사람만 되므로 숫자를 묻지 않는다.
+       먼저 새것을 next 에 받아 두고, 바꾸기가 끝났다고(old 와 pw 가 같은 새것) 다시 부르면 예전 것을 지우고 메일로 알린다. */
+    case 'next': {
+      const was = kept_(), fresh = { pw: String(p.pw || ''), mark: String(p.mark || '') };
+      if (!fresh.pw || fresh.pw.length > 100 || !/^[0-9a-f]{12}$/.test(fresh.mark)) return { ok: false, why: 'bad' };
+      if (!was.pw) return { ok: false, why: 'none' };
+      if (!may_('next')) return { ok: false, why: 'soon' };
+      const now = was.next && was.next.pw === p.old ? was.next : was.pw === p.old ? { pw: was.pw, mark: was.mark } : null;
+      if (!now) return { ok: false, why: 'wrong' };
+      const done = now.pw === fresh.pw && now.mark === fresh.mark;
+      PropertiesService.getScriptProperties().setProperty('pw', JSON.stringify(done ? fresh : { pw: now.pw, mark: now.mark, next: fresh }));
+      if (!done || !was.next) return { ok: true, done: done };
+      try {
+        send_(to, '마스터 비밀번호를 바꿨습니다', [
+          ['새 비밀번호', fresh.pw, true],
+          ['', '이제 3번 틀리면 이 비밀번호를 적어 보냅니다. 따로 하실 일은 없습니다.'],
+          ['내가 한 일이 아니라면', '비밀번호는 저장소 주인의 GitHub 로그인이 있어야 바꿀 수 있습니다. GitHub 비밀번호부터 바꾸세요. ' + ADMIN],
+        ]);
+      } catch (err) { return { ok: true, done: true, sent: false }; }
+      return { ok: true, done: true, sent: true };
     }
 
     case 'code': {
@@ -130,7 +157,7 @@ function people_() {
   return to.length ? to : [owner_()];
 }
 
-/* 맡겨 둔 비밀번호. mark 는 그때 사이트 자물쇠(lock.json)의 앞 열두 글자 — 그 뒤에 비밀번호를 바꿨는지 견줘 본다. */
+/* 맡겨 둔 비밀번호 {pw, mark, next}. mark 는 그 비밀번호로 잠근 사이트 자물쇠(lock.json)의 앞 열두 글자, next 는 바꾸는 중인 새것 {pw, mark}. */
 function kept_() {
   return JSON.parse(PropertiesService.getScriptProperties().getProperty('pw') || '{"pw":"","mark":""}');
 }
