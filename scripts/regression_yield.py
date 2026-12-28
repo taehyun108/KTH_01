@@ -303,6 +303,7 @@ def check_alert_recency() -> list[str]:
 
 def check_transcript_evidence() -> list[str]:
     """자막 레이어 — 마지막 시각이 영상 길이와 맞아야만 '봤다'고 친다(제목만 보고 지어낸 결과 차단)."""
+    import re
     import generate_report as g
     out = []
     for ev, dur, want in (({"last_time": "0:58:12"}, 3500, True), ({"last_time": "58:12"}, 3500, True),
@@ -317,9 +318,20 @@ def check_transcript_evidence() -> list[str]:
                           # 254:50 을 02:54:50 으로 묶어 적은 네 시간 방송, 자막이 83%까지만 실린 여섯 시간 방송
                           ({"last_times": ["02:54:31", "02:54:40", "02:54:50"]}, 15362, True),
                           ({"last_times": ["311:00", "311:11", "311:21"]}, 22351, True),
-                          ({"last_times": ["1:12:30"]}, 22351, False), ({"last_times": ["55:00"]}, 4400, False)):
+                          ({"last_times": ["1:12:30"]}, 22351, False), ({"last_times": ["55:00"]}, 4400, False),
+                          # 끝 줄을 통째로 베낀 것(2026-12-29) — 72분 방송의 끝은 '71:51' 이다. 시·분으로 바꾸다 틀린 '1:21:51' 은 여전히 믿지 않는다
+                          ({"last_lines": ["71:40 안전 뭐 이런 거 너무 신경 쓰지 마세요", "71:51 자 오늘 여기까지 듣겠습니다 코스피가 7,선으로"]}, 4339, True),
+                          ({"last_lines": ["072:01.4 네 여기까지 듣도록 하겠습니다", "072:11.0"]}, 4328, True), ({"last_lines": ["[71:51] 고맙습니다"]}, 4339, True),
+                          ({"last_lines": ["01:21:40 고맙습니다", "01:21:51 네"]}, 4339, False),
+                          # 시각 없는 자막 — 말 속의 숫자나 시각을 끝 시각으로 읽지 않는다
+                          ({"last_lines": ["네 감사합니다", "코스피는 7,220선에서 마쳤습니다", "내일 뵙겠습니다"]}, 4339, False), ({"last_lines": ["거래대금은 12,345.6억 원이었습니다"]}, 7425, False), ({"last_lines": []}, 4339, False),
+                          ({"last_lines": ["확인 불가", "N/A"]}, 4339, False),
+                          # 지시문의 예시를 베낀 답
+                          ({"last_lines": re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES)}, 4339, False)):
         if g.transcript_seen({"evidence": ev}, dur) is not want:
             out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
+    if '"last_lines"' not in g.TRANSCRIPT_RULES or "last_times" in g.TRANSCRIPT_RULES or not re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES):
+        out.append("  [지시문] 끝 시각만 옮기게 하면 시·분으로 바꾸다 틀립니다 — 끝 줄을 통째로 베끼게 하고, 예시를 보여야 합니다")
     if "길이" in g.TRANSCRIPT_RULES:
         out.append("  [자막 확인] 프롬프트에 영상 길이를 적으면 확인이 무의미해집니다")
     return out

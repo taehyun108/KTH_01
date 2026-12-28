@@ -280,9 +280,15 @@ def check_new_videos_keep_room() -> list[str]:
     if not most - 25 <= st["requests"][model] <= most:
         out.append(f"  [알뜰하게] 하루가 끝날 때는 거의 다 써야 합니다: {st['requests'][model]}/{most}")
     # 새 영상의 절반은 아침 9시 반에서 오후 5시 사이에 올라온다 — 남은 시간에 견줘 고르게 떼어 두면 이때 모자란다(2026-12-24)
+    # used: 그 시각부터 초기화까지 새 영상이 실제로 쓴 요청 — 2026-12-22~28 엿새 가운데 가장 많은 날. 그 1.5배는 남기고, 두 배 넘게 묶어 두지는 않는다
+    #   (12-29 까지는 아침 7시에 96번을 남겨, 한도가 남았는데도 지난 영상이 낮까지 멈춰 있었다)
     noon = datetime(2026, 12, 24, 11, 26, tzinfo=kst)
-    if vb.new_room(noon) < 60 or vb.new_room(start) < vb.NEW_PER_DAY or vb.new_room(noon + timedelta(hours=5.4)) > 8:
-        out.append(f"  [시간대] 낮에도 넉넉히 남기고 초기화 직전에는 풀어야 합니다: {[vb.new_room(noon + timedelta(hours=x)) for x in (-17, 0, 5.4)]}")
+    for h, used in ((23, 40), (25, 38), (28, 36), (31, 34), (33, 24), (35, 19)):
+        now = datetime(2026, 12, 28, tzinfo=kst) + timedelta(hours=h)
+        if not used * 1.5 <= vb.new_room(now) <= max(used * 2, 60):
+            out.append(f"  [새 영상 몫] {now:%H}시부터 가장 바쁜 날도 {used}번을 썼는데 {vb.new_room(now)}번을 남깁니다")
+    if vb.new_room(start) < vb.NEW_PER_DAY or vb.new_room(noon + timedelta(hours=5.4)) > 8:
+        out.append(f"  [시간대] 초기화 직후에는 하루치를 남기고 초기화 직전에는 풀어야 합니다: {[vb.new_room(noon + timedelta(hours=x)) for x in (-17, 0, 5.4)]}")
     for day in ("2026-12-23T17:00:00+09:00", "2026-07-01T16:00:00+09:00"):          # 미국 서머타임이면 한국 시각 16시에 초기화한다
         t0 = datetime.fromisoformat(day)
         come = [vb.still_to_come(t0 + timedelta(minutes=30 * k)) for k in range(48)]

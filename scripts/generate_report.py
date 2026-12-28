@@ -468,7 +468,9 @@ SPARE_MODELS = TRANSCRIPT_MODELS[1:]
 #   그냥 물으면 한 편을 서너 줄로 얇게 쓴다. 깊이 생각하게 하고(PAST_THINK), 메모부터 적고 본문을 문장 목록으로 쓰게 하면(DEEP_RULES)
 #   주력 모델이 한 편씩 본 글만큼 자세하다. 주력 모델은 깊이를 올려도 나아지지 않아 그대로 둔다.
 PAST_MODEL, PAST_THINK = "gemini-3.1-flash-lite", "high"
-PAST_MAX_MIN = 60
+# 이 모델에게 맡기는 가장 긴 영상(분). 2026-12-29: 60 → 90. 근거를 재지 않고 60분에서 끊어 두어, 이 모델의 하루 몫이 300번 넘게 남는데도 70분대 방송은
+#   주력 모델만 기다렸다. 65~83분 방송 열두 편을 맡겨 보니 네 편이 끝까지 확인됐고 글도 얇지 않았다. 나머지 여덟 편은 확인에서 걸러져 주력 모델이 본다.
+PAST_MAX_MIN = 90
 
 # 모델 선호 순서 (앞쪽 우선).
 #
@@ -1234,6 +1236,9 @@ def media_tokens(resp: Any) -> int | None:
                if str(getattr(d.modality, "value", d.modality)).upper() != "TEXT")
 
 
+_CLOCK = re.compile(r"(?<![\d:])\d{1,3}(?::\d{2}){1,2}(?:[.,]\d+)?(?![\d:])")
+
+
 def _clocks(text: Any) -> set[int]:
     """시각 표기를 초로. 자막 레이어의 시각은 '058:12.4'(분 3자리)처럼 적혀 있다.
 
@@ -1254,10 +1259,16 @@ def _clocks(text: Any) -> set[int]:
 
 
 def evidence_times(data: dict[str, Any]) -> list[str]:
+    """모델이 자막 맨 끝에서 베껴 온 줄(last_lines)마다 붙어 있는 시각. 시각이 없는 줄은 뺀다.
+
+    2026-12-28 까지는 시각만 옮겨 적게 했다. 그러면 주력 모델이 '71:51' 을 시·분으로 바꾸다가 '1:21:51' 로 10분을 더 적었다. 끝까지 읽은 72분짜리
+    마감시황을 '못 봤다'며 버린 답이 하룻밤에 열세 번이었다. 줄째로 베끼게 하니 '71:51 자 오늘 여기까지 듣겠습니다' 로 적힌 그대로 온다.
+    """
     ev = data.get("evidence")
     if isinstance(ev, dict):
-        ev = ev.get("last_times") or ev.get("last_time")
-    return [str(x) for x in (ev if isinstance(ev, (list, tuple)) else [ev]) if x]
+        ev = ev.get("last_lines") or ev.get("last_times") or ev.get("last_time")
+    found = (_CLOCK.search(str(x)) for x in (ev if isinstance(ev, (list, tuple)) else [ev]) if x)
+    return [m.group() for m in found if m]
 
 
 def transcript_seen(data: dict[str, Any], duration: Any) -> bool:
@@ -1380,8 +1391,9 @@ TRANSCRIPT_RULES = """
 · 자동 생성 자막이라 소리가 비슷한 말로 잘못 적힌 곳이 있다(하나에어로스페이스 → 한화에어로스페이스, 해안 → 혜안). 뜻에 맞게 바로잡고, 사람·회사 이름은 제목·설명에 적힌 표기를 우선한다. 확신이 없는 이름은 쓰지 않는다.
 · 수치는 이렇게 읽는다. 자막은 000 을 자주 빠뜨린다 — '5,억 달러'는 5,000억 달러, '2,억'은 2,000억이다. 영어 billion 은 10억, trillion 은 1조다 — 63 billion dollars 는 630억 달러. 말하다 고치면('1억 달러… 1천억 달러라 그러면 136조 원') 고친 쪽이 맞다. 같은 금액을 두 통화로 적을 때는 서로 맞는지 확인한다. 그래도 앞뒤가 맞지 않는 수치는 쓰지 않는다. 영상에서 말하지 않은 환산은 하지 않는다. 옛 기록이나 전망치는 '지난 고점', '전망'처럼 무엇인지 밝혀 쓴다.
 · JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다.
-  "evidence": {"last_times": ["자막 맨 끝 세 줄에 붙은 시각을 <적힌 그대로>(형식을 바꾸지 말 것)", "…", "…"], "last_words": "맨 마지막 줄에서 한 말 그대로 15자 안팎"}
-· 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_times 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다."""
+  "evidence": {"last_lines": ["자막의 맨 끝 세 줄을 <줄 앞에 붙은 시각까지 글자 하나 바꾸지 않고> 그대로 베낀 것", "…", "…"], "last_words": "맨 마지막 줄에서 한 말 그대로 15자 안팎"}
+  시각은 분이 60을 넘어도 시간으로 고쳐 적지 않는다 — '187:05 네 고맙습니다' 는 그대로 '187:05 네 고맙습니다' 다.
+· 자막이 비어 있거나 보이지 않으면 relevant 를 false 로, last_lines 를 [] 로 둔다. 제목만 보고 내용을 짐작해 쓰지 않는다. 줄에 시각이 없으면 지어 붙이지 않는다."""
 
 
 def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str = "battery",
@@ -1481,7 +1493,7 @@ def several_schema(types, n: int, deep: bool = False, short: bool = False):
         implication=obj(chain=many(text, 4), segments=many(one_of("광물", "소재", "셀", "장비", "전기차", "ESS", "데이터센터", "재활용"), 3),
                         direction=one_of("긍정", "부정", "엇갈림", "중립"), counterpoint=text, watch=many(obj(what=text, why=text), 3)),
         glossary=many(obj(term=text, desc=text, analogy=text), 3),
-        evidence=obj(last_times=many(text, 3), last_words=text)), n, n))
+        evidence=obj(last_lines=many(text, 3), last_words=text)), n, n))
 
 
 def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: str = "", think: str = "",

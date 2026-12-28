@@ -208,6 +208,7 @@ def several_check(groups: list[list[str]]) -> None:
                 continue
             ok = g.transcript_seen(d, m.get("duration"))
             lines.append(f"  · {m['video_id']} {'확인됨' if ok else '✗ 확인 안 됨'} 시각 {g.evidence_times(d)} 길이 {m.get('duration')}")
+            lines.append(f"    끝 줄 그대로: {_safe(d.get('evidence'))[:260]}")
             if deep:            # 실제로 올릴 때처럼 금액을 바로잡고 미심쩍은 곳을 본다
                 said = d.get("amounts") or []
                 d = g._right_amounts(d)

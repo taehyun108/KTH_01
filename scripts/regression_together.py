@@ -18,7 +18,7 @@ def _report(n: int, last: str, memo: str, body: str = "", **kw) -> dict:
             "overview": {"topic": "t", "channel": "c", "key_figures": memo, "impact": "i", "tickers": ""}, "summary": "요약입니다.",
             "sections": [{"heading": f"소제목 {i}", "body": text} for i in range(3)], "battery_implication": "시사점입니다.",
             "implication": {"chain": [], "segments": [], "direction": "중립", "counterpoint": "c", "watch": []},
-            "glossary": [], "evidence": {"last_times": [last], "last_words": "끝"}, **kw}
+            "glossary": [], "evidence": {"last_lines": [f"{last} 네 고맙습니다"], "last_words": "끝"}, **kw}
 
 
 def _video(vid: str, minutes: float, day: str = "2026-10-01", channel: str = "가", **kw) -> dict:
@@ -246,6 +246,8 @@ def check_past_model() -> list[str]:
             cfg = sent[0][1]
             level = str(getattr(cfg.thinking_config.thinking_level, "value", cfg.thinking_config.thinking_level)).lower() if cfg.thinking_config else ""
             item = cfg.response_schema.properties["videos"].items.properties
+            if list(item["evidence"].properties) != ["last_lines", "last_words"]:
+                out.append(f"  [응답의 틀] 자막의 끝 줄을 통째로 받아야 합니다: {list(item['evidence'].properties)}")
             if sent[0][0] != past or level != "high" or "amounts" not in item or item["sections"].min_items != 4 or not item["sections"].items.properties["body"].min_items:
                 out.append(f"  [묻는 방식] 깊이 생각하게 하고, 본문은 문장 목록·금액은 자막 그대로 받아야 합니다: {sent[0][0]} {level!r} {sorted(item)}")
             if not isinstance(got, dict) or got["sections"][0]["body"].count("5,000억 달러") != 2 or "amounts" in got or got.get("_with") or got["_by"] != past:
@@ -256,8 +258,8 @@ def check_past_model() -> list[str]:
             if sent[0][0] != g.SPARE_MODELS[0] or "amounts" not in item or item["sections"].min_items != 4 or not isinstance(got, dict) or got["_by"] != g.SPARE_MODELS[0]:
                 out.append(f"  [예비 모델이 한 편만] 한 편용 틀로 물어야 합니다: {sent[0][0]} {sorted(item)}")
             # 이 모델에게는 시각 없는 음성 인식본이 갈 때가 있다 — 날짜·이름을 잘못 들은 곳이 섞여 쓰지 않는다
-            for times in ([], ["04:18"], ["N/A"]):
-                meta, got = run({**good, "evidence": {"last_times": times, "last_words": "감사합니다"}})
+            for times in ([], ["04:18 네"], ["N/A"], ["네 감사합니다"]):
+                meta, got = run({**good, "evidence": {"last_lines": times, "last_words": "감사합니다"}})
                 if not isinstance(got, g.TryAgain) or meta.get("alone") or g.fits_past(meta) or not g.goes_with([], meta, g.SPARE_MODELS[0]):
                     out.append(f"  [시각이 맞지 않는 답 {times}] 버리고, 다른 모델에게 넘겨야 합니다: {got}")
             meta, got = run({**good, "amounts": [{"said": "100억 달러 136조원", "means": "100억 달러(136조 원)"}]})
@@ -277,7 +279,7 @@ def check_past_model() -> list[str]:
             if not isinstance(got, g.TryAgain):
                 out.append(f"  [회원 전용] 새 영상은 설명글로라도 볼 수 있게 주력 모델에게 넘겨야 합니다: {got!r}")
         # 맡겨도 되는 영상
-        for what, m, want in (("지난 영상", _video("A", 40), True), ("새 영상", {**_video("A", 40), "late": False}, True),
+        for what, m, want in (("지난 영상", _video("A", 40), True), ("70분대 마감시황", _video("A", 73), True), ("새 영상", {**_video("A", 40), "late": False}, True),
                               ("아주 긴 영상", _video("A", g.PAST_MAX_MIN + 1), False), ("길이를 모름", _video("A", 0), False)):
             _limits(g)
             if g.fits_past(m) is not want:
@@ -296,7 +298,7 @@ def check_past_model() -> list[str]:
             out.append("  [새 영상] 주력 모델이 볼 수 없을 때는 배터리 영상이라도 지난 영상용 모델이 한 편씩 바로 보아야 합니다")
         # 지난 영상용 모델이 못 보는 영상 — 예비 모델이 곧 끝나면 기다렸다 맡긴다. 지나치면 그보다 오래된 영상까지 이번에 못 본다
         line = deque([_video("Z", 200, channel="나")])       # 함께 담을 수 없는 영상
-        for what, m in (("배터리를 직접 다룬 것", {**a, "prime": True}), ("긴 방송", _video("김", 90))):
+        for what, m in (("배터리를 직접 다룬 것", {**a, "prime": True}), ("긴 방송", _video("김", g.PAST_MAX_MIN + 5))):
             g._lent.update(g.SPARE_MODELS)
             if R._team_up(line, m, True, lambda v: False) is not None:
                 out.append(f"  [{what}] 일하고 있는 예비 모델이 끝나기를 기다려야 합니다")
@@ -310,7 +312,7 @@ def check_past_model() -> list[str]:
             g._resting.clear()
             if R._team_up(line, m, False, lambda v: False) != ([m], ""):
                 out.append(f"  [{what}] 주력 모델이 볼 수 있으면 예비 모델의 몇 안 되는 몫을 한 편에 쓰지 않습니다")
-        if R._team_up(line, {**_video("김", 90), "alone": True}, True, lambda v: False)[1]:
+        if R._team_up(line, {**_video("김", g.PAST_MAX_MIN + 5), "alone": True}, True, lambda v: False)[1]:
             out.append("  [한 번 어긋난 영상] 주력 모델이 봐야 합니다")
         # 언제까지 맡기나
         for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.RESERVED[past]})),
