@@ -108,6 +108,7 @@ html { -webkit-text-size-adjust: 100%; }
   padding: 15px 18px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius);
   background: var(--surface); box-shadow: 0 14px 44px rgba(15,23,42,.22); font-size: 0.88rem; line-height: 1.6;
 }
+body:has(> .rq) { padding-bottom: 260px; }       /* 칸이 맨 아래 단추를 가려도 밀어 올려 누를 수 있게 */
 .rq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .rq-head strong { font-size: 0.95rem; }
 .rq-x { padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--text-faint); font: inherit; cursor: pointer; }
