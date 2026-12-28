@@ -237,6 +237,24 @@ def safe_summary(summary: str, item: dict) -> str:
     return s
 
 
+def summary_prompt(items: list[dict]) -> str:
+    lines = "\n".join(f"{i + 1}. {it['title']} :: {it.get('desc', '')[:200]}" for i, it in enumerate(items))
+    return ("아래는 배터리·통상 관련 새 소식 목록이다. 항목마다 한국어 한 문장(60자 안팎)으로 "
+            "'무엇이 바뀌었거나 제안됐는지'만 요약하라. 원문에 없는 숫자·날짜·국가는 쓰지 마라. "
+            f"반드시 JSON 문자열 배열 하나만 출력하라(길이 {len(items)}, 순서 유지).\n\n{lines}")
+
+
+def take_summaries(items: list[dict], raw: str) -> int:
+    """받은 글에서 요약 배열을 꺼내 항목에 붙이고, 붙은 개수를 돌려준다. 개수가 어긋나면 하나도 쓰지 않는다."""
+    m = re.search(r"\[.*\]", raw, re.S)
+    arr = json.loads(m.group(0)) if m else []
+    if not isinstance(arr, list) or len(arr) != len(items):
+        raise ValueError(f"요약 {len(arr) if isinstance(arr, list) else 0}개 · 소식 {len(items)}개")
+    for it, s in zip(items, arr):
+        it["summary"] = safe_summary(s if isinstance(s, str) else "", it)
+    return sum(bool(it["summary"]) for it in items)
+
+
 def summarize(items: list[dict]) -> int:
     if not items:
         return 0
@@ -244,23 +262,11 @@ def summarize(items: list[dict]) -> int:
         import nvidia_models
         if not nvidia_models.available():
             return 0
-        lines = "\n".join(f"{i + 1}. {it['title']} :: {it.get('desc', '')[:200]}" for i, it in enumerate(items))
-        prompt = ("아래는 배터리·통상 관련 새 소식 목록이다. 항목마다 한국어 한 문장(60자 안팎)으로 "
-                  "'무엇이 바뀌었거나 제안됐는지'만 요약하라. 원문에 없는 숫자·날짜·국가는 쓰지 마라. "
-                  f"반드시 JSON 문자열 배열 하나만 출력하라(길이 {len(items)}, 순서 유지).\n\n{lines}")
-        raw = nvidia_models.generate(prompt)
-        m = re.search(r"\[.*\]", raw, re.S)
-        arr = json.loads(m.group(0)) if m else []
+        return take_summaries(items, nvidia_models.generate(summary_prompt(items)))
     except Exception as exc:  # noqa: BLE001 — 요약이 없어도 알림은 나간다
-        print(f"  요약 건너뜀 — {type(exc).__name__}", file=sys.stderr)
+        # 까닭까지 남긴다 — 이름만 찍었더니 12/21 부터 모델이 답하지 않는 것을 일주일 동안 몰랐다
+        print(f"  요약 건너뜀 — {type(exc).__name__}: {' '.join(str(exc).split())[:160]}", file=sys.stderr)
         return 0
-    if not isinstance(arr, list) or len(arr) != len(items):
-        return 0
-    n = 0
-    for it, s in zip(items, arr):
-        it["summary"] = safe_summary(s if isinstance(s, str) else "", it)
-        n += bool(it["summary"])
-    return n
 
 
 # ── 날짜 점검(모델 없이) ─────────────────────────────────────────────────

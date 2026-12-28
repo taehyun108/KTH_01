@@ -155,8 +155,9 @@ def _read_body(res) -> str:
     return "".join(parts)
 
 
-def generate(prompt: str, model: str | None = None) -> str:
+def generate(prompt: str, model: str | None = None, extra: dict | None = None) -> str:
     """프롬프트를 넘기고 응답 문자열을 받는다. model 을 안 주면 DEFAULT_MODEL.
+    extra 는 요청에 그대로 덧붙일 설정(예: 생각을 끄는 chat_template_kwargs).
 
     키가 여러 개면 401(키 오류)·429(한도·잔액)에서 다음 키로 갈아타며,
     전부 막혔을 때만 예외를 올린다.
@@ -183,7 +184,7 @@ def generate(prompt: str, model: str | None = None) -> str:
                       "messages": [{"role": "user", "content": prompt}],
                       "temperature": 0.4,
                       "max_tokens": 8192,
-                      "stream": True},
+                      "stream": True, **(extra or {})},
                 timeout=TIMEOUT_SEC, stream=True,
             )
         except Exception as exc:  # noqa: BLE001

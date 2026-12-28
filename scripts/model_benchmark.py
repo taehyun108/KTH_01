@@ -309,7 +309,59 @@ def probe_spares(video: str, models: list[str]) -> None:
     print("토큰:", g.usage_line())
 
 
+# ── 무료 예비 모델 견주기(BENCH_ONLY=spare-watch · spare-long) ───────────
+#   예비 모델이 하는 두 가지 일을 그대로 시킨다. watch = 주간 통상 점검의 한 줄 요약(소식 30건 → 한국어 30문장),
+#   long = 자막 3만 자로 리포트 한 편. 2026-12-28: 기본 모델이 12/21 부터 답하지 않는 것을 이름만 찍은 로그 때문에 몰랐다.
+#   모델 이름 뒤에 ~off 를 붙이면 '생각하기'를 끄고 묻는다. 프로세스를 따로 써서 실패 셈이 서로 섞이지 않게 한다.
+SPARE_CHECK = ("nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3.5-lightning-30b-a3b~off",
+               "nvidia/nemotron-3.5-super-vl-120b-a12b~off", "qwen/qwen4-35b-a3b~off", "z-ai/glm-5.3-flash~off",
+               "minimaxai/minimax-m3.1-flash", "thinkingmachines/inkling-2-mini", "thinkingmachines/inkling-2-small", "google/gemma-3-12b-it")
+
+
+def _spare_one(job: tuple[str, str, object]) -> str:
+    import nvidia_models
+    kind, name, data = job
+    model, _, off = name.partition("~")
+    extra = {"chat_template_kwargs": {"enable_thinking": False}} if off else None
+    t, raw = time.time(), ""
+    try:
+        if kind == "watch":
+            import trade_watch
+            items = [dict(it) for it in data]
+            raw = nvidia_models.generate(trade_watch.summary_prompt(items), model, extra)
+            n = trade_watch.take_summaries(items, raw)
+            show = "".join(f"\n      · {it['title'][:60]} → {it['summary'] or '(버림)'}" for it in items[:4] + items[-4:])
+            return f"  {name:46} {time.time() - t:5.1f}s 요약 {n}/{len(items)}건{show}"
+        raw = nvidia_models.generate(g.JSON_SPEC + "\n\n--- 자막 ---\n" + g.trim_transcript(data, 30000), model, extra)
+        rep = json.loads(g._strip_fences(raw))
+        miss = [k for k in ("title", "summary", "sections", "battery_implication", "implication") if not rep.get(k)]
+        bad = g.unsupported_numbers(rep, {"title": "", "description": ""}, data)
+        return (f"  {name:46} {time.time() - t:5.1f}s 출력 {len(raw):,}자 빠진 칸 {miss or '없음'} · 섹션 {len(rep.get('sections') or [])}개"
+                f" · 환각 {len(bad)}건{bad[:4] if bad else ''} | {str(rep.get('title'))[:50]}")
+    except Exception as exc:  # noqa: BLE001
+        return f"  {name:46} {time.time() - t:5.1f}s 실패 — {type(exc).__name__}: {_safe(exc)[:120]} (받은 글 {len(raw):,}자)"
+
+
+def spare_check(kind: str, models: list[str]) -> None:
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    if kind == "watch":
+        import datetime as dt
+        import trade_watch
+        data, errors = trade_watch.collect(dt.date.today())
+        print(f"[예비 모델 · 주간 요약] 소식 {len(data)}건 · 열지 못한 출처 {errors or '없음'}", flush=True)
+    else:
+        data = (transcript_cache.get("fryDxgcKcxQ") or [""])[0]
+        print(f"[예비 모델 · 긴 자막] 자막 {len(data):,}자", flush=True)
+    with ProcessPoolExecutor(min(len(models), 10)) as ex:
+        for f in as_completed([ex.submit(_spare_one, (kind, m, data)) for m in models]):
+            print(f.result(), flush=True)
+
+
 def main() -> None:
+    if os.getenv("BENCH_ONLY", "").startswith("spare-"):
+        kind, _, names = os.environ["BENCH_ONLY"][6:].partition(":")
+        spare_check(kind, [x for x in names.split(",") if x] or list(SPARE_CHECK))
+        return
     if os.getenv("BENCH_ONLY", "").startswith("probe:"):
         _, video, *names = os.environ["BENCH_ONLY"].split(":")
         probe_spares(video, [x for x in ",".join(names).split(",") if x] or list(SPARES))
