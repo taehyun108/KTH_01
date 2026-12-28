@@ -83,7 +83,7 @@ def check_admin_ops_agree() -> list[str]:
     n = len(re.findall(r"^    - cron:", (flows / "archive.yml").read_text(encoding="utf-8"), re.M))
     if (said := next((a for k, _, a in rows if k == "archive"), "")) != f"하루 {n}번":
         out.append(f"  [새 글 발행] archive.yml 의 예약은 {n}번인데 화면에는 '{said}'")
-    want = f"const LIMIT = {{ channels: {S.MAX_CHANNELS}, words: {S.MAX_WORDS}, posts: {A.MAX_POSTS}, since: '{S.EARLIEST}' }};"
+    want = f"const LIMIT = {{ channels: {S.MAX_CHANNELS}, words: {S.MAX_WORDS}, posts: {A.MAX_POSTS}, alerts: {S.MAX_ALERTS}, since: '{S.EARLIEST}' }};"
     if want not in js:
         out.append(f"  [한도] 화면의 LIMIT 이 달라졌습니다. 이래야 합니다: {want}")
     quota = {m: int(q) for m, q in re.findall(r"\['(gemini-[\w.-]+)', (\d+), '", js)}
@@ -134,6 +134,23 @@ def _ask(path: str, **q: str) -> list[dict]:
         return []
     cid = q.get("id") or "UC" + ("e" if q.get("forHandle") == "@빈곳" else "n") * 22
     return [{"id": cid, "snippet": {"title": "새 <채널>\n이름"}, "statistics": {"videoCount": "0" if "e" * 22 in cid else "321"}}]
+
+
+def check_wrong_password_alert() -> list[str]:
+    """비밀번호를 3번 틀리면 메일로 — 적은 비밀번호는 보내지 않고, 실제로 갔을 때만 갔다고 여기는가."""
+    out = []
+    js = _code(_read("site/assets/master.js"))
+    alarm = js[js.index("async function alarm("):]
+    alarm = alarm[:alarm.index("\n  }\n")]
+    if "const ALERT_AT = 3;" not in js or "n >= ALERT_AT && to.length > 0" not in js or "alarm(a.code, n)" not in js:
+        out.append("  [3번] 잇달아 3번 틀리면 적어 둔 곳 모두에 알려야 합니다(사용자 2026-12-28)")
+    if re.search(r"\bpw\b", alarm):
+        out.append("  [적은 비밀번호] 메일에 담으면 안 됩니다 — 본인이 한 글자 틀린 것일 수 있습니다")
+    if "String(got.success) === 'true'" not in js:
+        out.append("  [답 읽기] FormSubmit 은 실패도 200 으로 답하고 success 를 글자 'false' 로 줍니다 — 'true' 와 견줘야 합니다")
+    if not re.search(r"localStorage\.setItem\(MISS", js):
+        out.append("  [횟수] 새로 고치면 처음부터 세게 되면 안 됩니다")
+    return out
 
 
 def check_admin_channel_lookup() -> list[str]:
@@ -189,6 +206,10 @@ def check_admin_carry_out() -> list[str]:
             d = do({"op": "channel.remove", "id": first["id"]})
             if any(c["id"] == first["id"] for c in d.cfg["channels"]) or list(waiting["items"]) != ["b"] or list(waiting["through"]) != [second["id"]] or len(kept) != 1:
                 out.append(f"  [채널 빼기] 기다리던 영상도 함께 빼야 합니다: {waiting}")
+            mail = {"name": "so•••34@naver.com", "code": "ab12" * 8}
+            d = do({"op": "alerts", "list": [mail]}, {"op": "alerts", "list": [{**mail, "name": "someone1234@naver.com"}]}, {"op": "alerts", "list": [{**mail, "code": "someone1234@naver.com"}]}, {"op": "alerts", "list": "메일"})
+            if d.cfg["alerts"] != [mail] or len(d.failed) != 3 or "so•••34" not in d.done[0]:
+                out.append(f"  [알림 메일] 가리지 않은 주소를 공개 저장소에 적으면 안 됩니다: {d.cfg['alerts']} / {d.failed}")
             d = do(*[{"op": "channel.off", "id": c["id"]} for c in S.DEFAULT["channels"]])
             if len(d.failed) != 1 or sum(c["on"] for c in d.cfg["channels"]) != 1:
                 out.append("  [채널 끄기] 마지막 하나는 켜 둬야 합니다")
@@ -270,8 +291,8 @@ def check_settings_never_stop_publishing() -> list[str]:
     import site_settings as S
     out: list[str] = []
     live = json.loads(_read("site/data/settings.json"))
-    for key in S.KEYS:
-        if (why := S.wrong(key, live.get(key), "2099-12-31")):
+    for key in S.KEYS:              # 새로 생긴 칸은 아직 없을 수 있다 — 그때는 기본값으로 읽는다
+        if key in live and (why := S.wrong(key, live[key], "2099-12-31")):
             out.append(f"  [settings.json] '{key}' 가 틀렸습니다 — {why}")
     if any(S.wrong(k, S.DEFAULT[k]) for k in S.KEYS):
         out.append("  [기본 설정] 스스로의 규칙을 어깁니다")
@@ -286,7 +307,8 @@ def check_settings_never_stop_publishing() -> list[str]:
             if load(text) != S.DEFAULT:
                 out.append(f"  [깨진 파일] 기본 설정으로 가야 합니다: {text!r}")
         for key, bad in (("channels", []), ("channels", [{**c, "on": False} for c in S.DEFAULT["channels"]]), ("channels", [{"id": "UC1", "name": "가", "on": True}]), ("channels", [S.DEFAULT["channels"][0]] * 2),
-                         ("past", {"on": True, "since": "어제"}), ("past", {"on": 1, "since": "2026-01-01"}), ("past", {"on": True, "since": "2999-01-01"}), ("skip_words", ["가"]), ("skip_words", "생중계"), ("telegram", "true")):
+                         ("past", {"on": True, "since": "어제"}), ("past", {"on": 1, "since": "2026-01-01"}), ("past", {"on": True, "since": "2999-01-01"}), ("skip_words", ["가"]), ("skip_words", "생중계"), ("telegram", "true"),
+                         ("alerts", [{"name": "someone1234@naver.com", "code": "ab12" * 8}]), ("alerts", [{"name": "so•••34@naver.com", "code": "ab12" * 8, "addr": "someone1234@naver.com"}]), ("alerts", [{"name": "a•••@b.co", "code": f"code{i:04d}"} for i in range(6)])):
             got = load(json.dumps(good | {key: bad}, ensure_ascii=False))
             if got[key] != S.DEFAULT[key] or any(got[k] != good[k] for k in S.KEYS if k != key):
                 out.append(f"  [{key}={str(bad)[:40]}] 그 부분만 기본값으로 가야 합니다")

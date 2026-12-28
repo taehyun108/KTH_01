@@ -83,5 +83,6 @@
   "since": "2026-07-01"
  },
  "skip_words": [],
- "telegram": true
+ "telegram": true,
+ "alerts": []
 }

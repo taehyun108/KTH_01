@@ -155,6 +155,10 @@
 .a-words { display: flex; flex-wrap: wrap; gap: 7px; margin: 12px 0 0; color: var(--text-faint); font-size: 0.86rem; }
 .a-words button { padding: 5px 11px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer; }
 .a-words button:hover { border-color: #be123c; color: #be123c; }
+.a-steps { max-width: 104ch; margin: 14px 0 12px; padding-left: 20px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.7; }
+.a-steps li + li { margin-top: 5px; }
+.a-steps b { color: var(--text); }
+.a-list + .a-add { margin-top: 10px; }
 .a-plain { margin: 0; padding-left: 18px; color: var(--text-dim); font-size: 0.9rem; line-height: 1.7; }
 .a-plain li + li { margin-top: 8px; }
 .a-plain b { color: var(--text); }

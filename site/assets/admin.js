@@ -11,7 +11,7 @@
   const num = (n) => Number(n || 0).toLocaleString('ko-KR');
   const HUB = `https://github.com/${Master.REPO}`;
 
-  const LIMIT = { channels: 60, words: 50, posts: 30, since: '2020-01-01' };
+  const LIMIT = { channels: 60, words: 50, posts: 30, alerts: 5, since: '2020-01-01' };
   // 모델마다 하루에 보낼 수 있는 무료 요청 수 — scripts/video_budget.py 와 같게
   const QUOTA = [['gemini-3.5-flash-lite', 500, '새 영상 · 투자 거장'], ['gemini-3.1-flash-lite', 500, '지난 영상'],
     ['gemini-3.8-flash', 20, '정밀 분석'], ['gemini-3.6-flash', 20, '정밀 분석']];
@@ -27,13 +27,13 @@
     'summarize-url.yml': '주소로 글 만들기', 'delete-report.yml': '글 지우기', 'send-report.yml': '텔레그램으로 보내기', 'afternoon.yml': '낮 실행 기다리기', 'verify.yml': '코드 점검' };
   const HELPERS = ['afternoon.yml', 'verify.yml', 'pages.yml'];      // 다른 일에 딸려 도는 것 — 실패했을 때만 보인다
 
-  // base: 저장소에 있는 설정 · draft: 화면에서 고치는 중인 설정 · sum: 세어 둔 것 · inv: 투자 거장 자료(실행 탭을 열 때 받는다)
-  const S = { base: null, draft: null, sending: false, lock: null, posts: null, back: null, used: null, sum: null, runs: null, more: {}, inv: undefined, picked: new Set(), q: '', show: 30 };
+  // base: 저장소에 있는 설정 · draft: 화면에서 고치는 중인 설정 · sum: 세어 둔 것 · inv: 투자 거장 자료(실행 탭을 열 때 받는다) · mail: 알림 메일에 보일 말
+  const S = { base: null, draft: null, sending: false, lock: null, posts: null, back: null, used: null, sum: null, runs: null, more: {}, inv: undefined, mail: null, picked: new Set(), q: '', show: 30 };
   const keep = {
     get: (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch { return null; } },
     set: (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* 못 적어도 화면은 된다 */ } },
   };
-  const DRAFT = 'bra_admin_draft', FRESH = 'bra_admin_settings';
+  const DRAFT = 'bra_admin_draft', FRESH = 'bra_admin_settings', JOIN = 'bra_admin_mail';      // JOIN: 확인을 기다리는 메일 주소(이 탭에만 — 메일함에 다녀와도 이어지게)
 
   // ── 날짜(모두 한국 시각) ──────────────────────────────────
   const DAY = 864e5;
@@ -94,11 +94,12 @@
     for (const url of b.add) out.push([{ op: 'channel.add', url }, `채널 추가: ${url}`]);
     if (a.past.on !== b.past.on || a.past.since !== b.past.since) out.push([{ op: 'past', ...b.past }, `지난 영상: ${b.past.on ? `${b.past.since} 까지 채우기` : '채우지 않기'}`]);
     if (a.skip_words.join('\n') !== b.skip_words.join('\n')) out.push([{ op: 'skip_words', words: b.skip_words }, `건너뛸 낱말: ${b.skip_words.join(', ') || '없음'}`]);
+    if (JSON.stringify(a.alerts) !== JSON.stringify(b.alerts)) out.push([{ op: 'alerts', list: b.alerts }, `알림 메일: ${b.alerts.map((x) => x.name).join(', ') || '없음'}`]);
     if (a.telegram !== b.telegram) out.push([{ op: 'telegram', on: b.telegram }, `텔레그램 새 글 알림: ${b.telegram ? '켜기' : '끄기'}`]);
     return out;
   }
   function edit(fn) { fn(S.draft); keep.set(DRAFT, changes().length ? { on: S.base.changed, draft: S.draft } : null); draw(); }
-  function settle(settings) { S.base = settings; S.draft = { ...copy(settings), add: [] }; keep.set(DRAFT, null); }
+  function settle(settings) { S.base = { alerts: [], ...settings }; S.draft = { ...copy(S.base), add: [] }; keep.set(DRAFT, null); }
 
   /* 할 일을 GitHub 새 이슈로 보낸다. 끝나면 결과를 돌려준다(그만두면 null). GitHub 는 8천 자가 넘는 주소를 받지 않는다. */
   async function send(name, rows, auto = true) {
@@ -351,11 +352,11 @@
   // ── 비밀번호 ─────────────────────────────────────────────
   function tabPassword() {
     const field = (name, label, auto) => `<label class="a-field">${label}<input type="password" name="${name}" autocomplete="${auto}" /></label>`;
-    return '<div class="a-two">' + box('마스터 비밀번호 바꾸기', `<form id="pw" class="a-pw" novalidate><input type="text" name="user" value="master" autocomplete="username" hidden />
+    return '<div class="a-two"><div>' + box('마스터 비밀번호 바꾸기', `<form id="pw" class="a-pw" novalidate><input type="text" name="user" value="master" autocomplete="username" hidden />
         ${field('old', '지금 비밀번호', 'current-password')}${field('new1', '새 비밀번호', 'new-password')}${field('new2', '새 비밀번호 한 번 더', 'new-password')}
         <label class="a-show"><input type="checkbox" id="show" /> 비밀번호 보기</label><p class="a-err" id="pw-err" role="alert"></p><button class="btn solid">바꾸기</button></form>`,
       '여덟 글자 이상으로, 숫자만 쓰지는 마세요.')
-      + box('알아 두세요', `<ul class="a-plain">
+      + mailBox() + '</div>' + box('알아 두세요', `<ul class="a-plain">
         <li><b>다른 곳에서 쓰는 비밀번호는 넣지 마세요.</b> 비밀번호 자체는 어디에도 저장하지 않지만, 확인용 값은 공개된 저장소에 남습니다. 짧거나 흔하면 누군가 맞혀 볼 수 있습니다.</li>
         <li><b>이 비밀번호는 화면을 잠그는 자물쇠입니다.</b> 실제로 바꾸는 권한은 GitHub 로그인이 지킵니다. 비밀번호가 새더라도 저장소 주인으로 로그인하지 않은 사람은 아무것도 바꿀 수 없습니다.</li>
         <li><b>잊었다면</b> <a href="${HUB}/actions/workflows/admin.yml" target="_blank" rel="noopener">GitHub 의 Admin request</a> 에서 Run workflow 를 누르고 칸에 reset 이라고 적어 실행하세요. 처음 비밀번호로 돌아갑니다.</li></ul>`) + '</div>';
@@ -370,13 +371,62 @@
     if (a === old) return say('지금 비밀번호와 같습니다.', 'new1');
     say(''); go.disabled = true; go.textContent = '확인 중…';
     try {
-      if (!(await Master.unlock(old))) return say('지금 비밀번호가 맞지 않습니다.', 'old');
+      const why = await Master.unlock(old);
+      if (why) return say(`지금 ${why}`, 'old');
       const lock = await Master.newLock(a);
       f.reset();
       send('마스터 비밀번호 바꾸기', [[{ op: 'password', ...lock }, '새 비밀번호의 확인용 값(비밀번호 자체는 들어 있지 않습니다)']], false)
         .then((got) => { if (got && got.ok) { Master.allow(lock); S.lock = { ...lock, first: false }; draw(); } });
       say('아래 칸의 [GitHub 창 열기]를 눌러 마무리해 주세요. 사이트에는 1~2분 뒤부터 새 비밀번호가 쓰입니다.', '', true);
     } catch (e) { say(e.message); } finally { go.disabled = false; go.textContent = '바꾸기'; }
+  }
+
+  // ── 알림 메일 ────────────────────────────────────────────
+  /* 주소는 FormSubmit 에만 넘기고, 공개되는 설정에는 가린 주소와 그곳에서 준 코드만 넣는다(master.js 의 mail). */
+  const mask = (addr) => { const [who, at] = addr.split('@'); return `${who.slice(0, who.length > 3 ? 2 : 1)}•••${who.length > 5 ? who.slice(-2) : ''}@${at}`; };
+  const waits = (got) => /activat|actived/i.test(got.say);        // 'This form needs Activation …' — 확인 메일을 보냈다는 뜻이다
+  const PROOF = { '안내': '이 메일이 보이면 잘 이어진 것입니다. 마스터 비밀번호를 잇달아 3번 틀리면 이 주소로 알려 드립니다.' };
+  function mailBox() {
+    const join = keep.get(JOIN), say = S.mail ? `<p class="a-err ${S.mail.good ? 'good' : ''}" role="status">${esc(S.mail.text)}</p>` : '';
+    const rows = S.draft.alerts.map((a, i) => `<li><div><b>${esc(a.name)}</b><small>${S.base.alerts.some((x) => x.code === a.code) ? '알림을 받는 중입니다' : '아래 [저장]을 눌러야 켜집니다'}</small></div>
+      <button type="button" class="btn" data-mail="test" data-at="${i}">시험 메일</button><button type="button" class="a-text" data-mail="drop" data-at="${i}">빼기</button></li>`);
+    const add = join ? `<ol class="a-steps"><li><b>${esc(join)}</b> 메일함에서 FormSubmit 이 보낸 메일을 열고 <b>Activate Form</b> 을 누르세요. 없으면 스팸함도 보세요. <button type="button" class="a-text" data-mail="again">다시 보내기</button></li>
+        <li>누르고 나면 주소 대신 쓰는 긴 문자열(random string)을 메일로 보내 줍니다. 그것을 여기에 붙여 넣으세요.</li></ol>
+        <form class="a-add" id="mail-code"><input name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://formsubmit.co/긴문자열" aria-label="FormSubmit 이 준 문자열" /><button class="btn solid">넣기</button><button type="button" class="btn" data-mail="stop">그만두기</button></form>`
+      : S.draft.alerts.length < LIMIT.alerts ? `<form class="a-add" id="mail-join" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" aria-label="알림 받을 메일 주소" /><button class="btn solid">확인 메일 받기</button></form>` : '';
+    return box('3번 틀리면 메일로 알리기', `${rows.length ? `<ul class="a-list">${rows.join('')}</ul>` : '<p class="a-note">아직 받을 메일이 없어 알림이 가지 않습니다.</p>'}${add}${say}
+      <p class="a-note">메일은 가입 없이 쓰는 무료 서비스 FormSubmit 이 대신 보냅니다. 주소는 그 서비스에만 알려 주고, 누구나 볼 수 있는 이 사이트에는 가린 주소와 코드만 남깁니다. 코드로는 메일을 보낼 수만 있고 주소는 알 수 없습니다.</p>`,
+      '마스터 비밀번호를 잇달아 3번 틀리면 언제, 어느 화면에서, 어떤 기기로 틀렸는지 알립니다. 적은 비밀번호는 보내지 않습니다.');
+  }
+  const mailSay = (text, good) => { S.mail = text ? { text, good } : null; draw(); };
+  async function mailJoin(addr) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr)) return mailSay('메일 주소의 모양이 아닙니다. 예) name@example.com');
+    if (S.draft.alerts.some((a) => a.name === mask(addr))) return mailSay('이미 넣은 주소로 보입니다.');
+    const got = await Master.mail(addr, '[이차전지 리포트] 비밀번호 오류 알림 받기', PROOF);
+    if (!got.ok && !waits(got)) return mailSay(`확인 메일을 보내지 못했습니다. ${got.say}`);
+    keep.set(JOIN, addr);
+    return mailSay(got.ok ? '전에 확인한 주소입니다. 그때 받은 메일에서 문자열을 찾아 넣으세요.' : '확인 메일을 보냈습니다. 몇 분 걸리기도 합니다.', true);
+  }
+  async function mailCode(text) {
+    const code = (/formsubmit\.co\/(?:ajax\/)?((?:el\/)?[A-Za-z0-9]{6,64})(?![\w@.-])/.exec(text) || /^((?:el\/)?[A-Za-z0-9]{6,64})$/.exec(text.trim()) || [])[1];
+    if (!code) return mailSay('문자열의 모양이 아닙니다. 메일 주소가 아니라 FormSubmit 이 알려 준 긴 문자열을 넣어 주세요.');
+    if (S.draft.alerts.some((a) => a.code === code)) return mailSay('이미 넣은 메일입니다.');
+    const got = await Master.mail(code, '[이차전지 리포트] 시험 메일', PROOF);
+    if (!got.ok && !waits(got)) return mailSay(`이 문자열로는 메일이 가지 않습니다. 빠진 글자가 없는지 봐 주세요. ${got.say}`);
+    const name = mask(keep.get(JOIN));
+    keep.set(JOIN, null);
+    edit((d) => d.alerts.push({ name, code }));
+    return mailSay(got.ok ? '시험 메일을 보냈습니다. 도착하면 [저장]을 눌러 주세요.' : '확인 메일이 한 번 더 갔습니다. 그 메일의 Activate Form 도 누른 뒤 [시험 메일]을 눌러 보세요.', true);
+  }
+  async function mailTest(a) {
+    const got = await Master.mail(a.code, '[이차전지 리포트] 시험 메일', PROOF);
+    mailSay(got.ok ? `${a.name} 로 시험 메일을 보냈습니다. 스팸함도 확인해 주세요.` : waits(got) ? '확인 메일이 갔습니다. 그 메일의 Activate Form 을 누른 뒤 다시 시험해 보세요.' : `보내지 못했습니다. ${got.say}`, got.ok || waits(got));
+  }
+  /* 보내는 동안 단추를 잠그고, 연결이 끊기면 그렇게 말한다 */
+  async function mailRun(btn, job) {
+    btn.disabled = true;
+    try { await job(); } catch { mailSay('메일 서비스에 닿지 못했습니다. 인터넷 연결이나 광고 차단 기능을 확인해 주세요.'); }
+    btn.disabled = false;
   }
 
   // ── 화면 ────────────────────────────────────────────────
@@ -420,6 +470,10 @@
       else tell('하나는 켜 두어야 합니다', '켜 둔 채널이 이것뿐이라 뺄 수 없습니다.');
     } else if (d.back) edit((x) => { x.channels = S.base.channels.filter((c) => c.id === d.back || x.channels.some((y) => y.id === c.id)).map((c) => x.channels.find((y) => y.id === c.id) || copy(c)); });
     else if (d.undo) edit((x) => x.add.splice(+d.undo, 1));
+    else if (d.mail === 'test') mailRun(t, () => mailTest(S.draft.alerts[+d.at]));
+    else if (d.mail === 'drop') { S.mail = null; edit((x) => x.alerts.splice(+d.at, 1)); }
+    else if (d.mail === 'again') mailRun(t, () => mailJoin(keep.get(JOIN)));
+    else if (d.mail === 'stop') { keep.set(JOIN, null); mailSay(''); }
     else if (d.word) edit((x) => x.skip_words.splice(+d.word, 1));
     else if (d.run) runNow(d.run);
     else if (d.pick) {
@@ -445,6 +499,8 @@
       const why = f.id === 'add-ch' ? addChannel(text) : addWord(text);
       if (why) { box.value = text; $(f.id === 'add-ch' ? '#ch-err' : '#w-err').textContent = why; }
     }
+    if (f.id === 'mail-join') mailRun($('button', f), () => mailJoin(text.trim()));
+    if (f.id === 'mail-code') mailRun($('button', f), () => mailCode(text));
     if (f.id === 'make') {
       const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(text);
       const has = m && S.posts.find((r) => r.video_id === m[1]);
@@ -477,7 +533,7 @@
       const fresh = keep.get(FRESH), draft = keep.get(DRAFT);
       S.lock = lock;
       settle(fresh && fresh.changed > settings.changed ? fresh : settings);       // 방금 저장한 것이 아직 배포되지 않았을 때
-      if (draft && draft.on === S.base.changed) { S.draft = draft.draft; keep.set(DRAFT, draft); }
+      if (draft && draft.on === S.base.changed) { S.draft = { alerts: [], ...draft.draft }; keep.set(DRAFT, draft); }
     } catch { $('#app').innerHTML = '<p class="a-wait">설정을 받지 못했습니다. 새로고침해 주세요.</p>'; return; }
     draw();
     const going = Master.resume();
