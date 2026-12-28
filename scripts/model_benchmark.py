@@ -164,21 +164,25 @@ def find_lines(jobs: list[str], model: str) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
-def evidence_first() -> None:
-    """끝 줄(evidence)을 글보다 <먼저> 적게 하면 긴 방송의 끝을 제대로 짚는가(BENCH_ONLY=front:… — 뒤는 several 과 같다)."""
-    old = "· JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다."
-    new = ("· 글을 쓰기 전에 <자막이 끝나는 곳>부터 찾아, JSON 의 맨 앞에 아래 필드를 먼저 적는다. 나머지 필드는 그다음이다. "
-           "화면에는 나오지 않고, 자막을 정말 끝까지 봤는지 확인하는 데 쓴다.")
-    assert g.TRANSCRIPT_RULES.count(old) == 1
-    g.TRANSCRIPT_RULES = g.TRANSCRIPT_RULES.replace(old, new)
-    made = g.several_schema
-
-    def schema(*args, **kw):
-        got = made(*args, **kw)
-        film = got.properties["videos"].items
-        film.property_ordering = ["n", "evidence", *(k for k in film.property_ordering if k not in ("n", "evidence"))]
-        return got
-    g.several_schema = schema
+def look_check(ids: list[str]) -> None:
+    """발행할 때와 똑같이 자막으로 열어 본다 — 확인을 통과하는지, 요청을 몇 번 쓰는지(BENCH_ONLY=look:아이디,아이디). 올리지는 않는다."""
+    import yt_meta
+    info = yt_meta.fetch(ids)
+    for v in ids:
+        m, t, before = {"video_id": v, "channel": "", **info.get(v, {})}, time.time(), dict(g._sent)
+        print(f"■ {v} {(m.get('duration') or 0) / 60:.0f}분 {str(m.get('title'))[:60]}", flush=True)
+        try:
+            d = g._from_transcript(m, False, "battery")
+        except Exception as exc:  # noqa: BLE001
+            print(f"    실패 {time.time() - t:.0f}s — {exc.__class__.__name__}: {_safe(exc)[:200]}")
+            continue
+        sent = sum(g._sent.values()) - sum(before.values())
+        if d is None:
+            print(f"    ✗ 확인 안 됨 · 요청 {sent}번 · {time.time() - t:.0f}s")
+            continue
+        print(f"    확인됨 · 요청 {sent}번 · {time.time() - t:.0f}s · 관련 {d.get('relevant')} · 제목: {str(d.get('title'))[:80]}")
+        print("@@ " + json.dumps({"v": v, "d": {k: x for k, x in d.items() if k != "evidence"}}, ensure_ascii=False))
+    print("토큰:", g.usage_line())
 
 
 def several_check(groups: list[list[str]]) -> None:
@@ -367,9 +371,9 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("triage:"):
         triage_check([x for x in os.environ["BENCH_ONLY"][7:].split(",") if x])
         return
-    if os.getenv("BENCH_ONLY", "").startswith("front:"):
-        evidence_first()
-        os.environ["BENCH_ONLY"] = "several:" + os.environ["BENCH_ONLY"][6:]
+    if os.getenv("BENCH_ONLY", "").startswith("look:"):
+        look_check([v for v in re.split(r"[,\s]+", os.environ["BENCH_ONLY"][5:]) if len(v) == 11])
+        return
     if os.getenv("BENCH_ONLY", "").startswith("several:"):
         several_check([grp.split("+") for grp in os.environ["BENCH_ONLY"][8:].split(",") if grp])
         return

@@ -379,17 +379,27 @@ def check_look_at_video_flow() -> list[str]:
     import video_budget as vb
     out: list[str] = []
     meta = {"video_id": "V", "title": "t", "channel": "c", "description": "", "duration": 1000}
-    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER")
+    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_tail")
     saved = {n: getattr(g, n) for n in names}
     back = _keep_limits(g)
     calls: list[str] = []
     notes: list = []
+    tails: list = []            # 끝 줄만 따로 물었을 때의 답 — (자막이 끝까지 있는가, 앞서 쓴 글이 그 자막을 보고 쓴 것인가)
 
     def run(answers, **m):
         calls.clear()
         notes.clear()
         force = m.pop("force", False)
+        tails[:] = m.pop("tail", [(False, False)])
         _limits(g, m.pop("requests", None), m.pop("minutes", 0.0), m.pop("missed", 0))
+
+        def tail(meta_, copied, force):
+            calls.append("tail")
+            a = tails[min(calls.count("tail"), len(tails)) - 1]
+            if isinstance(a, Exception):
+                raise a
+            return a
+        g._tail = tail
 
         def fake(meta_, force=False, scope="battery", layer="av", note=""):
             calls.append(layer)
@@ -418,12 +428,39 @@ def check_look_at_video_flow() -> list[str]:
         if calls != ["transcript"] or not isinstance(r, dict) or "evidence" in r:
             out.append(f"  [자막 확인됨] 자막 한 번으로 끝나고 확인용 필드는 지워져야 합니다: {calls} {r}")
         r = run({"transcript": blind, "av": good})
-        if calls != ["transcript", "av"] or r.get("_transcript_source") != "gemini-video":
+        if calls != ["transcript", "tail", "av"] or r.get("_transcript_source") != "gemini-video":
             out.append(f"  [자막 없음] 지어낸 결과를 버리고 화면·음성으로 넘어가야 합니다: {calls}")
         r = run({"transcript": wrong, "av": good})
-        if calls != ["transcript", "transcript", "av"] or r.get("_transcript_source") != "gemini-video":
-            out.append(f"  [시각이 어긋남] 한 번 더 묻고 화면·음성으로 넘어가야 합니다: {calls}")
-        if run({"transcript": blind, "av": good}, minutes=9999.0) != "보류" or calls != ["transcript"]:
+        if calls != ["transcript", "tail", "av"] or r.get("_transcript_source") != "gemini-video":
+            out.append(f"  [시각이 어긋남] 끝 줄만 따로 묻고, 그래도 아니면 화면·음성으로 넘어가야 합니다: {calls}")
+        # 2026-12-29: 자막을 끝까지 보고 쓴 글인데 끝 줄을 잘못 베꼈다고 버려 왔다(실행 76번에서 245번)
+        r = run({"transcript": wrong, "av": good}, tail=[(True, True)])
+        if calls != ["transcript", "tail"] or not isinstance(r, dict) or r.get("_transcript_source") != "gemini-transcript" or "evidence" in r or g._day_budget["no_text"]:
+            out.append(f"  [끝 줄만 잘못 베낌] 자막을 보고 쓴 글이면 버리지 말아야 합니다: {calls} {r}")
+        r = run({"transcript": [wrong, good], "av": good}, tail=[(True, False)])
+        if calls != ["transcript", "tail", "transcript"] or not isinstance(r, dict):
+            out.append(f"  [자막은 있는데 보고 썼는지 모름] 글을 한 번 더 받아야 합니다: {calls} {r}")
+        r = run({"transcript": wrong, "av": good}, tail=[(True, False)])
+        if calls != ["transcript", "tail", "transcript", "tail", "av"] or r.get("_transcript_source") != "gemini-video":
+            out.append(f"  [두 번 다 보고 썼는지 모름] 그 글은 버려야 합니다: {calls}")
+        far = {"relevant": False, "evidence": {"last_lines": [], "last_times": []}}
+        r = run({"transcript": far, "av": good}, tail=[(True, False)])
+        if calls != ["transcript", "tail", "transcript"] or not isinstance(r, dict) or r.get("relevant") is not False:
+            out.append(f"  [관련 없는 영상] 자막이 끝까지 있고 두 번 다 관련 없다고 하면 받아들여야 합니다 — 끝 줄을 안 적었다고 화면·음성으로 다시 보지 않습니다: {calls} {r}")
+        r = run({"transcript": far, "av": good})
+        if calls != ["transcript", "tail", "av"]:
+            out.append(f"  [자막 없이 '관련 없음'] 자막이 없으면 그 판정을 믿지 말아야 합니다: {calls}")
+        r = run({"transcript": [far, good], "av": good}, tail=[(True, False)])
+        if calls != ["transcript", "tail", "transcript"] or not isinstance(r, dict) or not r["relevant"]:
+            out.append(f"  [처음에만 '관련 없음'] 다시 본 답을 따라야 합니다: {calls} {r}")
+        if run({"transcript": [far, blind], "av": good}, tail=[(True, False)]) == "보류" or calls[-1] != "av":
+            out.append(f"  [끝 줄 없이 쓴 글] 관련 있다고 쓴 글은 끝 줄 없이 받아들이면 안 됩니다: {calls}")
+        if run({"transcript": wrong, "av": good}, tail=[RuntimeError("503 UNAVAILABLE")]) != "보류" or "av" in calls:
+            out.append(f"  [끝 줄을 묻다 과부하] 판정 없이 보류여야 합니다: {calls}")
+        r = run({"transcript": wrong, "av": good}, tail=[g.VideoQuotaExhausted("x")], force=True)
+        if calls != ["transcript", "tail", "av"] or not isinstance(r, dict):
+            out.append(f"  [직접 넣은 URL · 끝 줄을 묻다 한도 끝] 화면·음성으로라도 봐야 합니다: {calls}")
+        if run({"transcript": blind, "av": good}, minutes=9999.0) != "보류" or calls != ["transcript", "tail"]:
             out.append(f"  [자막 없음 + 예산 없음] 판정을 남기지 말고 보류여야 합니다: {calls}")
         if run({"transcript": RuntimeError("503 UNAVAILABLE"), "av": good}) != "보류":
             out.append("  [서버 과부하] 근거부족으로 남기면 7일 동안 묻힙니다 — 보류여야 합니다")
@@ -486,14 +523,14 @@ def check_look_at_video_flow() -> list[str]:
             vb.still_to_come = come
         # 긴 방송 하나가 화면·음성 하루치를 다 쓰지 않는다
         tape = {"duration": 5 * 3600, "published": "2026-10-01"}
-        if run({"transcript": blind, "av": good}, **tape) != "보류" or calls != ["transcript"]:
+        if run({"transcript": blind, "av": good}, **tape) != "보류" or calls != ["transcript", "tail"]:
             out.append(f"  [긴 방송] 화면·음성으로 열지 말고 보류여야 합니다: {calls}")
         if run({"transcript": blind, "av": good}, missed=vb.NO_TEXT_MAX - 1, **tape) != "근거부족" or "av" in calls:
             out.append(f"  [긴 방송 + 끝내 확인 못 함] 근거부족으로 남겨 며칠 쉬어야 합니다: {calls}")
         today = {**tape, "published": date.today().isoformat()}
         if run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX, **today) != "보류" or calls:
             out.append(f"  [오늘 올라온 긴 방송] 자막이 늦게 열릴 수 있으니 판정 없이 보류여야 합니다: {calls}")
-        if not isinstance(run({"transcript": blind, "av": good}, force=True, missed=9, **tape), dict) or calls != ["transcript", "av"]:
+        if not isinstance(run({"transcript": blind, "av": good}, force=True, missed=9, **tape), dict) or calls != ["transcript", "tail", "av"]:
             out.append(f"  [직접 넣은 긴 영상] 사용자가 부탁한 것은 끝까지 봐야 합니다: {calls}")
         with tempfile.TemporaryDirectory() as tmp:
             kept = vb.BUDGET_JSON, vb.DATA_DIR
@@ -510,6 +547,78 @@ def check_look_at_video_flow() -> list[str]:
         vb.charge(st, 58.0, layer="transcript")
         if st["minutes"] or st.get("transcripts") != 1:
             out.append(f"  [예산] 자막 레이어가 분 예산을 깎습니다: {st}")
+    finally:
+        for n, v in saved.items():
+            setattr(g, n, v)
+        back()
+    return out
+
+
+def check_tail_question() -> list[str]:
+    """끝 줄만 따로 묻기 — 자막을 정말 보고 쓴 글만 통과시키고, 보고 쓴 글은 버리지 않는다. 자막 없이 지어낸 줄이나 알려 준 첫머리를 되돌려 주는 답에 속지 않는다."""
+    import json
+    import re
+    from types import SimpleNamespace
+    import generate_report as g
+    out: list[str] = []
+    talk = ["네 여러분 안녕하세요 11월 10일 화요일입니다", "코스피는 지금 4.36% 오른 5,237선입니다", "오늘 고점이 5,300선을 딱 찍었었거든요", "에코프로비엠은 유럽 시장에서 뭔가가 좋아져야 되는데",
+            "그런 걸 수도 있는데 어제 먹었던 거 한번 더 먹습니다", "기술적 반등으로 보이고요 내일 물가가 나옵니다", "두 분과는 여기서 인사 나눕니다 유니스토리", "김장열 센터장님과 이권희 대표님 두 분 고맙습니다"]
+    clock = lambda sec: f"{sec // 60:02d}:{sec % 60:02d}"  # noqa: E731
+    asked: list[str] = []
+
+    def answer(subs, trick=""):
+        """자막 subs 를 받은 모델 흉내. trick: echo(알려 준 첫머리만 되돌려 줌) · obey(없는 줄을 알려 준 대로 지어냄) · broken(JSON 이 깨짐)"""
+        def fake(client, model, types, prompt, url, layer="av", force=False, **kw):
+            asked.append(prompt)
+            heads = re.findall(r"(?m)^· (.+)$", prompt)
+            flat = lambda x: re.sub(r"\W", "", x)  # noqa: E731
+            same = heads if trick == "echo" else [f"12:30 {h} 그렇게 말씀드릴 수 있겠습니다 여러분" for h in heads] if trick == "obey" else [x for x in subs for h in heads if flat(h) in flat(x)]
+            text = json.dumps({"first": subs[:2], "last": subs[-5:], "same": same}, ensure_ascii=False)
+            return SimpleNamespace(text=text[:-9] if trick == "broken" else text)
+        return fake
+
+    def subs(end: int) -> list[str]:
+        return [f"{clock(round(end * i / (len(talk) - 1)))} {t}" for i, t in enumerate(talk)]
+    wrong = {"evidence": {"last_lines": ["59:50 그런 걸 수도 있는데. 어제 먹었던 거 한번 더 먹습니다.", "60:00 기술적 반등으로 보이고요 내일 물가가 나옵니다"], "last_times": ["59:50", "60:00"]}}
+    made = {"evidence": {"last_lines": ["59:50 네 오늘 준비한 내용은 여기까지입니다 시청해 주셔서 감사합니다", "60:00 다음 시간에도 유익한 정보로 찾아뵙겠습니다"], "last_times": []}}
+    blank = {"evidence": {"last_lines": [], "last_times": []}}
+    names = ("_generate_from_video", "_get_client", "_transcript_model")
+    saved, back = {n: getattr(g, n) for n in names}, _keep_limits(g)
+    try:
+        g._get_client, g._transcript_model = (lambda: None), (lambda *a, **k: "m")
+        for what, wrote, dur, model, want in (
+                ("끝 줄만 잘못 베낀 글", wrong, 4335, answer(subs(4330)), (True, True)),
+                ("예시의 시각을 붙인 진짜 줄", {"evidence": {"last_lines": ["987:06 김장열 센터장님과 이권희 대표님 두 분 고맙습니다"]}}, 4335, answer(subs(4330)), (True, True)),
+                ("자막 없이 지어낸 줄", made, 4335, answer(subs(4330)), (True, False)),
+                ("알려 준 첫머리만 되돌려 줌", made, 4335, answer(subs(4330), "echo"), (True, False)),
+                ("없는 줄을 지어내 맞장구침", made, 4335, answer(subs(4330), "obey"), (True, False)),
+                ("끝 줄을 적지 않은 글", blank, 4335, answer(subs(4330)), (True, False)),
+                ("베낀 줄이 너무 짧음", {"evidence": {"last_lines": ["72:10 네 감사합니다", "72:12 네"]}}, 4335, answer(subs(4330)), (True, False)),
+                ("자막이 절반까지만 있음", wrong, 4335, answer(subs(2100)), (False, False)),
+                ("영상보다 긴 시각", wrong, 4335, answer(subs(5971)), (False, False)),
+                ("자막이 없음", wrong, 4335, answer([]), (False, False)),
+                ("시각 없는 자막", wrong, 4335, answer([x.split(" ", 1)[1] for x in subs(4330)]), (False, False)),
+                ("답이 깨짐", wrong, 4335, answer(subs(4330), "broken"), (False, False)),
+                ("끝인사 뒤로 음악이 2분 가까이 이어지는 8분짜리", wrong, 482, answer(subs(370)), (True, True)),
+                ("다섯 시간 방송", wrong, 18561, answer(subs(18520)), (True, True)),
+                ("길이를 모르는 영상", wrong, None, answer(subs(4330)), (True, True))):
+            g._generate_from_video = model
+            if (got := g._tail({"video_id": "V", "duration": dur}, g._copied(wrote), False)) != want:
+                out.append(f"  [끝 줄 · {what}] (자막이 끝까지 있나, 보고 쓴 글인가) = {want} 여야 하는데 {got}")
+        # 물을 때 알려 주는 것은 첫머리뿐이어야 한다 — 줄을 통째로 알려 주면 자막 없이도 맞힌다
+        asked.clear()
+        g._generate_from_video = answer(subs(4330))
+        g._tail({"video_id": "V", "duration": 4335}, g._copied(wrong), False)
+        if "먹었던" in asked[0] or "그런 걸 수도 있는데" not in asked[0].split("\n· ")[1]:
+            out.append(f"  [끝 줄 · 묻는 말] 앞서 베낀 줄은 첫머리만 알려 주어야 합니다: {asked[0][-160:]}")
+        if "길이" in g.TAIL_ASK or re.search(r"\d:\d\d", g.TAIL_ASK):
+            out.append("  [끝 줄 · 묻는 말] 영상 길이나 예시 시각을 적으면 확인이 무의미해집니다")
+        g._transcript_model = lambda *a, **k: ""
+        try:
+            g._tail({"video_id": "V", "duration": 4335}, [], False)
+            out.append("  [끝 줄 · 몫이 끝남] 묻지 말고 다음 실행으로 넘겨야 합니다")
+        except g.NotAttempted:
+            pass
     finally:
         for n, v in saved.items():
             setattr(g, n, v)

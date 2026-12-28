@@ -23,6 +23,7 @@ import threading
 import time
 from collections import deque
 from datetime import date, datetime, timedelta, timezone
+from difflib import SequenceMatcher
 from typing import Any, Callable
 
 import transcript_cache
@@ -409,6 +410,17 @@ def parse_json(text: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError("JSON 객체가 아님")
     return data
+
+
+def read_answer(resp: Any, who: str, parse: Callable[[str], Any] = parse_json) -> Any:
+    """영상을 보고 쓴 답을 읽는다. 깨졌으면 어디서 끊겼는지 로그에 남긴다 — 2026-12-29 까지는 까닭을 찾을 자료가 없었다."""
+    try:
+        return parse(resp.text)
+    except ValueError:
+        text = resp.text or ""
+        why = getattr((getattr(resp, "candidates", None) or [None])[0], "finish_reason", "") or ""
+        print(f"  [깨진 답] {who}: {len(text):,}자 · 멈춘 까닭 {why} · 끝 {text[-70:]!r}", file=sys.stderr)
+        raise
 
 
 def parse_several(text: str, n: int) -> list[dict[str, Any] | None]:
@@ -936,7 +948,16 @@ def _generate(client, model: str, types, prompt: str, max_retries: int = 6, max_
 
 
 class InsufficientContext(Exception):
-    """자막·설명이 없어 근거 없는 요약(환각)이 될 수밖에 없는 경우."""
+    """자막·설명이 없어 근거 없는 요약(환각)이 될 수밖에 없는 경우.
+
+    kind: 왜 못 보았는가(backlog.WHY 의 이름) — 관리자 페이지가 영상 제목과 함께 보여 준다. 빈칸이면 못 본 것이 아니라 차례가 끝난 것이다.
+    """
+    kind = "doubt"
+
+    def __init__(self, text: str = "", kind: str | None = None):
+        super().__init__(text)
+        if kind is not None:
+            self.kind = kind
 
 
 class NotAttempted(InsufficientContext):
@@ -949,14 +970,17 @@ class NotAttempted(InsufficientContext):
       '이 영상은 내용을 알 수 없다'와 '오늘 우리가 못 봤다'는 전혀 다르다.
       후자는 판정으로 남기지 않아야 다음 실행이 곧바로 다시 집어 든다.
     """
+    kind = ""
 
 
 class TryAgain(NotAttempted):
     """서버 과부하·깨진 응답처럼 <잠시 뒤 다시 하면 될 만한> 실패. 같은 실행 안에서 한 번 더 본다."""
+    kind = "busy"
 
 
 class NoTranscript(InsufficientContext):
     """자막이 끝내 확인되지 않고 화면·음성으로 보기에는 너무 긴 영상 — 근거부족으로 남겨 며칠 뒤에 다시 본다."""
+    kind = "long"
 
 
 def _is_transient(msg: str) -> bool:
@@ -1443,8 +1467,8 @@ def analyze_video_direct(meta: dict[str, Any], force: bool = False, scope: str =
         # 성공한 것만 예산에서 뺀다. 실패는 영상을 실제로 처리하지 않은 것이다.
         video_budget.charge(day_budget(), cost, layer=layer)
     if layer == "av" and media_tokens(resp) == 0:
-        raise InsufficientContext("화면·음성이 전달되지 않았습니다(영상 토큰 0)")
-    data = parse_json(resp.text)
+        raise InsufficientContext("화면·음성이 전달되지 않았습니다(영상 토큰 0)", "shut")
+    data = read_answer(resp, meta["video_id"])
     data["_transcript_source"] = "gemini-transcript" if layer == "transcript" else "gemini-video"
     data["_scope"] = scope
     data["_by"] = getattr(resp, "model_version", None) or model
@@ -1527,7 +1551,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
           + " · ".join(url for _, url in films), file=sys.stderr)
     resp = _generate_from_video(client, model, types, prompt, films, layer="transcript", think=think,
                                 schema=several_schema(types, len(metas), deep, min(m.get("duration") or 0 for m in metas) < DEEP_FULL_MIN * 60))
-    out = parse_several(resp.text, len(metas))
+    out = read_answer(resp, "+".join(m["video_id"] for m in metas), lambda text: parse_several(text, len(metas)))
     with _count_lock:
         for cost, data in zip(mins, out):
             if data is not None:
@@ -1657,12 +1681,12 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
             m["alone"] = True
     try:
         if _video_used >= VIDEO_ANALYSIS_MAX or requests_left(model) <= 0:
-            raise TryAgain("함께 볼 모델의 이번 몫을 다 썼습니다")
+            raise TryAgain("함께 볼 모델의 이번 몫을 다 썼습니다", "")
         got = analyze_several(metas, scope, model, think=PAST_THINK if past else "", deep=past or len(metas) == 1)
     except NotAttempted:
         raise
     except VideoQuotaExhausted as exc:
-        raise TryAgain("함께 볼 모델의 하루 한도를 다 썼습니다") from exc
+        raise TryAgain("함께 볼 모델의 하루 한도를 다 썼습니다", "") from exc
     except Exception as exc:  # noqa: BLE001
         brief = " ".join(str(exc).split())[:100]
         if _is_transient(str(exc)):
@@ -1672,10 +1696,10 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
                     _resting.add(model)
             raise TryAgain(f"{model} 일시 오류: {brief}") from exc
         if len(metas) == 1 and metas[0].get("late") and _is_denied(str(exc)):       # 회원 전용·비공개 — 어느 모델에게 물어도 같다
-            raise InsufficientContext(f"영상을 열 수 없음: {brief}") from exc
+            raise InsufficientContext(f"영상을 열 수 없음: {brief}", "shut") from exc
         for m in metas:                 # 답이 깨졌거나, 그중 하나가 열리지 않는 영상이다 — 어느 것인지 모르니 따로 본다
             elsewhere(m)
-        raise TryAgain(f"함께 보지 못함: {brief}") from exc
+        raise TryAgain(f"함께 보지 못함: {brief}", "main" if past else "broken") from exc
     finally:
         _lent.discard(model)
     got = [_right_amounts(d) for d in got]
@@ -1684,7 +1708,7 @@ def look_together(metas: list[dict[str, Any]], model: str, scope: str = "battery
     for i, (m, d) in enumerate(zip(metas, got)):
         if (why := _doubt(d, m, memos[:i] + memos[i + 1:])):
             elsewhere(m)
-            out.append(TryAgain(f"{'지난 영상용 모델이 쓴' if past else '함께 본'} 글이 미심쩍음 — {why}"))
+            out.append(TryAgain(f"{'지난 영상용 모델이 쓴' if past else '함께 본'} 글이 미심쩍음 — {why}", "main" if past else "doubt"))
             continue
         for k in ("notes", "evidence", "amounts"):
             d.pop(k, None)
@@ -2306,15 +2330,75 @@ def _is_denied(msg: str) -> bool:
     return "PERMISSION_DENIED" in msg or "does not have permission" in msg
 
 
+# 긴 글을 쓰고 나서 끝 줄까지 옮기게 하면, 주력 모델은 긴 방송에서 엉뚱한 줄을 베끼거나 예시를 그대로 적는다. 같은 영상도 끝 줄만 따로 물으면 맞게 옮긴다.
+#   2026-12-29: '자막이 중간에 끊겼다'며 버려 온 70분대 방송 세 편과 다섯 시간 방송 한 편을 이렇게 물으니, 모두 자막이 끝까지 있었다
+#   (72:10 · 79:40 · 70:50 · 308:40). 그때까지 실행 76번에서 이렇게 버린 답이 245번이었다.
+TAIL_HEAD = 8               # 앞서 베낀 줄을 찾게 할 때 알려 주는 글자 수 — 나머지는 자막을 봐야 적을 수 있다
+TAIL_ASK = """위 영상의 자막이 텍스트로 주어진다. 자막의 <맨 앞 2줄>과 <맨 끝 5줄>을 한 글자도 바꾸지 말고 그대로 옮겨라. 줄마다 붙은 시각이 있으면 그것까지 똑같이 적고, 시각이 없으면 없는 대로 적어라. 시각을 지어내지 마라.{same}
+JSON 하나만 출력: {{"first": ["…"], "last": ["…"], "same": ["…"]}}"""
+
+
+def _letters(line: Any) -> str:
+    """자막 한 줄에서 시각·띄어쓰기·부호를 뗀 글자."""
+    return re.sub(r"\W", "", _CLOCK.sub("", str(line or "")))
+
+
+def _copied(data: dict[str, Any]) -> list[str]:
+    """글을 쓴 모델이 '자막의 끝 줄'이라며 베껴 온 줄 가운데, 자막에 있는지 맞춰 볼 만큼 긴 것."""
+    ev = data.get("evidence")
+    rows = ev.get("last_lines") if isinstance(ev, dict) else None
+    return [str(x) for x in rows if len(_letters(x)) >= TAIL_HEAD * 2][:3] if isinstance(rows, list) else []
+
+
+def _tail(meta: dict[str, Any], copied: list[str], force: bool) -> tuple[bool, bool]:
+    """끝 줄만 짧게 따로 묻는다 → (자막이 끝까지 있는가, 앞서 쓴 글이 그 자막을 보고 쓴 것인가).
+
+    뒤엣것은 앞서 베껴 온 줄의 <첫머리만> 알려 주고 그 줄을 통째로 옮기게 해서 맞춰 본다. 자막 없이 지어낸 줄이면 찾지 못한다.
+    앞엣것은 넉넉히 본다(길이의 75%) — 끝인사 뒤로 음악이 2분 가까이 이어지는 8분짜리도 있다.
+    """
+    from google.genai import types
+    client = _get_client()
+    if not (model := _transcript_model(client, force)):
+        raise NotAttempted("오늘 쓸 수 있는 요청을 다 썼습니다 — 다음 실행에서 이어서")
+    heads = [m.group().strip() for x in copied if (m := re.match(r"(?:\W*\w){%d}" % TAIL_HEAD, _CLOCK.sub("", x)))]
+    same = ("\n그리고 아래 말이 나오는 줄을 자막에서 찾아 same 에 줄째로 그대로 옮겨라. 자막에 없으면 비워 두어라.\n" + "\n".join(f"· {h}" for h in heads)) if heads else ""
+    try:
+        resp = _generate_from_video(client, model, types, TAIL_ASK.format(same=same), f"https://www.youtube.com/watch?v={meta['video_id']}",
+                                    layer="transcript", force=force)
+        got = parse_json(resp.text)
+    except ValueError:
+        return False, False
+    ats = [_clocks(x) for x in evidence_times({"evidence": {"last_lines": got.get("last")}})]       # 시각마다 읽을 수 있는 값들(초)
+    try:
+        dur = float(meta.get("duration"))
+    except (TypeError, ValueError):
+        dur = 0.0
+    # 영상보다 뒤인 시각이 하나라도 있으면 잘못 옮긴 것이다
+    whole = (all(any(t <= dur + 5 for t in at) for at in ats) and any(dur * 0.75 <= t <= dur + 5 for at in ats for t in at)) if dur else any(ats)
+    found = [_letters(x) for x in _as_list(got.get("same"))]
+    match = any(SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b)).size >= TAIL_HEAD * 2
+                for a in map(_letters, copied) for b in found)
+    return whole, whole and match
+
+
 def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str, Any] | None:
-    """자막 레이어로 본 결과. 자막을 봤다고 확인되지 않으면 한 번 더 묻고, 그래도 아니면 None(→ 화면·음성)."""
-    vid = meta["video_id"]
+    """자막 레이어로 본 결과. 자막을 봤다고 확인되지 않으면 끝 줄만 따로 물어 맞춰 보고(_tail), 그래도 아니면 None(→ 화면·음성)."""
+    vid, dur = meta["video_id"], meta.get("duration")
     note: dict[str, str] = {}
+    aside = False               # 앞선 답이 끝 줄 없이 '관련 없다'고만 했는가(자막은 끝까지 있는데)
     for n in (1, 2):
+        whole = False           # 자막이 끝까지 있는 것을 따로 물어 확인했는가
         try:
             data = analyze_video_direct(meta, force=force, scope=scope, layer="transcript", **note)
+            seen, copied, at = transcript_seen(data, dur), _copied(data), ", ".join(evidence_times(data)) or "없음"
+            if not seen and aside and not copied and not data.get("relevant"):
+                seen = True     # 자막이 끝까지 있는 영상을 두 번 보고 두 번 다 관련 없다고 했다 — 그럴 때 모델은 끝 줄을 적지 않는다
+            elif not seen:
+                whole, seen = _tail(meta, copied, force)
+                if seen:
+                    print(f"  [자막 레이어] {vid}: 끝 줄만 따로 물어 자막을 보고 쓴 글임을 확인했습니다(글에 적은 시각 {at} · 영상 {dur}초)", file=sys.stderr)
         except VideoQuotaExhausted:
-            if force:               # 직접 부탁받은 영상은 화면·음성(다른 모델)으로라도 본다
+            if force:           # 직접 부탁받은 영상은 화면·음성(다른 모델)으로라도 본다
                 return None
             raise
         except (NotAttempted, ValueError):
@@ -2325,7 +2409,7 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
                 raise
             print(f"  [자막 레이어] {vid}: 열 수 없음 — {' '.join(str(exc).split())[:140]}", file=sys.stderr)
             return None
-        if transcript_seen(data, meta.get("duration")):
+        if seen:
             text = {k: v for k, v in data.items() if k != "evidence"}
             bad, odd = figures.mismatched(text), figures.jumps(text)
             if not bad and (n == 2 or not odd):     # 백 배 뛴 금액은 다시 봐도 같으면 정말 그런 것이다
@@ -2333,18 +2417,18 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
             print(f"  [수치] {vid}: 금액이 이상합니다 — {' / '.join((bad + odd)[:3])}"
                   + (" — 자막에서 다시 확인합니다" if n == 1 else ""), file=sys.stderr)
             if n == 2:          # 환산은 어느 쪽이 틀렸는지 알 수 없다 — 틀린 수치를 올리느니 다음에 다시 본다
-                raise TryAgain(f"환산이 맞지 않는 금액: {bad[0]}")
+                raise TryAgain(f"환산이 맞지 않는 금액: {bad[0]}", "doubt")
             why = ("두 금액이 서로 맞지 않는다" if bad else
                    "두 금액이 백 배 넘게 벌어진다. 자막이 000 을 빠뜨린 것('1,억' = 1,000억)이 아닌지 본다")
             note = {"note": f"\n\n[다시 확인] 앞서 '{(bad or odd)[0]}' 라고 썼는데 {why}. 자막에서 그 대목을 다시 찾아 "
                             "틀렸으면 바로잡고 맞으면 그대로 두어라. 확실하지 않으면 그 금액은 빼라."}
             continue
-        times = evidence_times(data)
-        print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다"
-              f"(적어 낸 시각 {', '.join(times) or '없음'} · 영상 {meta.get('duration') or '?'}초)"
-              + (" — 한 번 더 확인합니다" if n == 1 and times else ""), file=sys.stderr)
-        if not times:           # 자막이 아예 없다고 답했다 — 다시 물어도 같다
+        again = whole and n == 1        # 자막은 끝까지 있는데 이 글이 그것을 보고 쓴 것인지는 알 수 없다 — 한 번 더 받는다
+        print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다(적어 낸 시각 {at} · 영상 {dur or '?'}초)"
+              + (" — 자막은 끝까지 있어 한 번 더 받습니다" if again else ""), file=sys.stderr)
+        if not again:
             return None
+        aside = not data.get("relevant")
     return None
 
 
@@ -2354,15 +2438,15 @@ def _allow_av(meta: dict[str, Any], missed: int) -> None:
     cost = video_budget.cost_minutes(meta.get("duration"), VIDEO_MAX_MINUTES)
     if cost <= video_budget.AV_MAX_MINUTES:
         if not _video_budget_left():
-            raise NotAttempted("자막으로 확인되지 않았고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도")
+            raise NotAttempted("자막으로 확인되지 않았고 화면·음성 예산도 다 썼습니다 — 다음 실행에서 재시도", "av")
         if meta.get("late") and cost > video_budget.av_room(day_budget()):
-            raise NotAttempted("자막으로 확인되지 않았고, 남은 화면·음성 분은 앞으로 올라올 새 영상 몫입니다 — 남으면 이어서")
+            raise NotAttempted("자막으로 확인되지 않았고, 남은 화면·음성 분은 앞으로 올라올 새 영상 몫입니다 — 남으면 이어서", "av")
         return
     # 긴 방송은 자막만 기다린다. 올라온 지 얼마 안 됐으면 자막이 늦게 열리기도 하므로 판정을 남기지 않는다
     recent = (meta.get("published") or "")[:10] >= (date.today() - timedelta(days=1)).isoformat()
     if missed >= video_budget.NO_TEXT_MAX and not recent:
         raise NoTranscript("자막이 끝까지 확인되지 않고, 화면·음성으로 보기에는 너무 긴 영상입니다")
-    raise NotAttempted("자막으로 확인되지 않았고, 화면·음성으로 보기에는 너무 긴 영상입니다 — 자막이 열리면 다시")
+    raise NotAttempted("자막으로 확인되지 않았고, 화면·음성으로 보기에는 너무 긴 영상입니다 — 자막이 열리면 다시", "long")
 
 
 def look_at_video(meta: dict[str, Any], force: bool = False,
@@ -2402,7 +2486,7 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
         print("  [영상분석] 오늘 한도를 다 썼습니다 — 남은 후보는 다음 실행으로 넘깁니다.", file=sys.stderr)
         raise NotAttempted("영상 분석 한도 소진 — 다음 실행에서 재시도") from exc
     except ValueError as exc:       # 응답 JSON 이 깨졌다 — 영상 탓이 아니므로 판정으로 남기지 않는다
-        raise TryAgain(f"응답 형식이 깨짐({' '.join(str(exc).split())[:60]})") from exc
+        raise TryAgain(f"응답 형식이 깨짐({' '.join(str(exc).split())[:60]})", "broken") from exc
     except Exception as exc:  # noqa: BLE001
         brief = " ".join(str(exc).split())[:120]
         # 모델 404·429·5xx 처럼 다음에 풀릴 오류와, 이 영상 자체의 문제(비공개·연령제한 등)를 가른다.
@@ -2416,7 +2500,7 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
             data = analyze(meta, "", "unavailable", force=force, scope=scope)
             if data.get("relevant"):
                 return data
-        raise InsufficientContext(f"영상을 열 수 없음: {brief}") from exc
+        raise InsufficientContext(f"영상을 열 수 없음: {brief}", "shut") from exc
 
 
 def process_video(meta: dict[str, Any], force: bool = False, scope: str = "battery",
@@ -2446,7 +2530,7 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
         # (프롬프트에서 '파악 불가 시 relevant=false' 로 지시). 조용히 넘기지 않는다.
         if force and source in ("gemini-video", "gemini-transcript"):
             raise InsufficientContext("Gemini 가 영상 내용을 파악하지 못했습니다"
-                                      "(비공개·연령제한·진행 중인 라이브일 수 있음)")
+                                      "(비공개·연령제한·진행 중인 라이브일 수 있음)", "shut")
         DRAFTS_DIR.mkdir(exist_ok=True)
         (DRAFTS_DIR / f"{meta['video_id']}.json").write_text(
             json.dumps({"meta": meta, "reason": "무관"}, ensure_ascii=False, indent=2))
@@ -2454,9 +2538,9 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
 
     normalize_fields(data)
     if (blank := blank_part(data)):
-        raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음")
+        raise TryAgain(f"분석 결과의 {blank}이(가) 비어 있음", "broken")
     if (odd := foreign_part(data)):
-        raise TryAgain(f"분석 결과의 {odd}이(가) 한국어가 아님")
+        raise TryAgain(f"분석 결과의 {odd}이(가) 한국어가 아님", "broken")
     data = with_new_name(figures.fix_units(figures.korean_units(fix_misheard(data))))
     data = era.fix(data, meta.get("published") or date.today())     # 중간선거를 '대선'으로, 현직을 '전 대통령'으로 적은 것
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
