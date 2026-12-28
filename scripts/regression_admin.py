@@ -23,6 +23,22 @@ def _code(js: str) -> str:
     return "\n".join(line for line in js.splitlines() if not line.strip().startswith("//"))
 
 
+def check_promises() -> list[str]:
+    """사용자가 정한 약속(CLAUDE.md 의 표)마다 지키는 검사가 실제로 있는가 — 검사 없는 약속은 조용히 깨진다(2026-12-28)."""
+    import re
+    doc = ROOT / "CLAUDE.md"
+    if not doc.exists():
+        return ["  [약속] CLAUDE.md 가 없습니다 — 사용자가 정한 약속을 적어 두는 곳입니다"]
+    part = doc.read_text(encoding="utf-8").partition("## 사용자가 정한 약속")[2].partition("\n## ")[0]
+    rows = [r.strip("| ").rsplit("|", 1) for r in part.splitlines() if r.startswith("| ") and not r.startswith("| 약속 |")]
+    have = {n for f in [*(ROOT / "scripts").glob("regression_*.py"), ROOT / "scripts/test_keywords.py"] for n in re.findall(r"^def (check_\w+)", f.read_text(encoding="utf-8"), re.M)}
+    out = [f"  [약속] 지키는 검사가 없습니다: {r[0].strip()[:50]}" for r in rows if len(r) < 2 or not re.findall(r"`check_\w+`", r[1])]
+    out += [f"  [약속] 표에 적힌 검사가 없습니다: {n} ({r[0].strip()[:30]})" for r in rows if len(r) == 2 for n in re.findall(r"`(check_\w+)`", r[1]) if n not in have]
+    if len(rows) < 12 or not any("최신 영상부터" in r[0] and "check_newest_first" in r[-1] for r in rows):
+        out.append(f"  [약속] 표를 읽지 못했거나 '최신 영상부터'가 빠졌습니다({len(rows)}줄)")
+    return out
+
+
 def check_admin_page_wiring() -> list[str]:
     """토큰 버튼 자리에 관리자 탭이 있고, 비밀번호를 거쳐야 열리고, 비밀번호·열쇠가 코드에 남아 있지 않은가."""
     out = []
