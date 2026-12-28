@@ -200,12 +200,9 @@ def telegram(d: Desk, op: dict) -> str:
     return f"텔레그램 새 글 알림: {'켜짐' if d.cfg['telegram'] else '꺼짐'}"
 
 
-def alerts(d: Desk, op: dict) -> str:
-    rows = op.get("list")
-    if isinstance(rows, list) and all(isinstance(r, dict) for r in rows):
-        rows = [{"name": str(r.get("name") or "").strip(), "code": str(r.get("code") or "").strip()} for r in rows]
-    d.put("alerts", rows)
-    return "비밀번호 오류 알림 받을 메일: " + (", ".join(a["name"] for a in d.cfg["alerts"]) or "없음")
+def alert(d: Desk, op: dict) -> str:
+    d.put("alert", str(op.get("id") or "").strip())
+    return f"비밀번호 오류 알림 메일: {'켜짐' if d.cfg['alert'] else '꺼짐'}"
 
 
 def password(d: Desk, op: dict) -> str:
@@ -251,7 +248,7 @@ def post_delete(d: Desk, op: dict) -> str:
 
 OPS: dict[str, Callable[[Desk, dict], str]] = {
     "channel.add": channel_add, "channel.on": channel_switch(True), "channel.off": channel_switch(False), "channel.remove": channel_remove,
-    "past": past, "skip_words": skip_words, "telegram": telegram, "alerts": alerts,
+    "past": past, "skip_words": skip_words, "telegram": telegram, "alert": alert,
     "password": password, "password.reset": password_reset,
     "run": run_workflow, "post.delete": post_delete,       # 한 편씩 보내기·만들기는 "[전송]"·"[요약]" 이슈가 맡는다(끝난 결과까지 적어 준다)
 }

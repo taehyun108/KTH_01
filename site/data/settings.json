@@ -84,5 +84,5 @@
  },
  "skip_words": [],
  "telegram": true,
- "alerts": []
+ "alert": ""
 }

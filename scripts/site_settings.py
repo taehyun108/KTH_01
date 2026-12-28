@@ -1,4 +1,4 @@
-"""관리자 페이지(site/admin/)에서 고치는 설정 — 채널 목록 · 지난 영상 채우기 · 건너뛸 제목 낱말 · 텔레그램 알림 · 비밀번호 오류 알림 메일.
+"""관리자 페이지(site/admin/)에서 고치는 설정 — 채널 목록 · 지난 영상 채우기 · 건너뛸 제목 낱말 · 텔레그램 알림 · 비밀번호 오류 알림.
 
 저장하는 곳은 site/data/settings.json 하나다. 화면은 그 파일을 읽어 보여 주고, 바꾸는 일은 저장소 주인이 연 GitHub 이슈를
 admin.yml 이 받아 admin_apply.py 로 확인한 뒤에만 한다. 파이프라인은 config.py 를 거쳐 읽는다.
@@ -21,11 +21,10 @@ PATH = Path(__file__).resolve().parent.parent / "site/data/settings.json"
 VERSION = 1
 CHANNEL_ID = re.compile(r"UC[\w-]{22}")
 EARLIEST = "2020-01-01"         # 지난 영상을 거슬러 올라갈 수 있는 가장 앞 날짜
-MAX_CHANNELS, MAX_WORDS, MAX_NAME, MAX_ALERTS = 60, 50, 40, 5
-# 알림 받을 메일은 주소를 적지 않는다 — 이 파일은 누구나 볼 수 있다. 가린 주소(보여 주기용)와, 메일을 대신 보내 주는 FormSubmit 이
-#   주소 대신 쓰라고 준 문자열만 적는다. 그 문자열로는 메일을 보낼 수만 있고 주소는 알 수 없다.
-ALERT_NAME = re.compile(r"[^\s@<>|•]{1,4}•••[^\s@<>|•]{0,2}@[\w.-]{3,60}")
-ALERT_CODE = re.compile(r"(?:el/)?[A-Za-z0-9]{6,64}")
+MAX_CHANNELS, MAX_WORDS, MAX_NAME = 60, 50, 40
+# 비밀번호 오류 알림은 관리자의 구글 계정에 올려 둔 스크립트(site/admin/mail.gs)가 보낸다. 여기에는 그 번호만 적는다 —
+#   이 파일은 누구나 볼 수 있고, 받을 메일 주소는 스크립트 안에만 있다.
+ALERT_ID = re.compile(r"AKfycb[A-Za-z0-9_-]{20,150}")
 
 DEFAULT: dict[str, Any] = {
     "v": VERSION,
@@ -53,7 +52,7 @@ DEFAULT: dict[str, Any] = {
     "past": {"on": True, "since": "2026-07-01"},      # 지난 영상을 채울지, 어디까지 거슬러 올라갈지(1~6월은 너무 오래된 이야기라 보지 않는다 — 2026-12-28 사용자)
     "skip_words": [],                                   # 제목에 이 낱말이 있으면 글을 만들지 않는다
     "telegram": True,                                   # 새 글 알림을 텔레그램으로 보낼지
-    "alerts": [],                                       # 마스터 비밀번호를 잇달아 3번 틀리면 알릴 메일 [{"name": 가린 주소, "code": FormSubmit 문자열}]
+    "alert": "",                                        # 마스터 비밀번호를 잇달아 3번 틀리면 메일을 보내는 구글 스크립트의 번호(비어 있으면 꺼짐)
 }
 
 
@@ -92,21 +91,12 @@ def wrong(key: str, value: Any, today: str = "") -> str:
         return "" if bad is None else f"낱말은 두 글자에서 서른 글자까지입니다: {str(bad)[:20]}"
     if key == "telegram":
         return "" if isinstance(value, bool) else "켜짐·꺼짐이 아닙니다"
-    if key == "alerts":
-        if not isinstance(value, list) or len(value) > MAX_ALERTS:
-            return f"알림 받을 메일은 {MAX_ALERTS}곳까지입니다"
-        for a in value:
-            if not isinstance(a, dict) or set(a) != {"name", "code"}:
-                return "알림 메일 한 줄의 모양이 틀렸습니다"
-            if not ALERT_NAME.fullmatch(str(a["name"])):        # 가리지 않은 주소가 공개 저장소에 올라가는 것을 막는다
-                return "메일 주소는 가린 모양으로만 적을 수 있습니다"
-            if not ALERT_CODE.fullmatch(str(a["code"])):
-                return "메일 코드의 모양이 틀렸습니다"
-        return "" if len({a["code"] for a in value}) == len(value) else "같은 메일이 두 번 들어 있습니다"
+    if key == "alert":              # 메일 주소를 잘못 넣어 공개 저장소에 올라가는 것도 여기서 막힌다
+        return "" if value == "" or (isinstance(value, str) and ALERT_ID.fullmatch(value)) else "구글 스크립트 번호의 모양이 틀렸습니다"
     return "모르는 설정입니다"
 
 
-KEYS = ("channels", "past", "skip_words", "telegram", "alerts")
+KEYS = ("channels", "past", "skip_words", "telegram", "alert")
 
 
 def load(path: Path = PATH) -> dict[str, Any]:

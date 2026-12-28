@@ -529,57 +529,18 @@ def links() -> None:
 
 
 def mail() -> None:
-    """관리자 화면이 보내는 알림 메일을 전달 서비스가 받아 주는지 — 진짜 크롬에서 우리 master.js 를 그대로 돌린다.
-    주소는 아무에게도 가지 않는 예약 주소(example.com)이고, 화면 주소도 example.com 으로 흉내 낸다."""
-    section("알림 메일(FormSubmit)")
-    import functools
-    import http.server
-    import threading
-    from pathlib import Path
+    """비밀번호 오류 알림을 보내는 구글 스크립트(site/admin/mail.gs)가 답하는지 — 메일은 보내지 않는다. 받을 주소는 가린 모양으로만 온다."""
+    section("알림 메일(구글 스크립트)")
     import requests
-    from playwright.sync_api import sync_playwright
-    site, to = Path(__file__).resolve().parent.parent / "site", "https://formsubmit.co/ajax/nobody@example.com"
-    who = {"Origin": "https://example.com", "Referer": "https://example.com/", "Accept": "application/json", "Accept-Language": "ko-KR,ko;q=0.9",
-           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"}
-    keep = ("server", "content-type", "cf-mitigated", "location", "retry-after")
+    import site_settings
+    if not (code := site_settings.load()["alert"]):
+        print("  · 꺼져 있습니다(관리자 페이지 → 비밀번호)")
+        return
 
-    def tell(r) -> str:
-        heads = {k.lower(): v[:80] for k, v in r.headers.items() if k.lower() in keep or k.lower().startswith("access-control")}
-        return f"{r.status_code} {heads} · {re.sub(r'<(script|style).*?</(script|style)>|<[^>]+>|[ \n\t]+', ' ', r.text, flags=re.S)[:300]!r}"
-    body = {"_subject": "[이차전지 리포트] 알림 메일 확인", "_template": "box", "_captcha": "false", "_url": "https://example.com/admin/", "안내": "확인용입니다."}
-    plain = {"_subject": "Report site check", "_url": "https://example.com/admin/", "note": "check"}
-    attempt("미리 묻기(OPTIONS)", lambda: tell(requests.options(to, headers={**who, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}, timeout=30)))
-    attempt("화면이 보내는 그대로(JSON·한글)", lambda: tell(requests.post(to, json=body, headers=who, timeout=30)))
-    attempt("JSON·영어", lambda: tell(requests.post(to, json=plain, headers=who, timeout=30)))
-    attempt("폼 모양·한글", lambda: tell(requests.post(to, data=body, headers=who, timeout=30)))
-    attempt("ajax 가 아닌 주소", lambda: tell(requests.post(to.replace("/ajax", ""), data=plain, headers=who, timeout=30)))
-
-    class Quiet(http.server.SimpleHTTPRequestHandler):
-        def log_message(self, *a):  # noqa: D102
-            pass
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    with sync_playwright() as pw:
-        # 요청 가로채기를 쓰면 크롬이 미리 묻는 것(OPTIONS)을 Playwright 가 대신 답해 버린다 — 이름만 로컬 서버로 돌린다
-        browser = pw.chromium.launch(channel="chrome", args=[f"--host-resolver-rules=MAP example.com:80 127.0.0.1:{srv.server_port}"])
-        page = browser.new_page(locale="ko-KR")
-        cdp = page.context.new_cdp_session(page)
-        cdp.send("Network.enable")
-        url: dict[str, str] = {}
-        cdp.on("Network.requestWillBeSent", lambda e: url.__setitem__(e["requestId"], f"{e['request']['method']} {e['request']['url']}"))
-
-        def extra(e):
-            if "formsubmit" in url.get(e["requestId"], "formsubmit"):
-                print(f"    크롬이 받은 답 {url.get(e['requestId'], '?')[:70]} → {e['statusCode']}", {k.lower(): v[:80] for k, v in e["headers"].items() if k.lower() in keep or k.lower().startswith("access-control")})
-        cdp.on("Network.responseReceivedExtraInfo", lambda e: extra(e) if e["statusCode"] != 304 else None)
-        page.on("console", lambda m: print(f"    콘솔 {m.text[:400]}") if "formsubmit" in m.text else None)
-        page.goto("http://example.com/admin/")
-        print("    화면", page.title(), page.url)
-        send = "([to, s, rows]) => Master.mail(to, s, rows).then((r) => JSON.stringify(r), (e) => '실패 ' + e.name + ': ' + e.message)"
-        attempt("크롬 — 화면이 보내는 그대로", lambda: page.evaluate(send, ["nobody@example.com", "[이차전지 리포트] 알림 메일 확인", {"안내": "확인용입니다."}])[:400])
-        page.wait_for_timeout(1500)
-        browser.close()
-    srv.shutdown()
+    def ask() -> str:
+        r = requests.post(f"https://script.google.com/macros/s/{code}/exec", data={"do": "list"}, headers={**UA, "Origin": "https://example.com"}, timeout=45)
+        return f"{r.status_code} · 다른 사이트에서 읽기 {r.headers.get('access-control-allow-origin') or '막힘'} · {r.text[:200]!r}"
+    attempt("답하는지", ask)
 
 
 if __name__ == "__main__":

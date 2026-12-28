@@ -7,7 +7,7 @@ const Master = (() => {
   const REPO = 'taehyun108/KTH_01';
   const KEY = 'bra_master', ASKED = 'bra_request', MISS = 'bra_miss';
   const ROUNDS = 600000;              // 해시를 되풀이하는 횟수(admin_apply.py 가 받는 범위 안)
-  const ALERT_AT = 3;                 // 잇달아 이만큼 틀리면 메일로 알린다
+  const ALERT_AT = 3;                 // 잇달아 이만큼 틀리면 메일로 알린다(mail.gs 의 글과 같게)
   const store = {                     // 저장소를 막아 둔 브라우저에서도 화면은 나오게
     get: (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } },
     set: (k, v) => { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* 이 탭에서만 잊는다 */ } },
@@ -51,49 +51,34 @@ const Master = (() => {
     const lock = await readLock(), was = missed();
     if (was.n >= 5) await sleep(Math.min(30, (was.n - 4) * 5) * 1000);      // 잇달아 틀리면 점점 천천히
     if ((await digest(pw.trim(), lock.salt, lock.iter)) === lock.hash) { setMiss({ n: 0, at: 0, told: 0 }); allow(lock); return ''; }
-    const n = was.n + 1, to = await receivers(), due = n >= ALERT_AT && to.length > 0 && Date.now() - was.told > 600e3;      // 메일은 10분에 한 번만
+    const n = was.n + 1, id = await mailerId(), due = n >= ALERT_AT && id !== '' && Date.now() - was.told > 600e3;      // 메일은 10분에 한 번만
     setMiss({ n, at: Date.now(), told: due ? Date.now() : was.told });
-    if (due) Promise.all(to.map((a) => alarm(a.code, n))).then((ok) => { if (!ok.some(Boolean)) setMiss({ ...miss, told: 0 }); });       // 하나도 못 보냈으면 다음에 틀릴 때 다시
-    if (!to.length) return '비밀번호가 맞지 않습니다.';
+    if (due) alarm(id, n).then((ok) => { if (!ok) setMiss({ ...miss, told: 0 }); });       // 못 보냈으면 다음에 틀릴 때 다시
+    if (!id) return `비밀번호가 맞지 않습니다.${n >= ALERT_AT ? ' 메일 알림은 아직 켜지 않았습니다.' : ''}`;
     return n < ALERT_AT ? `비밀번호가 맞지 않습니다. ${ALERT_AT}번 틀리면 관리자에게 메일로 알립니다(지금 ${n}번).`
       : due ? `비밀번호를 ${n}번 틀렸습니다. 관리자에게 메일로 알립니다.` : '비밀번호가 맞지 않습니다. 관리자에게 이미 알렸습니다.';
   }
 
   // ── 메일 ────────────────────────────────────────────────
-  /* 이 사이트에는 서버가 없어 FormSubmit(가입 없이 쓰는 무료 메일 전달)이 대신 보낸다. 자료에는 메일 주소가 아니라 그곳에서 준
-     문자열만 있다 — 사이트도 저장소도 공개라서다. 적은 비밀번호는 어디에도 보내지 않는다(본인이 한 글자 틀린 것일 수 있다). */
-  async function receivers() {
-    try { const s = await (await fetch('../data/settings.json', { cache: 'no-store' })).json(); return Array.isArray(s.alerts) ? s.alerts : []; } catch { return []; }
+  /* 이 사이트에는 서버가 없다. 관리자의 구글 계정에 올려 둔 작은 스크립트(../admin/mail.gs)가 Gmail 로 대신 보낸다. 공개되는 설정에는 그
+     스크립트의 번호만 있고 받을 주소는 스크립트 안에만 있다 — 번호를 알아도 정해 둔 글만 나간다. 적은 비밀번호는 어디에도 보내지 않는다
+     (본인이 한 글자 틀린 것일 수 있다). 처음에는 FormSubmit 에 맡겼으나 한 달에 여덟 번 멈추고 확인 메일도 오지 않아 바꿨다(2026-12-28). */
+  const MAILER = /^AKfycb[A-Za-z0-9_-]{20,150}$/;
+  async function mailerId() {
+    try { const { alert } = await (await fetch('../data/settings.json', { cache: 'no-store' })).json(); return MAILER.test(alert) ? alert : ''; } catch { return ''; }
   }
-  /* to: FormSubmit 문자열(처음 등록할 때만 주소) · rows: {칸 이름: 내용}. 틀려도 200 으로 답하고 success 를 글자로 준다("true"·"false"). */
-  async function mail(to, subject, rows) {
-    const post = (s) => fetch(`https://formsubmit.co/ajax/${encodeURI(to)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      // _url 을 늘 같게 — 보낸 화면마다 따로 확인을 받으려 들지 않게
-      body: JSON.stringify({ _subject: s, _template: 'box', _captcha: 'false', _url: new URL('../admin/', location.href).href, ...rows }),
-    });
-    let res = await post(subject);
-    if (res.status >= 500) res = await post('KTH_01 master password alert');       // 제목에 받지 못하는 글자가 있으면 500 으로 답한다는 기록이 있다
-    const got = await res.json();
-    return { ok: String(got.success) === 'true', say: String(got.message || '') };
+  /* 스크립트에 일을 시키고 답({ok, …})을 받는다. 폼 모양으로 보내야 브라우저가 미리 묻지(OPTIONS) 않는다 — 구글 스크립트는 그 물음에 답하지 못한다. */
+  async function mailer(id, fields) {
+    const res = await fetch(`https://script.google.com/macros/s/${id}/exec`, { method: 'POST', body: new URLSearchParams(fields), credentials: 'omit', keepalive: true });      // keepalive: 창을 바로 닫아도 간다
+    return res.json();
   }
-  const now = () => new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' });
   function device() {
     const u = navigator.userAgent, pick = (rows) => (rows.find(([re]) => re.test(u)) || [0, '알 수 없음'])[1];
     return `${pick([[/Android/, '안드로이드'], [/iPhone|iPad/, '아이폰·아이패드'], [/Windows/, '윈도우'], [/Mac OS/, '맥'], [/Linux/, '리눅스']])} · ${
       pick([[/KAKAOTALK/, '카카오톡'], [/SamsungBrowser/, '삼성 인터넷'], [/Whale/, '웨일'], [/Edg/, '엣지'], [/Chrome|CriOS/, '크롬'], [/Firefox|FxiOS/, '파이어폭스'], [/Safari/, '사파리']])}`;
   }
-  async function alarm(code, n) {
-    try {
-      return (await mail(code, `[이차전지 리포트] 마스터 비밀번호를 ${n}번 틀렸습니다`, {
-        '무슨 일': `마스터 비밀번호를 잇달아 ${n}번 잘못 넣었습니다.`,
-        '언제': `${now()} (한국 시각)`,
-        '어디서': location.pathname.includes('/admin/') ? '관리자 페이지' : '리포트 목록 화면',
-        '어떤 기기': device(),
-        '본인이 아니라면': '비밀번호만으로는 글이나 채널을 바꿀 수 없습니다. GitHub 로그인이 따로 필요합니다. 그래도 걱정되면 관리자 페이지의 비밀번호 탭에서 새로 정해 주세요.',
-        '비밀번호를 잊었다면': `https://github.com/${REPO}/actions/workflows/admin.yml 에서 Run workflow 를 누르고 칸에 reset 이라고 적어 실행하면 처음 비밀번호로 돌아갑니다.`,
-      })).ok;
-    } catch { return false; }
+  async function alarm(id, n) {
+    try { return (await mailer(id, { do: 'alarm', n, where: location.pathname.includes('/admin/') ? '관리자 페이지' : '리포트 목록 화면', device: device() })).ok === true; } catch { return false; }
   }
   /* 켜 둔 사이에 비밀번호가 바뀌었으면 끈다. 파일을 받지 못했으면 그대로 둔다. */
   async function recheck() {
@@ -242,5 +227,5 @@ const Master = (() => {
     return null;
   }
 
-  return { REPO, isOn, off, allow, ask, unlock, recheck, readLock, newLock, mail, issueUrl, request, resume, api, esc };
+  return { REPO, isOn, off, allow, ask, unlock, recheck, readLock, newLock, MAILER, mailer, issueUrl, request, resume, api, esc };
 })();

@@ -11,7 +11,7 @@
   const num = (n) => Number(n || 0).toLocaleString('ko-KR');
   const HUB = `https://github.com/${Master.REPO}`;
 
-  const LIMIT = { channels: 60, words: 50, posts: 30, alerts: 5, since: '2020-01-01' };
+  const LIMIT = { channels: 60, words: 50, posts: 30, mails: 5, since: '2020-01-01' };
   // 모델마다 하루에 보낼 수 있는 무료 요청 수 — scripts/video_budget.py 와 같게
   const QUOTA = [['gemini-3.5-flash-lite', 500, '새 영상 · 투자 거장'], ['gemini-3.1-flash-lite', 500, '지난 영상'],
     ['gemini-3.8-flash', 20, '정밀 분석'], ['gemini-3.6-flash', 20, '정밀 분석']];
@@ -27,13 +27,14 @@
     'summarize-url.yml': '주소로 글 만들기', 'delete-report.yml': '글 지우기', 'send-report.yml': '텔레그램으로 보내기', 'afternoon.yml': '낮 실행 기다리기', 'verify.yml': '코드 점검' };
   const HELPERS = ['afternoon.yml', 'verify.yml', 'pages.yml'];      // 다른 일에 딸려 도는 것 — 실패했을 때만 보인다
 
-  // base: 저장소에 있는 설정 · draft: 화면에서 고치는 중인 설정 · sum: 세어 둔 것 · inv: 투자 거장 자료(실행 탭을 열 때 받는다) · mail: 알림 메일에 보일 말
-  const S = { base: null, draft: null, sending: false, lock: null, posts: null, back: null, used: null, sum: null, runs: null, more: {}, inv: undefined, mail: null, picked: new Set(), q: '', show: 30 };
+  // base: 저장소에 있는 설정 · draft: 화면에서 고치는 중인 설정 · sum: 세어 둔 것 · inv: 투자 거장 자료(실행 탭을 열 때 받는다) · mail: 알림 메일 칸에 보일 말
+  // gs: 구글 계정에 붙여 넣을 코드(mail.gs) · post: 그 스크립트가 알려 준 것(보내는 계정·받는 곳)
+  const S = { base: null, draft: null, sending: false, lock: null, posts: null, back: null, used: null, sum: null, runs: null, more: {}, inv: undefined, mail: null, gs: undefined, post: null, picked: new Set(), q: '', show: 30 };
   const keep = {
     get: (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch { return null; } },
     set: (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* 못 적어도 화면은 된다 */ } },
   };
-  const DRAFT = 'bra_admin_draft', FRESH = 'bra_admin_settings', JOIN = 'bra_admin_mail';      // JOIN: 확인을 기다리는 메일 주소(이 탭에만 — 메일함에 다녀와도 이어지게)
+  const DRAFT = 'bra_admin_draft', FRESH = 'bra_admin_settings', JOIN = 'bra_admin_mail';      // JOIN: 확인 숫자를 기다리는 일(이 탭에만 — 메일함에 다녀와도 이어지게)
 
   // ── 날짜(모두 한국 시각) ──────────────────────────────────
   const DAY = 864e5;
@@ -94,12 +95,12 @@
     for (const url of b.add) out.push([{ op: 'channel.add', url }, `채널 추가: ${url}`]);
     if (a.past.on !== b.past.on || a.past.since !== b.past.since) out.push([{ op: 'past', ...b.past }, `지난 영상: ${b.past.on ? `${b.past.since} 까지 채우기` : '채우지 않기'}`]);
     if (a.skip_words.join('\n') !== b.skip_words.join('\n')) out.push([{ op: 'skip_words', words: b.skip_words }, `건너뛸 낱말: ${b.skip_words.join(', ') || '없음'}`]);
-    if (JSON.stringify(a.alerts) !== JSON.stringify(b.alerts)) out.push([{ op: 'alerts', list: b.alerts }, `알림 메일: ${b.alerts.map((x) => x.name).join(', ') || '없음'}`]);
+    if (a.alert !== b.alert) out.push([{ op: 'alert', id: b.alert }, `비밀번호 오류 알림 메일: ${b.alert ? '켜기' : '끄기'}`]);
     if (a.telegram !== b.telegram) out.push([{ op: 'telegram', on: b.telegram }, `텔레그램 새 글 알림: ${b.telegram ? '켜기' : '끄기'}`]);
     return out;
   }
   function edit(fn) { fn(S.draft); keep.set(DRAFT, changes().length ? { on: S.base.changed, draft: S.draft } : null); draw(); }
-  function settle(settings) { S.base = { alerts: [], ...settings }; S.draft = { ...copy(S.base), add: [] }; keep.set(DRAFT, null); }
+  function settle(settings) { S.base = { alert: '', ...settings }; S.draft = { ...copy(S.base), add: [] }; keep.set(DRAFT, null); }
 
   /* 할 일을 GitHub 새 이슈로 보낸다. 끝나면 결과를 돌려준다(그만두면 null). GitHub 는 8천 자가 넘는 주소를 받지 않는다. */
   async function send(name, rows, auto = true) {
@@ -382,51 +383,119 @@
   }
 
   // ── 알림 메일 ────────────────────────────────────────────
-  /* 주소는 FormSubmit 에만 넘기고, 공개되는 설정에는 가린 주소와 그곳에서 준 코드만 넣는다(master.js 의 mail). */
-  const mask = (addr) => { const [who, at] = addr.split('@'); return `${who.slice(0, who.length > 3 ? 2 : 1)}•••${who.length > 5 ? who.slice(-2) : ''}@${at}`; };
-  const waits = (got) => /activat|actived/i.test(got.say);        // 'This form needs Activation …' — 확인 메일을 보냈다는 뜻이다
-  const PROOF = { '안내': '이 메일이 보이면 잘 이어진 것입니다. 마스터 비밀번호를 잇달아 3번 틀리면 이 주소로 알려 드립니다.' };
+  /* 메일은 관리자의 구글 계정에 올려 둔 스크립트(mail.gs)가 Gmail 로 보낸다. 받을 주소는 그 안에만 있고, 공개되는 설정에는 스크립트의
+     번호(alert)만 넣는다. 주소를 더하고 빼는 일은 스크립트에 바로 시키며, 그 Gmail 로 온 여섯 자리 숫자를 넣어야 된다. */
+  const NEW = 'https://script.google.com/home/projects/create', SPOT = 'const FIRST = [];';
+  const WHY = {                 // 스크립트가 준 까닭 → 화면에 보일 말
+    shape: '메일 주소의 모양이 아닙니다. 예) name@naver.com', have: '이미 알림을 받는 주소입니다.', full: `받을 주소는 ${LIMIT.mails}곳까지입니다.`,
+    last: '한 곳은 남아 있어야 합니다. 그만 받으려면 [알림 끄기]를 누르세요.', gone: '그사이 목록이 바뀌었습니다. 새로고침해 주세요.',
+    wrong: '숫자가 맞지 않습니다. 메일을 다시 봐 주세요.', late: '이 숫자는 이제 쓸 수 없습니다. 처음부터 다시 해 주세요.',
+    perm: '메일을 보내도 된다는 허락을 받지 못했습니다. [새 배포]를 다시 하고, 권한을 묻는 화면의 네모 칸을 모두 골라 주세요.',
+    soon: '방금 보냈습니다. 잠시 뒤 다시 해 주세요.', quota: '이 구글 계정이 오늘 보낼 수 있는 메일을 다 썼습니다. 내일 다시 해 주세요.',
+  };
+  const said = (got) => WHY[got.why] || '구글 스크립트가 메일을 보내지 못했습니다. 잠시 뒤 다시 해 주세요.';
+  const mailSay = (at, text, good) => { S.mail = text ? { at, text, good } : null; draw(); };
+  const mailNote = (at) => (S.mail && S.mail.at === at ? `<p class="a-err ${S.mail.good ? 'good' : ''}" role="status">${esc(S.mail.text)}</p>` : '');
+
   function mailBox() {
-    const join = keep.get(JOIN), say = S.mail ? `<p class="a-err ${S.mail.good ? 'good' : ''}" role="status">${esc(S.mail.text)}</p>` : '';
-    const rows = S.draft.alerts.map((a, i) => `<li><div><b>${esc(a.name)}</b><small>${S.base.alerts.some((x) => x.code === a.code) ? '알림을 받는 중입니다' : '아래 [저장]을 눌러야 켜집니다'}</small></div>
-      <button type="button" class="btn" data-mail="test" data-at="${i}">시험 메일</button><button type="button" class="a-text" data-mail="drop" data-at="${i}">빼기</button></li>`);
-    const add = join ? `<ol class="a-steps"><li><b>${esc(join)}</b> 메일함에서 FormSubmit 이 보낸 메일을 열고 <b>Activate Form</b> 을 누르세요. 없으면 스팸함도 보세요. <button type="button" class="a-text" data-mail="again">다시 보내기</button></li>
-        <li>누르고 나면 주소 대신 쓰는 긴 문자열(random string)을 메일로 보내 줍니다. 그것을 여기에 붙여 넣으세요.</li></ol>
-        <form class="a-add" id="mail-code"><input name="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://formsubmit.co/긴문자열" aria-label="FormSubmit 이 준 문자열" /><button class="btn solid">넣기</button><button type="button" class="btn" data-mail="stop">그만두기</button></form>`
-      : S.draft.alerts.length < LIMIT.alerts ? `<form class="a-add" id="mail-join" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" aria-label="알림 받을 메일 주소" /><button class="btn solid">확인 메일 받기</button></form>` : '';
-    return box('3번 틀리면 메일로 알리기', `${rows.length ? `<ul class="a-list">${rows.join('')}</ul>` : '<p class="a-note">아직 받을 메일이 없어 알림이 가지 않습니다.</p>'}${add}${say}
-      <p class="a-note">메일은 가입 없이 쓰는 무료 서비스 FormSubmit 이 대신 보냅니다. 주소는 그 서비스에만 알려 주고, 누구나 볼 수 있는 이 사이트에는 가린 주소와 코드만 남깁니다. 코드로는 메일을 보낼 수만 있고 주소는 알 수 없습니다.</p>`,
-      '마스터 비밀번호를 잇달아 3번 틀리면 언제, 어느 화면에서, 어떤 기기로 틀렸는지 알립니다. 적은 비밀번호는 보내지 않습니다.');
+    return box('3번 틀리면 메일로 알리기', S.draft.alert ? mailList() : mailGuide(),
+      '마스터 비밀번호를 잇달아 3번 틀리면 언제, 어느 화면에서, 어떤 기기로 틀렸는지 메일로 알립니다. 적은 비밀번호는 보내지 않습니다.');
   }
-  const mailSay = (text, good) => { S.mail = text ? { text, good } : null; draw(); };
-  async function mailJoin(addr) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr)) return mailSay('메일 주소의 모양이 아닙니다. 예) name@example.com');
-    if (S.draft.alerts.some((a) => a.name === mask(addr))) return mailSay('이미 넣은 주소로 보입니다.');
-    const got = await Master.mail(addr, '[이차전지 리포트] 비밀번호 오류 알림 받기', PROOF);
-    if (!got.ok && !waits(got)) return mailSay(`확인 메일을 보내지 못했습니다. ${got.say}`);
-    keep.set(JOIN, addr);
-    return mailSay(got.ok ? '전에 확인한 주소입니다. 그때 받은 메일에서 문자열을 찾아 넣으세요.' : '확인 메일을 보냈습니다. 몇 분 걸리기도 합니다.', true);
+  function mailGuide() {
+    const key = /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
+    return `<p class="a-off"><b>지금은 꺼져 있습니다.</b> 내 구글 계정(Gmail)이 메일을 보내도록 한 번만 이어 두면 켜집니다. PC 에서 3분쯤 걸립니다. 새로 가입할 것도, 내는 돈도 없습니다.</p>
+      <ol class="a-guide">
+        <li><b>알림 받을 메일을 적고 코드를 복사하세요.</b>
+          <form class="a-add" id="mail-copy" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="name@naver.com" aria-label="알림 받을 메일 주소" /><button class="btn solid">코드 복사</button></form>${mailNote('copy')}</li>
+        <li><b>구글 스크립트를 열고, 메일을 보낼 구글 계정으로 로그인하세요.</b>
+          <a class="btn" href="${NEW}" target="_blank" rel="noopener">구글 스크립트 열기</a></li>
+        <li><b>들어 있던 글을 모두 지우고, 복사한 코드를 붙여 넣으세요.</b>
+          <span>글이 있는 곳을 한 번 누른 뒤 <kbd>${key} A</kbd> <kbd>${key} V</kbd> <kbd>${key} S</kbd> 를 차례로 누르면 지우고, 넣고, 저장까지 됩니다.</span></li>
+        <li><b>오른쪽 위 <kbd>배포</kbd> 를 누르고 <kbd>새 배포</kbd> 를 고르세요.</b>
+          <span>톱니바퀴를 눌러 <kbd>웹 앱</kbd> 을 고릅니다. ‘액세스 권한이 있는 사용자’를 <kbd>모든 사용자</kbd> 로 바꾸고 <kbd>배포</kbd> 를 누릅니다.</span></li>
+        <li><b><kbd>액세스 승인</kbd> 을 누르고 내 계정을 고르세요.</b>
+          <span>‘Google에서 확인하지 않은 앱’이 나오면 왼쪽 아래 <kbd>고급</kbd> 을 누르고, 그 아래 <kbd>제목 없는 프로젝트(으)로 이동</kbd> 을 누릅니다. 방금 직접 붙여 넣은 코드라서 나오는 안내입니다. 다음 화면에 네모 칸이 있으면 모두 고르고 <kbd>계속</kbd> 이나 <kbd>허용</kbd> 을 누릅니다.</span></li>
+        <li><b>마지막에 나온 웹 앱 URL 을 복사해 여기에 붙여 넣으세요.</b>
+          <form class="a-add" id="mail-link" novalidate><input name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" aria-label="웹 앱 URL" /><button class="btn solid">잇기</button></form>${mailNote('link')}</li>
+      </ol>
+      <p class="a-note">메일 주소는 내 구글 계정 안에만 남습니다. 누구나 볼 수 있는 이 사이트에는 스크립트의 번호만 적습니다. 그 번호를 알아도 정해 둔 알림 글만 나가고, 주소는 알 수 없습니다.</p>`;
   }
-  async function mailCode(text) {
-    const code = (/formsubmit\.co\/(?:ajax\/)?((?:el\/)?[A-Za-z0-9]{6,64})(?![\w@.-])/.exec(text) || /^((?:el\/)?[A-Za-z0-9]{6,64})$/.exec(text.trim()) || [])[1];
-    if (!code) return mailSay('문자열의 모양이 아닙니다. 메일 주소가 아니라 FormSubmit 이 알려 준 긴 문자열을 넣어 주세요.');
-    if (S.draft.alerts.some((a) => a.code === code)) return mailSay('이미 넣은 메일입니다.');
-    const got = await Master.mail(code, '[이차전지 리포트] 시험 메일', PROOF);
-    if (!got.ok && !waits(got)) return mailSay(`이 문자열로는 메일이 가지 않습니다. 빠진 글자가 없는지 봐 주세요. ${got.say}`);
-    const name = mask(keep.get(JOIN));
+  function mailList() {
+    const on = S.base.alert === S.draft.alert, p = S.post && S.post.id === S.draft.alert ? S.post : { state: 'wait' }, join = keep.get(JOIN);
+    const acts = `<div class="a-acts">${p.state ? '' : '<button type="button" class="btn" data-mail="test">시험 메일 보내기</button>'}<button type="button" class="a-text" data-mail="off">알림 끄기</button></div>`;
+    if (p.state === 'wait') return `<p class="a-note">구글 스크립트에 물어보는 중입니다…</p>${acts}`;
+    if (p.state) return `<p class="a-err" role="status">구글 스크립트가 답하지 않습니다. 배포를 지웠거나 잠시 연결이 끊긴 것일 수 있습니다. <button type="button" class="a-text" data-mail="again">다시 물어보기</button></p>${acts}${mailNote('list')}`;
+    const rows = p.to.map((a, i) => `<li><div><b>${esc(a)}</b></div><button type="button" class="a-text" data-mail="drop" data-at="${i}">빼기</button></li>`);
+    return `<p class="${on ? 'a-off on' : 'a-off'}"><b>${on ? '켜져 있습니다.' : '아래 [저장]을 눌러야 켜집니다.'}</b> ${esc(p.from)} 계정이 아래 주소로 알립니다.</p>
+      <ul class="a-list">${rows.join('')}</ul>${join && join.on === p.id
+        ? `<form class="a-add" id="mail-code" novalidate><input name="num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="여섯 자리 숫자" aria-label="메일로 받은 확인 숫자" /><button class="btn solid">확인</button><button type="button" class="btn" data-mail="stop">그만두기</button></form>
+          <p class="a-note">${esc(join.what)} ${esc(p.from)} 메일함에 온 여섯 자리 숫자를 넣어 주세요. 30분 동안 쓸 수 있습니다.</p>`
+        : p.to.length < LIMIT.mails ? '<form class="a-add" id="mail-add" novalidate><input name="who" type="email" inputmode="email" autocomplete="off" placeholder="더할 메일 주소" aria-label="더할 메일 주소" /><button class="btn solid">주소 더하기</button></form>' : ''}${mailNote('list')}${acts}`;
+  }
+  /* 이 탭을 열 때 — 아직 잇지 않았으면 붙여 넣을 코드를, 이었으면 받는 곳 목록을 받아 둔다 */
+  async function loadMail() {
+    const id = S.draft.alert;
+    if (!id) {
+      if (S.gs !== undefined) return;
+      S.gs = '';
+      try { const res = await fetch('mail.gs', { cache: 'no-cache' }); S.gs = res.ok ? await res.text() : undefined; } catch { S.gs = undefined; }
+      return;
+    }
+    if (S.post && S.post.id === id) return;
+    S.post = { id, state: 'wait' };
+    let got = null;
+    try { got = await Master.mailer(id, { do: 'list' }); } catch { /* 아래에서 알린다 */ }
+    if (S.draft.alert !== id) return;
+    S.post = got && got.ok ? { id, ...got } : { id, state: 'bad' };
+    if (where() === 'password') draw();
+  }
+  async function mailCopy(addr) {
+    if (!/^[^\s@<>,;:"'()\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(addr)) return mailSay('copy', WHY.shape);
+    if (!S.gs || !S.gs.includes(SPOT)) { S.gs = undefined; loadMail(); return mailSay('copy', '코드를 받는 중입니다. 잠시 뒤 다시 눌러 주세요.'); }
+    const code = S.gs.replace(SPOT, () => `const FIRST = ${JSON.stringify([addr])};`);
+    try { await navigator.clipboard.writeText(code); }
+    catch {                     // 복사를 막아 둔 브라우저 — 직접 고르게 한다
+      setTimeout(() => { const t = $('.a-code'); if (t) { t.focus(); t.select(); } }, 0);
+      await sure({ title: '아래 글을 모두 복사하세요', html: `<textarea class="a-code" readonly>${esc(code)}</textarea>`, yes: '복사했습니다', only: true });
+    }
+    return mailSay('copy', `${addr} 로 알리는 코드를 복사했습니다. 이제 구글 스크립트를 여세요.`, true);
+  }
+  async function mailLink(text) {
+    const id = (/\/s\/(AKfycb[\w-]+)\/exec/.exec(text) || /^\s*(AKfycb[\w-]+)\s*$/.exec(text) || [])[1];
+    if (!id || !Master.MAILER.test(id)) return mailSay('link', /\/dev\b/.test(text) ? '시험용 주소(/dev)입니다. [새 배포]를 마치면 나오는 /exec 주소를 넣어 주세요.'
+      : /script\.google/.test(text) ? '편집 화면의 주소로 보입니다. [새 배포]를 마치면 나오는 웹 앱 URL 을 넣어 주세요. /exec 로 끝납니다.' : '웹 앱 URL 이 아닙니다. https://script.google.com/macros/s/ 로 시작하고 /exec 로 끝납니다.');
+    let got = null;
+    try { got = await Master.mailer(id, { do: 'list' }); } catch { /* 구글 로그인 화면이나 오류 화면이 돌아온 때 */ }
+    if (got && WHY[got.why]) return mailSay('link', WHY[got.why]);
+    if (!got || !got.ok) return mailSay('link', '구글 스크립트가 답하지 않습니다. 4번에서 ‘액세스 권한이 있는 사용자’를 [모든 사용자]로 바꿨는지, 5번을 끝까지 했는지 봐 주세요.');
+    const sent = await Master.mailer(id, { do: 'test' }).catch(() => ({}));
+    S.post = { id, ...got };
+    S.mail = sent.ok ? { at: 'list', good: true, text: '이어졌습니다. 방금 시험 메일을 보냈습니다. 도착하면 화면 아래의 [저장]을 눌러 주세요.' } : { at: 'list', text: `이어졌지만 시험 메일은 보내지 못했습니다. ${said(sent)}` };
+    return edit((d) => { d.alert = id; });
+  }
+  async function mailChange(fields, what) {
+    const got = await Master.mailer(S.draft.alert, fields);
+    if (!got.ok) return mailSay('list', said(got));
+    keep.set(JOIN, { on: S.draft.alert, id: got.id, what });
+    return mailSay('list', '');
+  }
+  async function mailCode(num) {
+    const join = keep.get(JOIN), got = await Master.mailer(S.draft.alert, { do: 'code', id: join.id, code: num });
+    if (!got.ok) { if (got.why === 'late') keep.set(JOIN, null); return mailSay('list', said(got)); }
     keep.set(JOIN, null);
-    edit((d) => d.alerts.push({ name, code }));
-    return mailSay(got.ok ? '시험 메일을 보냈습니다. 도착하면 [저장]을 눌러 주세요.' : '확인 메일이 한 번 더 갔습니다. 그 메일의 Activate Form 도 누른 뒤 [시험 메일]을 눌러 보세요.', true);
+    S.post = { ...S.post, to: got.to };
+    return mailSay('list', '바꿨습니다. 이것은 [저장]을 누르지 않아도 바로 쓰입니다.', true);
   }
-  async function mailTest(a) {
-    const got = await Master.mail(a.code, '[이차전지 리포트] 시험 메일', PROOF);
-    mailSay(got.ok ? `${a.name} 로 시험 메일을 보냈습니다. 스팸함도 확인해 주세요.` : waits(got) ? '확인 메일이 갔습니다. 그 메일의 Activate Form 을 누른 뒤 다시 시험해 보세요.' : `보내지 못했습니다. ${got.say}`, got.ok || waits(got));
+  async function mailTest() {
+    const got = await Master.mailer(S.draft.alert, { do: 'test' });
+    mailSay('list', got.ok ? `시험 메일을 ${got.sent}곳에 보냈습니다. 1분 안에 보이지 않으면 스팸함을 봐 주세요.` : said(got), got.ok);
   }
-  /* 보내는 동안 단추를 잠그고, 연결이 끊기면 그렇게 말한다 */
-  async function mailRun(btn, job) {
-    btn.disabled = true;
-    try { await job(); } catch { mailSay('메일 서비스에 닿지 못했습니다. 인터넷 연결이나 광고 차단 기능을 확인해 주세요.'); }
-    btn.disabled = false;
+  /* 답을 기다리는 동안 단추를 잠그고, 연결이 끊기면 그렇게 말한다 */
+  async function mailRun(btn, at, job) {
+    const text = btn.textContent;
+    btn.disabled = true; btn.textContent = '잠시만요…';
+    try { await job(); } catch { mailSay(at, '구글 스크립트에 닿지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.'); }
+    btn.disabled = false; btn.textContent = text;
   }
 
   // ── 화면 ────────────────────────────────────────────────
@@ -439,10 +508,12 @@
     const typed = tab === shown ? $$('input:not([type=checkbox]):not([type=date])', app).map((x) => [x.id || x.name, x.value, x === here]) : [];       // 적던 글과 자리를 지킨다
     shown = tab;
     $('#tabs nav').innerHTML = Object.entries(TABS).map(([k, [t]]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('');
-    app.innerHTML = (S.lock && S.lock.first && tab !== 'password' ? '<p class="a-warn"><span><b>처음 비밀번호를 그대로 쓰고 있습니다.</b> 예전에 사이트 코드에 적혀 있던 값이라 누구나 알 수 있습니다.</span><a class="btn solid" href="#password">비밀번호 바꾸기</a></p>' : '') + TABS[tab][1]();
+    app.innerHTML = (S.lock && S.lock.first && tab !== 'password' ? '<p class="a-warn"><span><b>처음 비밀번호를 그대로 쓰고 있습니다.</b> 예전에 사이트 코드에 적혀 있던 값이라 누구나 알 수 있습니다.</span><a class="btn solid" href="#password">비밀번호 바꾸기</a></p>' : '')
+      + (tab === 'now' && !S.base.alert ? '<p class="a-warn soft"><span><b>비밀번호 오류 알림이 꺼져 있습니다.</b> 한 번 이어 두면 누가 비밀번호를 3번 틀렸을 때 메일이 옵니다.</span><a class="btn" href="#password">알림 켜기</a></p>' : '') + TABS[tab][1]();
     for (const [k, v, on] of typed) { const x = $(`#${k}, [name=${k}]`, app); if (x) { x.value = v; if (on) x.focus(); } }
     drawBar(tab);
     if (tab === 'run') loadRare();
+    if (tab === 'password') loadMail();
   }
   /* 아래 줄 — 글 탭에서는 고른 글, 그 밖에는 아직 저장하지 않은 것 */
   function drawBar(tab = where()) {
@@ -470,10 +541,11 @@
       else tell('하나는 켜 두어야 합니다', '켜 둔 채널이 이것뿐이라 뺄 수 없습니다.');
     } else if (d.back) edit((x) => { x.channels = S.base.channels.filter((c) => c.id === d.back || x.channels.some((y) => y.id === c.id)).map((c) => x.channels.find((y) => y.id === c.id) || copy(c)); });
     else if (d.undo) edit((x) => x.add.splice(+d.undo, 1));
-    else if (d.mail === 'test') mailRun(t, () => mailTest(S.draft.alerts[+d.at]));
-    else if (d.mail === 'drop') { S.mail = null; edit((x) => x.alerts.splice(+d.at, 1)); }
-    else if (d.mail === 'again') mailRun(t, () => mailJoin(keep.get(JOIN)));
-    else if (d.mail === 'stop') { keep.set(JOIN, null); mailSay(''); }
+    else if (d.mail === 'test') mailRun(t, 'list', mailTest);
+    else if (d.mail === 'drop') mailRun(t, 'list', () => mailChange({ do: 'drop', at: d.at, who: S.post.to[+d.at] }, `${S.post.to[+d.at]} 로 그만 보내려면`));
+    else if (d.mail === 'again') { S.post = null; draw(); }
+    else if (d.mail === 'stop') { keep.set(JOIN, null); mailSay('list', ''); }
+    else if (d.mail === 'off') { keep.set(JOIN, null); S.mail = null; edit((x) => { x.alert = ''; }); }
     else if (d.word) edit((x) => x.skip_words.splice(+d.word, 1));
     else if (d.run) runNow(d.run);
     else if (d.pick) {
@@ -499,8 +571,10 @@
       const why = f.id === 'add-ch' ? addChannel(text) : addWord(text);
       if (why) { box.value = text; $(f.id === 'add-ch' ? '#ch-err' : '#w-err').textContent = why; }
     }
-    if (f.id === 'mail-join') mailRun($('button', f), () => mailJoin(text.trim()));
-    if (f.id === 'mail-code') mailRun($('button', f), () => mailCode(text));
+    if (f.id === 'mail-copy') mailCopy(text.trim());                 // 단추를 잠그고 기다리면 브라우저가 복사를 막을 수 있다
+    if (f.id === 'mail-link') mailRun($('button', f), 'link', () => mailLink(text));
+    if (f.id === 'mail-add') mailRun($('button', f), 'list', () => mailChange({ do: 'add', who: text.trim() }, `${text.trim()} 로도 알리려면`));
+    if (f.id === 'mail-code') mailRun($('button', f), 'list', () => mailCode(text.trim()));
     if (f.id === 'make') {
       const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(text);
       const has = m && S.posts.find((r) => r.video_id === m[1]);
@@ -533,7 +607,7 @@
       const fresh = keep.get(FRESH), draft = keep.get(DRAFT);
       S.lock = lock;
       settle(fresh && fresh.changed > settings.changed ? fresh : settings);       // 방금 저장한 것이 아직 배포되지 않았을 때
-      if (draft && draft.on === S.base.changed) { S.draft = { alerts: [], ...draft.draft }; keep.set(DRAFT, draft); }
+      if (draft && draft.on === S.base.changed) { S.draft = { alert: '', ...draft.draft }; keep.set(DRAFT, draft); }
     } catch { $('#app').innerHTML = '<p class="a-wait">설정을 받지 못했습니다. 새로고침해 주세요.</p>'; return; }
     draw();
     const going = Master.resume();

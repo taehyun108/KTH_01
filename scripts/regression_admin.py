@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -83,7 +85,8 @@ def check_admin_ops_agree() -> list[str]:
     n = len(re.findall(r"^    - cron:", (flows / "archive.yml").read_text(encoding="utf-8"), re.M))
     if (said := next((a for k, _, a in rows if k == "archive"), "")) != f"하루 {n}번":
         out.append(f"  [새 글 발행] archive.yml 의 예약은 {n}번인데 화면에는 '{said}'")
-    want = f"const LIMIT = {{ channels: {S.MAX_CHANNELS}, words: {S.MAX_WORDS}, posts: {A.MAX_POSTS}, alerts: {S.MAX_ALERTS}, since: '{S.EARLIEST}' }};"
+    most = re.search(r"^const MOST = (\d+);", _read("site/admin/mail.gs"), re.M).group(1)
+    want = f"const LIMIT = {{ channels: {S.MAX_CHANNELS}, words: {S.MAX_WORDS}, posts: {A.MAX_POSTS}, mails: {most}, since: '{S.EARLIEST}' }};"
     if want not in js:
         out.append(f"  [한도] 화면의 LIMIT 이 달라졌습니다. 이래야 합니다: {want}")
     quota = {m: int(q) for m, q in re.findall(r"\['(gemini-[\w.-]+)', (\d+), '", js)}
@@ -137,19 +140,35 @@ def _ask(path: str, **q: str) -> list[dict]:
 
 
 def check_wrong_password_alert() -> list[str]:
-    """비밀번호를 3번 틀리면 메일로 — 적은 비밀번호는 보내지 않고, 실제로 갔을 때만 갔다고 여기는가."""
+    """비밀번호를 3번 틀리면 메일로 — 적은 비밀번호는 보내지 않고, 받을 주소는 공개되는 곳에 남지 않고, 구글 계정에 붙여 넣을 코드가 실제로 도는가."""
+    import site_settings as S
     out = []
-    js = _code(_read("site/assets/master.js"))
-    alarm = js[js.index("async function alarm("):]
-    alarm = alarm[:alarm.index("\n  }\n")]
-    if "const ALERT_AT = 3;" not in js or "n >= ALERT_AT && to.length > 0" not in js or "alarm(a.code, n)" not in js:
-        out.append("  [3번] 잇달아 3번 틀리면 적어 둔 곳 모두에 알려야 합니다(사용자 2026-12-28)")
-    if re.search(r"\bpw\b", alarm):
+    js, admin = _code(_read("site/assets/master.js")), _code(_read("site/assets/admin.js"))
+
+    def part(text: str, head: str) -> str:
+        text = text[text.index(head):]
+        return text[:text.index("\n  }\n")]
+    if "const ALERT_AT = 3;" not in js or "n >= ALERT_AT && id !== ''" not in js or "alarm(id, n)" not in js:
+        out.append("  [3번] 잇달아 3번 틀리면 알려야 합니다(사용자 2026-12-28)")
+    if re.search(r"\bpw\b", part(js, "async function alarm(")):
         out.append("  [적은 비밀번호] 메일에 담으면 안 됩니다 — 본인이 한 글자 틀린 것일 수 있습니다")
-    if "String(got.success) === 'true'" not in js:
-        out.append("  [답 읽기] FormSubmit 은 실패도 200 으로 답하고 success 를 글자 'false' 로 줍니다 — 'true' 와 견줘야 합니다")
+    call = part(js, "async function mailer(")
+    if "body: new URLSearchParams(fields)" not in call or "headers" in call or "keepalive: true" not in call:
+        out.append("  [보내는 꼴] 구글 스크립트는 미리 묻기(OPTIONS)에 답하지 못합니다 — 폼 모양 그대로 보내야 하고, 창을 닫아도 가려면 keepalive 가 있어야 합니다")
     if not re.search(r"localStorage\.setItem\(MISS", js):
         out.append("  [횟수] 새로 고치면 처음부터 세게 되면 안 됩니다")
+    if f"const MAILER = /^{S.ALERT_ID.pattern}$/;" not in js:
+        out.append("  [스크립트 번호] 화면과 site_settings.ALERT_ID 가 받는 모양이 다릅니다")
+    if "S.gs.replace(SPOT, () => `const FIRST = ${JSON.stringify([addr])};`)" not in admin or f"SPOT = '{'const FIRST = [];'}'" not in admin:
+        out.append("  [코드 복사] 적은 주소를 mail.gs 의 'const FIRST = [];' 자리에 넣어 복사해야 합니다")
+    for path in ("site/admin/mail.gs", "site/admin/index.html", "site/data/settings.json", "site/data/lock.json", "site/assets/admin.js", "site/assets/master.js", "README.md"):
+        if (got := set(re.findall(r"[\w.+-]+@(?:naver|gmail|daum|hanmail|nate|kakao)\.\w+", _read(path))) - {"name@naver.com"}):
+            out.append(f"  [주소 새기] {path} 에 메일 주소가 그대로 있습니다({len(got)}개) — 이 저장소는 공개입니다")
+    if (node := shutil.which("node")):              # mail.gs 를 가짜 구글 위에서 돌려 본다. node 가 없는 곳에서는 위의 것만 본다
+        got = subprocess.run([node, str(ROOT / "scripts/regression_mail.js")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        out += [f"  [mail.gs] {line}" for line in got.stdout.splitlines()]
+        if got.returncode:
+            out.append(f"  [mail.gs] 돌지 않습니다: {next((x for x in got.stderr.splitlines() if 'Error' in x), got.stderr[-200:])}")
     return out
 
 
@@ -206,10 +225,12 @@ def check_admin_carry_out() -> list[str]:
             d = do({"op": "channel.remove", "id": first["id"]})
             if any(c["id"] == first["id"] for c in d.cfg["channels"]) or list(waiting["items"]) != ["b"] or list(waiting["through"]) != [second["id"]] or len(kept) != 1:
                 out.append(f"  [채널 빼기] 기다리던 영상도 함께 빼야 합니다: {waiting}")
-            mail = {"name": "so•••34@naver.com", "code": "ab12" * 8}
-            d = do({"op": "alerts", "list": [mail]}, {"op": "alerts", "list": [{**mail, "name": "someone1234@naver.com"}]}, {"op": "alerts", "list": [{**mail, "code": "someone1234@naver.com"}]}, {"op": "alerts", "list": "메일"})
-            if d.cfg["alerts"] != [mail] or len(d.failed) != 3 or "so•••34" not in d.done[0]:
-                out.append(f"  [알림 메일] 가리지 않은 주소를 공개 저장소에 적으면 안 됩니다: {d.cfg['alerts']} / {d.failed}")
+            code = "AKfycb" + "xY9_-" * 12
+            d = do({"op": "alert", "id": code}, {"op": "alert", "id": "someone1234@naver.com"}, {"op": "alert", "id": f"https://script.google.com/macros/s/{code}/exec"}, {"op": "alert", "id": ["x"]})
+            if d.cfg["alert"] != code or len(d.failed) != 3 or "켜짐" not in d.done[0] or "naver" in str(d.failed):
+                out.append(f"  [알림 메일] 스크립트 번호만 받아야 합니다(주소가 공개 저장소에 적히면 안 됩니다): {d.cfg['alert']} / {d.failed}")
+            if do({"op": "alert", "id": ""}).cfg["alert"] != "":
+                out.append("  [알림 메일] 끌 수 있어야 합니다")
             d = do(*[{"op": "channel.off", "id": c["id"]} for c in S.DEFAULT["channels"]])
             if len(d.failed) != 1 or sum(c["on"] for c in d.cfg["channels"]) != 1:
                 out.append("  [채널 끄기] 마지막 하나는 켜 둬야 합니다")
@@ -308,7 +329,7 @@ def check_settings_never_stop_publishing() -> list[str]:
                 out.append(f"  [깨진 파일] 기본 설정으로 가야 합니다: {text!r}")
         for key, bad in (("channels", []), ("channels", [{**c, "on": False} for c in S.DEFAULT["channels"]]), ("channels", [{"id": "UC1", "name": "가", "on": True}]), ("channels", [S.DEFAULT["channels"][0]] * 2),
                          ("past", {"on": True, "since": "어제"}), ("past", {"on": 1, "since": "2026-01-01"}), ("past", {"on": True, "since": "2999-01-01"}), ("skip_words", ["가"]), ("skip_words", "생중계"), ("telegram", "true"),
-                         ("alerts", [{"name": "someone1234@naver.com", "code": "ab12" * 8}]), ("alerts", [{"name": "so•••34@naver.com", "code": "ab12" * 8, "addr": "someone1234@naver.com"}]), ("alerts", [{"name": "a•••@b.co", "code": f"code{i:04d}"} for i in range(6)])):
+                         ("alert", "someone1234@naver.com"), ("alert", "AKfycb"), ("alert", None), ("alert", ["AKfycb" + "x" * 40])):
             got = load(json.dumps(good | {key: bad}, ensure_ascii=False))
             if got[key] != S.DEFAULT[key] or any(got[k] != good[k] for k in S.KEYS if k != key):
                 out.append(f"  [{key}={str(bad)[:40]}] 그 부분만 기본값으로 가야 합니다")
