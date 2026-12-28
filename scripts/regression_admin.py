@@ -34,8 +34,11 @@ def check_promises() -> list[str]:
     have = {n for f in [*(ROOT / "scripts").glob("regression_*.py"), ROOT / "scripts/test_keywords.py"] for n in re.findall(r"^def (check_\w+)", f.read_text(encoding="utf-8"), re.M)}
     out = [f"  [약속] 지키는 검사가 없습니다: {r[0].strip()[:50]}" for r in rows if len(r) < 2 or not re.findall(r"`check_\w+`", r[1])]
     out += [f"  [약속] 표에 적힌 검사가 없습니다: {n} ({r[0].strip()[:30]})" for r in rows if len(r) == 2 for n in re.findall(r"`(check_\w+)`", r[1]) if n not in have]
-    if len(rows) < 12 or not any("최신 영상부터" in r[0] and "check_newest_first" in r[-1] for r in rows):
+    if len(rows) < 12 or not any("최신 영상부터" in r[0] and "check_never_overtaken" in r[-1] and "check_newest_first" in r[-1] for r in rows):
         out.append(f"  [약속] 표를 읽지 못했거나 '최신 영상부터'가 빠졌습니다({len(rows)}줄)")
+    # 검사 파일이 있어도 돌리지 않으면 소용없다
+    runner = (ROOT / "scripts/test_keywords.py").read_text(encoding="utf-8")
+    out += [f"  [약속] 만들어 놓고 돌리지 않는 검사 파일이 있습니다: {f.name}" for f in sorted((ROOT / "scripts").glob("regression_*.py")) if f'"{f.stem}"' not in runner]
     return out
 
 

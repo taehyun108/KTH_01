@@ -25,6 +25,7 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
     import os
     from concurrent.futures import Future
     from datetime import date, timedelta
+    from functools import partial
     import backlog as B
     import config
     import fetch_history
@@ -68,11 +69,8 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
         def submit(self, fn, *args):
             opening(args[0] if isinstance(args[0], list) else [args[0]])
             job = Future()
-            job.todo = partial_(fn, args)
+            job.todo = partial(fn, *args)
             return job
-
-    def partial_(fn, args):
-        return lambda: fn(*args)
 
     def finish(running, return_when=None):
         job = rnd.choice(list(running))
