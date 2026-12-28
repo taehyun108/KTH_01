@@ -329,10 +329,12 @@ def check_transcript_evidence() -> list[str]:
                           # 시각 없는 자막 — 말 속의 숫자나 시각을 끝 시각으로 읽지 않는다
                           ({"last_lines": ["네 감사합니다", "코스피는 7,220선에서 마쳤습니다", "내일 뵙겠습니다"]}, 4339, False), ({"last_lines": ["거래대금은 12,345.6억 원이었습니다"]}, 7425, False), ({"last_lines": []}, 4339, False),
                           ({"last_lines": ["확인 불가", "N/A"]}, 4339, False),
-                          # 지시문의 예시를 베낀 답
-                          ({"last_lines": re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES)}, 4339, False)):
+                          ({"last_lines": ["금방 돌아올게요 고맙습니다"], "last_times": ["987:00", "987:05", "987:10"]}, 4421, False)):
         if g.transcript_seen({"evidence": ev}, dur) is not want:
             out.append(f"  [자막 확인] {ev} · 길이 {dur} → {want} 여야 합니다")
+    # 시각 없는 자막을 받은 모델은 지시문의 예시를 베낀다 — 예시의 시각이 진짜 영상 길이와 맞으면 안 본 글이 통과한다
+    if (near := [t for x in re.findall(r"\d+:\d\d", g.TRANSCRIPT_RULES) for t in g._clocks(x) if t < 14 * 3600]):
+        out.append(f"  [지시문의 예시] 어떤 영상과도 맞지 않는 시각이어야 합니다: {near}")
     if g.TRANSCRIPT_RULES.find('"last_lines"') not in range(g.TRANSCRIPT_RULES.find('"last_times"')) or not re.findall(r"'(\d+:\d\d [^']+)'", g.TRANSCRIPT_RULES):
         out.append("  [지시문] 끝 시각만 옮기게 하면 시·분으로 바꾸다 틀립니다 — 끝 줄을 통째로 베끼게 하고, 예시를 보여야 합니다")
     if "길이" in g.TRANSCRIPT_RULES:
