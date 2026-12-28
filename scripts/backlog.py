@@ -152,13 +152,17 @@ def save(state: dict) -> None:
 def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "") -> int:
     """채널의 업로드 목록에서 처음 보는 영상을 더하고 그 수를 돌려준다. 하루 한 번, 지난번에 받은 곳까지만 받는다.
 
-    known: 이미 발행했거나 판정이 끝난 영상. since 를 앞당기면 그 달까지 처음부터 다시 받는다.
+    known: 이미 발행했거나 판정이 끝난 영상. since 를 앞당기면 그 달까지 처음부터 다시 받고, 늦추면 그보다 앞선 영상은 그 자리에서 뺀다.
     """
     from fetch_rss import _hits_in
     from video_budget import _today
     today = today or _today()
     items, through = state["items"], state["through"]
     wider = not state["since"] or since < state["since"]
+    if not wider:               # 오늘 목록을 이미 받았어도 바로 뺀다. 날짜를 적어 두어야 다시 앞당겼을 때 처음부터 받는다
+        state["since"] = since
+        for vid in [v for v, row in items.items() if row[0] < since]:
+            del items[vid]
     if state["checked"] == today and not wider and all(c["channel_id"] in through for c in CHANNELS):
         return 0
     added = 0
@@ -173,8 +177,6 @@ def refresh(state: dict, since: str, known: set[str], page=_page, today: str = "
                 added += 1
         through[cid] = today if ok else done    # 받다 만 채널은 다음 날 그 자리부터 다시
     state.update(since=since, checked=today)
-    for vid in [v for v, row in items.items() if row[0] < since]:
-        del items[vid]
     return added
 
 

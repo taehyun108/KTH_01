@@ -64,6 +64,14 @@ def check_backlog_listing() -> list[str]:
             B.refresh(st, "2026-04-15", set(), page=page, today="2026-12-24")
             if "a2026-05-01" not in st["items"]:
                 out.append("  [더 거슬러 가기] 시작일을 앞당기면 같은 날이라도 그만큼 더 받아야 합니다")
+            # 2026-12-28 '1~6월은 분석 안 해도 될 것 같아' — 그날 목록을 이미 받았으면 다음 날까지 6월 영상이 남아, 그 사이 실행이 그것을 볼 뻔했다
+            asked.clear()
+            B.refresh(st, "2026-07-01", set(), page=page, today="2026-12-24")
+            if any(row[0] < "2026-07-01" for row in st["items"].values()) or "a2026-07-02" not in st["items"] or asked:
+                out.append(f"  [그만 거슬러 가기] 시작일을 늦추면 그보다 앞선 영상은 바로 빠져야 합니다: {sorted(st['items'])}")
+            B.refresh(st, "2026-04-15", set(), page=page, today="2026-12-24")
+            if "a2026-05-01" not in st["items"]:
+                out.append("  [다시 거슬러 가기] 늦췄다가 앞당기면 뺐던 영상을 다시 받아야 합니다")
             yt_meta.available = lambda: True
             if (got := B.members_only("2026-07-01", page=page)) != {"m2026-12-21", "m2026-07-02"}:
                 out.append(f"  [회원 전용 목록] 회원제가 있는 채널에서 기준일까지 받아야 합니다: {sorted(got)}")

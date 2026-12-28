@@ -1,6 +1,6 @@
 {
  "v": 1,
- "changed": "2026-12-28T10:35+09:00",
+ "changed": "2026-12-28T11:53+09:00",
  "channels": [
   {
    "id": "UChlv4GSd7OQl3js-jkLOnFA",
@@ -80,7 +80,7 @@
  ],
  "past": {
   "on": true,
-  "since": "2026-01-01"
+  "since": "2026-07-01"
  },
  "skip_words": [],
  "telegram": true

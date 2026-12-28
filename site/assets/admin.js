@@ -54,7 +54,7 @@
     if (!res.ok) throw new Error(`${name} ${res.status}`);
     return res.json();
   };
-  /* 채널마다·달마다·날마다 센다. 끄거나 뺀 채널의 기다리는 영상은 '남음'에 넣지 않는다. */
+  /* 채널마다·달마다·날마다 센다. 끄거나 뺀 채널, 정한 날짜보다 앞선 영상은 '남음'에 넣지 않는다. */
   function count() {
     const ch = new Map(), months = new Map(), days = new Map();
     const at = (m, k, blank) => { if (!m.has(k)) m.set(k, blank()); return m.get(k); };
@@ -65,14 +65,14 @@
       month(r.date).n++;
       if (r.at) at(days, r.at.slice(0, 10), () => [0, 0])[Date.parse(r.at.slice(0, 10)) - Date.parse(r.date) > 3 * DAY ? 1 : 0]++;
     }
-    const on = new Set(S.base.channels.filter((c) => c.on).map((c) => c.name));
-    let left = 0, late = 0;
+    const on = new Set(S.base.channels.filter((c) => c.on).map((c) => c.name)), since = S.base.past.since, recent = shift(today(), -3);
+    let left = 0, late = 0;             // left: 올라온 지 사흘 넘은 '지난 영상'만 — 그보다 새것은 앞으로 볼 새 영상이다
     for (const row of Object.values(S.back.items)) {
       const [day, score, name] = row.split('|');
-      if (score === '0') continue;                       // 배터리·경제와 상관없는 영상
+      if (score === '0' || day < since) continue;        // 배터리·경제와 상관없는 영상 · 보지 않기로 한 때
       chan(name).left++;
       if (!on.has(name)) continue;
-      left++;
+      if (day < recent) left++;
       if (score === '1') { late++; month(day).late++; } else month(day).left++;     // 1점 = 지난 시황(맨 나중에 본다)
     }
     const seen = Object.entries(S.back.seen || {}).filter(([d]) => d < today()).sort().slice(-3).map(([, n]) => n);
@@ -166,7 +166,7 @@
     const stats = [
       [num(fresh + old), '오늘 올린 글', fresh + old ? `새 영상 ${num(fresh)} · 지난 영상 ${num(old)}` : '아직 없습니다'],
       [num(S.posts.length), '전체 글', `채널 ${S.base.channels.filter((c) => c.on).length}곳`],
-      [num(left), '남은 지난 영상', pace && S.base.past.on ? `하루 ${num(pace)}편쯤 봅니다` : S.base.past.on ? '' : '채우기를 꺼 두었습니다'],
+      [num(left), '남은 지난 영상', !S.base.past.on ? '채우기를 꺼 두었습니다' : !left ? '모두 봤습니다' : pace ? `하루 ${num(pace)}편쯤 봅니다` : ''],
       [`${Math.round(used / all * 100)}%`, '오늘 쓴 무료 한도', `${span(untilReset())} 뒤 다시 찹니다`],
     ];
     return `<dl class="a-stats">${stats.map(([n, t, s]) => `<div><dt>${t}</dt><dd>${n}</dd><dd class="sub">${s}</dd></div>`).join('')}</dl>
@@ -185,7 +185,7 @@
     const { months } = S.sum, past = S.base.past;
     const goal = `${past.since.slice(0, 4)}년 ${+past.since.slice(5, 7)}월`;
     if (!past.on) return `지난 영상 채우기를 꺼 두어 새 영상만 봅니다. ${num(left)}편이 기다리고 있습니다.`;
-    if (!left) return `${goal}까지 다 채웠습니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
+    if (!left) return `${goal} 영상까지 다 봤습니다. 이제 새 영상만 올라옵니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
     const now = [...months.keys()].sort().reverse().find((m) => m < today().slice(0, 7) && months.get(m).left);
     return (now ? `지금 <b>${monthText(now)}</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal} 영상까지 다 봅니다.` : `${goal} 영상까지 볼 차례입니다.`);
   }

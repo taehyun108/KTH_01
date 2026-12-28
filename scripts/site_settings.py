@@ -46,7 +46,7 @@ DEFAULT: dict[str, Any] = {
         ("CNBC International", "UCo7a6riBFJ3tkeHjvkXPn1g"),
         ("The Wall Street Journal", "UCK7tptUDHh-RYDsdxO1-5QQ"),
     )],
-    "past": {"on": True, "since": "2026-01-01"},      # 지난 영상을 채울지, 어디까지 거슬러 올라갈지
+    "past": {"on": True, "since": "2026-07-01"},      # 지난 영상을 채울지, 어디까지 거슬러 올라갈지(1~6월은 너무 오래된 이야기라 보지 않는다 — 2026-12-28 사용자)
     "skip_words": [],                                   # 제목에 이 낱말이 있으면 글을 만들지 않는다
     "telegram": True,                                   # 새 글 알림을 텔레그램으로 보낼지
 }
