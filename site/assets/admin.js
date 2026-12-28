@@ -27,7 +27,8 @@
     'summarize-url.yml': '주소로 글 만들기', 'delete-report.yml': '글 지우기', 'send-report.yml': '텔레그램으로 보내기', 'afternoon.yml': '낮 실행 기다리기', 'verify.yml': '코드 점검' };
   const HELPERS = ['afternoon.yml', 'verify.yml', 'pages.yml'];      // 다른 일에 딸려 도는 것 — 실패했을 때만 보인다
 
-  const S = { base: null, draft: null, posts: null, back: null, used: null, lock: null, runs: null, more: {}, sum: null, picked: new Set(), q: '', show: 30, sending: false };
+  // base: 저장소에 있는 설정 · draft: 화면에서 고치는 중인 설정 · sum: 세어 둔 것 · inv: 투자 거장 자료(실행 탭을 열 때 받는다)
+  const S = { base: null, draft: null, sending: false, lock: null, posts: null, back: null, used: null, sum: null, runs: null, more: {}, inv: undefined, picked: new Set(), q: '', show: 30 };
   const keep = {
     get: (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch { return null; } },
     set: (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch { /* 못 적어도 화면은 된다 */ } },
@@ -53,7 +54,7 @@
     if (!res.ok) throw new Error(`${name} ${res.status}`);
     return res.json();
   };
-  /* 채널마다·달마다·날마다 센다. 꺼 둔 채널의 기다리는 영상은 '남음'에 넣지 않는다. */
+  /* 채널마다·달마다·날마다 센다. 끄거나 뺀 채널의 기다리는 영상은 '남음'에 넣지 않는다. */
   function count() {
     const ch = new Map(), months = new Map(), days = new Map();
     const at = (m, k, blank) => { if (!m.has(k)) m.set(k, blank()); return m.get(k); };
@@ -64,13 +65,13 @@
       month(r.date).n++;
       if (r.at) at(days, r.at.slice(0, 10), () => [0, 0])[Date.parse(r.at.slice(0, 10)) - Date.parse(r.date) > 3 * DAY ? 1 : 0]++;
     }
-    const off = new Set(S.base.channels.filter((c) => !c.on).map((c) => c.name));
+    const on = new Set(S.base.channels.filter((c) => c.on).map((c) => c.name));
     let left = 0, late = 0;
     for (const row of Object.values(S.back.items)) {
       const [day, score, name] = row.split('|');
       if (score === '0') continue;                       // 배터리·경제와 상관없는 영상
       chan(name).left++;
-      if (off.has(name)) continue;
+      if (!on.has(name)) continue;
       left++;
       if (score === '1') { late++; month(day).late++; } else month(day).left++;     // 1점 = 지난 시황(맨 나중에 본다)
     }
@@ -81,7 +82,6 @@
 
   // ── 바꾼 것 ──────────────────────────────────────────────
   const copy = (x) => JSON.parse(JSON.stringify(x));
-  const nameOf = (id) => (S.base.channels.find((c) => c.id === id) || {}).name || id;
   /* 지금 설정과 견줘 할 일 목록과 사람이 읽을 말을 만든다 — [{op…}, '채널 끄기: 삼프로TV'] */
   function changes() {
     const a = S.base, b = S.draft, out = [];
@@ -108,18 +108,28 @@
     const body = (lines) => `관리자 페이지에서 보낸 요청입니다. 초록 버튼을 누르면 자동으로 반영되고 이 이슈는 닫힙니다.\n\n${lines.join('\n')}\n\n\`\`\`json\n${JSON.stringify({ v: 1, ops: rows.map(([op]) => op) })}\n\`\`\`\n`;
     const text = [body(list), body([])].find((t) => Master.issueUrl(title, t).length < 7800);
     if (text) return Master.request({ name, auto, title, body: text });
-    await sure({ title: '한 번에 보내기에는 너무 많습니다', html: '<p>일부만 되돌리고 나누어 저장해 주세요.</p>', yes: '알겠습니다' });
+    await tell('한 번에 보내기에는 너무 많습니다', '일부만 되돌리고 나누어 저장해 주세요.');
     return null;
   }
-  async function save() {
+  function save() {
     const rows = changes();
-    if (!rows.length) return;
+    if (rows.length) adopt(send(rows.length === 1 ? rows[0][1].split(':')[0] : `설정 ${rows.length}가지 바꾸기`, rows));
+  }
+  /* 설정을 바꾸는 요청이 끝나면 저장소에 있는 것을 다시 받아 보여 준다 — 일부만 됐어도 그것이 정답이다. */
+  async function adopt(asked) {
+    const sent = copy(S.draft), before = new Set(S.base.channels.map((c) => c.id));
     S.sending = true; draw();
-    const got = await send(rows.length === 1 ? rows[0][1].split(':')[0] : `설정 ${rows.length}가지 바꾸기`, rows);
+    const got = await asked;
     S.sending = false;
-    if (got && got.text) {        // 일부만 됐어도 저장소에 있는 것이 정답이다 — 다시 받아 보여 준다
+    if (got && got.text) {
+      const later = JSON.stringify(S.draft) !== JSON.stringify(sent) && S.draft;
       try { settle(await Master.api('contents/site/data/settings.json?ref=main', true)); keep.set(FRESH, S.base); }
-      catch { if (got.ok) { const { add, ...rest } = S.draft; settle(rest); } }
+      catch { if (got.ok) { const { add, ...rest } = sent; settle(rest); } }
+      if (later) {              // 보내 놓고 기다리는 동안 더 바꾼 것은 남긴다
+        later.add = later.add.filter((u) => !sent.add.includes(u));
+        later.channels.push(...copy(S.base.channels.filter((c) => !before.has(c.id))));
+        edit((d) => Object.assign(d, later));
+      }
       if (S.posts) count();
     }
     draw();
@@ -129,18 +139,19 @@
   const sw = (on, id, label) => `<button type="button" class="a-sw" role="switch" aria-checked="${on}" data-sw="${esc(id)}" aria-label="${esc(label)}"><i></i></button>`;
   const box = (title, body, lead = '') => `<section class="a-box"><h2>${title}</h2>${lead ? `<p class="a-lead">${lead}</p>` : ''}${body}</section>`;
   const wait = '<p class="a-wait">불러오는 중…</p>';
-  function sure({ title, html, yes, danger }) {
+  const tell = (title, text) => sure({ title, html: `<p>${esc(text)}</p>`, yes: '알겠습니다', only: true });
+  function sure({ title, html, yes, danger, only }) {
     return new Promise((done) => {
       const d = document.createElement('dialog');
       d.className = 'mdlg';
-      d.innerHTML = `<h2>${esc(title)}</h2><div class="a-sure">${html}</div><div class="mdlg-btns"><button type="button" class="btn">취소</button><button type="button" class="btn ${danger ? 'danger' : 'solid'}">${esc(yes)}</button></div>`;
+      d.innerHTML = `<h2>${esc(title)}</h2><div class="a-sure">${html}</div><div class="mdlg-btns"><button type="button" class="btn" ${only ? 'hidden' : ''}>취소</button><button type="button" class="btn ${danger ? 'danger' : 'solid'}">${esc(yes)}</button></div>`;
       const [no, go] = $$('button', d);
       let ok = false;
       no.onclick = () => d.close();
       go.onclick = () => { ok = true; d.close(); };
       d.onclick = (e) => { if (e.target === d) d.close(); };
       d.onclose = () => { d.remove(); done(ok); };
-      document.body.appendChild(d); d.showModal(); no.focus();
+      document.body.appendChild(d); d.showModal(); (only ? go : no).focus();
     });
   }
 
@@ -158,7 +169,7 @@
       [num(left), '남은 지난 영상', pace && S.base.past.on ? `하루 ${num(pace)}편쯤 봅니다` : S.base.past.on ? '' : '채우기를 꺼 두었습니다'],
       [`${Math.round(used / all * 100)}%`, '오늘 쓴 무료 한도', `${span(untilReset())} 뒤 다시 찹니다`],
     ];
-    return `<dl class="a-stats">${stats.map(([n, t, s]) => `<div><dt>${t}</dt><dd>${n}</dd><p>${s}</p></div>`).join('')}</dl>
+    return `<dl class="a-stats">${stats.map(([n, t, s]) => `<div><dt>${t}</dt><dd>${n}</dd><dd class="sub">${s}</dd></div>`).join('')}</dl>
       <div class="a-two">
         ${box('지난 영상, 어디까지 채웠나', ladder(), progress(left, pace))}
         <div>
@@ -168,14 +179,15 @@
       </div>
       ${box('최근 실행 <button type="button" class="a-text" id="again">새로 고침</button>', runList())}`;
   }
+  const monthText = (m) => `${m.slice(0, 4) === today().slice(0, 4) ? '' : `${m.slice(0, 4)}년 `}${+m.slice(5, 7)}월`;
   const monthName = (m, first) => `${first || m.endsWith('-12') ? `<small>${m.slice(0, 4)}</small>` : ''}${+m.slice(5)}월`;
   function progress(left, pace) {
     const { months } = S.sum, past = S.base.past;
-    const goal = `${past.since.slice(0, 4)}년 ${+past.since.slice(5, 7)}월`;
+    const goal = monthText(past.since);
     if (!past.on) return `지난 영상 채우기를 꺼 두어 새 영상만 봅니다. ${num(left)}편이 기다리고 있습니다.`;
-    if (!left) return `${goal}까지 다 채웠습니다. 더 거슬러 가려면 <a href="#publish">발행</a> 탭에서 날짜를 앞당기세요.`;
+    if (!left) return `${goal}까지 다 채웠습니다. 더 거슬러 가려면 <a href="#settings">설정</a> 탭에서 날짜를 앞당기세요.`;
     const now = [...months.keys()].sort().reverse().find((m) => m < today().slice(0, 7) && months.get(m).left);
-    return (now ? `지금 <b>${+now.slice(5)}월</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal}까지 닿습니다.` : `목표는 ${goal}까지입니다.`);
+    return (now ? `지금 <b>${monthText(now)}</b> 영상을 보고 있습니다. ` : '') + (pace ? `이대로면 <b>${md(shift(today(), Math.ceil(left / pace)))}쯤</b> ${goal}까지 닿습니다.` : `목표는 ${goal}까지입니다.`);
   }
   /* 달마다 올린 글과 남은 영상 — 위에서 아래로 채워 내려간다 */
   function ladder() {
@@ -246,8 +258,8 @@
     return '';
   }
 
-  // ── 발행 ────────────────────────────────────────────────
-  function tabPublish() {
+  // ── 설정 ────────────────────────────────────────────────
+  function tabSettings() {
     const d = S.draft, b = S.base;
     let tip = '';
     if (S.sum && d.past.on && d.past.since < b.past.since) {
@@ -276,8 +288,14 @@
   }
 
   // ── 실행 ────────────────────────────────────────────────
+  const last = (f) => (Array.isArray(S.runs) && S.runs.find((r) => fileOf(r) === f && r.conclusion !== 'skipped')) || S.more[f];
+  async function runNow(key) {
+    const [, name, , , f] = RUNS.find((r) => r[0] === key), r = last(f);
+    if (r && state(r)[0] === 'go' && !(await sure({ title: '지금 돌고 있습니다', html: `<p>${esc(FLOWS[f])} 실행이 아직 끝나지 않았습니다. 끝난 뒤에 한 번 더 돌릴까요?</p>`, yes: '한 번 더' }))) return;
+    const got = await send(name, [[{ op: 'run', what: key }, `${name} 실행`]]);
+    if (got && got.ok) setTimeout(loadRuns, 5e3);
+  }
   function tabRun() {
-    const last = (f) => (Array.isArray(S.runs) && S.runs.find((r) => fileOf(r) === f && r.conclusion !== 'skipped')) || S.more[f];
     const made = { news: S.inv && (S.inv.news || {}).at, investors: S.inv && S.inv.generated_at };       // 둘은 같은 워크플로라, 페이지에 적힌 때를 쓴다
     return box('지금 바로 실행하기', `<ul class="a-list a-do">${RUNS.map(([k, name, what, min, f, auto]) => {
       const r = f !== 'investors.yml' && last(f), st = r && state(r);
@@ -301,8 +319,7 @@
   // ── 글 ──────────────────────────────────────────────────
   function found() {
     const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const hit = words.length ? S.posts.filter((r) => { const t = `${r.title} ${r.channel} ${r.summary}`.toLowerCase(); return words.every((w) => t.includes(w)); }) : S.posts;
-    return hit;
+    return words.length ? S.posts.filter((r) => { const t = `${r.title} ${r.channel} ${r.summary}`.toLowerCase(); return words.every((w) => t.includes(w)); }) : S.posts;
   }
   function postRows() {
     const rows = found();
@@ -363,14 +380,17 @@
   }
 
   // ── 화면 ────────────────────────────────────────────────
-  const TABS = { now: ['현황', tabNow], channels: ['채널', tabChannels], publish: ['발행', tabPublish], run: ['실행', tabRun], posts: ['글', tabPosts], password: ['비밀번호', tabPassword] };
+  const TABS = { now: ['현황', tabNow], channels: ['채널', tabChannels], settings: ['설정', tabSettings], run: ['실행', tabRun], posts: ['글', tabPosts], password: ['비밀번호', tabPassword] };
   const where = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'now');
+  let shown = '';
   function draw() {
     if (!S.base) return;
-    const tab = where(), app = $('#app'), focus = document.activeElement && document.activeElement.id;
+    const tab = where(), app = $('#app'), here = document.activeElement;
+    const typed = tab === shown ? $$('input:not([type=checkbox]):not([type=date])', app).map((x) => [x.id || x.name, x.value, x === here]) : [];       // 적던 글과 자리를 지킨다
+    shown = tab;
     $('#tabs nav').innerHTML = Object.entries(TABS).map(([k, [t]]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('');
     app.innerHTML = (S.lock && S.lock.first && tab !== 'password' ? '<p class="a-warn"><span><b>처음 비밀번호를 그대로 쓰고 있습니다.</b> 예전에 사이트 코드에 적혀 있던 값이라 누구나 알 수 있습니다.</span><a class="btn solid" href="#password">비밀번호 바꾸기</a></p>' : '') + TABS[tab][1]();
-    if (focus && $(`#${focus}`)) $(`#${focus}`).focus();
+    for (const [k, v, on] of typed) { const x = $(`#${k}, [name=${k}]`, app); if (x) { x.value = v; if (on) x.focus(); } }
     drawBar(tab);
     if (tab === 'run') loadRare();
   }
@@ -393,17 +413,17 @@
     else if (d.sw === 'telegram') edit((x) => { x.telegram = !x.telegram; });
     else if (d.sw) {
       const c = S.draft.channels.find((x) => x.id === d.sw);
-      if (c.on && S.draft.channels.filter((x) => x.on).length === 1) { sure({ title: '하나는 켜 두어야 합니다', html: '<p>모두 끄면 새 글이 올라오지 않습니다.</p>', yes: '알겠습니다' }); return; }
+      if (c.on && S.draft.channels.filter((x) => x.on).length === 1) { tell('하나는 켜 두어야 합니다', '모두 끄면 새 글이 올라오지 않습니다.'); return; }
       edit(() => { c.on = !c.on; });
     } else if (d.drop) {
       if (S.draft.channels.filter((x) => x.on && x.id !== d.drop).length) edit((x) => { x.channels = x.channels.filter((c) => c.id !== d.drop); });
-      else sure({ title: '하나는 켜 두어야 합니다', html: '<p>켜 둔 채널이 이것뿐이라 뺄 수 없습니다.</p>', yes: '알겠습니다' });
+      else tell('하나는 켜 두어야 합니다', '켜 둔 채널이 이것뿐이라 뺄 수 없습니다.');
     } else if (d.back) edit((x) => { x.channels = S.base.channels.filter((c) => c.id === d.back || x.channels.some((y) => y.id === c.id)).map((c) => x.channels.find((y) => y.id === c.id) || copy(c)); });
     else if (d.undo) edit((x) => x.add.splice(+d.undo, 1));
     else if (d.word) edit((x) => x.skip_words.splice(+d.word, 1));
-    else if (d.run) send(RUNS.find((r) => r[0] === d.run)[1], [[{ op: 'run', what: d.run }, `${RUNS.find((r) => r[0] === d.run)[1]} 실행`]]).then((got) => { if (got && got.ok) setTimeout(loadRuns, 5e3); });
+    else if (d.run) runNow(d.run);
     else if (d.pick) {
-      if (t.checked && S.picked.size >= LIMIT.posts) { t.checked = false; sure({ title: `한 번에 ${LIMIT.posts}편까지 고를 수 있습니다`, html: '<p>먼저 고른 글부터 처리해 주세요.</p>', yes: '알겠습니다' }); return; }
+      if (t.checked && S.picked.size >= LIMIT.posts) { t.checked = false; tell(`한 번에 ${LIMIT.posts}편까지 고를 수 있습니다`, '먼저 고른 글부터 처리해 주세요.'); return; }
       if (t.checked) S.picked.add(d.pick); else S.picked.delete(d.pick);
       drawBar();
     } else if (d.bar === 'undo') { S.draft = { ...copy(S.base), add: [] }; keep.set(DRAFT, null); draw(); }
@@ -419,9 +439,12 @@
     e.preventDefault();
     const f = e.target;
     if (f.id === 'pw') { changePassword(f); return; }
-    const text = f.elements[0].value;
-    if (f.id === 'add-ch') { const why = addChannel(text); if (why) $('#ch-err').textContent = why; else $('#add-ch input').focus(); }
-    if (f.id === 'add-word') { const why = addWord(text); if (why) $('#w-err').textContent = why; else $('#add-word input').focus(); }
+    const box = f.elements[0], text = box.value;
+    if (f.id === 'add-ch' || f.id === 'add-word') {
+      box.value = '';                   // 되면 비우고, 안 되면 적은 것을 돌려놓는다
+      const why = f.id === 'add-ch' ? addChannel(text) : addWord(text);
+      if (why) { box.value = text; $(f.id === 'add-ch' ? '#ch-err' : '#w-err').textContent = why; }
+    }
     if (f.id === 'make') {
       const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(text);
       const has = m && S.posts.find((r) => r.video_id === m[1]);
@@ -457,7 +480,8 @@
       if (draft && draft.on === S.base.changed) { S.draft = draft.draft; keep.set(DRAFT, draft); }
     } catch { $('#app').innerHTML = '<p class="a-wait">설정을 받지 못했습니다. 새로고침해 주세요.</p>'; return; }
     draw();
-    Master.resume();
+    const going = Master.resume();
+    if (going) adopt(going);
     loadRuns();
     try {
       const [posts, back, used] = await Promise.all([file('reports'), file('backlog'), file('video_budget')]);

@@ -112,11 +112,19 @@ const Master = (() => {
     document.addEventListener('visibilitychange', f);
   });
 
-  async function watch(title, since, say) {
-    let issue = null;
+  /* 요청이 이슈로 올라왔는지, 끝났는지 본다. alive 가 거짓이 되면 그만 묻는다. */
+  async function watch(title, since, say, alive) {
+    let issue = null, fails = 0;
     for (const s of BEATS) {
       await sleep(s * 1000);
       await until(shown);
+      if (!alive()) return null;
+      try { const got = await look(); if (got) return got; fails = 0; }
+      catch (e) { if (e.limited || ++fails > 2) throw e; }        // 잠깐 끊긴 것은 다음 번에 다시 본다
+    }
+    return { issue, late: true };
+
+    async function look() {
       if (!issue) {
         const rows = await api('issues?state=all&sort=created&direction=desc&per_page=10');
         issue = rows.find((x) => x.title.trim() === title.trim() && Date.parse(x.created_at) >= since - 600e3) || null;      // 기기 시계가 몇 분 틀려도 찾는다
@@ -129,13 +137,13 @@ const Master = (() => {
         const said = await api(`issues/${issue.number}/comments?per_page=5`);
         return { issue, text: said.length ? said[said.length - 1].body : '처리가 끝났습니다.' };
       }
+      return null;
     }
-    return { issue, late: true };
   }
 
   /* 요청 하나를 GitHub 창으로 보내고, 화면 아래 칸에서 끝날 때까지 따라간다.
      열리지 않은 창(팝업 차단)이나 다시 온 화면에서도 이어 갈 수 있게 링크와 기록을 남긴다. */
-  let panel = null, turn = 0;
+  let panel = null, quit = () => {};
   function draw(job, step, extra) {
     if (!panel) { panel = document.createElement('aside'); panel.className = 'rq'; panel.setAttribute('aria-live', 'polite'); document.body.appendChild(panel); }
     const at = { open: 0, work: 1, done: 2, bad: 2, late: 2 }[step];
@@ -149,17 +157,20 @@ const Master = (() => {
     panel.className = `rq ${step}`;
     panel.innerHTML = `<div class="rq-head"><strong>${esc(job.name)}</strong><button type="button" class="rq-x" aria-label="닫기">✕</button></div>
       <ol>${steps.map((t, i) => `<li class="${i < at ? 'past' : i === at ? 'now' : ''}">${t}</li>`).join('')}</ol>`;
-    panel.querySelector('.rq-x').onclick = () => { turn++; store.set(ASKED, ''); panel.remove(); panel = null; };
+    panel.querySelector('.rq-x').onclick = () => { quit(); store.set(ASKED, ''); panel.remove(); panel = null; };
   }
+  /* 끝난 결과. 칸을 닫았거나 다른 요청을 새로 보냈으면 null */
   async function follow(job) {
-    const mine = ++turn;
-    const say = (step, issue) => { if (mine === turn) draw(job, step, { issue }); };
+    quit();
+    let mine = true;
+    const left = new Promise((r) => { quit = () => { mine = false; r(null); }; });
+    const say = (step, issue) => { if (mine) draw(job, step, { issue }); };
     store.set(ASKED, JSON.stringify(job));
     say('open');
     let got;
-    try { got = await watch(job.title, job.at, say); }
+    try { got = await Promise.race([watch(job.title, job.at, say, () => mine), left]); }
     catch (e) { got = { text: `⚠️ ${e.message}\n결과는 GitHub 이슈에서 볼 수 있습니다.` }; }
-    if (mine !== turn) return null;
+    if (!mine || !got) return null;
     store.set(ASKED, '');
     const ok = !got.late && !/^(⚠️|⏳)/.test(got.text || '');
     draw(job, got.late ? 'late' : ok ? 'done' : 'bad', got);
@@ -172,11 +183,14 @@ const Master = (() => {
     if (auto) window.open(job.url, '_blank', 'noopener');
     return follow(job);
   }
+  /* GitHub 창에 다녀오는 사이 화면이 새로 열렸으면 이어서 따라간다. 따라갈 것이 없으면 null (휴대폰은 뒤에 둔 화면을 자주 닫는다) */
   function resume() {
     try {
       const job = JSON.parse(store.get(ASKED) || 'null');
-      if (job && Date.now() - job.at < 15 * 60e3) follow(job); else store.set(ASKED, '');
-    } catch { store.set(ASKED, ''); }
+      if (job && Date.now() - job.at < 15 * 60e3) return follow(job);
+    } catch { /* 깨진 기록은 버린다 */ }
+    store.set(ASKED, '');
+    return null;
   }
 
   return { REPO, isOn, off, allow, ask, unlock, recheck, readLock, newLock, issueUrl, request, resume, api, esc };
