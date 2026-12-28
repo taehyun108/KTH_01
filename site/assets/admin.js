@@ -412,7 +412,7 @@
         <li><b>들어 있던 글을 모두 지우고, 복사한 코드를 붙여 넣으세요.</b>
           <span>글이 있는 곳을 한 번 누른 뒤 <kbd>${key} A</kbd> <kbd>${key} V</kbd> <kbd>${key} S</kbd> 를 차례로 누르면 지우고, 넣고, 저장까지 됩니다.</span></li>
         <li><b>오른쪽 위 <kbd>배포</kbd> 를 누르고 <kbd>새 배포</kbd> 를 고르세요.</b>
-          <span>톱니바퀴를 눌러 <kbd>웹 앱</kbd> 을 고릅니다. ‘액세스 권한이 있는 사용자’를 <kbd>모든 사용자</kbd> 로 바꾸고 <kbd>배포</kbd> 를 누릅니다.</span></li>
+          <span>톱니바퀴를 눌러 <kbd>웹 앱</kbd> 을 고릅니다. ‘액세스 권한이 있는 사용자’를 <kbd>모든 사용자</kbd> 로 바꾸고 <kbd>배포</kbd> 를 누릅니다. 이름이 비슷한 ‘Google 계정이 있는 모든 사용자’를 고르면 알림이 가지 않습니다.</span></li>
         <li><b><kbd>액세스 승인</kbd> 을 누르고 내 계정을 고르세요.</b>
           <span>‘Google에서 확인하지 않은 앱’이 나오면 왼쪽 아래 <kbd>고급</kbd> 을 누르고, 그 아래 <kbd>제목 없는 프로젝트(으)로 이동</kbd> 을 누릅니다. 방금 직접 붙여 넣은 코드라서 나오는 안내입니다. 다음 화면에 네모 칸이 있으면 모두 고르고 <kbd>계속</kbd> 이나 <kbd>허용</kbd> 을 누릅니다.</span></li>
         <li><b>마지막에 나온 웹 앱 URL 을 복사해 여기에 붙여 넣으세요.</b>
@@ -468,7 +468,7 @@
     let got = null;
     try { got = await Master.mailer(id, { do: 'list' }); } catch { /* 구글 로그인 화면이나 오류 화면이 돌아온 때 */ }
     if (got && WHY[got.why]) return mailSay('link', WHY[got.why]);
-    if (!got || !got.ok) return mailSay('link', '구글 스크립트가 답하지 않습니다. 4번에서 ‘액세스 권한이 있는 사용자’를 [모든 사용자]로 바꿨는지, 5번을 끝까지 했는지 봐 주세요.');
+    if (!got || !got.ok) return mailSay('link', '구글 스크립트가 답하지 않습니다. 4번에서 ‘액세스 권한이 있는 사용자’를 [모든 사용자]로 했는지(‘Google 계정이 있는 모든 사용자’가 아닙니다), 5번을 끝까지 했는지 봐 주세요.');
     const sent = await Master.mailer(id, { do: 'test' }).catch(() => ({}));
     S.post = { id, ...got };
     S.mail = sent.ok ? { at: 'list', good: true, text: '이어졌습니다. 방금 시험 메일을 보냈습니다. 도착하면 화면 아래의 [저장]을 눌러 주세요.' } : { at: 'list', text: `이어졌지만 시험 메일은 보내지 못했습니다. ${said(sent)}` };
