@@ -15,6 +15,7 @@ import json
 import re
 import sys
 
+import era
 from config import NEWS_DIR, REPORTS_JSON
 from org_names import RENAMED, find_outdated, fix_misheard, with_new_name
 
@@ -35,11 +36,12 @@ def scan() -> list[tuple[str, str, str]]:
             continue
         for old, new in find_outdated(_text_of(f)):
             out.append((f.name, old, new))
+        out += [(f.name, was, now) for was, now in era.find(f.read_text(encoding="utf-8"), f.name)[:2]]
     # 목록(reports.json)의 제목·요약도 함께 본다
     data = json.loads(REPORTS_JSON.read_text(encoding="utf-8"))
     for r in data.get("reports", []):
         blob = f"{r.get('title','')} {r.get('summary','')} {r.get('channel','')}"
-        for old, new in find_outdated(blob):
+        for old, new in find_outdated(blob) + era.find(blob, r.get("date")):
             out.append(("reports.json:" + r.get("id", "?"), old, new))
     return out
 
@@ -61,13 +63,13 @@ def fix() -> int:
             continue
         h = f.read_text(encoding="utf-8")
         orig = h
-        h = fix_text_only(h)
+        h = era.fix(fix_text_only(h), f.name)
         if h != orig:
             f.write_text(h, encoding="utf-8")
             n += 1
     import report_archive
     reports = report_archive.load()
-    fixed = [{**r, **{k: with_new_name(fix_misheard(r.get(k, ""))) for k in ("title", "summary")}} for r in reports]
+    fixed = [{**r, **{k: era.fix(with_new_name(fix_misheard(r.get(k, ""))), r.get("date")) for k in ("title", "summary")}} for r in reports]
     if fixed != reports:
         report_archive.save(fixed)
     print(f"[명칭] {n}개 파일 · 목록 {sum(a != b for a, b in zip(fixed, reports))}건 교정")
@@ -80,9 +82,9 @@ def main() -> int:
         return 0
     hits = scan()
     if not hits:
-        print(f"명칭 검사 통과 — 등록된 변경 {len(RENAMED)}건 기준, 옛 명칭 사용 0건")
+        print(f"명칭 검사 통과 — 등록된 변경 {len(RENAMED)}건 기준, 옛 명칭 사용 0건 · 그때 자리에 없던 사람·선거 이름 0건")
         return 0
-    print(f"옛 명칭 {len(hits)}건 발견:", file=sys.stderr)
+    print(f"옛 명칭·시점이 어긋난 말 {len(hits)}건 발견:", file=sys.stderr)
     for where, old, new in hits:
         print(f"  {where}\n      '{old}' → 현재는 '{new}'", file=sys.stderr)
     print("\n  scripts/check_names.py --fix 로 '옛이름(현 새이름)' 병기 교정이 가능합니다.",

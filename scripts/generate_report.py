@@ -30,6 +30,7 @@ import gh_models
 from config import (GEMINI_MODEL, GEMINI_MODEL_PIN, NEWS_DIR, DRAFTS_DIR,
                     CATEGORIES, normalize_category, normalize_relation)
 import figures
+import era
 from org_names import fix_misheard, prompt_block, with_new_name
 
 # 리포트 말투/프롬프트 버전. 이 값이 바뀌면 regenerate.py 가 옛 버전 리포트를 새로 만든다.
@@ -355,10 +356,14 @@ def _as_of(meta: dict[str, Any]) -> date | None:
 
 
 def _past_note(meta: dict[str, Any]) -> str:
-    """지난 영상에 붙이는 안내 — 모델은 영상이 언제 올라왔는지 모르므로 '다음 주 FOMC' 를 앞으로의 일로 쓴다."""
+    """시점 안내. 그때 누가 그 자리에 있었는지는 모든 영상에(era.note), '그날의 이야기로 쓰라'는 말은 지난 영상에 붙인다.
+
+    모델은 영상이 언제 올라왔는지 모르므로 '다음 주 FOMC' 를 앞으로의 일로 쓰고, '의장'·'선거'를 제 기억(2024년)으로 채운다.
+    """
+    who = era.note(meta.get("published"))
     if not (d := _as_of(meta)):
-        return ""
-    return (f"\n\n[지난 영상] 이 영상은 {d.year}년 {d.month}월 {d.day}일에 올라왔다. 말 속의 '오늘·이번 주·다음 달·올해'는 그날 기준이다. "
+        return who
+    return (f"{who}\n\n[지난 영상] 이 영상은 {d.year}년 {d.month}월 {d.day}일에 올라왔다. 말 속의 '오늘·이번 주·다음 달·올해'는 그날 기준이다. "
             f"리포트도 그날의 이야기로 쓴다. 시세·전망·일정은 '{d.month}월 {d.day}일 기준', '당시'처럼 시점을 밝히고 지금의 일처럼 쓰지 않는다. "
             "그 뒤에 일어난 일은 아는 것이 있어도 덧붙이지 않는다.")
 
@@ -2425,6 +2430,7 @@ def process_video(meta: dict[str, Any], force: bool = False, scope: str = "batte
     if (odd := foreign_part(data)):
         raise TryAgain(f"분석 결과의 {odd}이(가) 한국어가 아님")
     data = with_new_name(figures.fix_units(figures.korean_units(fix_misheard(data))))
+    data = era.fix(data, meta.get("published") or date.today())     # 중간선거를 '대선'으로, 현직을 '전 대통령'으로 적은 것
     if (bad := figures.mismatched(data)):       # 자막 레이어는 이미 다시 물어 걸렀다. 나머지는 모델이 덧붙인 환산만 뺀다
         print(f"  [수치] {meta['video_id']}: 맞지 않는 환산을 뺍니다 — {' / '.join(bad[:3])}", file=sys.stderr)
         data = figures.drop_conversion(data, bad)
