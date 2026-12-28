@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "krx·fdr·uslist·yahoo·sec·trade·invest·ipo·bars·captions·ecos·news·history·econ·links 중 일부(공백 구분). 비우면 기본 5개"
+        description: "krx·fdr·uslist·yahoo·sec·trade·invest·ipo·bars·captions·ecos·news·history·econ·links·mail 중 일부(공백 구분). 비우면 기본 5개"
         required: false
         default: ""
       tickers:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pykrx finance-datareader yfinance
+      - run: pip install -r requirements.txt pykrx finance-datareader yfinance playwright
       - name: Probe
         env:
           PYTHONUNBUFFERED: "1"

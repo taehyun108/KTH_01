@@ -528,10 +528,39 @@ def links() -> None:
             print(f"  {mark} {state:<18} {'/'.join(dict.fromkeys(pages)):<14} {u[:120]}" + (f"  → {moved[:110]}" if moved else ""))
 
 
+def mail() -> None:
+    """관리자 화면이 보내는 알림 메일을 전달 서비스가 받아 주는지 — 진짜 크롬에서 우리 master.js 를 그대로 돌린다.
+    주소는 아무에게도 가지 않는 예약 주소(example.com)이고, 화면 주소도 example.com 으로 흉내 낸다."""
+    section("알림 메일(FormSubmit)")
+    import mimetypes
+    from pathlib import Path
+    from playwright.sync_api import sync_playwright
+    site = Path(__file__).resolve().parent.parent / "site"
+
+    def page_file(route):
+        f = site / route.request.url.split("example.com/", 1)[1].split("?")[0].split("#")[0]
+        f = f / "index.html" if f.is_dir() else f
+        route.fulfill(body=f.read_bytes(), content_type=mimetypes.guess_type(f.name)[0] or "text/html") if f.is_file() else route.fulfill(status=404)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        page = browser.new_page(locale="ko-KR")
+        page.route("https://example.com/**", page_file)
+        page.on("response", lambda r: print(f"    {r.request.method} {r.status} {r.url[:70]} · {r.headers.get('content-type')} · 허용 {r.headers.get('access-control-allow-origin')} · {r.headers.get('server')}") if "formsubmit" in r.url else None)
+        page.on("requestfailed", lambda r: print(f"    막힘 {r.method} {r.url[:70]} · {r.failure}") if "formsubmit" in r.url else None)
+        page.on("console", lambda m: print(f"    콘솔 {m.text[:200]}") if "formsubmit" in m.text else None)
+        page.goto("https://example.com/admin/")
+        send = "([to, s, rows]) => Master.mail(to, s, rows).then((r) => JSON.stringify(r), (e) => '실패 ' + e.name + ': ' + e.message)"
+        for label, args in (("화면이 보내는 그대로(한글)", ["nobody@example.com", "[이차전지 리포트] 알림 메일 확인", {"안내": "확인용입니다."}]),
+                            ("영어로만", ["nobody@example.com", "Report site check", {"note": "check"}]),
+                            ("없는 문자열로", ["ab12" * 8, "[이차전지 리포트] 시험 메일", {"안내": "시험"}])):
+            attempt(label, lambda: page.evaluate(send, args)[:400])
+        browser.close()
+
+
 if __name__ == "__main__":
     which = sys.argv[1:] or ["krx", "fdr", "yahoo", "sec", "trade"]
     for name, fn in (("krx", krx), ("fdr", fdr), ("yahoo", yahoo), ("sec", sec), ("trade", trade_sources),
-                     ("uslist", us_list), ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("econ", econ), ("links", links)):
+                     ("uslist", us_list), ("invest", invest), ("ipo", ipo), ("bars", bars), ("captions", captions), ("ecos", ecos), ("news", news), ("history", history), ("econ", econ), ("links", links), ("mail", mail)):
         if name in which:
             try:
                 fn()
