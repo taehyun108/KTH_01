@@ -83,9 +83,9 @@ def check_index_guard_context() -> list[str]:
     ref = [{"title": f"코스피 {v}선", "summary": ""} for v in (4900, 5000, 5100)]
     base = {"_transcript_source": "gemini-video", "relation": "indirect"}
 
-    def rejects(data):
+    def rejects(data, title="", description=""):
         try:
-            g.verify_grounding({**base, **data}, {"title": "", "description": ""}, "", reference=ref)
+            g.verify_grounding({**base, **data}, {"title": title, "description": description}, "", reference=ref)
         except g.InsufficientContext:
             return True
         return False
@@ -99,6 +99,12 @@ def check_index_guard_context() -> list[str]:
         out.append("  [지난 고점] '사상 최고치'라고 밝힌 값 때문에 버렸습니다")
     if not rejects({"title": "증시 점검", "sections": [{"body": "코스피 2,500선에서 마감했습니다."}]}):
         out.append("  [본문에 엉뚱한 지수만 있음] 막지 못했습니다")
+    # 영상이 제목·설명에서 말한 숫자는 지어낸 것이 아니다 — 같은 글이라도 영상이 말한 적 없으면 막고, 다른 숫자까지 봐주지 않는다
+    ask, film = {"title": "코스피 9,300선을 되찾을 수 있을까", "summary": "코스피가 9,300을 다시 넘을지 짚었습니다."}, "코스피 다시 9,300 갈 수 있을까? 내년 1분기 ‘이 업종들’ 주목하세요"
+    if rejects(ask, film) or rejects(ask, "연말 인터뷰", "코스피 9300 회복 조건") or rejects({"title": "증시 점검", "sections": [{"body": "코스피 9,300선 이야기입니다."}]}, film):
+        out.append("  [영상이 말한 숫자] 제목·설명에 있는 지수 때문에 다 본 영상을 버렸습니다")
+    if not rejects(ask, "내년 1분기 증시 이야기") or not rejects({"title": "코스피 2,500선 위태"}, film):
+        out.append("  [영상이 말한 적 없는 숫자] 막지 못했습니다")
     return out
 
 

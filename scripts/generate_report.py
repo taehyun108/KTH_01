@@ -1807,10 +1807,10 @@ def kospi_levels(text: str) -> list[int]:
 _KOSPI_CTX = re.compile(r"전망|목표|예상|예측|고점|최고|저점|최저|과거|당시|시절|작년|지난해|올해 초|기록한 (?:뒤|후)|기록 후")
 
 
-def _kospi_suspects(texts: list[str], med: int) -> list[int]:
-    """중앙값에서 30% 넘게 벗어났는데 옛 기록·전망이라는 말도 없는 코스피 수준."""
+def _kospi_suspects(texts: list[str], med: int, said: set[int]) -> list[int]:
+    """중앙값에서 30% 넘게 벗어났는데, 옛 기록·전망이라는 말도 없고 영상이 말한 숫자(said)도 아닌 코스피 수준."""
     return [lv for t in texts for sent in re.split(r"(?<=[.!?])\s+", t or "")
-            if not _KOSPI_CTX.search(sent) for lv in kospi_levels(sent) if abs(lv - med) / med > 0.30]
+            if not _KOSPI_CTX.search(sent) for lv in kospi_levels(sent) if lv not in said and abs(lv - med) / med > 0.30]
 
 
 def near_in_time(reports: list[dict[str, Any]], day: str, n: int = 300) -> list[dict[str, Any]]:
@@ -1837,6 +1837,8 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
     ② 코스피 지수가 <비슷한 때의> 리포트들(near_in_time) 중앙값에서 30% 넘게 벗어나면 기각(출처 무관). 다만 '사상 최고치 9,115 기록 후'
        처럼 옛 기록·전망이라고 밝힌 값, 본문에서 현재 수준과 <함께> 언급한 값은 통과시킨다. 자막을 끝까지 본 것이
        확인된 리포트(gemini-transcript)는 제목·요약만 본다 — 본문 수치는 자막에 적힌 말이다.
+       영상 제목·설명·자막에 있는 숫자는 지어낸 것이 아니다. 2026-12-28: 제목이 '코스피 다시 9,300 갈 수 있을까?'인 영상을
+       한 시간 다 보고도 9,300 때문에 두 번 버렸다 — 한 번 더 버렸으면 영영 빠졌다(backlog.GIVE_UP).
     ③ 근거 약한 출처 + 배터리와 거리가 먼(context) 시황은 억지로 쓰지 않는다.
     """
     src = data.get("_transcript_source", "")
@@ -1850,15 +1852,16 @@ def verify_grounding(data: dict[str, Any], meta: dict[str, Any], transcript: str
             raise InsufficientContext("자막 없이 거시 시황(context)만 쓸 근거가 없음")
 
     texts = _all_strings({k: v for k, v in data.items() if not k.startswith("_")})
-    levels = kospi_levels(" ".join(texts))
+    said = {int(_norm_num(n).split(".")[0]) for n in _NUM_ANY.findall(" ".join([meta.get("title") or "", meta.get("description") or "", transcript or ""]))}
+    levels = [lv for lv in kospi_levels(" ".join(texts)) if lv not in said]
     if levels and reference:
         ref = sorted(x for r in reference
                      for x in kospi_levels(f"{r.get('title','')} {r.get('summary','')}"))
         if len(ref) >= 3:
             med = ref[len(ref) // 2]
-            bad = _kospi_suspects([_as_text(data.get(k)) for k in ("title", "meta_description", "summary")], med)
+            bad = _kospi_suspects([_as_text(data.get(k)) for k in ("title", "meta_description", "summary")], med, said)
             if not bad and src != "gemini-transcript" and all(abs(lv - med) / med > 0.30 for lv in levels):
-                bad = _kospi_suspects(texts, med)
+                bad = _kospi_suspects(texts, med, said)
             if bad:
                 raise InsufficientContext(
                     f"코스피 {bad[0]:,} — 비슷한 때 리포트의 중앙값 {med:,} 에서 30% 넘게 벗어남")
