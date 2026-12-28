@@ -53,7 +53,7 @@ const Master = (() => {
     if ((await digest(pw.trim(), lock.salt, lock.iter)) === lock.hash) { setMiss({ n: 0, at: 0, told: 0 }); allow(lock); return ''; }
     const n = was.n + 1, id = await mailerId(), due = n >= ALERT_AT && id !== '' && Date.now() - was.told > 600e3;      // 메일은 10분에 한 번만
     setMiss({ n, at: Date.now(), told: due ? Date.now() : was.told });
-    if (due) alarm(id, n).then((ok) => { if (!ok) setMiss({ ...miss, told: 0 }); });       // 못 보냈으면 다음에 틀릴 때 다시
+    if (due) alarm(id, n, mark(lock)).then((ok) => { if (!ok) setMiss({ ...miss, told: 0 }); });       // 못 보냈으면 다음에 틀릴 때 다시
     if (!id) return `비밀번호가 맞지 않습니다.${n >= ALERT_AT ? ' 메일 알림은 아직 켜지 않았습니다.' : ''}`;
     return n < ALERT_AT ? `비밀번호가 맞지 않습니다. ${ALERT_AT}번 틀리면 관리자에게 메일로 알립니다(지금 ${n}번).`
       : due ? `비밀번호를 ${n}번 틀렸습니다. 관리자에게 메일로 알립니다.` : '비밀번호가 맞지 않습니다. 관리자에게 이미 알렸습니다.';
@@ -61,8 +61,8 @@ const Master = (() => {
 
   // ── 메일 ────────────────────────────────────────────────
   /* 이 사이트에는 서버가 없다. 관리자의 구글 계정에 올려 둔 작은 스크립트(../admin/mail.gs)가 Gmail 로 대신 보낸다. 공개되는 설정에는 그
-     스크립트의 번호만 있고 받을 주소는 스크립트 안에만 있다 — 번호를 알아도 정해 둔 글만 나간다. 적은 비밀번호는 어디에도 보내지 않는다
-     (본인이 한 글자 틀린 것일 수 있다). 처음에는 FormSubmit 에 맡겼으나 한 달에 여덟 번 멈추고 확인 메일도 오지 않아 바꿨다(2026-12-28). */
+     스크립트의 번호만 있고 받을 주소는 스크립트 안에만 있다 — 번호를 알아도 정해 둔 글만 나간다. 틀리게 적은 글자는 어디에도 보내지 않는다
+     (본인이 한 글자 틀린 것일 수 있다). 메일에 적히는 지금 비밀번호는 관리자가 스크립트에 맡겨 둔 것이다(admin.js 의 keepPassword). 처음에는 FormSubmit 에 맡겼으나 한 달에 여덟 번 멈추고 확인 메일도 오지 않아 바꿨다(2026-12-28). */
   const MAILER = /^AKfycb[A-Za-z0-9_-]{20,150}$/;
   async function mailerId() {
     try { const { alert } = await (await fetch('../data/settings.json', { cache: 'no-store' })).json(); return MAILER.test(alert) ? alert : ''; } catch { return ''; }
@@ -77,8 +77,9 @@ const Master = (() => {
     return `${pick([[/Android/, '안드로이드'], [/iPhone|iPad/, '아이폰·아이패드'], [/Windows/, '윈도우'], [/Mac OS/, '맥'], [/Linux/, '리눅스']])} · ${
       pick([[/KAKAOTALK/, '카카오톡'], [/SamsungBrowser/, '삼성 인터넷'], [/Whale/, '웨일'], [/Edg/, '엣지'], [/Chrome|CriOS/, '크롬'], [/Firefox|FxiOS/, '파이어폭스'], [/Safari/, '사파리']])}`;
   }
-  async function alarm(id, n) {
-    try { return (await mailer(id, { do: 'alarm', n, where: location.pathname.includes('/admin/') ? '관리자 페이지' : '리포트 목록 화면', device: device() })).ok === true; } catch { return false; }
+  /* mark: 지금 자물쇠의 앞부분(공개된 값) — 스크립트가 맡아 둔 비밀번호가 지금 것인지 견줘 본다 */
+  async function alarm(id, n, mark) {
+    try { return (await mailer(id, { do: 'alarm', n, mark, where: location.pathname.includes('/admin/') ? '관리자 페이지' : '리포트 목록 화면', device: device() })).ok === true; } catch { return false; }
   }
   /* 켜 둔 사이에 비밀번호가 바뀌었으면 끈다. 파일을 받지 못했으면 그대로 둔다. */
   async function recheck() {
@@ -227,5 +228,5 @@ const Master = (() => {
     return null;
   }
 
-  return { REPO, isOn, off, allow, ask, unlock, recheck, readLock, newLock, MAILER, mailer, issueUrl, request, resume, api, esc };
+  return { REPO, isOn, off, allow, ask, unlock, recheck, readLock, newLock, mark, MAILER, mailer, issueUrl, request, resume, api, esc };
 })();

@@ -358,7 +358,7 @@
         <label class="a-show"><input type="checkbox" id="show" /> 비밀번호 보기</label><p class="a-err" id="pw-err" role="alert"></p><button class="btn solid">바꾸기</button></form>`,
       '여덟 글자 이상으로, 숫자만 쓰지는 마세요.')
       + mailBox() + '</div>' + box('알아 두세요', `<ul class="a-plain">
-        <li><b>다른 곳에서 쓰는 비밀번호는 넣지 마세요.</b> 비밀번호 자체는 어디에도 저장하지 않지만, 확인용 값은 공개된 저장소에 남습니다. 짧거나 흔하면 누군가 맞혀 볼 수 있습니다.</li>
+        <li><b>다른 곳에서 쓰는 비밀번호는 넣지 마세요.</b> 사이트와 저장소에는 비밀번호 자체를 두지 않지만, 확인용 값은 공개된 저장소에 남습니다. 짧거나 흔하면 누군가 맞혀 볼 수 있습니다.${S.draft.alert ? ' 알림 메일에 적기로 한 비밀번호는 내 구글 스크립트와 메일함에도 남습니다.' : ''}</li>
         <li><b>이 비밀번호는 화면을 잠그는 자물쇠입니다.</b> 실제로 바꾸는 권한은 GitHub 로그인이 지킵니다. 비밀번호가 새더라도 저장소 주인으로 로그인하지 않은 사람은 아무것도 바꿀 수 없습니다.</li>
         <li><b>잊었다면</b> <a href="${HUB}/actions/workflows/admin.yml" target="_blank" rel="noopener">GitHub 의 Admin request</a> 에서 Run workflow 를 누르고 칸에 reset 이라고 적어 실행하세요. 처음 비밀번호로 돌아갑니다.</li></ul>`) + '</div>';
   }
@@ -377,7 +377,7 @@
       const lock = await Master.newLock(a);
       f.reset();
       send('마스터 비밀번호 바꾸기', [[{ op: 'password', ...lock }, '새 비밀번호의 확인용 값(비밀번호 자체는 들어 있지 않습니다)']], false)
-        .then((got) => { if (got && got.ok) { Master.allow(lock); S.lock = { ...lock, first: false }; draw(); } });
+        .then((got) => { if (got && got.ok) { Master.allow(lock); S.lock = { ...lock, first: false }; draw(); if (S.post && S.post.v > 1) keepPassword(a, '새 비밀번호로 적으려면').catch(() => mailSay('keep', LOST)); } });
       say('아래 칸의 [GitHub 창 열기]를 눌러 마무리해 주세요. 사이트에는 1~2분 뒤부터 새 비밀번호가 쓰입니다.', '', true);
     } catch (e) { say(e.message); } finally { go.disabled = false; go.textContent = '바꾸기'; }
   }
@@ -385,32 +385,38 @@
   // ── 알림 메일 ────────────────────────────────────────────
   /* 메일은 관리자의 구글 계정에 올려 둔 스크립트(mail.gs)가 Gmail 로 보낸다. 받을 주소는 그 안에만 있고, 공개되는 설정에는 스크립트의
      번호(alert)만 넣는다. 주소를 더하고 빼는 일은 스크립트에 바로 시키며, 그 Gmail 로 온 여섯 자리 숫자를 넣어야 된다. */
-  const NEW = 'https://script.google.com/home/projects/create', SPOT = 'const FIRST = [];';
+  const NEW = 'https://script.google.com/home/projects/create', HOME = 'https://script.google.com/home', SPOT = 'const FIRST = [];';
+  const LOST = '구글 스크립트에 닿지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.';
+  const key = /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl', PASTE = `<span>글이 있는 곳을 한 번 누른 뒤 <kbd>${key} A</kbd> <kbd>${key} V</kbd> <kbd>${key} S</kbd> 를 차례로 누르면 지우고, 넣고, 저장까지 됩니다.</span>`;
+  const mask = (a) => { const i = a.lastIndexOf('@'), who = a.slice(0, i); return `${who.slice(0, who.length > 3 ? 2 : 1)}•••${who.length > 5 ? who.slice(-2) : ''}${a.slice(i)}`; };      // mail.gs 의 mask_ 와 같게
   const WHY = {                 // 스크립트가 준 까닭 → 화면에 보일 말
     shape: '메일 주소의 모양이 아닙니다. 예) name@naver.com', have: '이미 알림을 받는 주소입니다.', full: `받을 주소는 ${LIMIT.mails}곳까지입니다.`,
     last: '한 곳은 남아 있어야 합니다. 그만 받으려면 [알림 끄기]를 누르세요.', gone: '그사이 목록이 바뀌었습니다. 새로고침해 주세요.',
     wrong: '숫자가 맞지 않습니다. 메일을 다시 봐 주세요.', late: '이 숫자는 이제 쓸 수 없습니다. 처음부터 다시 해 주세요.',
     perm: '메일을 보내도 된다는 허락을 받지 못했습니다. [새 배포]를 다시 하고, 권한을 묻는 화면의 네모 칸을 모두 골라 주세요.',
-    soon: '방금 보냈습니다. 잠시 뒤 다시 해 주세요.', quota: '이 구글 계정이 오늘 보낼 수 있는 메일을 다 썼습니다. 내일 다시 해 주세요.',
+    bad: '이 비밀번호는 맡길 수 없습니다. 백 글자가 넘지 않게 바꿔 주세요.', soon: '방금 보냈습니다. 잠시 뒤 다시 해 주세요.', quota: '이 구글 계정이 오늘 보낼 수 있는 메일을 다 썼습니다. 내일 다시 해 주세요.',
   };
   const said = (got) => WHY[got.why] || '구글 스크립트가 메일을 보내지 못했습니다. 잠시 뒤 다시 해 주세요.';
-  const mailSay = (at, text, good) => { S.mail = text ? { at, text, good } : null; draw(); };
+  const mailSay = (at, text, good) => { S.mail = text ? { at, text, good } : null; drawMail(); };
   const mailNote = (at) => (S.mail && S.mail.at === at ? `<p class="a-err ${S.mail.good ? 'good' : ''}" role="status">${esc(S.mail.text)}</p>` : '');
 
+  const mailBody = () => (S.draft.alert ? mailList() : mailGuide());
+  /* 메일 칸만 다시 그린다 — 구글이 답하는 사이에 위의 비밀번호 칸에서 하던 일과 안내 글이 지워지지 않게 */
+  function drawMail() { const el = $('#mail'); if (el) redraw(el, mailBody()); }
   function mailBox() {
-    return box('3번 틀리면 메일로 알리기', S.draft.alert ? mailList() : mailGuide(),
-      '마스터 비밀번호를 잇달아 3번 틀리면 언제, 어느 화면에서, 어떤 기기로 틀렸는지 메일로 알립니다. 적은 비밀번호는 보내지 않습니다.');
+    return box('3번 틀리면 메일로 알리기', `<div id="mail">${mailBody()}</div>`,
+      '마스터 비밀번호를 잇달아 3번 틀리면 지금 비밀번호와 함께 언제, 어느 화면에서, 어떤 기기로 틀렸는지 메일로 알립니다.');
   }
+  const copyForm = (hint) => `<form class="a-add" id="mail-copy" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="${esc(hint)}" aria-label="알림 받을 메일 주소" /><button class="btn solid">코드 복사</button></form>${mailNote('copy')}`;
   function mailGuide() {
-    const key = /Mac/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
     return `<p class="a-off"><b>지금은 꺼져 있습니다.</b> 내 구글 계정(Gmail)이 메일을 보내도록 한 번만 이어 두면 켜집니다. PC에서 3분쯤 걸립니다. 새로 가입할 것도, 내는 돈도 없습니다.</p>
       <ol class="a-guide">
         <li><b>알림 받을 메일을 적고 코드를 복사하세요.</b>
-          <form class="a-add" id="mail-copy" novalidate><input name="addr" type="email" inputmode="email" autocomplete="email" placeholder="name@naver.com" aria-label="알림 받을 메일 주소" /><button class="btn solid">코드 복사</button></form>${mailNote('copy')}</li>
+          ${copyForm('name@naver.com')}</li>
         <li><b>구글 스크립트를 열고, 메일을 보낼 구글 계정으로 로그인하세요.</b>
           <a class="btn" href="${NEW}" target="_blank" rel="noopener">구글 스크립트 열기</a></li>
         <li><b>들어 있던 글을 모두 지우고, 복사한 코드를 붙여 넣으세요.</b>
-          <span>글이 있는 곳을 한 번 누른 뒤 <kbd>${key} A</kbd> <kbd>${key} V</kbd> <kbd>${key} S</kbd> 를 차례로 누르면 지우고, 넣고, 저장까지 됩니다.</span></li>
+          ${PASTE}</li>
         <li><b>오른쪽 위 <kbd>배포</kbd> 를 누르고 <kbd>새 배포</kbd> 를 고르세요.</b>
           <span>톱니바퀴를 눌러 <kbd>웹 앱</kbd> 을 고릅니다. ‘액세스 권한이 있는 사용자’를 <kbd>모든 사용자</kbd> 로 바꾸고 <kbd>배포</kbd> 를 누릅니다. 이름이 비슷한 ‘Google 계정이 있는 모든 사용자’를 고르면 알림이 가지 않습니다.</span></li>
         <li><b><kbd>액세스 승인</kbd> 을 누르고 내 계정을 고르세요.</b>
@@ -427,32 +433,58 @@
     if (p.state === 'wait') return `<p class="a-note">구글 스크립트에 물어보는 중입니다…</p>${acts}`;
     if (p.state) return `<p class="a-err" role="status">구글 스크립트가 답하지 않습니다. 배포를 지웠거나 잠시 연결이 끊긴 것일 수 있습니다. <button type="button" class="a-text" data-mail="again">다시 물어보기</button></p>${acts}${mailNote('list')}`;
     const rows = p.to.map((a, i) => `<li><div><b>${esc(a)}</b></div><button type="button" class="a-text" data-mail="drop" data-at="${i}">빼기</button></li>`);
+    const asked = (at) => (join && join.on === p.id && join.at === at ? `<form class="a-add" id="mail-code" novalidate><input name="num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="여섯 자리 숫자" aria-label="메일로 받은 확인 숫자" /><button class="btn solid">확인</button><button type="button" class="btn" data-mail="stop">그만두기</button></form>
+          <p class="a-note">${esc(join.what)} ${esc(p.from)} 메일함에 온 여섯 자리 숫자를 넣어 주세요. 30분 동안 쓸 수 있습니다.</p>` : '');
     return `<p class="${on ? 'a-off on' : 'a-off'}"><b>${on ? '켜져 있습니다.' : '아래 [저장]을 눌러야 켜집니다.'}</b> ${esc(p.from)} 계정이 아래 주소로 알립니다.</p>
-      <ul class="a-list">${rows.join('')}</ul>${join && join.on === p.id
-        ? `<form class="a-add" id="mail-code" novalidate><input name="num" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="여섯 자리 숫자" aria-label="메일로 받은 확인 숫자" /><button class="btn solid">확인</button><button type="button" class="btn" data-mail="stop">그만두기</button></form>
-          <p class="a-note">${esc(join.what)} ${esc(p.from)} 메일함에 온 여섯 자리 숫자를 넣어 주세요. 30분 동안 쓸 수 있습니다.</p>`
-        : p.to.length < LIMIT.mails ? '<form class="a-add" id="mail-add" novalidate><input name="who" type="email" inputmode="email" autocomplete="off" placeholder="더할 메일 주소" aria-label="더할 메일 주소" /><button class="btn solid">주소 더하기</button></form>' : ''}${mailNote('list')}${acts}`;
+      <ul class="a-list">${rows.join('')}</ul>${asked('list')
+        || (p.to.length < LIMIT.mails ? '<form class="a-add" id="mail-add" novalidate><input name="who" type="email" inputmode="email" autocomplete="off" placeholder="더할 메일 주소" aria-label="더할 메일 주소" /><button class="btn solid">주소 더하기</button></form>' : '')}${mailNote('list')}${acts}
+      <h3 class="a-h3">메일에 지금 비밀번호 적기</h3>${p.v > 1 ? mailPassword(p, asked('keep')) : mailUpdate(p)}${mailNote('keep')}`;
+  }
+  /* 맡겨 둔 비밀번호가 지금 것인지는 사이트 자물쇠의 앞부분(mark)으로 견준다 — 비밀번호 자체는 스크립트가 돌려주지 않는다 */
+  function mailPassword(p, asked) {
+    if (asked) return asked;
+    const many = p.to.length > 1 ? ` 위의 ${p.to.length}곳 모두에 비밀번호가 갑니다.` : '';
+    if (p.pw && S.lock && p.pw === Master.mark(S.lock)) return `<p class="a-off on"><b>지금 비밀번호를 적어 보냅니다.</b>${many} 비밀번호를 바꾸면 새 비밀번호를 맡길지 바로 묻습니다.</p><div class="a-acts"><button type="button" class="a-text" data-mail="forget">적지 않기</button></div>`;
+    return `<p class="a-off">${p.pw ? '<b>바꾸기 전의 비밀번호를 맡겨 두었습니다.</b> 지금 비밀번호를 다시 맡겨 주세요.' : '<b>아직 적지 않습니다.</b> 사이트는 비밀번호를 되돌릴 수 없는 값으로만 갖고 있어서, 내 구글 스크립트에 한 번 맡겨 두어야 적어 보낼 수 있습니다.'}${many}</p>
+      <form class="a-add" id="mail-keep" novalidate><input type="text" name="user" value="master" autocomplete="username" hidden /><input name="mine" type="password" autocomplete="current-password" placeholder="지금 비밀번호" aria-label="지금 마스터 비밀번호" /><button class="btn solid">맡기기</button></form>`;
+  }
+  function mailUpdate(p) {
+    return `<p class="a-off"><b>구글 스크립트의 코드를 새것으로 바꾸면 쓸 수 있습니다.</b> 1~2분 걸립니다. 권한을 다시 묻지 않고, 웹 앱 URL 도 그대로입니다.</p>
+      <ol class="a-guide">
+        <li><b>알림 받는 주소를 한 번 더 적고 코드를 복사하세요.</b>
+          ${copyForm(p.to[0])}</li>
+        <li><b>구글 스크립트를 열고 ‘제목 없는 프로젝트’를 누르세요.</b>
+          <a class="btn" href="${HOME}" target="_blank" rel="noopener">구글 스크립트 열기</a></li>
+        <li><b>들어 있던 글을 모두 지우고, 복사한 코드를 붙여 넣으세요.</b>
+          ${PASTE}</li>
+        <li><b>오른쪽 위 <kbd>배포</kbd> 를 누르고 <kbd>배포 관리</kbd> 를 고르세요.</b>
+          <span>연필 모양을 누르고, ‘버전’을 <kbd>새 버전</kbd> 으로 바꾼 뒤 <kbd>배포</kbd> 를 누릅니다. ‘새 배포’가 아닙니다.</span></li>
+        <li><b>이 화면으로 돌아와 아래 단추를 누르세요.</b>
+          <button type="button" class="btn solid" data-mail="updated">코드를 바꿨습니다</button></li>
+      </ol>`;
   }
   /* 이 탭을 열 때 — 아직 잇지 않았으면 붙여 넣을 코드를, 이었으면 받는 곳 목록을 받아 둔다 */
+  async function loadCode() {
+    if (S.gs !== undefined) return;
+    S.gs = '';
+    try { const res = await fetch('mail.gs', { cache: 'no-cache' }); S.gs = res.ok ? await res.text() : undefined; } catch { S.gs = undefined; }
+  }
   async function loadMail() {
     const id = S.draft.alert;
-    if (!id) {
-      if (S.gs !== undefined) return;
-      S.gs = '';
-      try { const res = await fetch('mail.gs', { cache: 'no-cache' }); S.gs = res.ok ? await res.text() : undefined; } catch { S.gs = undefined; }
-      return;
-    }
+    if (!id) return loadCode();
     if (S.post && S.post.id === id) return;
     S.post = { id, state: 'wait' };
     let got = null;
     try { got = await Master.mailer(id, { do: 'list' }); } catch { /* 아래에서 알린다 */ }
     if (S.draft.alert !== id) return;
     S.post = got && got.ok ? { id, ...got } : { id, state: 'bad' };
-    if (where() === 'password') draw();
+    if (S.post.v === 1) loadCode();
+    drawMail();
   }
   async function mailCopy(addr) {
     if (!/^[^\s@<>,;:"'()\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(addr)) return mailSay('copy', WHY.shape);
-    if (!S.gs || !S.gs.includes(SPOT)) { S.gs = undefined; loadMail(); return mailSay('copy', '코드를 받는 중입니다. 잠시 뒤 다시 눌러 주세요.'); }
+    if (S.draft.alert && S.post.to && !S.post.to.includes(mask(addr))) return mailSay('copy', `지금 알림을 받는 주소(${S.post.to.join(', ')})와 다릅니다. 그 주소를 적어 주세요.`);
+    if (!S.gs || !S.gs.includes(SPOT)) { S.gs = undefined; loadCode(); return mailSay('copy', '코드를 받는 중입니다. 잠시 뒤 다시 눌러 주세요.'); }
     const code = S.gs.replace(SPOT, () => `const FIRST = ${JSON.stringify([addr])};`);
     try { await navigator.clipboard.writeText(code); }
     catch {                     // 복사를 막아 둔 브라우저 — 직접 고르게 한다
@@ -460,6 +492,24 @@
       await sure({ title: '아래 글을 모두 복사하세요', html: `<textarea class="a-code" readonly>${esc(code)}</textarea>`, yes: '복사했습니다', only: true });
     }
     return mailSay('copy', `${addr} 로 알리는 코드를 복사했습니다. 이제 구글 스크립트를 여세요.`, true);
+  }
+  /* 코드를 새것으로 바꿨는지 다시 물어본다. 배포에서 버전을 새로 고르지 않으면 예전 코드가 그대로 돈다 */
+  async function mailUpdated() {
+    const got = await Master.mailer(S.draft.alert, { do: 'list' });
+    if (!got.ok) return mailSay('keep', said(got));
+    S.post = { ...S.post, ...got };
+    return got.v > 1 ? mailSay('keep', '새 코드로 바뀌었습니다. 이제 지금 비밀번호를 맡겨 주세요.', true)
+      : mailSay('keep', '아직 예전 코드가 돌고 있습니다. [배포 관리]에서 연필을 누르고 버전을 [새 버전]으로 바꿔 [배포]했는지 봐 주세요.');
+  }
+  /* 지금 비밀번호를 내 구글 스크립트에 맡긴다. GitHub 에는 보내지 않는다. 맞는 비밀번호인지는 먼저 여기서 확인한다 */
+  function keepPassword(pw, what) { return mailChange({ do: 'keep', pw, mark: Master.mark(S.lock) }, what, 'keep'); }
+  async function mailKeep(pw) {
+    if (!pw) return mailSay('keep', '지금 비밀번호를 적어 주세요.');
+    let why;
+    try { why = await Master.unlock(pw); } catch (e) { return mailSay('keep', e.message); }
+    if (why) return mailSay('keep', why);
+    S.lock = await Master.readLock();
+    return keepPassword(pw, '메일에 비밀번호를 적으려면');
   }
   async function mailLink(text) {
     const id = (/\/s\/(AKfycb[\w-]+)\/exec/.exec(text) || /^\s*(AKfycb[\w-]+)\s*$/.exec(text) || [])[1];
@@ -474,18 +524,18 @@
     S.mail = sent.ok ? { at: 'list', good: true, text: '이어졌습니다. 방금 시험 메일을 보냈습니다. 도착하면 화면 아래의 [저장]을 눌러 주세요.' } : { at: 'list', text: `이어졌지만 시험 메일은 보내지 못했습니다. ${said(sent)}` };
     return edit((d) => { d.alert = id; });
   }
-  async function mailChange(fields, what) {
+  async function mailChange(fields, what, at = 'list') {
     const got = await Master.mailer(S.draft.alert, fields);
-    if (!got.ok) return mailSay('list', said(got));
-    keep.set(JOIN, { on: S.draft.alert, id: got.id, what });
-    return mailSay('list', '');
+    if (!got.ok) return mailSay(at, said(got));
+    keep.set(JOIN, { on: S.draft.alert, id: got.id, what, at });
+    return mailSay(at, '');
   }
   async function mailCode(num) {
     const join = keep.get(JOIN), got = await Master.mailer(S.draft.alert, { do: 'code', id: join.id, code: num });
-    if (!got.ok) { if (got.why === 'late') keep.set(JOIN, null); return mailSay('list', said(got)); }
+    if (!got.ok) { if (got.why === 'late') keep.set(JOIN, null); return mailSay(join.at, said(got)); }
     keep.set(JOIN, null);
-    S.post = { ...S.post, to: got.to };
-    return mailSay('list', '바꿨습니다. 이것은 [저장]을 누르지 않아도 바로 쓰입니다.', true);
+    S.post = { ...S.post, to: got.to, pw: got.pw };
+    return mailSay(join.at, join.at === 'list' ? '바꿨습니다. 이것은 [저장]을 누르지 않아도 바로 쓰입니다.' : got.pw ? '맡겼습니다. 이제 3번 틀리면 메일에 비밀번호가 적혀 옵니다.' : '맡겨 둔 비밀번호를 지웠습니다.', true);
   }
   async function mailTest() {
     const got = await Master.mailer(S.draft.alert, { do: 'test' });
@@ -495,7 +545,7 @@
   async function mailRun(btn, at, job) {
     const text = btn.textContent;
     btn.disabled = true; btn.textContent = '잠시만요…';
-    try { await job(); } catch { mailSay(at, '구글 스크립트에 닿지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.'); }
+    try { await job(); } catch { mailSay(at, LOST); }
     btn.disabled = false; btn.textContent = text;
   }
 
@@ -503,15 +553,19 @@
   const TABS = { now: ['현황', tabNow], channels: ['채널', tabChannels], settings: ['설정', tabSettings], run: ['실행', tabRun], posts: ['글', tabPosts], password: ['비밀번호', tabPassword] };
   const where = () => (location.hash.slice(1) in TABS ? location.hash.slice(1) : 'now');
   let shown = '';
+  /* 안을 새로 채운다. 적던 글과 자리는 지킨다(fresh 면 비운다) */
+  function redraw(el, html, fresh) {
+    const here = document.activeElement, typed = fresh ? [] : $$('input:not([type=checkbox]):not([type=date])', el).map((x) => [x.id || x.name, x.value, x === here]);
+    el.innerHTML = html;
+    for (const [k, v, on] of typed) { const x = $(`#${k}, [name=${k}]`, el); if (x) { x.value = v; if (on) x.focus(); } }
+  }
   function draw() {
     if (!S.base) return;
-    const tab = where(), app = $('#app'), here = document.activeElement;
-    const typed = tab === shown ? $$('input:not([type=checkbox]):not([type=date])', app).map((x) => [x.id || x.name, x.value, x === here]) : [];       // 적던 글과 자리를 지킨다
+    const tab = where(), fresh = tab !== shown;
     shown = tab;
     $('#tabs nav').innerHTML = Object.entries(TABS).map(([k, [t]]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('');
-    app.innerHTML = (S.lock && S.lock.first && tab !== 'password' ? '<p class="a-warn"><span><b>처음 비밀번호를 그대로 쓰고 있습니다.</b> 예전에 사이트 코드에 적혀 있던 값이라 누구나 알 수 있습니다.</span><a class="btn solid" href="#password">비밀번호 바꾸기</a></p>' : '')
-      + (tab === 'now' && !S.base.alert ? '<p class="a-warn soft"><span><b>비밀번호 오류 알림이 꺼져 있습니다.</b> 한 번 이어 두면 누가 비밀번호를 3번 틀렸을 때 메일이 옵니다.</span><a class="btn" href="#password">알림 켜기</a></p>' : '') + TABS[tab][1]();
-    for (const [k, v, on] of typed) { const x = $(`#${k}, [name=${k}]`, app); if (x) { x.value = v; if (on) x.focus(); } }
+    redraw($('#app'), (S.lock && S.lock.first && tab !== 'password' ? '<p class="a-warn"><span><b>처음 비밀번호를 그대로 쓰고 있습니다.</b> 예전에 사이트 코드에 적혀 있던 값이라 누구나 알 수 있습니다.</span><a class="btn solid" href="#password">비밀번호 바꾸기</a></p>' : '')
+      + (tab === 'now' && !S.base.alert ? '<p class="a-warn soft"><span><b>비밀번호 오류 알림이 꺼져 있습니다.</b> 한 번 이어 두면 누가 비밀번호를 3번 틀렸을 때 메일이 옵니다.</span><a class="btn" href="#password">알림 켜기</a></p>' : '') + TABS[tab][1](), fresh);
     drawBar(tab);
     if (tab === 'run') loadRare();
     if (tab === 'password') loadMail();
@@ -544,7 +598,9 @@
     else if (d.undo) edit((x) => x.add.splice(+d.undo, 1));
     else if (d.mail === 'test') mailRun(t, 'list', mailTest);
     else if (d.mail === 'drop') mailRun(t, 'list', () => mailChange({ do: 'drop', at: d.at, who: S.post.to[+d.at] }, `${S.post.to[+d.at]} 로 그만 보내려면`));
-    else if (d.mail === 'again') { S.post = null; draw(); }
+    else if (d.mail === 'again') { S.post = null; loadMail(); drawMail(); }
+    else if (d.mail === 'updated') mailRun(t, 'keep', mailUpdated);
+    else if (d.mail === 'forget') mailRun(t, 'keep', () => mailChange({ do: 'keep', pw: '' }, '비밀번호를 그만 적으려면', 'keep'));
     else if (d.mail === 'stop') { keep.set(JOIN, null); mailSay('list', ''); }
     else if (d.mail === 'off') { keep.set(JOIN, null); S.mail = null; edit((x) => { x.alert = ''; }); }
     else if (d.word) edit((x) => x.skip_words.splice(+d.word, 1));
@@ -575,7 +631,8 @@
     if (f.id === 'mail-copy') mailCopy(text.trim());                 // 단추를 잠그고 기다리면 브라우저가 복사를 막을 수 있다
     if (f.id === 'mail-link') mailRun($('button', f), 'link', () => mailLink(text));
     if (f.id === 'mail-add') mailRun($('button', f), 'list', () => mailChange({ do: 'add', who: text.trim() }, `${text.trim()} 로도 알리려면`));
-    if (f.id === 'mail-code') mailRun($('button', f), 'list', () => mailCode(text.trim()));
+    if (f.id === 'mail-code') mailRun($('button', f), (keep.get(JOIN) || {}).at || 'list', () => mailCode(text.trim()));
+    if (f.id === 'mail-keep') mailRun($('button', f), 'keep', () => mailKeep(f.elements.mine.value.trim()));
     if (f.id === 'make') {
       const m = /(?:youtube\.com\/(?:watch\?(?:[^#\s]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(text);
       const has = m && S.posts.find((r) => r.video_id === m[1]);

@@ -1,12 +1,14 @@
 /* 이차전지 리포트 — 비밀번호 오류 알림 메일
 
    마스터 비밀번호를 잇달아 3번 틀리면, 이 글을 붙여 넣은 구글 계정의 Gmail 이 정해 둔 주소로 알려 줍니다.
-   받을 주소를 더하고 빼는 일은 관리자 페이지에서 합니다. 이 글은 고치지 않아도 됩니다.
+   관리자 페이지에서 비밀번호를 맡겨 두면 그 메일에 지금 비밀번호도 적습니다.
+   받을 주소와 비밀번호를 바꾸는 일은 관리자 페이지에서 합니다. 이 글은 고치지 않아도 됩니다.
 
    배포하면 나오는 '웹 앱 URL'은 공개된 사이트에 적힙니다. 그래서 누가 그 주소를 부르더라도
    · 여기 정해 둔 글만 나갑니다. 밖에서 받는 것은 짧은 낱말뿐이고, 링크나 기호는 지웁니다.
    · 받을 주소는 가린 모양(ab•••@naver.com)으로만 보입니다.
-   · 주소를 바꾸려면 이 계정의 Gmail 로 보낸 여섯 자리 숫자가 있어야 합니다.
+   · 맡겨 둔 비밀번호는 정해 둔 주소로 가는 알림 메일에만 적습니다. 부른 쪽에는 알려 주지 않습니다.
+   · 주소나 비밀번호를 바꾸려면 이 계정의 Gmail 로 보낸 여섯 자리 숫자가 있어야 합니다.
    · 보내는 횟수가 정해져 있습니다. */
 
 const FIRST = [];                 // 처음 받을 주소 — 관리자 페이지가 채워서 복사해 줍니다
@@ -34,19 +36,21 @@ function answer_(p) {
   const to = people_();
   switch (p.do) {
     case 'list':
-      return { ok: true, v: 1, from: mask_(owner_()), to: to.map(mask_) };
+      return { ok: true, v: 2, from: mask_(owner_()), to: to.map(mask_), pw: kept_().mark };
 
     case 'alarm': {
       if (!may_('alarm')) return { ok: false, why: 'soon' };
-      const n = Math.min(99, Math.max(3, parseInt(p.n, 10) || 3));
+      const n = Math.min(99, Math.max(3, parseInt(p.n, 10) || 3)), was = kept_();
+      const now = was.pw && was.mark === p.mark;           // 맡긴 뒤로 비밀번호를 바꾸지 않았다
       return sent_(send_(to, '마스터 비밀번호를 ' + n + '번 틀렸습니다', [
+        was.pw ? [now ? '지금 비밀번호' : '맡겨 둔 비밀번호', was.pw, true] : ['지금 비밀번호', '맡겨 둔 비밀번호가 없어 적지 못했습니다. 관리자 페이지에서 맡겨 두면 다음부터 적어 보냅니다. ' + ADMIN],
+      ].concat(was.pw && !now ? [['', '맡긴 뒤에 비밀번호를 바꾸셨다면 맞지 않을 수 있습니다.']] : [], [
         ['무슨 일', '마스터 비밀번호를 잇달아 ' + n + '번 잘못 넣었습니다.'],
         ['언제', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy년 M월 d일 HH:mm') + ' (한국 시각)'],
         ['어디서', word_(p.where)],
         ['어떤 기기', word_(p.device)],
         ['본인이 아니라면', '비밀번호만으로는 글이나 채널을 바꿀 수 없습니다. GitHub 로그인이 따로 필요합니다. 그래도 걱정되면 새 비밀번호로 바꾸세요. ' + ADMIN],
-        ['비밀번호를 잊었다면', '이 페이지에서 Run workflow 를 누르고 칸에 reset 이라고 적어 실행하면 처음 비밀번호로 돌아갑니다. ' + RESET],
-      ]));
+      ], now ? [] : [['비밀번호를 잊었다면', '이 페이지에서 Run workflow 를 누르고 칸에 reset 이라고 적어 실행하면 처음 비밀번호로 돌아갑니다. ' + RESET]])));
     }
 
     case 'test':
@@ -70,6 +74,13 @@ function answer_(p) {
       return ask_({ drop: who }, who + ' 로 알림을 보내지 않으려면');
     }
 
+    case 'keep': {                  // 비밀번호 맡기기. 빈 값이면 맡겨 둔 것을 지운다
+      const pw = String(p.pw || ''), mark = String(p.mark || '');
+      if (pw.length > 100 || (pw && !/^[0-9a-f]{12}$/.test(mark))) return { ok: false, why: 'bad' };
+      if (!may_('ask')) return { ok: false, why: 'soon' };
+      return ask_({ keep: { pw: pw, mark: pw ? mark : '' } }, pw ? '알림 메일에 마스터 비밀번호를 적으려면' : '알림 메일에 비밀번호를 적지 않으려면');
+    }
+
     case 'code': {
       const box = CacheService.getScriptCache(), key = 'ask-' + String(p.id).slice(0, 40);
       const was = JSON.parse(box.get(key) || 'null');
@@ -80,18 +91,22 @@ function answer_(p) {
         return { ok: false, why: was.left > 0 ? 'wrong' : 'late' };
       }
       box.remove(key);
+      if (was.job.keep) {
+        PropertiesService.getScriptProperties().setProperty('pw', JSON.stringify(was.job.keep));
+        return { ok: true, to: to.map(mask_), pw: was.job.keep.mark };
+      }
       const rest = to.filter((a) => a !== was.job.drop && a !== was.job.add), now = was.job.add ? rest.concat(was.job.add) : rest;
       PropertiesService.getScriptProperties().setProperty('to', JSON.stringify(now.slice(0, MOST)));
       if (was.job.add) {
-        try { send_([was.job.add], '알림 받을 주소로 넣었습니다', [['', '마스터 비밀번호를 잇달아 3번 틀리면 이 주소로도 알려 드립니다.'], ['그만 받으려면', '관리자 페이지에서 빼면 됩니다. ' + ADMIN]]); } catch (err) { /* 주소는 넣었다 — 메일은 [시험 메일]로 다시 볼 수 있다 */ }
+        try { send_([was.job.add], '알림 받을 주소로 넣었습니다', [['', '이차전지 리포트의 마스터 비밀번호를 잇달아 3번 틀리면 이 주소로도 알려 드립니다.'], ['그만 받으려면', '관리자 페이지에서 빼면 됩니다. ' + ADMIN]]); } catch (err) { /* 주소는 넣었다 — 메일은 [시험 메일]로 다시 볼 수 있다 */ }
       }
-      return { ok: true, to: now.map(mask_) };
+      return { ok: true, to: now.map(mask_), pw: kept_().mark };
     }
   }
   return { ok: false, why: 'unknown' };
 }
 
-/* 웹 앱 URL 은 누구나 알 수 있으므로, 받을 주소를 바꾸는 일은 이 계정의 메일함을 볼 수 있는 사람만 하게 한다. */
+/* 웹 앱 URL 은 누구나 알 수 있으므로, 받을 주소나 비밀번호를 바꾸는 일은 이 계정의 메일함을 볼 수 있는 사람만 하게 한다. */
 function ask_(job, what) {
   const id = Utilities.getUuid(), code = String(parseInt(Utilities.getUuid().slice(0, 8), 16) % 900000 + 100000);
   CacheService.getScriptCache().put('ask-' + id, JSON.stringify({ job: job, code: code, left: 5 }), 1800);
@@ -103,9 +118,21 @@ function ask_(job, what) {
   return { ok: true, id: id, from: mask_(owner_()) };
 }
 
+/* 받을 주소. 처음 적은 주소도 저장해 둔다 — 나중에 이 글을 새것으로 바꿔 붙여도 이어진다. */
 function people_() {
-  const saved = PropertiesService.getScriptProperties().getProperty('to');
-  return saved ? JSON.parse(saved) : FIRST.length ? FIRST : [owner_()];
+  const box = PropertiesService.getScriptProperties(), first = JSON.stringify(FIRST);
+  let to = JSON.parse(box.getProperty('to') || '[]');
+  if (FIRST.length && box.getProperty('first') !== first) {
+    to = to.concat(FIRST.filter((a) => !to.includes(a))).slice(0, MOST);
+    box.setProperty('to', JSON.stringify(to));
+    box.setProperty('first', first);
+  }
+  return to.length ? to : [owner_()];
+}
+
+/* 맡겨 둔 비밀번호. mark 는 그때 사이트 자물쇠(lock.json)의 앞 열두 글자 — 그 뒤에 비밀번호를 바꿨는지 견줘 본다. */
+function kept_() {
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('pw') || '{"pw":"","mark":""}');
 }
 
 function owner_() {
@@ -133,11 +160,13 @@ function sent_(n) {
   return { ok: n > 0, sent: n };
 }
 
-/* 받는 사람끼리 주소가 보이지 않게 한 통씩 따로 보낸다. 한 곳이 안 돼도 나머지는 보낸다. */
+/* rows: [작은 제목, 글, 크게 보일까]. 받는 사람끼리 주소가 보이지 않게 한 통씩 따로 보낸다. 한 곳이 안 돼도 나머지는 보낸다. */
 function send_(to, subject, rows) {
   const text = rows.map((r) => (r[0] ? r[0] + '\n' : '') + r[1]).join('\n\n');
+  const safe = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const link = (s) => s.replace(/https:\/\/\S+/g, (u) => '<a href="' + u + '">' + u + '</a>');
-  const html = '<div style="max-width:560px;font-size:15px;line-height:1.7">' + rows.map((r) => '<p>' + (r[0] ? '<b>' + r[0] + '</b><br>' : '') + link(r[1]) + '</p>').join('') + '</div>';
+  const html = '<div style="max-width:560px;font-size:15px;line-height:1.7">' + rows.map((r) => '<p>' + (r[0] ? '<b>' + r[0] + '</b><br>' : '')
+    + (r[2] ? '<span style="font-size:22px;font-weight:bold">' + safe(r[1]) + '</span>' : link(safe(r[1]))) + '</p>').join('') + '</div>';
   let n = 0, last = null;
   to.forEach((a) => {
     try {

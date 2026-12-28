@@ -36,6 +36,25 @@ const codeOf = (g) => /확인 숫자 (\d{6})$/.exec(g.sent.at(-1).subject)[1];
   g.pass(20); ok(g.post({ do: 'add', who: B.toUpperCase() }).why === 'have', '[더하기] 같은 주소는 두 번 넣지 않습니다');
   for (const who of ['', '주소', 'a@b', 'a b@c.com', '<x>@y.com', 'a@b.com,c@d.com', `${'a'.repeat(90)}@b.com`]) ok(g.post({ do: 'add', who }).why === 'shape', '[더하기] 주소 모양이 아닌 것: ' + who.slice(0, 30));
 }
+{ // 비밀번호 맡기기 — 맡긴 것은 정해 둔 주소로 가는 알림 메일에만 나와야 한다
+  const g = google({ first: [A, B] }), PW = 'Zq<7>&"벨트 x', M = '0123456789ab', heard = [], say = (f) => { const r = g.post(f); heard.push(JSON.stringify(r)); return r; };
+  ok(say({ do: 'list' }).pw === '' && say({ do: 'list' }).v === 2, '[맡기기 전] 맡긴 것이 없다고 알려야 합니다');
+  say({ do: 'alarm', n: 3, mark: M }); ok(/맡겨 둔 비밀번호가 없어/.test(g.sent[0].body) && /reset/.test(g.sent[0].body), '[맡기기 전] 왜 못 적는지 알려야 합니다'); g.sent.length = 0;
+  const a = say({ do: 'keep', pw: PW, mark: M }); ok(a.ok && g.sent.length === 1 && g.sent[0].to === 'owner1234@gmail.com' && !g.sent[0].body.includes(PW), '[맡기기] 숫자는 보내는 계정으로만 가고, 비밀번호는 적지 않습니다');
+  g.pass(61); say({ do: 'alarm', n: 3, mark: M }); ok(!JSON.stringify(g.sent).includes('Zq'), '[맡기기] 숫자를 넣기 전에는 쓰지 않습니다');
+  ok(say({ do: 'code', id: a.id, code: 'x' }).why === 'wrong' && say({ do: 'code', id: a.id, code: /(\d{6})$/.exec(g.sent[0].subject)[1] }).pw === M && say({ do: 'list' }).pw === M, '[맡기기] 숫자를 넣으면 맡겨져야 합니다');
+  g.pass(61); g.sent.length = 0; say({ do: 'alarm', n: 3, mark: M, where: '관리자 페이지', device: '맥 · 사파리' }); const m = g.sent[0] || { body: '', htmlBody: '' };
+  ok(g.sent.map((x) => x.to).join() === `${A},${B}` && m.body.startsWith('지금 비밀번호\n' + PW) && m.htmlBody.includes('Zq&lt;7&gt;&amp;&quot;벨트 x') && !/reset|맞지 않을 수/.test(m.body) && !m.subject.includes('Zq'), '[알림] 지금 비밀번호를 맨 위에, 글자 그대로 적어야 합니다: ' + m.body.slice(0, 90));
+  g.pass(61); say({ do: 'alarm', n: 3, mark: 'ffffffffffff' }); ok(/^맡겨 둔 비밀번호/.test(g.sent.at(-1).body) && /맞지 않을 수 있습니다/.test(g.sent.at(-1).body), '[바꾼 뒤] 예전 것일 수 있다고 적어야 합니다');
+  g.pass(61); g.sent.length = 0; say({ do: 'test' }); const c = say({ do: 'add', who: C }); say({ do: 'code', id: c.id, code: codeOf(g) }); ok(!JSON.stringify(g.sent).includes('Zq'), '[다른 메일] 시험 메일·숫자 메일·안내 메일에는 비밀번호를 적지 않습니다');
+  for (const f of [{ do: 'keep', pw: PW }, { do: 'keep', pw: PW, mark: '<x>' }, { do: 'keep', pw: 'x'.repeat(101), mark: M }]) ok(say(f).why === 'bad', '[맡기기] 모양이 틀린 것: ' + JSON.stringify(f).slice(0, 60));
+  g.pass(20); const z = say({ do: 'keep', pw: '' }); say({ do: 'code', id: z.id, code: codeOf(g) }); g.pass(61); say({ do: 'alarm', n: 3, mark: M }); ok(say({ do: 'list' }).pw === '' && !g.sent.at(-1).body.includes('Zq'), '[적지 않기] 지우면 다시 적지 않습니다');
+  ok(!heard.join().includes('Zq'), '[답] 부른 쪽에 비밀번호를 알려 주면 안 됩니다');
+}
+{ // 글을 새것으로 바꿔 붙여도 이어진다
+  const g = google({ first: [A] }); g.post({ do: 'list' }); g.paste(g.code); ok(g.post({ do: 'list' }).to.join() === 'so•••34@naver.com', '[새 글] 주소를 적지 않고 붙여도 받던 주소가 남아야 합니다');
+  g.paste(g.code.replace('const FIRST = [];', `const FIRST = ${JSON.stringify([A, B])};`)); ok(g.post({ do: 'list' }).to.length === 2 && g.post({ do: 'list' }).to.length === 2, '[새 글] 다른 주소를 적어 붙이면 더해야 합니다');
+}
 { // 숫자를 마구 넣는 때 · 오래 둔 때
   const g = google({ first: [A] }), a = g.post({ do: 'add', who: B }), code = codeOf(g);
   for (let i = 0; i < 5; i++) g.post({ do: 'code', id: a.id, code: 'x' });
@@ -59,5 +78,9 @@ const codeOf = (g) => /확인 숫자 (\d{6})$/.exec(g.sent.at(-1).subject)[1];
   const y = google({ first: [A], broken: () => '지정된 권한으로는 MailApp.sendEmail을(를) 호출할 수 없습니다.' }).post({ do: 'test' }); ok(y.why === 'perm', '[허락을 덜 받은 때] 까닭을 알려 줘야 합니다: ' + JSON.stringify(y));
   const x = google({ first: [A], broken: () => 'Invalid email: ' + A }).post({ do: 'test' }); ok(!x.ok && x.why === 'error' && !JSON.stringify(x).includes('someone'), '[안 될 때] 답에 주소가 새면 안 됩니다: ' + JSON.stringify(x));
   for (const f of [{}, { do: 'constructor' }, { do: 'code' }, { do: 'drop' }, { do: 'drop', at: 'x' }]) ok(google({ first: [A] }).post(f).ok === false, '[엉뚱한 부름] ' + JSON.stringify(f));
+}
+{ // 화면이 주소를 가리는 법이 스크립트와 같은가 — 다르면 코드를 바꿀 때 맞는 주소도 틀리다고 한다
+  const js = require('fs').readFileSync(require('path').join(__dirname, '../site/assets/admin.js'), 'utf8'), mask = (0, eval)(/const mask = (\(a\) => \{.*?\});/.exec(js)[1]);
+  for (const a of ['a@b.co', 'abc@daum.net', 'abcd@x.kr', 'abcde@naver.com', 'abcdef@naver.com', 'long.name+tag@sub.example.com']) ok(google({ first: [a] }).post({ do: 'list' }).to[0] === mask(a), '[가린 주소] 화면과 스크립트가 다르게 가립니다: ' + a.length + '자');
 }
 if (bad.length) console.log(bad.join('\n'));

@@ -140,7 +140,8 @@ def _ask(path: str, **q: str) -> list[dict]:
 
 
 def check_wrong_password_alert() -> list[str]:
-    """비밀번호를 3번 틀리면 메일로 — 적은 비밀번호는 보내지 않고, 받을 주소는 공개되는 곳에 남지 않고, 구글 계정에 붙여 넣을 코드가 실제로 도는가."""
+    """비밀번호를 3번 틀리면 맡겨 둔 지금 비밀번호를 메일로(사용자 2026-12-28) — 틀리게 적은 글자는 보내지 않고, 받을 주소와 맡긴 비밀번호는
+    공개되는 곳에 남지 않고, 구글 계정에 붙여 넣을 코드가 실제로 도는가."""
     import site_settings as S
     out = []
     js, admin = _code(_read("site/assets/master.js")), _code(_read("site/assets/admin.js"))
@@ -148,10 +149,12 @@ def check_wrong_password_alert() -> list[str]:
     def part(text: str, head: str) -> str:
         text = text[text.index(head):]
         return text[:text.index("\n  }\n")]
-    if "const ALERT_AT = 3;" not in js or "n >= ALERT_AT && id !== ''" not in js or "alarm(id, n)" not in js:
+    if "const ALERT_AT = 3;" not in js or "n >= ALERT_AT && id !== ''" not in js or "alarm(id, n, mark(lock))" not in js:
         out.append("  [3번] 잇달아 3번 틀리면 알려야 합니다(사용자 2026-12-28)")
     if re.search(r"\bpw\b", part(js, "async function alarm(")):
         out.append("  [적은 비밀번호] 메일에 담으면 안 됩니다 — 본인이 한 글자 틀린 것일 수 있습니다")
+    if "[[{ op: 'password', ...lock }," not in admin or admin.count("do: 'keep', pw") != 2:
+        out.append("  [맡기는 비밀번호] 내 구글 스크립트에만 보내야 합니다 — GitHub 이슈는 누구나 볼 수 있어 해시만 담습니다")
     call = part(js, "async function mailer(")
     if "body: new URLSearchParams(fields)" not in call or "headers" in call or "keepalive: true" not in call:
         out.append("  [보내는 꼴] 구글 스크립트는 미리 묻기(OPTIONS)에 답하지 못합니다 — 폼 모양 그대로 보내야 하고, 창을 닫아도 가려면 keepalive 가 있어야 합니다")
