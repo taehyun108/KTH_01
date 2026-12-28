@@ -43,7 +43,7 @@ jobs:
           REQUEST: ${{ inputs.request }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-          WHERE: ${{ github.event_name == 'issues' && format('이슈 #{0}', github.event.issue.number) || '수동 실행' }}
+          WHERE: "${{ github.event_name == 'issues' && format('이슈 #{0}', github.event.issue.number) || '수동 실행' }}"
         run: |
           for i in 1 2 3; do
             python3 scripts/admin_apply.py apply || exit 1      # 중간에 멈췄으면 고치다 만 파일을 올리지 않는다

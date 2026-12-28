@@ -102,6 +102,16 @@ def check_admin_gate() -> list[str]:
     for step in re.findall(r"run: (?:\|\n((?:          .*\n|\n)+)|(.*))", wf):
         if "${{" in "".join(step):
             out.append(f"  [명령 끼워 넣기] run 안에 ${{{{ }}}} 를 쓰면 안 됩니다. 환경변수로 넘기세요: {''.join(step).strip()[:80]}")
+    for f in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        block = -1                  # 여러 줄 글(run: | 같은 것) 안에서는 # 이 주석이 아니다
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            deep = len(line) - len(line.lstrip())
+            if block >= 0 and line.strip() and deep <= block:
+                block = -1
+            if block < 0 and re.search(r"^[\s-]*[\w-]+: *\$\{\{(?:(?!\}\}).)* #", line):
+                out.append(f"  [{f.name}:{i}] 따옴표 없는 값의 ' #' 부터는 주석이 되어 워크플로가 통째로 열리지 않습니다. 값을 큰따옴표로 감싸세요")
+            if block < 0 and re.search(r": *[|>][+-]?\s*(?:#.*)?$", line):
+                block = deep
     if "types: [opened]" not in wf or "edited" in wf:
         out.append("  [이슈] 처음 열릴 때 한 번만 받아야 합니다")
     lock = json.loads(_read("site/data/lock.json"))
