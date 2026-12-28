@@ -24,20 +24,21 @@
   "2026-12-25": 641,
   "2026-12-26": 401,
   "2026-12-27": 703,
-  "2026-12-28": 254
+  "2026-12-28": 254,
+  "2026-12-29": 7
  },
  "order": {
-  "at": "2026-12-28T23:56",
-  "n": 28,
-  "from": "2026-12-25",
-  "to": "2026-09-22",
-  "again": 8,
+  "at": "2026-12-29T02:23",
+  "n": 7,
+  "from": "2026-10-12",
+  "to": "2026-09-09",
+  "again": 10,
   "passed": 0,
   "why": "구글이 붐비는 시간이라 한산할 때로 미룸",
   "next": [
-   "2026-09-16|삼프로TV",
-   "2026-09-15|삼프로TV",
-   "2026-09-15|삼프로TV"
+   "2026-09-08|삼프로TV",
+   "2026-09-07|손석희의 12시",
+   "2026-09-07|손석희의 12시"
   ]
  },
  "not_past": [
@@ -45,7 +46,6 @@
   "370atCSJYuY",
   "3DRXH3gqgLs",
   "4rSebNN4qgQ",
-  "69OY89y6yGQ",
   "6krczgbRWtQ",
   "6tKyBJVi0Rk",
   "8IGaE8Bm8s8",
@@ -58,7 +58,6 @@
   "FHBV_kqZuKE",
   "He1hKEsqLNg",
   "I8CdzVI9snY",
-  "JwiTCD8uIkc",
   "KCY6RAauudE",
   "KdwqPsXIGgo",
   "M79GvH110oc",
@@ -75,11 +74,9 @@
   "Xm33hZmk5-I",
   "Y9LOOvJ7hKw",
   "Yp3uAzz1mjY",
-  "YzAzn-NkpjU",
   "ZNpdpFn7_aA",
   "ZcWzqnANFpY",
   "_-YwmXSAcQU",
-  "_zE-27FrYmI",
   "a3igWll3AlY",
   "c3ucM7j5Qyw",
   "dLnhEUNUz2o",
@@ -101,16 +98,17 @@
   "z2jhIh3qT_8"
  ],
  "alone": [
-  "69OY89y6yGQ",
-  "JwiTCD8uIkc",
   "Y9LOOvJ7hKw"
  ],
  "no_text": {
   "2OMyk_LxvLw": 2,
+  "8viBAmh4erw": 1,
   "AnGCD34-6ik": 2,
+  "M8tOaDd32do": 1,
+  "VhBdv2a2qQg": 1,
   "WAeqx24SI_U": 2,
   "bjedg0h70n4": 2,
-  "y6GEyRfUHyQ": 1
+  "y6GEyRfUHyQ": 2
  },
  "items": {
   "y7MSMAxbO54": "2026-12-28|0|CNBC International",
@@ -246,7 +244,6 @@
   "HxtN1fH_XaU": "2026-10-13|0|슈카월드",
   "uuNvlai_5Pk": "2026-10-12|0|손석희의 12시",
   "kjh8beBDzXI": "2026-10-12|0|손석희의 12시",
-  "69OY89y6yGQ": "2026-10-12|1|손석희의 12시",
   "gOFm0hmIaEE": "2026-10-09|0|삼프로TV",
   "wQfyjWTuR-I": "2026-10-08|0|손석희의 12시",
   "mIo_FGthqnw": "2026-10-07|0|손석희의 12시",
@@ -263,7 +260,6 @@
   "ZOX4leLNA3M": "2026-09-30|0|손석희의 12시",
   "6Vf9DNk-aRQ": "2026-09-29|0|언더스탠딩",
   "dEsywVEKTuQ": "2026-09-28|0|손석희의 12시",
-  "JwiTCD8uIkc": "2026-09-28|1|삼프로TV",
   "37x-1cjPRqg": "2026-09-28|0|언더스탠딩",
   "8iCRgAORJ5g": "2026-09-27|0|언더스탠딩",
   "HEtwEmuqcys": "2026-09-25|0|슈퍼개미 이세무사TV",
@@ -271,13 +267,10 @@
   "-mXBO37aj-c": "2026-09-22|0|손석희의 12시",
   "VhBdv2a2qQg": "2026-09-21|1|삼프로TV",
   "ADkNxjDk-JY": "2026-09-21|0|손석희의 12시",
-  "3cdalBNUraE": "2026-09-18|1|삼프로TV",
   "UeJmNhsm9TE": "2026-09-17|0|손석희의 12시",
-  "775j2Xww-O4": "2026-09-16|1|삼프로TV",
   "591apK_M-K4": "2026-09-16|0|손석희의 12시",
   "zZfNZQpQubQ": "2026-09-15|1|삼프로TV",
   "sFbS6G3-0Eo": "2026-09-15|0|손석희의 12시",
-  "_zE-27FrYmI": "2026-09-15|1|삼프로TV",
   "KZuFc6CAkhI": "2026-09-14|0|손석희의 12시",
   "54Jd2eF7gI4": "2026-09-14|1|삼프로TV",
   "CQRXMLED3d0": "2026-09-11|0|손석희의 12시",
@@ -285,8 +278,6 @@
   "u9T3Qn9I83w": "2026-09-10|0|손석희의 12시",
   "TKML0wyapVg": "2026-09-10|0|손석희의 12시",
   "M8tOaDd32do": "2026-09-10|1|삼프로TV",
-  "YzAzn-NkpjU": "2026-09-09|1|삼프로TV",
-  "ICgxxqMAdac": "2026-09-09|1|삼프로TV",
   "8viBAmh4erw": "2026-09-09|1|손석희의 12시",
   "a0BBiJSxaYw": "2026-09-08|1|삼프로TV",
   "uXPGOVuoX-0": "2026-09-07|1|삼프로TV",

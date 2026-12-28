@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T23:56:42",
+  "generated_at": "2026-12-29T02:23:33",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -34750,6 +34750,23 @@
       "at": "2026-12-28T23:55"
     },
     {
+      "id": "2026-09-28-코스피-약세-속-순환매의-흐름-지금-주목할-섹터는",
+      "date": "2026-09-28",
+      "channel": "삼프로TV",
+      "title": "코스피 약세 속 순환매의 흐름…지금 주목할 섹터는",
+      "summary": "유가 상승과 채권 금리 여파로 코스피가 조정을 받는 가운데, 태양광과 소부장 중심의 순환매 흐름을 짚어봅니다.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-09-28-코스피-약세-속-순환매의-흐름-지금-주목할-섹터는.html",
+      "video": "https://www.youtube.com/watch?v=JwiTCD8uIkc",
+      "video_id": "JwiTCD8uIkc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:19"
+    },
+    {
       "id": "2026-09-27-가치평가의-대가-애스워드-다모다란이-말하는-ai-시대-투자자의-자세",
       "date": "2026-09-27",
       "channel": "삼프로TV",
@@ -37649,6 +37666,23 @@
       "at": "2026-12-26T21:02"
     },
     {
+      "id": "2026-09-18-9월-18일-마감시황-ai-속도조절론은-소음이었다-인프라-투자와-반도체-랠리",
+      "date": "2026-09-18",
+      "channel": "삼프로TV",
+      "title": "[9월 18일 마감시황] AI 속도조절론은 소음이었다… 인프라 투자와 반도체 랠리",
+      "summary": "이번 주 시장을 흔들었던 AI 속도조절론은 소음으로 판명났고, 인프라 수요는 이어집니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-18-9월-18일-마감시황-ai-속도조절론은-소음이었다-인프라-투자와-반도체-랠리.html",
+      "video": "https://www.youtube.com/watch?v=3cdalBNUraE",
+      "video_id": "3cdalBNUraE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:20"
+    },
+    {
       "id": "2026-09-17-미국-기준금리-인상-우려-진정-증시의-향방은",
       "date": "2026-09-17",
       "channel": "삼프로TV",
@@ -38580,6 +38614,23 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-09-16-금리-인상-경계감-딛고-반등한-증시-앞으로-지켜볼-포인트는",
+      "date": "2026-09-16",
+      "channel": "삼프로TV",
+      "title": "금리 인상 경계감 딛고 반등한 증시, 앞으로 지켜볼 포인트는?",
+      "summary": "미국 기준금리 발표를 앞두고 경계감이 돌았지만, 시장은 하락폭을 만회하며 반등에 성공했습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-16-금리-인상-경계감-딛고-반등한-증시-앞으로-지켜볼-포인트는.html",
+      "video": "https://www.youtube.com/watch?v=775j2Xww-O4",
+      "video_id": "775j2Xww-O4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:19"
+    },
+    {
       "id": "2026-09-15-원-달러-환율-1-300원대-안착할까-엔캐리-청산과-환율-전망",
       "date": "2026-09-15",
       "channel": "손에 잡히는 경제",
@@ -39014,6 +39065,23 @@
         "GOvfBrqCF94",
         "1nfAADBPhuk"
       ]
+    },
+    {
+      "id": "2026-09-15-인공지능-개발-속도-조절론의-진실과-반도체-시장의-진짜-수요",
+      "date": "2026-09-15",
+      "channel": "삼프로TV",
+      "title": "인공지능 개발 속도 조절론의 진실과 반도체 시장의 진짜 수요",
+      "summary": "인공지능 개발 속도를 늦춘다는 논란에도 추론형 인공지능 수요는 계속 늘어나면서 반도체와 메모리 시장의 흐름은 따로 떼어 봐야 한다는 이야기죠.",
+      "category": "macro",
+      "relation": "indirect",
+      "url": "2026-09-15-인공지능-개발-속도-조절론의-진실과-반도체-시장의-진짜-수요.html",
+      "video": "https://www.youtube.com/watch?v=_zE-27FrYmI",
+      "video_id": "_zE-27FrYmI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:20"
     },
     {
       "id": "2026-09-14-전쟁이-끝나도-고유가는-계속될까요",
@@ -41073,6 +41141,40 @@
       "src": "gemini-transcript",
       "at": "2026-12-28T18:25",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-09-코스피-7천-선-탈환과-시장-전반의-순환매-흐름",
+      "date": "2026-09-09",
+      "channel": "삼프로TV",
+      "title": "코스피 7천 선 탈환과 시장 전반의 순환매 흐름",
+      "summary": "코스피가 오랜만에 7천 선을 회복하며 마감한 가운데, 전력 기기와 이차전지 등 시장 전반으로 온기가 퍼졌습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-09-코스피-7천-선-탈환과-시장-전반의-순환매-흐름.html",
+      "video": "https://www.youtube.com/watch?v=ICgxxqMAdac",
+      "video_id": "ICgxxqMAdac",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:20"
+    },
+    {
+      "id": "2026-09-09-삼성전자-현대차가-쉬는-사이-시작된-순환매-지금-시장에서-새롭게-움직이는-종목들",
+      "date": "2026-09-09",
+      "channel": "삼프로TV",
+      "title": "삼성전자·현대차가 쉬는 사이 시작된 순환매…지금 시장에서 새롭게 움직이는 종목들",
+      "summary": "삼성전자와 하이닉스가 주춤하는 사이 새로운 종목으로 순환매가 돌고 있어요.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-09-삼성전자-현대차가-쉬는-사이-시작된-순환매-지금-시장에서-새롭게-움직이는-종목들.html",
+      "video": "https://www.youtube.com/watch?v=YzAzn-NkpjU",
+      "video_id": "YzAzn-NkpjU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T02:21"
     },
     {
       "id": "2026-09-08-뉴욕증시-휴장-속-유럽-증시와-금리-에너지-시장-점검",
