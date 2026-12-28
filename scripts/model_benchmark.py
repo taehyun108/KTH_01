@@ -164,6 +164,23 @@ def find_lines(jobs: list[str], model: str) -> None:
             print(f"    실패 — {_safe(exc)[:200]}")
 
 
+def evidence_first() -> None:
+    """끝 줄(evidence)을 글보다 <먼저> 적게 하면 긴 방송의 끝을 제대로 짚는가(BENCH_ONLY=front:… — 뒤는 several 과 같다)."""
+    old = "· JSON 에 아래 필드를 하나 더 넣는다. 화면에는 나오지 않고, 자막을 정말 봤는지 확인하는 데 쓴다."
+    new = ("· 글을 쓰기 전에 <자막이 끝나는 곳>부터 찾아, JSON 의 맨 앞에 아래 필드를 먼저 적는다. 나머지 필드는 그다음이다. "
+           "화면에는 나오지 않고, 자막을 정말 끝까지 봤는지 확인하는 데 쓴다.")
+    assert g.TRANSCRIPT_RULES.count(old) == 1
+    g.TRANSCRIPT_RULES = g.TRANSCRIPT_RULES.replace(old, new)
+    made = g.several_schema
+
+    def schema(*args, **kw):
+        got = made(*args, **kw)
+        film = got.properties["videos"].items
+        film.property_ordering = ["n", "evidence", *(k for k in film.property_ordering if k not in ("n", "evidence"))]
+        return got
+    g.several_schema = schema
+
+
 def several_check(groups: list[list[str]]) -> None:
     """여러 편을 요청 하나로 보면 내용이 섞이지 않는가(BENCH_ONLY=several:아이디+아이디,아이디+아이디@모델~생각하는 깊이).
 
@@ -350,6 +367,9 @@ def main() -> None:
     if os.getenv("BENCH_ONLY", "").startswith("triage:"):
         triage_check([x for x in os.environ["BENCH_ONLY"][7:].split(",") if x])
         return
+    if os.getenv("BENCH_ONLY", "").startswith("front:"):
+        evidence_first()
+        os.environ["BENCH_ONLY"] = "several:" + os.environ["BENCH_ONLY"][6:]
     if os.getenv("BENCH_ONLY", "").startswith("several:"):
         several_check([grp.split("+") for grp in os.environ["BENCH_ONLY"][8:].split(",") if grp])
         return
