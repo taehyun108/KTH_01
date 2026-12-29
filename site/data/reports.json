@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T09:14:35",
+  "generated_at": "2026-12-29T10:15:33",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -34,6 +34,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T09:14"
+    },
+    {
+      "id": "2026-12-29-외국인-매도-끝물일까-헤지펀드-위험자산-보유-5년-내-최저-수준",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "외국인 매도 끝물일까? 헤지펀드 위험자산 보유 5년 내 최저 수준",
+      "summary": "외국인 매도세는 진정 국면에 접어들었는데요, 연말 증시는 큰 방향성 없이 소강상태를 보이고 있습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-29-외국인-매도-끝물일까-헤지펀드-위험자산-보유-5년-내-최저-수준.html",
+      "video": "https://www.youtube.com/watch?v=J8Jp4kIpPeE",
+      "video_id": "J8Jp4kIpPeE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T10:15"
     },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
