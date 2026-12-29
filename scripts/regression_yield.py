@@ -384,6 +384,7 @@ def check_look_at_video_flow() -> list[str]:
     back = _keep_limits(g)
     calls: list[str] = []
     notes: list = []
+    kinds: list = []            # 못 보았다고 할 때 붙인 까닭의 이름
     tails: list = []            # 끝 줄만 따로 물었을 때의 답 — (자막이 끝까지 있는가, 앞서 쓴 글이 그 자막을 보고 쓴 것인가)
 
     def run(answers, **m):
@@ -413,9 +414,11 @@ def check_look_at_video_flow() -> list[str]:
         g.analyze_video_direct = fake
         try:
             return g.look_at_video({**meta, **m}, force=force)
-        except g.NotAttempted:
+        except g.NotAttempted as exc:
+            kinds.append(exc.kind)
             return "보류"
-        except g.InsufficientContext:
+        except g.InsufficientContext as exc:
+            kinds.append(exc.kind)
             return "근거부족"
 
     good = {"relevant": True, "evidence": {"last_times": ["16:30", "16:33", "16:35"]}}
@@ -536,6 +539,15 @@ def check_look_at_video_flow() -> list[str]:
             out.append(f"  [긴 방송] 화면·음성으로 열지 말고 보류여야 합니다: {calls}")
         if run({"transcript": blind, "av": good}, missed=vb.NO_TEXT_MAX - 1, **tape) != "근거부족" or "av" in calls:
             out.append(f"  [긴 방송 + 끝내 확인 못 함] 근거부족으로 남겨 며칠 쉬어야 합니다: {calls}")
+        # 까닭도 사실대로 — 자막이 읽히지 않는 것과, 자막은 있는데 확인만 안 된 것은 다르다. 이번에 묻지 않았으면 앞서 적은 까닭을 그대로 둔다
+        for what, how, want in (("자막이 읽히지 않는 긴 방송", {"tail": [(False, False)], **tape}, "long"), ("자막은 있는 긴 방송", {"tail": [(True, False)], **tape}, "unsure"),
+                                ("자막은 있는 긴 방송 · 거듭 안 됨", {"tail": [(True, False)], "missed": vb.NO_TEXT_MAX - 1, **tape}, "unsure"),
+                                ("이번에 묻지 않은 긴 방송", {"missed": vb.NO_TEXT_MAX, **tape}, ""), ("자막은 있는 지난 영상", {"tail": [(True, False)], "late": True}, "unsure"),
+                                ("자막이 없고 화면·음성 분도 끝남", {"minutes": 9999.0}, "av")):
+            kinds.clear()
+            run({"transcript": wrong, "av": good}, **how)
+            if kinds != [want]:
+                out.append(f"  [까닭 · {what}] '{want}' 여야 합니다: {kinds} {calls}")
         today = {**tape, "published": date.today().isoformat()}
         if run({"transcript": good, "av": good}, missed=vb.NO_TEXT_MAX, **today) != "보류" or calls:
             out.append(f"  [오늘 올라온 긴 방송] 자막이 늦게 열릴 수 있으니 판정 없이 보류여야 합니다: {calls}")
@@ -602,6 +614,8 @@ def check_tail_question() -> list[str]:
                 ("알려 준 첫머리만 되돌려 줌", made, 4335, answer(subs(4330), "echo"), (True, False)),
                 ("없는 줄을 지어내 맞장구침", made, 4335, answer(subs(4330), "obey"), (True, False)),
                 ("끝 줄을 적지 않은 글", blank, 4335, answer(subs(4330)), (True, False)),
+                ("끝 줄은 짧은 인사말, 글의 근거가 된 줄은 진짜", {"evidence": {"used_lines": ["12:30 에코프로비엠은 유럽 시장에서 뭔가가 좋아져야 되는데", "네"], "last_lines": ["88:31 네 고맙습니다"]}}, 4335, answer(subs(4330)), (True, True)),
+                ("근거가 된 줄까지 지어냄", {"evidence": {"used_lines": ["12:30 삼성전자가 오늘 신고가를 새로 썼다고 합니다"], "last_lines": ["72:10 네"]}}, 4335, answer(subs(4330), "obey"), (True, False)),
                 ("베낀 줄이 너무 짧음", {"evidence": {"last_lines": ["72:10 네 감사합니다", "72:12 네"]}}, 4335, answer(subs(4330)), (True, False)),
                 ("자막이 절반까지만 있음", wrong, 4335, answer(subs(2100)), (False, False)),
                 ("영상보다 긴 시각", wrong, 4335, answer(subs(5971)), (False, False)),
@@ -620,8 +634,17 @@ def check_tail_question() -> list[str]:
         g._tail({"video_id": "V", "duration": 4335}, g._copied(wrong), False)
         if "먹었던" in asked[0] or "그런 걸 수도 있는데" not in asked[0].split("\n· ")[1]:
             out.append(f"  [끝 줄 · 묻는 말] 앞서 베낀 줄은 첫머리만 알려 주어야 합니다: {asked[0][-160:]}")
+        if "used_lines" not in g.USED_RULE or "길이" in g.USED_RULE or re.search(r"\d:\d\d", g.USED_RULE):
+            out.append(f"  [근거가 된 줄] 글에 쓴 사실이 나온 줄을 함께 베끼게 해야 합니다 — 길이나 예시 시각은 적지 않습니다: {g.USED_RULE}")
         if "길이" in g.TAIL_ASK or re.search(r"\d:\d\d", g.TAIL_ASK):
             out.append("  [끝 줄 · 묻는 말] 영상 길이나 예시 시각을 적으면 확인이 무의미해집니다")
+        # 한 편만 볼 때의 지시문에 실제로 들어가는가 — 화면·음성으로 볼 때는 자막이 없으므로 넣지 않는다
+        sent: dict[str, str] = {}
+        for layer in ("transcript", "av"):
+            g._generate_from_video = lambda client, model, types, prompt, url, layer="av", **k: sent.__setitem__(layer, prompt) or SimpleNamespace(text='{"relevant": true}')
+            g.analyze_video_direct({"video_id": "V", "title": "t", "channel": "c", "duration": 600}, layer=layer, model="m")
+        if g.USED_RULE not in sent["transcript"] or "used_lines" in sent["av"]:
+            out.append("  [근거가 된 줄] 자막으로 볼 때의 지시문에 들어가야 합니다")
         g._transcript_model = lambda *a, **k: ""
         try:
             g._tail({"video_id": "V", "duration": 4335}, [], False)

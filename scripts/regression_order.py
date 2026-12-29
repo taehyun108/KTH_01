@@ -239,7 +239,7 @@ def check_retry_asks_again() -> list[str]:
     import random
     from datetime import date, timedelta
     day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
-    film = lambda v, n, **k: {"id": v, "day": day(n), "minutes": 300, "score": 2, "ch": "가", "known": True, "flag": "no_text", **k}  # noqa: E731
+    film = lambda v, n, **k: {"id": v, "day": day(n), "minutes": 100, "score": 2, "ch": "가", "known": True, "flag": "no_text", **k}  # noqa: E731
     got = _play([film("쉬었다", 20, due=True), film("이어서", 25)], random.Random(1))["missed"]
     return [] if got == {"쉬었다": 0, "이어서": 2} else [f"  [다시 볼 날이 된 영상] 자막을 새로 물어야 합니다(이어서 보는 영상은 세던 대로): {got}"]
 
