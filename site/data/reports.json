@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T08:54:45",
+  "generated_at": "2026-12-29T09:14:35",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -18,6 +18,23 @@
     "The Wall Street Journal"
   ],
   "reports": [
+    {
+      "id": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격",
+      "date": "2026-12-29",
+      "channel": "손에 잡히는 경제",
+      "title": "대만 증시는 왜 우리보다 클까? 폐배터리 산업의 딜레마와 일본의 조선업 반격",
+      "summary": "대만 증시가 우리보다 큰 이유와 폐배터리 규제 5년의 딜레마, 그리고 일본의 LNG선 재도전을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격.html",
+      "video": "https://www.youtube.com/watch?v=qN5sTOzR4RY",
+      "video_id": "qN5sTOzR4RY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T09:14"
+    },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
       "date": "2026-12-28",
