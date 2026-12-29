@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T12:19:09",
+  "generated_at": "2026-12-29T13:59:40",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -85,6 +85,42 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T12:12"
+    },
+    {
+      "id": "2026-12-29-비트코인-시장의-흔들림과-양자-내성-암호화-정책의-시사점",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "비트코인 시장의 흔들림과 양자 내성 암호화 정책의 시사점",
+      "summary": "비트코인 시장의 지정학적 변동성과 양자 내성 암호화 정책이 가져올 보안 환경의 변화를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-29-비트코인-시장의-흔들림과-양자-내성-암호화-정책의-시사점.html",
+      "video": "https://www.youtube.com/watch?v=eX_uwboTLRk",
+      "video_id": "eX_uwboTLRk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T13:59",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-12-29-양자-컴퓨터가-비트코인을-위협한다-사토시-나카모토의-행방과-시장의-시선",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "양자 컴퓨터가 비트코인을 위협한다? 사토시 나카모토의 행방과 시장의 시선",
+      "summary": "양자 컴퓨터의 비트코인 보안 위협과 사토시 나카모토의 귀환 가능성, 그리고 투자 전략을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-29-양자-컴퓨터가-비트코인을-위협한다-사토시-나카모토의-행방과-시장의-시선.html",
+      "video": "https://www.youtube.com/watch?v=EJXe949aqKk",
+      "video_id": "EJXe949aqKk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T13:59",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
