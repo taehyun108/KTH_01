@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T04:10:37",
+  "generated_at": "2026-12-30T07:50:11",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -497,6 +497,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T04:10"
+    },
+    {
+      "id": "2026-12-29-반도체-약세와-보안-이슈-속-거래가-얇았던-증시-마감-소식",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "반도체 약세와 보안 이슈 속 거래가 얇았던 증시 마감 소식",
+      "summary": "반도체 약세와 구글 제미나이 코드 해킹 소식이 전해진 글로벌 증시 마감 상황입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-29-반도체-약세와-보안-이슈-속-거래가-얇았던-증시-마감-소식.html",
+      "video": "https://www.youtube.com/watch?v=vQYYJl-vueE",
+      "video_id": "vQYYJl-vueE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T07:50"
     },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
