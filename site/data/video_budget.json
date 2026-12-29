@@ -5,26 +5,18 @@
  "transcripts": 368,
  "requests": {
   "gemini-3.1-flash-lite": 238,
-  "gemini-3.5-flash-lite": 441,
+  "gemini-3.5-flash-lite": 448,
   "gemini-3.8-flash": 13,
   "gemini-3.6-flash": 19
  },
  "no_text": {
   "3Q-kiRNXoGw": 2,
   "JVtGCzfB7NA": 1,
-  "2OMyk_LxvLw": 2,
-  "AnGCD34-6ik": 2,
   "iBdAvyDUoq8": 1,
-  "NijesuISUBo": 2,
   "bjedg0h70n4": 1,
   "4TPTIfp9UNo": 1,
-  "y6GEyRfUHyQ": 2,
   "M8tOaDd32do": 1,
   "8viBAmh4erw": 2,
-  "a4BfrCSGItE": 2,
-  "ejUQ3GgdLbM": 1,
-  "mpI8pBO6gjw": 1,
-  "q-ngkHmHOiU": 1,
-  "3DRXH3gqgLs": 1
+  "ejUQ3GgdLbM": 1
  }
 }

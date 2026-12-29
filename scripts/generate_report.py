@@ -1198,6 +1198,43 @@ def past_hold(need: int = 10**6) -> str:
     return "앞으로 올라올 새 영상 몫을 남김" if requests_left(main) > 0 else "이번 실행 몫의 요청 수를 다 씀"
 
 
+def why_left(late: list[dict[str, Any]]) -> dict[str, Any]:
+    """남은 무료 요청을 왜 남겼는가 — {"day": 한도의 날짜, "at": 적은 때, "why": {모델: 사람이 읽을 말}}. 다 쓴 모델은 뺀다. late: 줄 세웠지만 아직 열지 못한 지난 영상.
+
+    관리자 페이지의 무료 한도 칸이 그대로 보여 준다(2026-12-29 사용자: '무료 한도가 남았는데 98곳이 남았군 왜 그런거야?'). 몫은 실제로 나눌 때 쓰는 함수로 센다.
+    """
+    import video_budget as vb
+    state, main = day_budget(), TRANSCRIPT_MODELS[0]
+    why: dict[str, str] = {}
+    for model in (*LITE_MODELS, *SPARE_MODELS):
+        left = vb.DAILY_REQUESTS.get(model, vb.OTHER_DAILY) - (state.get("requests") or {}).get(model, 0)
+        if left <= 0 or model in _MODEL_SPENT:
+            continue
+        etc = min(left, vb.RESERVED.get(model, 0))
+        rest = f"나머지 {left - etc}번은 " + ("다음 실행이 지난 영상에 씁니다." if late else "볼 지난 영상이 없어 남았습니다.")
+        if model == main:
+            new = min(left - etc, vb.new_room())
+            soon = vb.new_room(datetime.now(timezone.utc) + timedelta(hours=max(0.0, vb.hours_to_reset() - 1)))
+            say = [f"앞으로 올라올 새 영상 몫으로 {new}번, 투자 거장과 주소로 만드는 글 몫으로 {etc}번을 남겨 두었습니다."]
+            if new > soon:
+                say.append(f"새 영상 몫은 시간이 갈수록 줄여, 한도가 다시 차기 한 시간 전에는 {soon}번만 남깁니다.")
+            rest = rest.replace(f"{left - etc}번", f"{left - etc - new}번")
+            etc += new
+        elif model == PAST_MODEL:
+            say = [f"주력 모델이 막힐 때 대신 쓸 몫으로 {etc}번을 남겨 두었습니다."]
+            able = [m for m in late if fits_past(m)]
+            ahead = max(((m.get("published") or "")[:10] for m in late if not fits_past(m)), default="")
+            if late and not able:
+                rest = f"나머지 {left - etc}번은 쓸 데가 없습니다. 남은 지난 영상은 모두 이 모델이 읽지 못해 주력 모델이 봐야 합니다."
+            elif able and all((m.get("published") or "")[:10] < ahead for m in able):
+                rest = (f"나머지 {left - etc}번으로 볼 수 있는 영상이 {len(able)}편 있지만, 그보다 최근인 영상이 주력 모델 차례를 기다리고 있습니다. "
+                        "최신 영상부터 보기로 했으니 앞지르지 않고 기다립니다.")
+        else:
+            say = [f"투자 거장의 경제 뉴스 정리와 예비 몫으로 {etc}번을 남겨 두었습니다."]
+        why[model] = " ".join(say + [rest] * (left > etc))
+    return {"day": vb._today(), "at": datetime.now(timezone(timedelta(hours=9))).isoformat(timespec="minutes")[:16], "why": why}
+
+
 def why_stopped() -> str:
     """video_left() 가 False 인 까닭 — 실행 결산에 그대로 적는다."""
     if _video_used >= VIDEO_ANALYSIS_MAX:
@@ -2378,6 +2415,8 @@ def _tail(meta: dict[str, Any], copied: list[str], force: bool) -> tuple[bool, b
     found = [_letters(x) for x in _as_list(got.get("same"))]
     match = any(SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b)).size >= TAIL_HEAD * 2
                 for a in map(_letters, copied) for b in found)
+    if whole and copied and not match:
+        print(f"  [끝 줄] {meta['video_id']}: 베껴 온 줄을 자막에서 찾지 못했습니다 — {copied[0][:60]!r} ↔ {[str(x)[:60] for x in _as_list(got.get('same'))][:1]}", file=sys.stderr)
     return whole, whole and match
 
 
@@ -2427,6 +2466,7 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
         print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다(적어 낸 시각 {at} · 영상 {dur or '?'}초)"
               + (" — 자막은 끝까지 있어 한 번 더 받습니다" if again else ""), file=sys.stderr)
         if not again:
+            meta["_whole"] = whole      # 자막은 끝까지 있다 — 화면·음성으로 볼 것이 아니라 다시 물으면 될 영상이다(look_at_video)
             return None
         aside = not data.get("relevant")
     return None
@@ -2475,6 +2515,8 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
                 with _count_lock:
                     video_budget.note_no_text(day_budget(), meta["video_id"])
         if data is None:
+            if meta.pop("_whole", False) and meta.get("late") and missed < video_budget.NO_TEXT_MAX and not force:
+                raise NotAttempted("자막은 끝까지 있는데 그것을 보고 쓴 글인지 확인되지 않았습니다 — 다음 차례에 다시", "unsure")
             if not force:
                 _allow_av(meta, missed)
             data = analyze_video_direct(meta, force=force, scope=scope, layer="av")

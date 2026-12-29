@@ -13,8 +13,8 @@
 
   const LIMIT = { channels: 60, words: 50, posts: 30, mails: 5, since: '2020-01-01' };
   // 모델마다 하루에 보낼 수 있는 무료 요청 수 — scripts/video_budget.py 와 같게
-  const QUOTA = [['gemini-3.5-flash-lite', 500, '새 영상 · 투자 거장'], ['gemini-3.1-flash-lite', 500, '지난 영상'],
-    ['gemini-3.8-flash', 20, '정밀 분석'], ['gemini-3.6-flash', 20, '정밀 분석']];
+  const QUOTA = [['gemini-3.5-flash-lite', 500, '주력 모델'], ['gemini-3.1-flash-lite', 500, '보조 모델'],
+    ['gemini-3.8-flash', 20, '예비 모델'], ['gemini-3.6-flash', 20, '예비 모델']];
   // 직접 돌릴 수 있는 일 — [이름표, 이름, 하는 일, 걸리는 시간, 워크플로, 자동으로 도는 때]
   const RUNS = [
     ['archive', '새 글 발행', '채널에서 새 영상을 찾아 글을 만들고, 남는 무료 한도로 지난 영상을 채웁니다.', '2~45분', 'archive.yml', '하루 10번'],
@@ -177,10 +177,42 @@
         ${box('지난 영상, 어디까지 채웠나', ladder(), progress(left, pace))}
         <div>
           ${box('날마다 올린 글', daily(), '사이트에 올린 날 기준입니다.')}
-          ${box('오늘의 무료 한도', `<ul class="a-quota">${QUOTA.map(([m, max, what], i) => `<li><span>${m.replace('gemini-', '').replace(/-/g, ' ')}<small>${what}</small></span><i class="a-meter"><b style="width:${spent[i] / max * 100}%"></b></i><em>${num(spent[i])} / ${num(max)}</em></li>`).join('')}</ul>`, `보낼 수 있는 요청 ${num(all)}번 가운데 ${num(used)}번을 썼습니다.`)}
+          ${box('오늘의 무료 한도', quota(spent), `보낼 수 있는 요청 ${num(all)}번 가운데 ${num(used)}번을 썼습니다.`)}
         </div>
       </div>
+      ${unfinished()}
       ${box('최근 실행 <button type="button" class="a-text" id="again">새로 고침</button>', runList())}`;
+  }
+  /* 모델마다 쓴 요청과, 남은 것을 왜 남겼는지. 까닭은 발행 실행이 끝나면서 적어 둔 말이다(generate_report.why_left) — 한도가 새로 찬 뒤에는 지난 이야기라 보이지 않는다 */
+  function quota(spent) {
+    const left = S.back.left || {}, why = left.day === quotaDay() ? left.why || {} : {};
+    const rows = QUOTA.map(([m, max, what], i) => `<li><span>${m.replace('gemini-', '').replace(/-/g, ' ')}<small>${what}</small></span><i class="a-meter"><b style="width:${spent[i] / max * 100}%"></b></i><em>${num(spent[i])} / ${num(max)}</em>${why[m] && spent[i] < max ? `<p>${esc(why[m])}</p>` : ''}</li>`);
+    return `<ul class="a-quota">${rows.join('')}</ul>${Object.keys(why).length ? `<p class="a-note">남긴 까닭은 ${clock(`${left.at}:00+09:00`)} 실행이 끝났을 때 기준입니다.</p>` : ''}`;
+  }
+  /* 아직 글이 되지 못한 영상 — 제목과 까닭. 까닭의 말은 발행 코드가 적어 둔 것을 그대로 쓴다(scripts/backlog.py WHY → backlog.json 의 why) */
+  function unfinished() {
+    const { items, stuck = {}, lost = {}, closed = {}, why, not_past: weak = [] } = S.back;
+    if (!why) return '';                // 까닭을 적기 전의 자료
+    const on = new Set(S.base.channels.filter((c) => c.on).map((c) => c.name)), since = S.base.past.since;
+    const film = ([id, day, name, min, again, title]) => `<li><time>${+day.slice(5, 7)}/${+day.slice(8, 10)}</time><div><a href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}" target="_blank" rel="noopener">${esc(title || '제목은 다음 실행이 채웁니다')}</a><small>${esc(name)}${+min ? ` · ${span(+min)}` : ''}${again ? ` · ${md(again)}에 다시 봅니다` : ''}</small></div></li>`;
+    const newest = (rows) => rows.sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).map(film).join('');
+    const fold = (id, head, rows, text, open) => (rows.length ? `<details class="a-why" id="why-${esc(id)}" ${open ? 'open' : ''}><summary><b>${esc(head)}</b><span>${num(rows.length)}편</span></summary><p class="a-note">${esc(text)}</p><ul>${newest(rows)}</ul></details>` : '');
+    const groups = Object.fromEntries(Object.keys(why).map((k) => [k, []]));
+    let tried = 0, unseen = 0;
+    for (const [id, row] of Object.entries(items)) {
+      const [day, score, name] = row.split('|');
+      if (score === '0' || day < since || !on.has(name)) continue;
+      const [kind, min, again, ...title] = (stuck[id] || (weak.includes(id) ? 'main|0||' : '')).split('|');
+      if (groups[kind]) { tried++; groups[kind].push([id, day, name, min, again, title.join('|')]); } else unseen++;
+    }
+    const shut = Object.entries(closed).map(([id, row]) => { const [day, name, ...t] = row.split('|'); return [id, day, name, 0, '', t.join('|')]; }).filter(([, day, name]) => day >= since && on.has(name));
+    const gone = Object.entries(lost).map(([id, row]) => { const [day, name, kind, min, ...t] = row.split('|'); return [id, day, why[kind] ? `${name} · ${why[kind][0]}` : name, min, '', t.join('|')]; }).filter(([, day]) => day >= since);
+    const lead = tried ? `열어 봤지만 끝내지 못한 영상이 <b>${num(tried)}편</b>, 아직 열지 않은 영상이 <b>${num(unseen)}편</b>입니다. 끝내지 못한 것은 까닭마다 모아 두었습니다.`
+      : unseen ? `열어 봤지만 끝내지 못한 영상은 없습니다. <b>${num(unseen)}편</b>이 차례를 기다립니다.` : '남은 영상이 없습니다.';
+    return box(`아직 글이 되지 못한 영상 <small>${num(tried + unseen)}편</small>`,
+      Object.entries(why).map(([k, [head, text]]) => fold(k, head, groups[k], text, k !== 'main')).join('')
+      + fold('lost', '여러 번 열어 봐도 안 돼 그만 본 영상', gone, '더 보지 않습니다. 꼭 필요하면 글 탭에서 영상 주소를 넣어 만들어 보세요.', false)
+      + fold('closed', '회원 전용이라 열 수 없는 영상', shut, '구글도 열지 못해 열어 보기 전에 뺍니다. 위의 남은 편수에는 들어 있지 않습니다.', false), lead);
   }
   const monthName = (m, first) => `${first || m.endsWith('-12') ? `<small>${m.slice(0, 4)}</small>` : ''}${+m.slice(5)}월`;
   function progress(left, pace) {
@@ -587,7 +619,9 @@
   /* 안을 새로 채운다. 적던 글과 자리는 지킨다(fresh 면 비운다) */
   function redraw(el, html, fresh) {
     const here = document.activeElement, typed = fresh ? [] : $$('input:not([type=checkbox]):not([type=date])', el).map((x) => [x.id || x.name, x.value, x === here]);
+    const folds = fresh ? [] : $$('details[id]', el).map((x) => [x.id, x.open]);        // 펼치거나 접어 둔 칸도 그대로
     el.innerHTML = html;
+    for (const [k, open] of folds) { const x = $(`#${k}`, el); if (x) x.open = open; }
     for (const [k, v, on] of typed) { const x = $(`#${k}, [name=${k}]`, el); if (x) { x.value = v; if (on) x.focus(); } }
   }
   function draw() {

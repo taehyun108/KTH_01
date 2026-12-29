@@ -6,7 +6,8 @@ from __future__ import annotations
 
 
 def _fresh_state() -> dict:
-    return {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    return {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "left": {}, "not_past": [], "alone": [], "no_text": {},
+            "stuck": {}, "lost": {}, "closed": {}, "items": {}}
 
 
 def check_backlog_listing() -> list[str]:
@@ -73,8 +74,8 @@ def check_backlog_listing() -> list[str]:
             if "a2026-05-01" not in st["items"]:
                 out.append("  [다시 거슬러 가기] 늦췄다가 앞당기면 뺐던 영상을 다시 받아야 합니다")
             yt_meta.available = lambda: True
-            if (got := B.members_only("2026-07-01", page=page)) != {"m2026-12-21", "m2026-07-02"}:
-                out.append(f"  [회원 전용 목록] 회원제가 있는 채널에서 기준일까지 받아야 합니다: {sorted(got)}")
+            if (got := B.members_only("2026-07-01", page=page)) != {f"m{d}": [d, "나", "잡담"] for d in ("2026-12-21", "2026-07-02")}:
+                out.append(f"  [회원 전용 목록] 회원제가 있는 채널에서 기준일까지, 제목과 함께 받아야 합니다: {got}")
             if B.members_only("2026-07-01", page=lambda p, t="": (500, {})):
                 out.append("  [회원 전용 목록] 받지 못하면 비워 두어야 합니다")
             yt_meta.available = lambda: False
@@ -252,6 +253,142 @@ def check_backlog_choice() -> list[str]:
         (yt_meta.fetch, yt_meta.available, triage.rank, triage.LAST, B.refresh, B.BACKLOG_JSON) = saved[:6]
         B._meta.clear()
         B._meta.update(saved[6])
+    return out
+
+
+def check_unfinished_say_why() -> list[str]:
+    """열어 봤지만 끝내지 못한 영상 — 제목과 까닭이 남고, 끝나면 지워지고, 그만 볼 때도 말없이 사라지지 않는다(2026-12-29 사용자: '분석이 안되는 영상 제목과 이유도 알려줘')."""
+    import ast
+    import inspect
+    import json
+    import re
+    import tempfile
+    from datetime import date, timedelta
+    from pathlib import Path
+    import backlog as B
+    import generate_report as g
+    import run_pipeline as R
+    import seen_store as ss
+    import video_budget as vb
+    out: list[str] = []
+    # 코드가 붙이는 까닭마다 사람이 읽을 말이 있어야 한다
+    used = {c.kind for c in (g.InsufficientContext, g.NotAttempted, g.TryAgain, g.NoTranscript)}
+    for mod in (g, R):
+        for node in ast.walk(ast.parse(inspect.getsource(mod))):
+            name = getattr(getattr(node, "func", None), "attr", "") or getattr(getattr(node, "func", None), "id", "")
+            if isinstance(node, ast.Call) and name in ("InsufficientContext", "NotAttempted", "TryAgain", "NoTranscript", "stick"):
+                rest = [*node.args[2 if name == "stick" else 1:], *(k.value for k in node.keywords)]
+                used |= {x.value for a in rest for x in ast.walk(a) if isinstance(x, ast.Constant) and isinstance(x.value, str)}
+    if (odd := used - set(B.WHY) - {""}) or not {"long", "shut", "av", "unsure", "doubt", "broken", "busy", "error", "main"} <= used:
+        out.append(f"  [까닭의 이름] 코드가 쓰는 이름마다 backlog.WHY 에 말이 있어야 합니다: 없는 것 {sorted(odd)} · 쓰는 것 {sorted(used)}")
+    for k, (head, text) in B.WHY.items():
+        said = f"{head}. {text}"
+        if not text.endswith("다.") or re.search(r"[A-Za-z_]{3,}", said):
+            out.append(f"  [까닭의 말 · {k}] 코드 낱말 없이 쉬운 문장이어야 합니다: {said}")
+    if f"{vb.AV_MAX_MINUTES}분" not in B.WHY["long"][1] or f"{B.GIVE_UP}번" not in B.WHY["long"][1] or f"하루 {vb.DAILY_MINUTES}분" not in B.WHY["av"][1]:
+        out.append(f"  [까닭의 말] 화면에 적는 숫자는 실제로 쓰는 값이어야 합니다: {B.WHY['long']} {B.WHY['av']}")
+    # 한 영상의 한살이
+    ago = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    film = lambda v, mins=72, title="[마감 | 시황]  코스피\n반등": {"video_id": v, "title": title, "duration": mins * 60}  # noqa: E731
+    st = _fresh_state() | {"items": {v: [ago(40), 2, "가"] for v in ("a", "b", "c", "d", "weak")} | {"zero": [ago(40), 0, "가"]}}
+    for v in ("a", "b", "c", "d", "zero"):
+        B.stick(st, film(v), "av")
+    B.stick(st, film("a"), "")                  # 이번 실행의 몫이 끝난 것 — 앞서 적은 까닭을 지우지 않는다
+    B.stick(st, film("b"), "broken")
+    B.label(st, [film("a", 73, "새로 받은 제목"), film("weak", 30, "보조 모델이 어긋난 영상"), film("처음", 5)], {"weak": 1})
+    if st["stuck"]["a"] != ["av", 73, "", "새로 받은 제목"] or st["stuck"]["b"] != ["broken", 72, "", "[마감 | 시황] 코스피 반등"] or st["stuck"].get("weak", [""])[0] != "main" or "처음" in st["stuck"]:
+        out.append(f"  [까닭 적기] 마지막 까닭과 제목·길이가 남아야 합니다: {st['stuck']}")
+    store = {"b": {"reason": ss.REASON_NO_CONTEXT, "v": ss.JUDGE_VERSION, "tries": 1, "date": ago(0)}, "d": {"reason": ss.REASON_NO_CONTEXT, "v": ss.JUDGE_VERSION, "tries": 2, "date": ago(1)},
+             "a": {"reason": ss.REASON_IRRELEVANT_WEAK, "v": 1, "date": ago(0)}}
+    B.settle(st, {"c"}, store)
+    if [st["stuck"][v][2] for v in "abd"] != ["", ago(-ss.RETRY_SOON_DAYS), ago(1 - ss.RETRY_AFTER_DAYS)]:
+        out.append(f"  [다시 볼 날] 며칠 뒤에 다시 볼 영상이면 그날을 적어야 합니다: {st['stuck']}")
+    if any(bool(ss.retry_on(e)) != (v in ss.blocked_ids(store)) for v, e in store.items()):
+        out.append("  [다시 볼 날] 적어 둔 날과 실제로 다시 여는 날이 다릅니다")
+    for tries, wait in ((1, ss.RETRY_SOON_DAYS), (2, ss.RETRY_AFTER_DAYS)):         # 약속한 날이 되면 그날 바로 연다
+        rows = {n: {"reason": ss.REASON_NO_CONTEXT, "v": ss.JUDGE_VERSION, "tries": tries, "date": ago(n)} for n in (wait - 1, wait)}
+        if [ss.retry_on(rows[n]) for n in rows] != [ago(-1), ""] or ss.blocked_ids(rows) != {wait - 1}:
+            out.append(f"  [다시 볼 날 · {tries}번째] {wait}일째 되는 날 열어야 합니다: {[ss.retry_on(e) for e in rows.values()]}")
+    store["d"].update(tries=B.GIVE_UP)
+    B.settle(st, set(), store)
+    saved = B.BACKLOG_JSON, B.DATA_DIR
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            B.BACKLOG_JSON, B.DATA_DIR = Path(tmp) / "b.json", Path(tmp)
+            st["closed"] = {f"m{i}": [ago(i), "나", "회원 | 전용"] for i in range(B.CLOSED_KEEP + 5)}
+            B.save(st)
+            raw, again = json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8")), B.load()
+            if set(raw["stuck"]) != {"a", "b", "weak"} or again["stuck"] != {v: st["stuck"][v] for v in ("a", "b", "weak")}:
+                out.append(f"  [끝난 영상] 발행했거나 그만 보거나 상관없는 영상의 까닭은 지워야 합니다: {raw['stuck']}")
+            if again["lost"] != {"d": [ago(40), "가", "av", 72, "[마감 | 시황] 코스피 반등"]}:
+                out.append(f"  [그만 본 영상] 제목과 까닭을 남겨야 합니다 — 말없이 사라지면 안 됩니다: {again['lost']}")
+            if raw["why"] != {k: list(v) for k, v in B.WHY.items()} or "why" in again:
+                out.append("  [까닭의 말] 화면이 읽을 말을 함께 저장해야 합니다")
+            if len(again["closed"]) != B.CLOSED_KEEP or again["closed"].get("m0") != [ago(0), "나", "회원 | 전용"] or f"m{B.CLOSED_KEEP + 1}" in again["closed"]:
+                out.append(f"  [회원 전용 목록] 최신 것부터 {B.CLOSED_KEEP}편을 남겨야 합니다: {len(again['closed'])}")
+            old = {k: v for k, v in raw.items() if k not in ("why", "stuck", "lost", "closed", "left")}       # 이 칸들이 생기기 전의 파일
+            B.BACKLOG_JSON.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+            if (got := B.load())["stuck"] or set(got["items"]) != set(st["items"]):
+                out.append("  [예전 파일] 새 칸이 없어도 목록을 읽어야 합니다")
+    finally:
+        B.BACKLOG_JSON, B.DATA_DIR = saved
+    return out
+
+
+def check_why_left() -> list[str]:
+    """무료 한도를 왜 남겼는지 적는 말 — 숫자는 실제로 나눠 둔 몫과 같아야 하고, 까닭은 그때의 상황과 맞아야 한다."""
+    import re
+    from datetime import datetime, timedelta, timezone
+    import generate_report as g
+    import video_budget as vb
+    from regression_yield import _keep_limits, _limits
+    out: list[str] = []
+    back, clock = _keep_limits(g), (vb.new_room, vb.hours_to_reset)
+    main, past, spare = g.TRANSCRIPT_MODELS[0], g.PAST_MODEL, g.SPARE_MODELS[0]
+    film = lambda v, day, mins=40: {"video_id": v, "published": day, "duration": mins * 60, "late": True}  # noqa: E731
+    try:
+        vb.hours_to_reset = lambda now=None: 8.0 if now is None or now < datetime.now(timezone.utc) + timedelta(minutes=1) else 1.0
+        vb.new_room = lambda now=None: 50 if vb.hours_to_reset(now) > 5 else 8
+
+        def say(used: dict, late: list, weak=()) -> dict:
+            _limits(g, used)
+            g._day_budget["not_past"] = dict.fromkeys(weak, 1)
+            got = g.why_left(late)
+            if got["day"] != vb._today() or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", got["at"]):
+                out.append(f"  [언제 적은 것] 날짜와 때를 함께 적어야 화면이 지난 이야기를 하지 않습니다: {got}")
+            for m, text in got["why"].items():          # 적어 둔 몫을 다 더하면 남은 수여야 한다
+                left = vb.DAILY_REQUESTS.get(m, vb.OTHER_DAILY) - used.get(m, 0)
+                parts = [int(n) for n in re.findall(r"(?:몫으로|나머지) (\d+)번", text)]
+                if sum(parts) != left:
+                    out.append(f"  [남은 수 · {m}] 나눈 몫의 합 {sum(parts)} ≠ 남은 {left}: {text}")
+                if re.search(r"[A-Za-z_]{3,}", text) or not text.endswith("다."):
+                    out.append(f"  [쉬운 말 · {m}] {text}")
+            return got["why"]
+        late = [film("a", "2026-08-10"), film("b", "2026-08-01"), film("c", "2026-07-20")]
+        got = say({main: 400, past: 200, spare: 3}, late)
+        if "새 영상 몫으로 50번" not in got[main] or f"글 몫으로 {vb.RESERVED[main]}번" not in got[main] or "한 시간 전에는 8번만" not in got[main] or "나머지 15번은 다음 실행이 지난 영상에" not in got[main]:
+            out.append(f"  [주력 모델] 실제로 떼어 둔 몫을 적어야 합니다: {got[main]}")
+        if "다음 실행이 지난 영상에 씁니다" not in got[past] or "다음 실행이 지난 영상에 씁니다" not in got[spare]:
+            out.append(f"  [막히지 않음] 다음 실행이 쓴다고 적어야 합니다: {got}")
+        if "한 시간 전" in say({main: 470, past: 500}, late)[main] or past in say({main: 470, past: 500}, late):
+            out.append("  [거의 다 씀] 이미 그만큼 남지 않았으면 줄인다고 적지 말고, 다 쓴 모델은 빼야 합니다")
+        got = say({past: 200}, late, weak=("a", "b", "c"))[past]
+        if "쓸 데가 없습니다" not in got or "앞지르지" in got:
+            out.append(f"  [보조 모델이 읽을 것이 없음] {got}")
+        got = say({past: 200}, late, weak=("a",))[past]
+        if "2편 있지만" not in got or "앞지르지 않고 기다립니다" not in got:
+            out.append(f"  [순서 때문에 멈춤] 볼 수 있는 편수와 순서를 지키느라 멈춘 것을 적어야 합니다: {got}")
+        if "앞지르지" in say({past: 200}, late, weak=("b",))[past]:       # 가장 최근 영상은 이 모델이 볼 수 있다 — 순서 탓이 아니다
+            out.append("  [순서 탓이 아님] 맨 앞 영상을 볼 수 있으면 순서 때문이라고 적으면 안 됩니다")
+        if any("볼 지난 영상이 없어" not in t for m, t in say({main: 400, past: 200, spare: 3}, []).items()):
+            out.append("  [다 봄] 볼 지난 영상이 없다고 적어야 합니다")
+        _limits(g, {})
+        g._MODEL_SPENT.add(main)
+        if main in g.why_left(late)["why"]:
+            out.append("  [구글이 한도 끝이라고 함] 남았다고 적으면 안 됩니다")
+    finally:
+        vb.new_room, vb.hours_to_reset = clock
+        back()
     return out
 
 

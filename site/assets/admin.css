@@ -80,8 +80,26 @@
 .a-quota span { font-weight: 600; line-height: 1.35; }
 .a-quota span small { display: block; color: var(--text-faint); font-size: 0.74rem; font-weight: 500; }
 .a-quota em { font-size: 0.8rem; font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.a-quota li p { grid-column: 1 / -1; margin: -2px 0 5px; color: var(--text-dim); font-size: 0.8rem; line-height: 1.6; }
 .a-meter { height: 8px; border-radius: 4px; background: #e2eaf2; overflow: hidden; }
 .a-meter b { display: block; height: 100%; border-radius: 4px; background: var(--accent-strong); }
+
+/* 아직 글이 되지 못한 영상 — 까닭마다 접었다 편다 */
+.a-why { border-top: 1px solid var(--border); }
+.a-why summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; font-size: 0.95rem; list-style: none; }
+.a-why summary::-webkit-details-marker { display: none; }
+.a-why summary::before { flex: none; width: 7px; height: 7px; border: solid var(--text-faint); border-width: 0 2px 2px 0; content: ""; transform: rotate(-45deg); }
+.a-why[open] summary::before { transform: translateY(-2px) rotate(45deg); }
+.a-why summary b { font-weight: 600; }
+.a-why summary span { color: var(--text-dim); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.a-why summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.a-why .a-note { margin: -4px 0 0 19px; color: var(--text-dim); font-size: 0.84rem; }
+.a-why ul { max-height: 420px; margin: 8px 0 14px 19px; padding: 0; overflow-y: auto; list-style: none; }
+.a-why li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 0.9rem; line-height: 1.5; }
+.a-why li:first-child { border-top: 0; }
+.a-why time { color: var(--text-dim); font-size: 0.84rem; font-variant-numeric: tabular-nums; text-align: right; }
+.a-why li a { overflow-wrap: anywhere; }
+.a-why li small { display: block; color: var(--text-faint); font-size: 0.8rem; }
 
 /* 실행 기록 */
 .a-runs { margin: 0; padding: 0; list-style: none; }
@@ -208,6 +226,8 @@
   .a-warn { flex-direction: column; align-items: stretch; }
   .a-ladder li { grid-template-columns: 54px 1fr 92px; gap: 8px; }
   .a-quota li { grid-template-columns: 112px 1fr 68px; gap: 8px; }
+  .a-why .a-note, .a-why ul { margin-left: 0; }
+  .a-why li { grid-template-columns: 38px minmax(0, 1fr); }
   .a-runs li { grid-template-columns: 74px 1fr auto auto; gap: 8px; }
   .a-ch li { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 0 12px; padding: 11px 0; }
   .a-ch .th { display: none; }

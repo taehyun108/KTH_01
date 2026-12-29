@@ -93,16 +93,22 @@ def record(store: dict[str, dict[str, Any]], video_id: str, reason: str,
                        "tries": (int(prev.get("tries") or 1) + 1) if same else 1}
 
 
-def _stale(entry: dict[str, Any]) -> bool:
-    """재시도할 때가 됐는가 — 기한이 지났거나, 옛 규칙으로 내린 판정이거나."""
+def retry_on(entry: dict[str, Any]) -> str:
+    """다시 볼 날(YYYY-MM-DD). 기한이 지났거나 옛 규칙으로 내린 판정이라 바로 볼 수 있으면 빈 문자열."""
     if int(entry.get("v") or 1) < JUDGE_VERSION:
-        return True
+        return ""
     try:
         when = datetime.fromisoformat(entry.get("date", "")).date()
     except ValueError:
-        return True     # 날짜가 깨졌으면 다시 본다
+        return ""       # 날짜가 깨졌으면 다시 본다
     soon = entry.get("reason") == REASON_NO_CONTEXT and int(entry.get("tries") or 1) <= 1
-    return date.today() - when >= timedelta(days=RETRY_SOON_DAYS if soon else RETRY_AFTER_DAYS)
+    day = when + timedelta(days=RETRY_SOON_DAYS if soon else RETRY_AFTER_DAYS)
+    return day.isoformat() if day > date.today() else ""
+
+
+def _stale(entry: dict[str, Any]) -> bool:
+    """재시도할 때가 됐는가."""
+    return not retry_on(entry)
 
 
 def blocked_ids(store: dict[str, dict[str, Any]]) -> set[str]:

@@ -11,6 +11,8 @@
   영상마다 정해져 있어 다시 물어도 같다 — 주력·예비 모델이 본다.
   no_text 는 주력 모델이 자막을 끝까지 봤는지 확인하지 못한 횟수다. 두 번이면 자막은 그만 묻고 남는 화면·음성 분으로만 본다.
   order 는 마지막 실행이 지난 영상을 어느 날짜부터 어디까지 보았고, 더 최근인데 남긴 것이 몇 편이며 왜 멈췄는지다(watch). 관리자 페이지가 그대로 보여 준다.
+  stuck 은 열어 봤지만 끝내지 못한 영상 [까닭(WHY 의 이름), 길이(분), 다시 볼 날(바로 다시 보면 빈칸), 제목] 이다. lost 는 GIVE_UP 번 열어 봐도 안 돼 그만 본 영상,
+  closed 는 회원 전용이라 열 수 없는 영상이다. left 는 마지막 실행이 무료 한도를 왜 남겼는지다(generate_report.why_left). 관리자 페이지가 넷 다 그대로 보여 준다.
   alone 은 다른 영상과 묶어 보다 어긋난 영상들이다. 회원 전용 영상 하나가 섞이면 묶음이 통째로 열리지 않으므로 다음 실행에서도 한 편씩 본다.
   영상마다 [게시일, 채널, 점수] 셋뿐이다. 제목·설명은 볼 차례가 왔을 때 공식 API 로 다시 받는다(50편에 1유닛).
   점수는 triage 와 같다(3 배터리·전력·통상 직접 · 2 경제 일반 · 1 모름 · 0 무관). 한 번 매긴 점수는 다시 묻지 않는다.
@@ -32,6 +34,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from config import CHANNELS, DATA_DIR, PAUSED, SKIP_WORDS
 from site_settings import skipped
+from video_budget import AV_MAX_MINUTES, DAILY_MINUTES
 
 BACKLOG_JSON = DATA_DIR / "backlog.json"
 API_URL = "https://www.googleapis.com/youtube/v3/playlistItems"
@@ -44,11 +47,27 @@ UNSCORED = -1               # 아직 점수를 안 매긴 영상
 SCORE_CALLS = 6             # 한 실행에서 점수를 매기는 데 쓸 호출 수(한 번에 80편)
 GIVE_UP = 3                 # 이만큼 열어 봐도 근거를 못 찾은 영상은 그만 본다
 PAST_AFTER = 3              # 올라온 지 이만큼(일) 넘은 것이 '지난 영상'이다 — 목록 화면의 '○○ 추가' 표시(app.js addedNote)와 같은 기준
+LOST_KEEP, CLOSED_KEEP = 100, 400        # 그만 본 영상 · 회원 전용 영상을 최신 것부터 이만큼 적어 둔다
 SEEN_DAYS = 30              # 하루에 지난 영상을 몇 편 보았는지 이만큼(일) 적어 둔다
 # 그날그날의 시황 — '전체보기'는 따로 올린 꼭지들과 내용이 겹친다. 그래서 <같은 날> 영상 가운데서만 뒤에 본다.
 #   2026-12-28 까지는 날짜와 상관없이 맨 뒤였다. 사용자는 '최신 영상부터'라고만 했는데 여기서 예외를 둔 탓에, 7월 경제 영상이 12월 시황보다 먼저 올라왔다.
 BRIEF = re.compile(r"시황|마켓\s*워치|모닝\s*브리핑|클로징벨|전체보기|오늘의 주식|오늘아침|Market Clos", re.I)
 
+# 열어 봤지만 끝내지 못한 까닭 — 이름: (한 줄 제목, 왜 그렇고 앞으로 어떻게 되는가). 이름은 generate_report 의 예외가 들고 온다(InsufficientContext.kind).
+#   관리자 페이지가 여기 적은 말을 그대로, 여기 적은 차례로 보여 준다. 까닭을 늘리면 여기에 말을 적는다(없으면 검사가 막는다).
+WHY = {
+    "long": ("자막이 읽히지 않는 긴 방송", f"화면과 소리로 보는 것은 {AV_MAX_MINUTES}분까지라, 이보다 긴 방송은 자막이 읽혀야 볼 수 있습니다. "
+                                 f"올라온 지 이틀이 지나면 {GIVE_UP}번까지 다시 열어 보고, 그래도 안 되면 그만 봅니다."),
+    "shut": ("구글이 열지 못하는 영상", f"비공개로 바뀌었거나 회원 전용일 수 있습니다. 며칠 뒤에 다시 열어 보고, {GIVE_UP}번 모두 안 되면 그만 봅니다."),
+    "av": ("화면과 소리로 볼 차례를 기다리는 영상", f"자막이 없거나 읽히지 않습니다. 화면과 소리로는 하루 {DAILY_MINUTES}분까지만 볼 수 있어, 새 영상 몫을 남기고 남는 분으로 봅니다."),
+    "unsure": ("다 보고 쓴 글인지 확인되지 않은 영상", "자막은 있는데, 그것을 끝까지 보고 쓴 글인지 확인되지 않아 올리지 않았습니다. 다음 차례에 다시 봅니다."),
+    "doubt": ("쓴 글이 미심쩍어 버린 영상", "금액이나 지수가 서로 맞지 않거나 영상에 없는 숫자가 있어 올리지 않았습니다. 다음 차례에 다시 봅니다."),
+    "broken": ("답이 깨져서 온 영상", "모델이 쓴 글이 중간에 끊기거나 일부가 비어서 왔습니다. 다음 차례에 다시 봅니다."),
+    "busy": ("구글이 붐벼 답을 받지 못한 영상", "다음 차례에 다시 봅니다."),
+    "error": ("처리하다 오류가 난 영상", "다음 차례에 다시 봅니다. 여러 날 남아 있으면 살펴봐야 합니다."),
+    "main": ("주력 모델 차례를 기다리는 영상", "보조 모델이 먼저 봤지만 그 답을 그대로 믿을 수 없어 버렸습니다. 이 모델에게는 말한 시각이 빠진 자막이 올 때가 많아, 끝까지 봤는지 알 수 없습니다. "
+                               "주력 모델 차례가 오면 처음부터 다시 봅니다."),
+}
 units = 0                   # 이번 실행에서 쓴 유튜브 API 유닛
 
 
@@ -109,8 +128,8 @@ def uploads(channel: dict[str, str], since: str, page=_page) -> tuple[list[tuple
     return [], False
 
 
-def members_only(since: str, page=_page) -> set[str]:
-    """회원 전용 영상의 id. 구글도 열지 못하는데 채널 목록(yt-dlp)에는 섞여 나오므로 열어 보기 전에 뺀다.
+def members_only(since: str, page=_page) -> dict[str, list[str]]:
+    """회원 전용 영상 {id: [게시일, 채널, 제목]}. 구글도 열지 못하는데 채널 목록(yt-dlp)에는 섞여 나오므로 열어 보기 전에 뺀다.
 
     세 편 묶음에 하나만 섞여도 묶음이 통째로 실패한다 — 2026-12-25 새벽 실행에서 열세 번 가운데 네 번이 그랬다.
     UUMO 로 시작하는 목록이 채널의 회원 전용 영상만 담는다. 공식 문서에는 없지만, 그때까지 '권한 없음'으로 확인된 15편이 모두 들어 있었다.
@@ -118,34 +137,41 @@ def members_only(since: str, page=_page) -> set[str]:
     """
     import yt_meta
     if not yt_meta.available():
-        return set()
-    return {row[0] for ch in CHANNELS for row in _walk("UUMO" + ch["channel_id"][2:], since, page)[0]}
+        return {}
+    return {vid: [day, ch["name"], title] for ch in CHANNELS for vid, day, title in _walk("UUMO" + ch["channel_id"][2:], since, page)[0]}
 
 
 # ── 목록 파일 ────────────────────────────────────────────────────────────
 def load() -> dict:
     """{"since", "checked"(마지막으로 받은 날), "through"{채널: 어디까지 받았나}, "seen"{날: 그날 본 지난 영상 수}, "items"{영상: [게시일, 점수, 채널]}}"""
-    empty = {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "not_past": [], "alone": [], "no_text": {}, "items": {}}
+    empty = {"since": "", "checked": "", "through": {}, "seen": {}, "order": {}, "left": {}, "not_past": [], "alone": [], "no_text": {},
+             "stuck": {}, "lost": {}, "closed": {}, "items": {}}
     try:
         data = json.loads(BACKLOG_JSON.read_text(encoding="utf-8"))
         items = {}
         for vid, row in data["items"].items():
             day, score, name = row.split("|", 2)
             items[vid] = [day, int(score), name]
+        whole = lambda row: [int(x) if x.isdigit() else x for x in row[:-1]] + row[-1:]  # noqa: E731 — 길이(분)는 숫자로. 제목에는 '|' 가 있을 수 있어 맨 끝에 둔다
+        kept = {k: {vid: whole(row.split("|", n)) for vid, row in (data.get(k) or {}).items()} for k, n in (("stuck", 3), ("lost", 4), ("closed", 2))}
+        data.pop("why", None)           # 화면이 읽는 말이다 — 저장할 때마다 WHY 로 새로 적는다
     except (OSError, ValueError, KeyError, AttributeError):
         return empty                    # 없거나 깨졌으면 처음부터 다시 받는다(100유닛 남짓)
-    return {**empty, **data, "items": items}
+    return {**empty, **data, **kept, "items": items}
 
 
 def save(state: dict) -> None:
     rows = sorted(state["items"].items(), key=lambda kv: (kv[1][0], kv[0]), reverse=True)
+    lines = lambda some: {vid: "|".join(map(str, row)) for vid, row in some}  # noqa: E731
+    newest = lambda k, most: lines(sorted((state.get(k) or {}).items(), key=lambda kv: (kv[1][0], kv[0]), reverse=True)[:most])  # noqa: E731
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     BACKLOG_JSON.write_text(json.dumps(
         {"since": state["since"], "checked": state["checked"], "through": state["through"],
-         "seen": dict(sorted((state.get("seen") or {}).items())[-SEEN_DAYS:]), "order": state.get("order") or {},
+         "seen": dict(sorted((state.get("seen") or {}).items())[-SEEN_DAYS:]), "order": state.get("order") or {}, "left": state.get("left") or {},
          **{k: sorted(set(state.get(k) or []) & set(state["items"])) for k in ("not_past", "alone")},
          "no_text": {vid: n for vid, n in sorted((state.get("no_text") or {}).items()) if vid in state["items"]},
-         "items": {vid: "|".join(map(str, row)) for vid, row in rows}}, ensure_ascii=False, indent=1), encoding="utf-8")
+         "why": WHY, "stuck": lines((v, state["stuck"][v]) for v, row in rows if row[1] and v in (state.get("stuck") or {})),
+         "lost": newest("lost", LOST_KEEP), "closed": newest("closed", CLOSED_KEEP), "items": lines(rows)}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 # ── 채우기 ──────────────────────────────────────────────────────────────
@@ -314,6 +340,22 @@ def watch(state: dict, line: list[dict], left: set[str], skip: set[str], why: st
             + (f" ‼ 더 최근인 {passed}편을 열어 보지도 않고 앞질렀습니다 — 순서가 어긋났습니다" if passed else ""))
 
 
+def stick(state: dict, meta: dict, kind: str) -> None:
+    """영상 meta 를 열어 봤지만 끝내지 못한 까닭을 적는다. 까닭이 비었으면(이번 실행의 몫이나 시간이 끝난 것) 앞서 적어 둔 것을 그대로 둔다."""
+    if kind:
+        title = " ".join((meta.get("title") or "").split())[:120]
+        state.setdefault("stuck", {})[meta["video_id"]] = [kind, round((meta.get("duration") or 0) / 60), "", title]
+
+
+def label(state: dict, cands: list[dict], weak) -> None:
+    """이번 실행이 제목을 받아 둔 영상(cands)으로 stuck 의 제목·길이를 채운다. weak: 보조 모델이 어긋났던 영상 — 까닭을 적기 전의 것이면 '주력 모델 차례'로 적는다."""
+    for c in cands:
+        if (row := state.setdefault("stuck", {}).get(c["video_id"])):
+            stick(state, c, row[0])
+        elif c["video_id"] in weak:
+            stick(state, c, "main")
+
+
 def note(state: dict, cands: list[dict], scores: dict[str, int]) -> None:
     """후보로 올라와 점수를 받은 영상을 적어 둔다 — 다음 실행이 같은 것을 다시 묻지 않고, 후보에서 밀려나도 잊지 않는다."""
     for c in cands:
@@ -330,16 +372,21 @@ def settle(state: dict, done: set[str], store: dict[str, dict], today: str = "")
     import seen_store as ss
     today = today or datetime.now(timezone(timedelta(hours=9))).date().isoformat()
     past = (date.fromisoformat(today) - timedelta(days=PAST_AFTER)).isoformat()
-    n = 0
+    n, stuck = 0, state.setdefault("stuck", {})
     for vid in list(state["items"]):
         e = store.get(vid) or {}
+        if vid in stuck:                        # 며칠 뒤에 다시 볼 영상이면 그날을 적어 둔다
+            stuck[vid][2] = ss.retry_on(e) if e.get("reason") in ss.RETRYABLE else ""
         if e.get("reason") == ss.REASON_OFFTOPIC and state["items"][vid][1] < 0:
             state["items"][vid][1] = 0      # 제목만 보고 뺀 영상 — 점수가 없으면 '아직 안 본 영상'으로 세어 남은 편수가 부풀었다
         judged = e and e.get("reason") not in ss.RETRYABLE
         tired = e.get("v") == ss.JUDGE_VERSION and int(e.get("tries") or 1) >= GIVE_UP
         if vid in done or judged or tired:
-            day, s, _ = state["items"].pop(vid)
+            day, s, name = state["items"].pop(vid)
             n += s != 0 and day < past
+            if tired and not (vid in done or judged):       # 말없이 사라지지 않게 제목과 까닭을 남긴다
+                kind, mins, _, title = stuck.get(vid) or ["", 0, "", e.get("title") or ""]
+                state.setdefault("lost", {})[vid] = [day, name, kind, mins, title]
     if n:
         seen = state.setdefault("seen", {})
         seen[today] = seen.get(today, 0) + n

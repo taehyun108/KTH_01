@@ -45,6 +45,8 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
     hope = {f["id"]: f["day"] for f in films if f["score"] and not f.get("why") and (on or f.get("cand"))}      # 앞으로 글이 될 수 있는 영상 — 하나라도 안 열고 건너뛰면 안 된다
     opened: list[str] = []
     broken: list[str] = []
+    missed: dict[str, int] = {}     # 열 때 그 영상의 자막을 몇 번 확인하지 못한 것으로 세고 있었나
+    turned: set[str] = set()        # 이번 실행의 몫이 끝나 돌아선 영상 — 못 본 것이 아니라 차례가 끝난 것이다
 
     def opening(team: list[dict]) -> None:
         ids = {m["video_id"] for m in team}
@@ -88,8 +90,10 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
         return not bad
 
     def look(meta):
+        missed[meta["video_id"]] = vb.no_text(g.day_budget(), meta["video_id"])
         for _ in range(3):
             if not (model := g._transcript_model(None)):
+                turned.add(meta["video_id"])
                 raise g.NotAttempted("몫이 끝남")
             if ask(model):
                 return {}
@@ -130,6 +134,7 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
              "no_text": dict.fromkeys(flags("no_text"), 2), "items": {f["id"]: [f["day"], f["score"] if f.get("known") else B.UNSCORED, f["ch"]]
                                                                      for f in films if not f.get("cand") or f.get("known")}}
     store = {f["id"]: {"reason": ss.REASON_NO_CONTEXT, "v": ss.JUDGE_VERSION, "tries": 1, "date": today.isoformat()} for f in films if f.get("why") == "다시 볼 날을 기다림"}
+    store.update({f["id"]: {"reason": ss.REASON_NO_CONTEXT, "v": ss.JUDGE_VERSION, "tries": 1, "date": ago(30)} for f in films if f.get("due")})       # 며칠 쉬고 다시 볼 날이 된 것
     patches = {
         (R, "collect_candidates"): lambda: [{"video_id": f["id"], "title": f["id"], "channel": f["ch"], "description": "", "published": f["day"] + rnd.choice(("", "T03:00:00Z")),
                                              "duration": f["minutes"] * 60, "matched_keywords": []} for f in films if f.get("cand")],
@@ -140,7 +145,7 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
         (R, "load_existing"): lambda: [{"id": f"x{i}", "video_id": f"x{i}", "date": ago(i)} for i in range(40) if i != gap or not gap],
         (ss, "load"): lambda: store, (ss, "save"): lambda s: None, (vb, "save"): lambda s: None,
         (B, "load"): lambda: state, (B, "save"): lambda s: None, (B, "refresh"): lambda *a, **k: 0,
-        (B, "members_only"): lambda since: {f["id"] for f in films if f.get("why") == "회원 전용"}, (B, "PAUSED"): {f["ch"] for f in films if f.get("why") == "꺼 둔 채널"},
+        (B, "members_only"): lambda since: {f["id"]: [f["day"], f["ch"], f["id"]] for f in films if f.get("why") == "회원 전용"}, (B, "PAUSED"): {f["ch"] for f in films if f.get("why") == "꺼 둔 채널"},
         (B, "SKIP_WORDS"): [], (config, "SKIP_WORDS"): [], (config, "PAST_ON"): on,
         (triage, "rank"): lambda cands: {} if rnd.random() < mute else {c["video_id"]: by[c["video_id"]]["score"] for c in cands},
         (R, "process_video"): process, (R, "look_at_video"): look, (g, "look_together"): together, (R, "merge"): lambda rs: None, (R, "write_state"): lambda **k: None,
@@ -175,7 +180,12 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
             box.update(old)
         B._meta.clear()
         B._meta.update(met)
-    return {"opened": opened, "broken": broken, "order": state["order"], "log": log.getvalue(), "left": [v for v in hope if v not in opened]}
+    # 열어 봤지만 끝내지 못한 영상은 하나도 빠짐없이 제목과 까닭이 남는다. 열지도 않은 영상에 까닭을 지어 붙이지 않는다(보조 모델이 어긋났던 영상은 앞 실행에서 열어 본 것이다)
+    stuck, still = state.get("stuck") or {}, {v for v, row in state["items"].items() if row[1]}
+    mute_on = sorted(v for v in set(opened) & still - turned if v not in stuck or stuck[v][0] not in B.WHY or stuck[v][3] != v)
+    made_up = sorted(v for v in stuck if v not in opened and by[v].get("flag") != "not_past")
+    return {"opened": opened, "broken": broken, "order": state["order"], "log": log.getvalue(), "left": [v for v in hope if v not in opened],
+            "missed": missed, "silent": mute_on, "made_up": made_up, "stuck": {v: row for v, row in stuck.items() if v in still}}
 
 
 def _films(rnd, n: int) -> list[dict]:
@@ -198,7 +208,7 @@ def check_never_overtaken() -> list[str]:
     """[약속] 최신 영상부터. 아직 열지 않은 더 최근 영상이 있으면 그보다 오래된 지난 영상은 어떤 모델도 열지 않는다 — 발행 코드를 200번 돌려 본다."""
     import random
     import generate_report as g
-    rnd, out, n_open, n_left = random.Random(20261228), [], 0, 0
+    rnd, out, n_open, n_left, kinds = random.Random(20261228), [], 0, 0, set()
     main, past, spares = g.TRANSCRIPT_MODELS[0], g.PAST_MODEL, g.SPARE_MODELS
     for turn in range(200):
         films = _films(rnd, rnd.randrange(3, 70))
@@ -214,9 +224,24 @@ def check_never_overtaken() -> list[str]:
             return [f"  [{turn}번째 상황] 약속을 어긴 곳: {got['broken'][0]} · 모두 {len(got['broken'])}곳 · {how}"]
         if got["order"]["passed"] or "‼" in got["log"]:
             return [f"  [{turn}번째 상황] 앞지른 적이 없는데 순서 점검이 어긋났다고 적었습니다: {got['order']} · {how}"]
+        if got["silent"] or got["made_up"]:
+            return [f"  [{turn}번째 상황] 끝내지 못한 영상마다 제목과 까닭이 남아야 합니다: 까닭 없음 {got['silent'][:3]} · 열지도 않았는데 까닭이 적힘 {got['made_up'][:3]} · {how}"]
+        kinds |= {row[0] for row in got["stuck"].values()}
+    if not {"busy", "main", "doubt", "error"} <= kinds:
+        out.append(f"  [시험이 되는가] 까닭이 고루 나오지 않았습니다: {sorted(kinds)}")
     if not (n_open > 1200 and n_left > 1200):       # 아무것도 열지 않으면 규칙은 저절로 지켜진다 — 넉넉히 열면서도 남기는 상황이 고루 섞여야 시험이 된다
         out.append(f"  [시험이 되는가] 연 영상 {n_open}편 · 남긴 영상 {n_left}편 — 상황이 한쪽으로 치우쳤습니다")
     return out
+
+
+def check_retry_asks_again() -> list[str]:
+    """며칠 쉬고 다시 볼 날이 된 영상은 자막부터 새로 묻는다 — 예전 횟수를 이어 세면 묻지도 않고 '이번에도 안 됐다'고 적고, 세 번이면 영영 빠진다(2026-12-29)."""
+    import random
+    from datetime import date, timedelta
+    day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
+    film = lambda v, n, **k: {"id": v, "day": day(n), "minutes": 300, "score": 2, "ch": "가", "known": True, "flag": "no_text", **k}  # noqa: E731
+    got = _play([film("쉬었다", 20, due=True), film("이어서", 25)], random.Random(1))["missed"]
+    return [] if got == {"쉬었다": 0, "이어서": 2} else [f"  [다시 볼 날이 된 영상] 자막을 새로 물어야 합니다(이어서 보는 영상은 세던 대로): {got}"]
 
 
 def check_order_keeps_going() -> list[str]:

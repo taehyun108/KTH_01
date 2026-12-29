@@ -443,6 +443,15 @@ def check_look_at_video_flow() -> list[str]:
         r = run({"transcript": wrong, "av": good}, tail=[(True, False)])
         if calls != ["transcript", "tail", "transcript", "tail", "av"] or r.get("_transcript_source") != "gemini-video":
             out.append(f"  [두 번 다 보고 썼는지 모름] 그 글은 버려야 합니다: {calls}")
+        # 지난 영상은 급하지 않다 — 자막이 있으면 화면·음성 분을 쓰지 않고 다음에 다시 묻는다. 두 번째에도 안 되면 그때 화면·음성으로
+        if run({"transcript": wrong, "av": good}, tail=[(True, False)], late=True) != "보류" or "av" in calls or g._day_budget["no_text"] != {"V": 1}:
+            out.append(f"  [지난 영상 · 자막은 있음] 화면·음성으로 가지 말고 다음에 다시 물어야 합니다: {calls}")
+        r = run({"transcript": wrong, "av": good}, tail=[(True, False)], late=True, missed=vb.NO_TEXT_MAX - 1)
+        if calls[-1] != "av" or not isinstance(r, dict):
+            out.append(f"  [지난 영상 · 두 번째에도 안 됨] 화면·음성으로 봐야 합니다: {calls} {r}")
+        r = run({"transcript": wrong, "av": good}, tail=[(False, False)], late=True)
+        if calls != ["transcript", "tail", "av"] or not isinstance(r, dict):
+            out.append(f"  [지난 영상 · 자막이 없음] 화면·음성으로 봐야 합니다: {calls} {r}")
         far = {"relevant": False, "evidence": {"last_lines": [], "last_times": []}}
         r = run({"transcript": far, "av": good}, tail=[(True, False)])
         if calls != ["transcript", "tail", "transcript"] or not isinstance(r, dict) or r.get("relevant") is not False:

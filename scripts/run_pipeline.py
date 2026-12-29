@@ -476,10 +476,11 @@ def main() -> int:
         print(f"  건너뛸 낱말이 제목에 있는 {n_word}건을 뺍니다")
         candidates = [c for c in candidates if not skipped(c.get("title") or "", SKIP_WORDS)]
     # 회원 전용 영상은 열리지 않는다. 목록이 이상하게 길면(후보의 5분의 1 넘게) 믿지 않고 예전처럼 열어 본다.
-    closed = backlog.members_only(since)
+    members = backlog.members_only(since)
+    closed = set(members)
     if (n_closed := sum(1 for c in candidates if c["video_id"] in closed)) > max(20, len(candidates) // 5):
         print(f"  회원 전용 목록에 후보 {n_closed}건이 들어 있어 쓰지 않습니다 — 목록이 바뀌었는지 확인하세요", file=sys.stderr)
-        closed = set()
+        members, closed = {}, set()
     elif n_closed:
         print(f"  회원 전용이라 열 수 없는 {n_closed}건을 뺍니다")
     candidates = [c for c in candidates if c["video_id"] not in closed]
@@ -531,10 +532,14 @@ def main() -> int:
     past = backlog.load()
     for vid in closed & set(past["items"]):
         del past["items"][vid]
+    if members:                 # 받지 못했으면 앞서 적어 둔 목록을 그대로 둔다
+        past["closed"] = members
     given_up = generate_report.day_budget().setdefault("not_past", {})      # 지난 영상용 모델이 못 보는 영상 — 다시 묻지 않는다
     given_up.update(dict.fromkeys(past.get("not_past") or [], 1))
     blind = generate_report.day_budget().setdefault("no_text", {})          # 주력 모델도 자막을 확인하지 못한 지난 영상 — 날이 바뀌어도 이어서 센다
-    blind.update({v: max(n, blind.get(v, 0)) for v, n in (past.get("no_text") or {}).items()})
+    # 며칠 쉬었다가 다시 볼 날이 된 영상은 새로 센다 — 그대로 이어 세면 자막을 묻지도 않고 '이번에도 안 됐다'고 적는다
+    due = {v for v, e in skip_store.items() if e.get("reason") == seen_store.REASON_NO_CONTEXT and v not in blocked}
+    blind.update({v: max(n, blind.get(v, 0)) for v, n in (past.get("no_text") or {}).items() if v not in due})
     scores = {c["video_id"]: past["items"][c["video_id"]][1] for c in fresh
               if past["items"].get(c["video_id"], ["", -1])[1] >= 0}
     if (ask := [c for c in fresh if c["video_id"] not in scores]):
@@ -665,11 +670,14 @@ def main() -> int:
                 seen_store.record(skip_store, meta["video_id"], reason,
                                   meta.get("title", ""))
                 weak = "" if reason == seen_store.REASON_IRRELEVANT else " (나중에 재확인)"
+                if weak:                # 영상을 열지 못해 설명글만 보고 판단했다 — 며칠 뒤에 다시 연다
+                    backlog.stick(past, meta, "shut")
                 print(f"  – drafts(무관 판정){weak}: {meta['title'][:40]}")
         except NotAttempted as exc:
             # 붐벼서 못 본 것은 이번 실행 안에서 한 번 더 본다 — 맨 뒤로 보낸다.
             if isinstance(exc, TryAgain) and meta["video_id"] not in again and not stop.get("why"):
                 again.add(meta["video_id"])
+                backlog.stick(past, meta, exc.kind)     # 다시 차례가 오지 않으면 이것이 남은 까닭이다
                 put_back(meta)
                 waiting[meta["video_id"]] = meta
                 print(f"  – 뒤로 미룸(이번 실행에서 다시): {meta['title'][:38]} — {exc}", file=sys.stderr)
@@ -678,16 +686,19 @@ def main() -> int:
             # 남기면 7일짜리 차단이 걸려, 원인이 사라진 뒤에도 계속 묻힌다.
             n_defer += not meta.get("late")
             unread.add(meta["video_id"])
+            backlog.stick(past, meta, exc.kind)
             print(f"  – 보류(판정 안 남김): {meta['title'][:38]} — {exc}", file=sys.stderr)
         except InsufficientContext as exc:
             n_skip += 1
             seen_store.record(skip_store, meta["video_id"],
                               seen_store.REASON_NO_CONTEXT, meta.get("title", ""))
+            backlog.stick(past, meta, exc.kind)
             print(f"  – 건너뜀(근거부족): {meta['title'][:38]} — {exc}", file=sys.stderr)
         except Throttled:
             # 분당 제한 등 — 이 건만 건너뛰고 계속 간다(실행 전체를 접지 않는다)
             n_error += 1
             unread.add(meta["video_id"])
+            backlog.stick(past, meta, "busy")
             print(f"  – 건너뜀(일시 제한): {meta['title'][:38]}", file=sys.stderr)
         except QuotaExhausted:
             quota_hit = True
@@ -700,6 +711,7 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             n_error += 1
             unread.add(meta["video_id"])
+            backlog.stick(past, meta, "error")
             print(f"  ! 실패 {meta.get('video_id')}: {' '.join(str(exc).split())[:120]}",
                   file=sys.stderr)
 
@@ -715,6 +727,8 @@ def main() -> int:
     past["not_past"] = list(given_up)
     past["no_text"] = {v: n for v, n in blind.items() if v in late_ids or v in (past.get("no_text") or {})}
     past["alone"] = list(single | {c["video_id"] for c in fresh if c.get("alone")})
+    backlog.label(past, fresh, given_up)
+    past["left"] = generate_report.why_left([c for c in waiting.values() if c.get("late")])
     backlog.settle(past, seen | {r.get("video_id") for r in new_reports}, skip_store)
     held = (stop.get("late") or stop.get("why") or ("일일 쿼터 소진" if quota_hit else "")).split("(")[0]
     # 지난 영상 채우기를 꺼 두었으면 최근 30일 후보만 본다 — 목록에 남은 것은 순서를 따질 대상이 아니다
