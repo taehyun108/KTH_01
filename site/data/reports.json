@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T13:59:40",
+  "generated_at": "2026-12-29T16:06:18",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -120,6 +120,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T13:59",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-12-29-2027년-시장을-주도할-이차전지-로봇-바이오-주목해야-할-포인트는",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "2027년 시장을 주도할 이차전지·로봇·바이오, 주목해야 할 포인트는?",
+      "summary": "2027년 유망 섹터로 로봇, 바이오, 이차전지를 꼽았습니다. 특히 이차전지는 중국의 공급 통제와 AI 데이터센터 수요가 맞물리며 반등 기회를 맞이할 것으로 보입니다.",
+      "category": "korea-market",
+      "relation": "direct",
+      "url": "2026-12-29-2027년-시장을-주도할-이차전지-로봇-바이오-주목해야-할-포인트는.html",
+      "video": "https://www.youtube.com/watch?v=FyyLdlMELOA",
+      "video_id": "FyyLdlMELOA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T16:06",
       "by": "gemini-3.1-flash-lite"
     },
     {
