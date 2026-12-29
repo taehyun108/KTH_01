@@ -116,6 +116,41 @@ def check_admin_ops_agree() -> list[str]:
     return out
 
 
+def check_admin_reads_reasons() -> list[str]:
+    """글이 되지 못한 영상의 까닭 — 발행 코드가 적는 칸의 차례와 화면이 읽는 차례가 같은가. 어긋나면 제목 자리에 날짜가 나온다."""
+    import tempfile
+    import backlog as B
+    out, js = [], _read("site/assets/admin.js")
+    body = js[js.index("function unfinished()"):js.index("const monthName")]
+    reads = {k: [w.strip(" .") for w in m.group(1).split(",")] for k, m in (
+        ("items", re.search(r"const \[(day, score, name)\] = row\.split\('\|'\)", body)),
+        ("stuck", re.search(r"const \[(kind, min, again, \.\.\.title)\] = \(stuck", body)),
+        ("closed", re.search(r"entries\(closed\)[^;]*?const \[(day, name, \.\.\.t)\] = row", body)),
+        ("lost", re.search(r"entries\(lost\)[^;]*?const \[(day, name, kind, min, \.\.\.t)\] = row", body))) if m}
+    saved = B.BACKLOG_JSON, B.DATA_DIR
+    film = {"video_id": "V", "title": "제목 | 둘", "duration": 3600}
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            B.BACKLOG_JSON, B.DATA_DIR = Path(tmp) / "b.json", Path(tmp)
+            st = {**B.load(), "items": {"V": ["2026-08-01", 2, "채널"], "W": ["2026-08-02", 2, "채널"]}, "closed": {"M": ["2026-08-03", "채널", "제목 | 둘"]}}
+            B.stick(st, film, "long")
+            B.stick(st, film | {"video_id": "W"}, "long")
+            B.settle(st, set(), {"W": {"reason": "근거부족", "v": 2, "tries": B.GIVE_UP, "date": "2026-01-01"}})
+            B.save(st)
+            raw = json.loads(B.BACKLOG_JSON.read_text(encoding="utf-8"))
+    finally:
+        B.BACKLOG_JSON, B.DATA_DIR = saved
+    said = {"day": r"2026-08-0\d", "name": "채널", "kind": "long", "min": "60", "again": "", "score": "2", "title": "제목 | 둘", "t": "제목 | 둘"}
+    for k in ("items", "stuck", "closed", "lost"):
+        names, row = reads.get(k, []), next(iter(raw[k].values()), "")
+        cells = row.split("|", len(names) - 1) if names else []
+        if len(cells) != len(names) or not names or not all(re.fullmatch(re.escape(said[n]) if n in ("title", "t") else said[n], c.strip()) for n, c in zip(names, cells)):
+            out.append(f"  [{k}] 화면이 읽는 차례 {names} 와 저장된 글 {row!r} 이 맞지 않습니다")
+    if set(re.findall(r"S\.back\.(\w+)", js[js.index("function quota("):js.index("function unfinished()")])) != {"left"} or "left.day === quotaDay()" not in js or "esc(why[m])" not in js:
+        out.append("  [무료 한도] 오늘 적은 까닭만, 글자 그대로 보여 주어야 합니다")
+    return out
+
+
 def check_admin_gate() -> list[str]:
     """누구나 이슈를 열 수 있는 공개 저장소다 — 주인이 연 것만 받고, 요청에 적힌 글을 명령에 끼워 넣지 않는가."""
     import admin_apply as A
