@@ -1,10 +1,10 @@
 {
-"date": "2026-12-28",
+"date": "2026-12-29",
 "rows": [
 {
 "t": "ANT",
 "code": "ANT",
-"name": "Anthropic, PBC Class A Common Stock",
+"name": "Anthropic, PBC",
 "mkt": "US",
 "listed": "2026-11-19"
 },
@@ -252,13 +252,6 @@
 "name": "Octave Intelligence",
 "mkt": "US",
 "listed": "2026-05-21"
-},
-{
-"t": "LCLN",
-"code": "LCLN",
-"name": "Lincoln International",
-"mkt": "US",
-"listed": "2026-05-20"
 },
 {
 "t": "CBRS",
@@ -1400,13 +1393,6 @@
 "name": "Joint Stock Company Kaspi.kz",
 "mkt": "US",
 "listed": "2024-01-19"
-},
-{
-"t": "ELPC",
-"code": "ELPC",
-"name": "Companhia Paranaense de Energia",
-"mkt": "US",
-"listed": "2023-12-29"
 }
 ]
 }
