@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T10:15:33",
+  "generated_at": "2026-12-29T12:19:09",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -51,6 +51,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T10:15"
+    },
+    {
+      "id": "2026-12-29-반도체-바닥-다지기와-바이오-주도주-가능성",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "반도체 바닥 다지기와 바이오 주도주 가능성",
+      "summary": "김태균 PB가 짚어 본 연말 증시와 금리 인하 기대감, 그리고 내년 반도체와 바이오 섹터 전망입니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-29-반도체-바닥-다지기와-바이오-주도주-가능성.html",
+      "video": "https://www.youtube.com/watch?v=ZafEYt8y7_w",
+      "video_id": "ZafEYt8y7_w",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T12:12"
+    },
+    {
+      "id": "2026-12-29-미국의-쿠바-공습-이유와-증시-영향-그리고-반도체-시장의-흐름",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "미국의 쿠바 공습 이유와 증시 영향, 그리고 반도체 시장의 흐름",
+      "summary": "소연철 교수와 함께 미국의 쿠바 공습 배경과 증시에 미치는 영향, 그리고 반도체 업황의 흐름을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-29-미국의-쿠바-공습-이유와-증시-영향-그리고-반도체-시장의-흐름.html",
+      "video": "https://www.youtube.com/watch?v=IwZ0H8hC3y4",
+      "video_id": "IwZ0H8hC3y4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-29T12:12"
     },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
