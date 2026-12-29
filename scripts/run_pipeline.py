@@ -191,7 +191,7 @@ def _team_up(queue: deque, meta: dict, held: bool, has_text) -> tuple[list[dict]
     함께 담을 영상은 줄에서 바로 이어지는 것만 고른다. 담지 못하는 영상을 건너뛰고 더 오래된 것을 끌어오면 그 영상을 앞지른다.
     """
     g = generate_report
-    if g.long_talk(meta) and g.fits_spare(meta):        # 아주 긴 방송은 새 영상이든 지난 영상이든 예비 모델부터. 다른 영상을 보고 있으면 끝나기를 기다린다
+    if g.spare_first(meta):                 # 아주 긴 방송과 주력 모델이 놓친 영상은 새 영상이든 지난 영상이든 예비 모델부터. 다른 영상을 보고 있으면 끝나기를 기다린다
         if (model := g.spare_model()):
             g.lend(model)
             return [meta], model
@@ -241,7 +241,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
     열지 못하고 지나친 영상이 있으면, 그보다 오래된 지난 영상은 다른 모델이 볼 수 있어도 열지 않는다(gate) — '최신 영상부터'에는 예외가 없다.
       2026-12-28: 줄은 12월부터 섰는데, 주력 모델이 붐벼 긴 방송 162편을 지나치는 사이 짧은 영상을 보는 모델이 8월·7월을 먼저 올렸다.
     team_up·together: 지난 영상을 다른 모델에게 맡기거나 한 요청에 묶는 함수와 그것을 여는 함수. 주력 모델이 쉬거나 하루 몫을 다 쓴
-    뒤에도(stop["why"]) 다른 모델이 볼 수 있는 데까지는 이어서 본다. 새 영상은 그때와, 두 시간 넘는 방송일 때(long_talk)만 다른 모델에게 맡긴다.
+    뒤에도(stop["why"]) 다른 모델이 볼 수 있는 데까지는 이어서 본다. 새 영상은 그때와, 예비 모델이 먼저 볼 영상일 때(spare_first)만 다른 모델에게 맡긴다.
     """
     running: dict = {}
     gate = ""           # 열지 못하고 지나친 영상 가운데 가장 최근 날짜
@@ -268,7 +268,7 @@ def open_ahead(queue: deque, look, *, can_open, has_text, time_left, stop: dict,
                     yield meta, None
                     continue
                 able = not stop.get("why") and can_open()       # 주력 모델이 볼 수 있는가
-                if meta.get("late") or not able or generate_report.long_talk(meta):
+                if meta.get("late") or not able or generate_report.spare_first(meta):
                     hold = stop.get("why") or ("" if able else why()) or late_hold()
                     got = team_up(queue, meta, bool(hold), has_text) if team_up else ([meta], "")
                     if got is None and running:

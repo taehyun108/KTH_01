@@ -456,7 +456,7 @@ def check_teams_in_queue() -> list[str]:
 
 
 def check_long_talk_to_spare() -> list[str]:
-    """두 시간이 넘는 방송 — 새 영상이든 지난 영상이든 끝까지 읽어 내는 예비 모델이 먼저 본다. 예비 모델이 없거나 한 번 어긋났으면 주력 모델이 본다.
+    """두 시간이 넘는 방송과 주력 모델이 확인에 실패한 영상 — 새 영상이든 지난 영상이든 끝까지 읽어 내는 예비 모델이 먼저 본다. 예비 모델이 없거나 한 번 어긋났으면 주력 모델이 본다.
 
     2026-12-24 다섯 시간 방송은 주력 모델이 열세 번 보고도 끝을 짚지 못했는데 예비 모델은 한 번에 읽었다.
     """
@@ -467,10 +467,15 @@ def check_long_talk_to_spare() -> list[str]:
     back, lent, rest, spare = _keep_limits(g), set(g._lent), set(g._resting), g.SPARE_MODELS
     short = lambda v: {**_video(v, 40), "published": "2026-12-01", "late": True}  # noqa: E731
     try:
-        for late in (True, False):
-            who = "지난 영상" if late else "새 영상"
-            long = {**_video("L", 309), "published": "2026-12-20", "late": late}
-            _limits(g)
+        for late, mins in ((True, 309), (False, 309), (True, 72), (False, 72)):
+            who = ("지난 영상" if late else "새 영상") + (" · 주력 모델이 놓친 72분" if mins == 72 else " · 다섯 시간")
+            long = {**_video("L", mins), "published": "2026-12-20", "late": late}
+            missed = {"L": 1} if mins == 72 else {}
+
+            def fresh(used=None):
+                _limits(g, used)
+                g._day_budget["no_text"] = dict(missed)
+            fresh()
             g._lent.clear()
             g._resting.clear()
             line = deque([short("B")])
@@ -483,10 +488,10 @@ def check_long_talk_to_spare() -> list[str]:
             g._lent.clear()
             if R._team_up(line, {**long, "alone": True}, False, lambda v: False) != ([{**long, "alone": True}], ""):
                 out.append(f"  [{who} · 한 번 어긋난 긴 방송] 주력 모델이 봐야 합니다")
-            _limits(g, dict.fromkeys(spare, 20))
+            fresh(dict.fromkeys(spare, 20))
             if R._team_up(line, long, False, lambda v: False) != ([long], ""):
                 out.append(f"  [{who} · 예비 모델의 몫이 끝남] 주력 모델이 봐야 합니다")
-            _limits(g)
+            fresh()
             seen: list = []
             for meta, looked in R.open_ahead(deque([long]), lambda m: seen.append("주력"), can_open=lambda: True, has_text=lambda v: False, time_left=lambda: True, stop={},
                                              workers=1, late_hold=lambda: "", team_up=R._team_up, together=lambda team, model: seen.append(model) or [{}]):
@@ -495,8 +500,9 @@ def check_long_talk_to_spare() -> list[str]:
                 out.append(f"  [{who} · 여는 곳] 긴 방송을 예비 모델에게 넘기지 않았습니다: {seen}")
             g._lent.clear()
         new = {**_video("N", g.LONG_TALK_MIN), "published": "2026-12-28", "late": False}
-        if g.long_talk(new) or g.long_talk({"video_id": "모름"}):
-            out.append("  [두 시간 안쪽 · 길이를 모름] 긴 방송으로 보지 않아야 합니다 — 예비 모델은 하루 20회뿐입니다")
+        _limits(g)
+        if g.spare_first(new) or g.spare_first({"video_id": "모름"}):
+            out.append("  [두 시간 안쪽 · 길이를 모름] 처음에는 주력 모델이 봐야 합니다 — 예비 모델은 하루 20회뿐입니다")
     finally:
         back()
         for box, old in ((g._lent, lent), (g._resting, rest)):

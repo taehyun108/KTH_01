@@ -379,7 +379,7 @@ def check_look_at_video_flow() -> list[str]:
     import video_budget as vb
     out: list[str] = []
     meta = {"video_id": "V", "title": "t", "channel": "c", "description": "", "duration": 1000}
-    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_tail")
+    names = ("analyze_video_direct", "analyze", "VIDEO_LAYER", "_tail", "spare_model", "spare_soon")
     saved = {n: getattr(g, n) for n in names}
     back = _keep_limits(g)
     calls: list[str] = []
@@ -392,6 +392,8 @@ def check_look_at_video_flow() -> list[str]:
         notes.clear()
         force = m.pop("force", False)
         tails[:] = m.pop("tail", [(False, False)])
+        spare = m.pop("spare", "")              # 지금 맡길 예비 모델 — 비었으면 예비 모델의 몫이 끝난 날
+        g.spare_model, g.spare_soon = (lambda: "" if spare == "일하는 중" else spare), (lambda: spare == "일하는 중")
         _limits(g, m.pop("requests", None), m.pop("minutes", 0.0), m.pop("missed", 0))
 
         def tail(meta_, copied, force):
@@ -416,7 +418,7 @@ def check_look_at_video_flow() -> list[str]:
             return g.look_at_video({**meta, **m}, force=force)
         except g.NotAttempted as exc:
             kinds.append(exc.kind)
-            return "보류"
+            return "이번에 다시" if m.get("again") and isinstance(exc, g.TryAgain) else "보류"
         except g.InsufficientContext as exc:
             kinds.append(exc.kind)
             return "근거부족"
@@ -455,6 +457,16 @@ def check_look_at_video_flow() -> list[str]:
         r = run({"transcript": wrong, "av": good}, tail=[(False, False)], late=True)
         if calls != ["transcript", "tail", "av"] or not isinstance(r, dict):
             out.append(f"  [지난 영상 · 자막이 없음] 화면·음성으로 봐야 합니다: {calls} {r}")
+        # 주력 모델이 놓친 영상은 화면·음성으로 가기 전에, 자막을 끝까지 읽어 내는 예비 모델이 같은 실행에서 다시 본다
+        for what, how, want in (("예비 모델이 있음", {"spare": "예비"}, "이번에 다시"), ("예비 모델이 다른 영상을 보는 중", {"spare": "일하는 중"}, "이번에 다시"),
+                                ("새 영상도 같음", {"spare": "예비", "late": False}, "이번에 다시"), ("긴 방송도 같음", {"spare": "예비", "duration": 18561, "published": "2026-10-01"}, "이번에 다시"),
+                                ("예비 모델도 어긋났던 영상", {"spare": "예비", "alone": True}, "gemini-video")):
+            kinds.clear()
+            r = run({"transcript": wrong, "av": good}, again=True, **how)
+            if (r.get("_transcript_source") if isinstance(r, dict) else r) != want or (want == "이번에 다시" and (kinds != ["unsure"] or "av" in calls)):
+                out.append(f"  [주력 모델이 놓친 영상 · {what}] {want} 여야 합니다: {r} {kinds} {calls}")
+        if run({"transcript": blind, "av": good}, spare="예비", again=True) == "이번에 다시" or calls[-1] != "av":
+            out.append(f"  [자막이 정말 없는 영상] 예비 모델의 몫을 쓰지 말고 화면·음성으로 봐야 합니다: {calls}")
         far = {"relevant": False, "evidence": {"last_lines": [], "last_times": []}}
         r = run({"transcript": far, "av": good}, tail=[(True, False)])
         if calls != ["transcript", "tail", "transcript"] or not isinstance(r, dict) or r.get("relevant") is not False:
@@ -492,6 +504,12 @@ def check_look_at_video_flow() -> list[str]:
         r = run({"transcript": RuntimeError("403 PERMISSION_DENIED. The caller does not have permission"), "av": good})
         if r != "근거부족" or "av" in calls:
             out.append(f"  [회원 전용 영상] 화면·음성으로도 안 열립니다 — 매 실행 두드리지 말고 근거부족이어야 합니다: {r} {calls}")
+        # 방금 끝난 생방송은 몇 분 뒤에 열리기도 한다(2026-12-29 손경제 LIVE) — 이틀 뒤로 미루지 않는다
+        shut = RuntimeError("403 PERMISSION_DENIED. The caller does not have permission")
+        for day, want in ((date.today().isoformat(), "보류"), ("2026-10-01T00:00:00Z", "근거부족")):
+            kinds.clear()
+            if run({"transcript": shut, "av": good}, published=day) != want or kinds != ["shut"] or "av" in calls:
+                out.append(f"  [열리지 않는 영상 · {day}] {want} 이어야 합니다: {kinds} {calls}")
         off = {**good, "summary": "삼성전자가 텍사스에 100억 달러(약 136조 원)를 투자합니다"}
         fixed = {**good, "summary": "삼성전자가 텍사스에 1,000억 달러(약 136조 원)를 투자합니다"}
         r = run({"transcript": [off, fixed], "av": good})

@@ -96,6 +96,9 @@ def _play(films: list[dict], rnd, *, used=None, fail=None, hours: float = 20.0, 
                 turned.add(meta["video_id"])
                 raise g.NotAttempted("몫이 끝남")
             if ask(model):
+                if rnd.random() < odd / 2:          # 자막을 끝까지 봤는지 확인되지 않음 — 예비 모델이 있으면 같은 실행에서 그 모델이 다시 본다
+                    vb.note_no_text(g.day_budget(), meta["video_id"])
+                    raise (g.TryAgain if not meta.get("alone") and (g.spare_model() or g.spare_soon()) else g.NotAttempted)("확인 안 됨", "unsure")
                 return {}
         raise g.TryAgain("503")
 
@@ -227,7 +230,7 @@ def check_never_overtaken() -> list[str]:
         if got["silent"] or got["made_up"]:
             return [f"  [{turn}번째 상황] 끝내지 못한 영상마다 제목과 까닭이 남아야 합니다: 까닭 없음 {got['silent'][:3]} · 열지도 않았는데 까닭이 적힘 {got['made_up'][:3]} · {how}"]
         kinds |= {row[0] for row in got["stuck"].values()}
-    if not {"busy", "main", "doubt", "error"} <= kinds:
+    if not {"busy", "main", "doubt", "error", "unsure"} <= kinds:
         out.append(f"  [시험이 되는가] 까닭이 고루 나오지 않았습니다: {sorted(kinds)}")
     if not (n_open > 1200 and n_left > 1200):       # 아무것도 열지 않으면 규칙은 저절로 지켜진다 — 넉넉히 열면서도 남기는 상황이 고루 섞여야 시험이 된다
         out.append(f"  [시험이 되는가] 연 영상 {n_open}편 · 남긴 영상 {n_left}편 — 상황이 한쪽으로 치우쳤습니다")
@@ -238,9 +241,10 @@ def check_retry_asks_again() -> list[str]:
     """며칠 쉬고 다시 볼 날이 된 영상은 자막부터 새로 묻는다 — 예전 횟수를 이어 세면 묻지도 않고 '이번에도 안 됐다'고 적고, 세 번이면 영영 빠진다(2026-12-29)."""
     import random
     from datetime import date, timedelta
+    import generate_report as g
     day = lambda n: (date.today() - timedelta(days=n)).isoformat()  # noqa: E731
     film = lambda v, n, **k: {"id": v, "day": day(n), "minutes": 100, "score": 2, "ch": "가", "known": True, "flag": "no_text", **k}  # noqa: E731
-    got = _play([film("쉬었다", 20, due=True), film("이어서", 25)], random.Random(1))["missed"]
+    got = _play([film("쉬었다", 20, due=True), film("이어서", 25)], random.Random(1), used=dict.fromkeys(g.SPARE_MODELS, 20))["missed"]      # 예비 모델의 몫이 끝난 날
     return [] if got == {"쉬었다": 0, "이어서": 2} else [f"  [다시 볼 날이 된 영상] 자막을 새로 물어야 합니다(이어서 보는 영상은 세던 대로): {got}"]
 
 

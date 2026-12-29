@@ -1613,7 +1613,7 @@ def analyze_several(metas: list[dict[str, Any]], scope: str = "battery", model: 
 TOGETHER = 3                        # 한 요청에 많아야 세 편
 SPARE_SUM_MIN = 110                 # 예비 모델에게 한 번에 맡기는 길이 합(분)
 SHORT_MIN, SHORT_SUM_MIN = 30, 60   # 주력 모델은 이보다 짧은 영상끼리, 다 합쳐 이만큼까지만
-LONG_TALK_MIN = 120                 # 이보다 긴 방송은 예비 모델이 먼저 본다(long_talk)
+LONG_TALK_MIN = 120                 # 이보다 긴 방송은 예비 모델이 먼저 본다(spare_first)
 SAME_SHOW_DAYS = 3                  # 같은 채널의 며칠 안 방송은 이야기가 닮아 섞일 수 있어 함께 담지 않는다
 
 
@@ -1633,12 +1633,15 @@ def fits_past(m: dict[str, Any]) -> bool:
                 and not video_budget.no_text(day_budget(), vid) and not video_budget.no_text(day_budget(), vid, "not_past"))
 
 
-def long_talk(m: dict[str, Any]) -> bool:
-    """예비 모델에게 먼저 맡길 만큼 긴 방송인가. 주력 모델은 이렇게 긴 자막의 끝을 짚지 못한다.
+def spare_first(m: dict[str, Any]) -> bool:
+    """예비 모델에게 먼저 맡길 영상인가 — 두 시간이 넘는 방송과, 주력 모델이 보고도 끝까지 봤는지 확인되지 않은 영상. 예비 모델도 한 번 어긋났으면(alone) 아니다.
 
-    2026-12-24 다섯 시간 방송은 주력 모델이 열세 번 보고도 확인되지 않았는데, 예비 모델(3.6 flash)은 한 번에 끝(309:10)까지 읽었다. 하루 한두 편이라 하루 20회로도 넉넉하다.
+    주력 모델은 긴 자막의 끝을 잘 짚지 못한다. 2026-12-24 다섯 시간 방송은 주력 모델이 열세 번 보고도 확인되지 않았는데, 예비 모델(3.6 flash)은 한 번에 끝(309:10)까지
+    읽었다. 이런 영상은 하루 몇 편이라 하루 20회로도 넉넉하다.
     """
-    return bool(m.get("duration") and m["duration"] > LONG_TALK_MIN * 60)
+    import video_budget
+    return bool(m.get("duration") and not m.get("alone")
+                and (m["duration"] > LONG_TALK_MIN * 60 or video_budget.no_text(day_budget(), m["video_id"])))
 
 
 def fits_spare(m: dict[str, Any]) -> bool:
@@ -2385,8 +2388,9 @@ def _is_denied(msg: str) -> bool:
 #   2026-12-29: '자막이 중간에 끊겼다'며 버려 온 70분대 방송 세 편과 다섯 시간 방송 한 편을 이렇게 물으니, 모두 자막이 끝까지 있었다
 #   (72:10 · 79:40 · 70:50 · 308:40). 그때까지 실행 76번에서 이렇게 버린 답이 245번이었다.
 TAIL_HEAD = 8               # 앞서 베낀 줄을 찾게 할 때 알려 주는 글자 수 — 나머지는 자막을 봐야 적을 수 있다
-TAIL_ASK = """위 영상의 자막이 텍스트로 주어진다. 자막의 <맨 앞 2줄>과 <맨 끝 5줄>을 한 글자도 바꾸지 말고 그대로 옮겨라. 줄마다 붙은 시각이 있으면 그것까지 똑같이 적고, 시각이 없으면 없는 대로 적어라. 시각을 지어내지 마라.{same}
-JSON 하나만 출력: {{"first": ["…"], "last": ["…"], "same": ["…"]}}"""
+#   묻는 말은 일곱 번 물어 일곱 번 맞힌 시험용 질문(model_benchmark.raw_lines)과 되도록 같게 둔다. 찾을 말(same)을 뒤에 붙였더니 그 언저리를 끝으로 착각했다.
+TAIL_ASK = """위 영상의 자막이 텍스트로 주어진다.{same} 자막의 <맨 앞 4줄>, <한가운데 3줄>, <맨 끝 5줄>을 한 글자도 바꾸지 말고 그대로 옮겨라. 줄마다 붙은 시각·기호·괄호가 있으면 그것까지 똑같이 적고, 시각이 없으면 없는 대로 적어라. 시각을 지어내지 마라.
+JSON 하나만 출력: {{"first": ["…"], "middle": ["…"], "last": ["…"], "same": ["…"]}}"""
 
 
 def _letters(line: Any) -> str:
@@ -2412,7 +2416,7 @@ def _tail(meta: dict[str, Any], copied: list[str], force: bool) -> tuple[bool, b
     if not (model := _transcript_model(client, force)):
         raise NotAttempted("오늘 쓸 수 있는 요청을 다 썼습니다 — 다음 실행에서 이어서")
     heads = [m.group().strip() for x in copied if (m := re.match(r"(?:\W*\w){%d}" % TAIL_HEAD, _CLOCK.sub("", x)))]
-    same = ("\n그리고 아래 말이 나오는 줄을 자막에서 찾아 same 에 줄째로 그대로 옮겨라. 자막에 없으면 비워 두어라.\n" + "\n".join(f"· {h}" for h in heads)) if heads else ""
+    same = (" 아래 말이 나오는 줄을 자막에서 찾아 same 에 줄째로 그대로 옮겨라. 자막에 없으면 비워 두어라.\n" + "\n".join(f"· {h}" for h in heads) + "\n그리고") if heads else ""
     try:
         resp = _generate_from_video(client, model, types, TAIL_ASK.format(same=same), f"https://www.youtube.com/watch?v={meta['video_id']}",
                                     layer="transcript", force=force)
@@ -2440,6 +2444,7 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
     """자막 레이어로 본 결과. 자막을 봤다고 확인되지 않으면 끝 줄만 따로 물어 맞춰 보고(_tail), 그래도 아니면 None(→ 화면·음성)."""
     vid, dur = meta["video_id"], meta.get("duration")
     meta.pop("_whole", None)
+    meta.pop("_saw", None)
     note: dict[str, str] = {}
     aside = False               # 앞선 답이 끝 줄 없이 '관련 없다'고만 했는가(자막은 끝까지 있는데)
     for n in (1, 2):
@@ -2483,10 +2488,15 @@ def _from_transcript(meta: dict[str, Any], force: bool, scope: str) -> dict[str,
         print(f"  [자막 레이어] {vid}: 자막을 끝까지 본 것이 확인되지 않아 이 결과는 버립니다(적어 낸 시각 {at} · 영상 {dur or '?'}초)"
               + (" — 자막은 끝까지 있어 한 번 더 받습니다" if again else ""), file=sys.stderr)
         if not again:
-            meta["_whole"] = whole      # 자막은 끝까지 있다 — 화면·음성으로 볼 것이 아니라 다시 물으면 될 영상이다(look_at_video)
+            meta["_whole"], meta["_saw"] = whole, bool(whole or copied or evidence_times(data))     # 자막이 있는 영상이면 화면·음성으로 갈 것이 아니라 다시 물으면 된다(look_at_video)
             return None
         aside = not data.get("relevant")
     return None
+
+
+def _fresh(meta: dict[str, Any]) -> bool:
+    """올라온 지 하루 안팎인 영상인가 — 자막이나 다시보기가 늦게 열리기도 한다."""
+    return (meta.get("published") or "")[:10] >= (date.today() - timedelta(days=1)).isoformat()
 
 
 def _allow_av(meta: dict[str, Any], missed: int, whole: bool | None = None) -> None:
@@ -2506,8 +2516,7 @@ def _allow_av(meta: dict[str, Any], missed: int, whole: bool | None = None) -> N
             raise NotAttempted("자막으로 확인되지 않았고, 남은 화면·음성 분은 앞으로 올라올 새 영상 몫입니다 — 남으면 이어서", "av")
         return
     # 긴 방송은 자막만 기다린다. 올라온 지 얼마 안 됐으면 자막이 늦게 열리기도 하므로 판정을 남기지 않는다
-    recent = (meta.get("published") or "")[:10] >= (date.today() - timedelta(days=1)).isoformat()
-    if missed >= video_budget.NO_TEXT_MAX and not recent:
+    if missed >= video_budget.NO_TEXT_MAX and not _fresh(meta):
         raise NoTranscript("자막이 끝까지 확인되지 않고, 화면·음성으로 보기에는 너무 긴 영상입니다", kind)
     raise NotAttempted("자막으로 확인되지 않았고, 화면·음성으로 보기에는 너무 긴 영상입니다 — "
                        + ("자막은 끝까지 있어 다음 차례에 다시" if whole else "자막이 열리면 다시"), kind)
@@ -2539,8 +2548,10 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
                 with _count_lock:
                     video_budget.note_no_text(day_budget(), meta["video_id"])
         if data is None:
-            whole = meta.pop("_whole", None)
+            whole, saw = meta.pop("_whole", None), meta.pop("_saw", False)
             if not force:
+                if saw and not meta.get("alone") and (spare_model() or spare_soon()):
+                    raise TryAgain("주력 모델이 자막을 끝까지 봤는지 확인되지 않았습니다 — 예비 모델이 다시 봅니다", "unsure")
                 _allow_av(meta, missed, whole)
             data = analyze_video_direct(meta, force=force, scope=scope, layer="av")
         data.pop("evidence", None)
@@ -2565,6 +2576,9 @@ def look_at_video(meta: dict[str, Any], force: bool = False,
             data = analyze(meta, "", "unavailable", force=force, scope=scope)
             if data.get("relevant"):
                 return data
+        # 방금 끝난 생방송은 몇 분에서 몇 시간 동안 열리지 않는다. 2026-12-29 아침 손경제 LIVE 가 9시 3분에는 '권한 없음', 9시 10분에는 열렸다 — 이틀 뒤로 미루지 않는다
+        if _is_denied(str(exc)) and _fresh(meta):
+            raise NotAttempted(f"아직 열리지 않습니다({brief}) — 다음 차례에 다시", "shut") from exc
         raise InsufficientContext(f"영상을 열 수 없음: {brief}", "shut") from exc
 
 
