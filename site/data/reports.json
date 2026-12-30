@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T23:46:42",
+  "generated_at": "2026-12-31T01:17:57",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -483,6 +483,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T23:46"
+    },
+    {
+      "id": "2026-12-30-끝나지-않는-관세-전쟁-기업들은-어떻게-버텨야-할까요",
+      "date": "2026-12-30",
+      "channel": "Economics Explained",
+      "title": "끝나지 않는 관세 전쟁, 기업들은 어떻게 버텨야 할까요",
+      "summary": "미국의 잦은 관세 정책 변화가 글로벌 공급망과 기업 투자에 미치는 영향",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-12-30-끝나지-않는-관세-전쟁-기업들은-어떻게-버텨야-할까요.html",
+      "video": "https://www.youtube.com/watch?v=qEgIva8B2OA",
+      "video_id": "qEgIva8B2OA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-31T01:17"
     },
     {
       "id": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격",
