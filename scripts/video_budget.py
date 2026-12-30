@@ -66,6 +66,9 @@ OTHER_DAILY = 20            # 그 밖의 flash 모델
 #   Lite 는 2026-12-24 에 60 → 35. 투자 거장이 하루에 쓰는 것은 과부하 재시도까지 스무 번 안팎이고, 직접 넣은 URL 은 한도가 끝난 모델을 건너뛰어 본다.
 #   3.1 Lite 는 투자 거장·선별이 주력 모델 대신 물어볼 때 쓴다.
 RESERVED = {"gemini-3.5-flash-lite": 35, "gemini-3.8-flash": 8, "gemini-3.6-flash": 4, "gemini-3.1-flash-lite": 40}
+#   Lite 두 모델의 몫은 초기화 두 시간 전부터 조금씩 풀어 한 시간 전에는 열두 번만 남긴다(reserved). 2026-12-29 16시 실행은 새 영상 세 편을
+#   '요청을 다 썼다'며 남겼는데, 떼어 둔 서른다섯 번은 한 시간 뒤 그대로 사라졌다. 투자 거장이 <하루>에 쓰는 것이 스무 번 안팎이라 막판 몫으로는 충분하다.
+RESERVED_LAST = 12
 # 새 영상(하루 서른 편 안팎)과 제목 선별이 하루에 쓰는 요청 수.
 #   2026-12-29: 100 → 70, 여유(SLACK) 30 → 15. 12월 22~28일 엿새를 재니, 아침 7시부터 초기화까지 새 영상이 쓴 것은 가장 바쁜 날도 34번이었다.
 #   그런데 96번을 떼어 두어, 한도가 남았는데도 지난 영상이 낮까지 멈춰 있었다. 이제 그 시각에 60번을 남긴다 — 가장 바쁜 날의 1.8배다.
@@ -214,6 +217,14 @@ def count_request(state: dict, model: str) -> None:
     sent[model] = sent.get(model, 0) + 1
 
 
+def reserved(model: str, now: datetime | None = None) -> int:
+    """지금 투자 거장·주소로 만드는 글·예비로 떼어 둘 요청 수 — 초기화가 다가오면 줄어든다."""
+    keep = RESERVED.get(model, 0)
+    if keep <= RESERVED_LAST:           # 하루 20회짜리 모델의 몫은 그대로 둔다
+        return keep
+    return round(RESERVED_LAST + (keep - RESERVED_LAST) * min(1.0, max(0.0, hours_to_reset(now) - 1)))
+
+
 def share(state: dict, model: str, now: datetime | None = None) -> int:
     """이번 실행이 이 모델로 보낼 수 있는 요청 수 — 오늘 남은 것의 3분의 1.
 
@@ -221,14 +232,14 @@ def share(state: dict, model: str, now: datetime | None = None) -> int:
     초기화가 코앞이면 남은 것을 다 쓴다 — 뒤따를 실행이 없으면 그냥 사라진다.
     """
     daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
-    left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
+    left = daily - reserved(model, now) - (state.get("requests") or {}).get(model, 0)
     return max(0, left if hours_to_reset(now) < LAST_CALL_H else min(left, max(daily // 10, left // 3)))
 
 
 def past_room(state: dict, model: str, now: datetime | None = None) -> int:
     """지난 영상에 써도 되는 요청 수 — 오늘 남은 것에서, 초기화될 때까지 올라올 새 영상의 몫을 뺀 나머지."""
     daily = DAILY_REQUESTS.get(model, OTHER_DAILY)
-    left = daily - RESERVED.get(model, 0) - (state.get("requests") or {}).get(model, 0)
+    left = daily - reserved(model, now) - (state.get("requests") or {}).get(model, 0)
     return max(0, left - new_room(now))
 
 

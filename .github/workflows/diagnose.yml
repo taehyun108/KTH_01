@@ -62,8 +62,9 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: |
+          DAYS: ${{ inputs.days }}
+          CHANNEL: ${{ inputs.channel }}
+          VIDEO: ${{ inputs.video }}
+        run: |      # 채널 이름에는 빈칸이 있다 — 따옴표 없이 끼우면 둘로 쪼개져 멈춘다(2026-12-30)
           PYTHONPATH=scripts python scripts/diagnose_supply.py \
-            --days "${{ inputs.days }}" \
-            ${{ inputs.channel && format('--channel {0}', inputs.channel) || '' }} \
-            ${{ inputs.video && format('--video {0}', inputs.video) || '' }}
+            --days "$DAYS" ${CHANNEL:+--channel "$CHANNEL"} ${VIDEO:+--video "$VIDEO"}

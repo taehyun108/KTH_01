@@ -407,6 +407,7 @@ def check_new_videos_keep_room() -> list[str]:
         now = start + timedelta(hours=h)
         fresh = round((1 - vb.still_to_come(now) - came) * 70)          # 새 영상과 선별이 실제로 쓰는 만큼(하루 일흔 번)
         came = 1 - vb.still_to_come(now)
+        most = vb.DAILY_REQUESTS[model] - vb.reserved(model, now)
         left = most - st["requests"].get(model, 0)
         if left < fresh + vb.SLACK * min(1, vb.hours_to_reset(now) / 4) - 2:
             out.append(f"  [새 영상 몫] {now:%H:%M} 에 새 영상이 {fresh}회 필요한데 {left}회뿐입니다")
@@ -433,6 +434,17 @@ def check_new_videos_keep_room() -> list[str]:
             out.append(f"  [올라올 몫] 초기화 직후 1에서 0까지 줄어들어야 합니다({day[:10]}): {come[0]:.2f} … {come[-1]:.2f}")
     if not 15.9 < vb.hours_to_reset(datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc)) < 16.1:
         out.append("  [초기화 시각] 한국 시각 새벽 1시면 16시간 남았습니다")
+    # 떼어 둔 몫도 쓰지 않으면 초기화 때 사라진다 — 두 시간 전까지는 그대로 두고, 한 시간 전부터는 막판 몫만 남긴다(2026-12-29: 새 영상 세 편을 두고 35번이 사라졌다)
+    reset = datetime(2026, 12, 29, 17, 0, tzinfo=kst)
+    for m, keep in vb.RESERVED.items():
+        held = [vb.reserved(m, reset - timedelta(hours=x)) for x in (23.9, 12, 2, 1.5, 1, .1)]
+        last = min(keep, vb.RESERVED_LAST)
+        if held[:3] != [keep] * 3 or held[-2:] != [last] * 2 or held != sorted(held, reverse=True) or last < 4:
+            out.append(f"  [떼어 둔 몫 · {m}] {keep}번을 두 시간 전까지 지키고 한 시간 전에는 {last}번으로 줄여야 합니다: {held}")
+        used = vb.DAILY_REQUESTS.get(m, vb.OTHER_DAILY) - keep
+        if (vb.share({"requests": {m: used}}, m, reset - timedelta(hours=3)), vb.share({"requests": {m: used}}, m, reset - timedelta(hours=1))) != (0, keep - last):
+            out.append(f"  [떼어 둔 몫 · {m}] 풀린 만큼을 막판 실행이 쓸 수 있어야 합니다")
+    most = vb.DAILY_REQUESTS[model] - vb.RESERVED[model]
     late, early = (vb.share({"requests": {model: most - 120}}, model, noon + timedelta(hours=x)) for x in (3, -4))
     if (late, early) != (120, 50):
         out.append(f"  [마지막 실행] 초기화가 코앞이면 남은 것을 다 쓰고, 그 전에는 나눠 써야 합니다: {late} {early}")
@@ -683,6 +695,8 @@ def check_first_look() -> list[str]:
     import io
     import json
     import re
+    import shutil
+    import subprocess
     import tempfile
     from pathlib import Path
     import first_look as F
@@ -690,7 +704,7 @@ def check_first_look() -> list[str]:
     js, page = (root / "site/assets/app.js").read_text(encoding="utf-8"), (root / "site/news/index.html").read_text(encoding="utf-8")
     wf = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     out = []
-    rows = [{"id": i, "date": d, "category": c, "channel": "ㄱ", "title": "글 </script><b>", "src": "비공개"} for i, d, c in
+    rows = [{"id": i, "date": d, "category": c, "channel": "ㄱ", "title": "글 </script><b>", "src": "비공개", "url": f"{i}.html"} for i, d, c in
             (("a", "2026-12-22", "macro"), ("b", "2026-12-23", "macro"), ("c", "2026-12-23", "korea-market"), ("d", "2026-12-21", "macro"))]
     look = F.first_look({"reports": rows, "channels": ["ㄱ", "ㄴ"], "generated_at": "t"}, 3)
     if [r["id"] for r in look["reports"]] != ["c", "b", "a"] or look["total"] != 4 or look["category"] != {"macro": 3, "korea-market": 1} or "src" in look["reports"][0]:
@@ -701,6 +715,9 @@ def check_first_look() -> list[str]:
             (site / name).parent.mkdir(parents=True, exist_ok=True)
             (site / name).write_text(body, encoding="utf-8")
         F.main(site)
+        if len(json.loads((site / "data/list.json").read_text(encoding="utf-8"))["title"]) != len(rows):
+            out.append("  [가벼운 목록] 배포할 때 함께 만들어야 합니다")
+        (site / "data/list.json").unlink()
         made = (site / "news/index.html").read_text(encoding="utf-8")
         got = re.findall(r'<script type="application/json" id="first-look">(.*?)</script>', made, re.S)
         if len(got) != 1 or json.loads(got[0])["reports"][0]["title"] != rows[0]["title"] or F.MARK in made:
@@ -712,6 +729,32 @@ def check_first_look() -> list[str]:
         out.append("  [첫 쪽 자료] 넣을 자리가 app.js 앞에 하나 있어야 합니다")
     if not re.search(r"run: python3 scripts/first_look\.py site \|\| echo", wf) or wf.index("first_look.py") > wf.index("upload-pages-artifact"):
         out.append("  [첫 쪽 자료] 올리기 전에 넣되, 실패해도 배포는 이어져야 합니다")
+    # 가벼운 목록(list.json) — 실제 글 전부를 접었다가 app.js 의 함수로 펴서, 화면이 쓰는 칸이 하나도 달라지지 않는지 본다
+    real = json.loads((root / "site/data/reports.json").read_text(encoding="utf-8"))
+    odd = [{"id": "2026-12-30-ab-2", "date": "2026-12-30", "channel": "ㄱ", "title": "AB!", "summary": "", "category": "macro", "relation": "", "video": ""},
+           {"id": "2026-12-30-é글", "date": "2026-12-30", "channel": "ㄱ", "title": "É글", "summary": "", "category": "macro", "relation": "", "video": "https://youtu.be/x"}]
+    for r in odd:
+        r["url"] = r["id"] + ".html"
+    real["reports"] = real["reports"] + odd
+    packed = F.pack(real)
+    if packed["id"][-2:] != [r["id"] for r in odd] or packed["id"].count(0) < len(real["reports"]) * 0.8:
+        out.append("  [가벼운 목록] 되살릴 수 없는 id 는 그대로 싣고, 나머지는 빼야 합니다")
+    if (node := shutil.which("node")):
+        with tempfile.TemporaryDirectory() as tmp:
+            code = js[js.index("const plainId ="):js.index("async function getList()")].rsplit("/*", 1)[0]
+            (Path(tmp) / "in.json").write_text(json.dumps(packed, ensure_ascii=False), encoding="utf-8")
+            (Path(tmp) / "t.js").write_text(code + "\nconst fs = require('fs');\nconst d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));\n"
+                                            "process.stdout.write(JSON.stringify(unpack(d)));\nd.n++; try { unpack(d); process.exit(3); } catch (e) {}\n", encoding="utf-8")
+            got = subprocess.run([node, str(Path(tmp) / "t.js"), str(Path(tmp) / "in.json")], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        back = json.loads(got.stdout or "{}")
+        want = [{k: r.get(k) or "" for k in ("id", "title", "date", "channel", "summary", "category", "relation", "at", "url", "video")} for r in real["reports"]]
+        if got.returncode or back.get("reports") != want or back.get("channels") != real["channels"] or back.get("generated_at") != real["generated_at"]:
+            wrong = next((f"{a} ≠ {b}" for a, b in zip(back.get("reports") or [], want) if a != b), got.stderr[:200])
+            out.append(f"  [가벼운 목록] 펴면 원래 자료와 같아야 하고, 잘린 자료는 거절해야 합니다: {wrong}")
+    if not js.index("fetch('../data/list.json'") < js.index("fetch('../data/reports.json'") or "const data = await getList();" not in js:
+        out.append("  [가벼운 목록] 먼저 받아 보고, 없으면 전체 자료를 받아야 합니다")
+    if 'format(' in (root / ".github/workflows/diagnose.yml").read_text(encoding="utf-8"):
+        out.append("  [진단 작업] 채널 이름을 따옴표 없이 명령에 끼우면 빈칸에서 쪼개집니다 — env 로 넘깁니다")
     init = js[js.index("async function init()"):]
     if not init.index("page = Number.isFinite(wanted)") < init.index("firstLook();") < init.index("reload();"):
         out.append("  [주소의 쪽 번호] 첫 화면을 그리기 전에 ?p= 를 읽어야 합니다")

@@ -1210,7 +1210,7 @@ def why_left(late: list[dict[str, Any]]) -> dict[str, Any]:
         left = vb.DAILY_REQUESTS.get(model, vb.OTHER_DAILY) - (state.get("requests") or {}).get(model, 0)
         if left <= 0 or model in _MODEL_SPENT:
             continue
-        etc = min(left, vb.RESERVED.get(model, 0))
+        etc = min(left, vb.reserved(model))
         rest = f"나머지 {left - etc}번은 " + ("다음 실행이 지난 영상에 씁니다." if late else "볼 지난 영상이 없어 남았습니다.")
         if model == main:
             new = min(left - etc, vb.new_room())

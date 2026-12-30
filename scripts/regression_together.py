@@ -317,7 +317,7 @@ def check_past_model() -> list[str]:
         if R._team_up(line, {**_video("김", g.PAST_MAX_MIN + 5), "alone": True}, True, lambda v: False)[1]:
             out.append("  [한 번 어긋난 영상] 주력 모델이 봐야 합니다")
         # 언제까지 맡기나
-        for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.RESERVED[past]})),
+        for what, setup in (("하루 한도 소진", lambda: g._MODEL_SPENT.add(past)), ("몫을 다 씀", lambda: _limits(g, {past: vb.DAILY_REQUESTS[past] - vb.reserved(past)})),
                             ("붐빔", lambda: g._past_tries.extend([True] * g.PAST_BAD + [False] * (g.PAST_OF - g.PAST_BAD))), ("화면·음성으로 볼 때", lambda: setattr(g, "VIDEO_LAYER", "av"))):
             _limits(g)
             setup()

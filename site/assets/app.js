@@ -455,13 +455,34 @@ function requestSummary() {
 
 function render() { renderStats(); renderPills(); renderChannels(); renderFavTools(); renderCards(); }
 
-/* reports.json 을 다시 받아 화면을 갱신한다. init() 의 최초 로드와,
+/* 배포할 때 만든 가벼운 목록(scripts/first_look.py 의 pack)을 원래 모양으로 되살린다. plainId 는 그쪽 plain_id 와 같아야 한다. */
+const plainId = (day, title) => `${day}-${title.replace(/[A-Z]/g, (c) => c.toLowerCase()).replace(/[^0-9a-z가-힣]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)}`;
+function unpack(d) {
+  const reports = d.title.map((title, i) => {
+    const id = d.id[i] || plainId(d.date[i], title);
+    const v = d.video[i];
+    return { id, title, date: d.date[i], channel: d.channel[i], summary: d.summary[i] || '', category: d.category[i], relation: d.relation[i] || '',
+      at: d.at[i] || '', url: `${id}.html`, video: v && !v.includes('/') ? `https://www.youtube.com/watch?v=${v}` : v };
+  });
+  if (reports.length !== d.n) throw new Error('목록이 잘렸습니다');
+  return { generated_at: d.generated_at, channels: d.channels, reports };
+}
+
+/* 가벼운 목록부터 받고, 없거나 깨졌으면 전체 자료를 받는다. */
+async function getList() {
+  try {
+    const res = await fetch('../data/list.json', { cache: 'no-cache' });
+    if (res.ok) return unpack(await res.json());
+  } catch (e) { console.warn('가벼운 목록을 쓰지 못해 전체 자료를 받습니다', e); }
+  return (await fetch('../data/reports.json', { cache: 'no-cache' })).json();
+}
+
+/* 목록 자료를 다시 받아 화면을 갱신한다. init() 의 최초 로드와,
    GitHub 요청이 끝난 뒤의 '방금 반영됐을 수 있으니 새로고침'에서 함께 쓴다. 실패해도 기존 ALL 을 비우지 않는다 — 성공 뒤의 일시적 네트워크
    오류로 화면이 통째로 빈 목록이 되면 안 된다. */
 async function reload() {
   try {
-    const res = await fetch('../data/reports.json', { cache: 'no-cache' });
-    const data = await res.json();
+    const data = await getList();
     // 최신순 정렬은 여기서 한 번만. 예전에는 검색어를 한 글자 칠 때마다
     // 367건을 다시 정렬했는데, 순서가 바뀔 일이 없으니 헛일이었다.
     ALL = newestFirst(Array.isArray(data.reports) ? data.reports : []);
@@ -471,7 +492,7 @@ async function reload() {
     const stamp = document.getElementById('generated');
     if (stamp && data.generated_at) stamp.textContent = '최근 갱신: ' + data.generated_at.replace('T', ' ').slice(0, 16);
   } catch (e) {
-    console.error('reports.json 로드 실패', e);
+    console.error('목록 자료 로드 실패', e);
     if (EARLY) EARLY.failed = true;
   }
   render();
