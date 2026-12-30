@@ -1,5 +1,5 @@
 {
-"date": "2026-12-29",
+"date": "2026-12-30",
 "rows": [
 {
 "t": "ANT",
@@ -882,6 +882,13 @@
 "name": "eToro Group",
 "mkt": "US",
 "listed": "2025-05-13"
+},
+{
+"t": "NWCL",
+"code": "NWCL",
+"name": "newcleo",
+"mkt": "US",
+"listed": "2025-04-17"
 },
 {
 "t": "CHA",
