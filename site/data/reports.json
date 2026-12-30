@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T22:16:17",
+  "generated_at": "2026-12-30T23:46:42",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -466,6 +466,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T22:16"
+    },
+    {
+      "id": "2026-12-30-사이버-보안-리스크-기업을-위협하는-새로운-전선",
+      "date": "2026-12-30",
+      "channel": "CNBC International",
+      "title": "사이버 보안 리스크: 기업을 위협하는 새로운 전선",
+      "summary": "글로벌 기업을 위협하는 사이버 보안 리스크와 AI를 활용한 공방전의 실상",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-30-사이버-보안-리스크-기업을-위협하는-새로운-전선.html",
+      "video": "https://www.youtube.com/watch?v=5tgWvD88cE8",
+      "video_id": "5tgWvD88cE8",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T23:46"
     },
     {
       "id": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격",
