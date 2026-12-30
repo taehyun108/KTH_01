@@ -1,6 +1,6 @@
 {
  "v": 1,
- "changed": "2026-12-28T14:56+09:00",
+ "changed": "2026-12-30T10:38+09:00",
  "channels": [
   {
    "id": "UChlv4GSd7OQl3js-jkLOnFA",
@@ -75,6 +75,26 @@
   {
    "id": "UCK7tptUDHh-RYDsdxO1-5QQ",
    "name": "The Wall Street Journal",
+   "on": true
+  },
+  {
+   "id": "UCMY1exRtcV1hHzEe5HhSvPA",
+   "name": "압권",
+   "on": true
+  },
+  {
+   "id": "UCGCGxsbmG_9nincyI7xypow",
+   "name": "한경 코리아마켓",
+   "on": true
+  },
+  {
+   "id": "UC1LpsuAUaKoMzzJSEt5WImw",
+   "name": "Asianometry",
+   "on": true
+  },
+  {
+   "id": "UC2GRwEADsEKEX5k-Xg9YphA",
+   "name": "디일렉",
    "on": true
   }
  ],
