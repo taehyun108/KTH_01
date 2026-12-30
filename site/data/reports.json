@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T14:21:55",
+  "generated_at": "2026-12-30T16:11:22",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -140,6 +140,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T12:52"
+    },
+    {
+      "id": "2026-12-30-2026년-마지막-거래일-점검과-2027년-증시-전망",
+      "date": "2026-12-30",
+      "channel": "삼프로TV",
+      "title": "2026년 마지막 거래일 점검과 2027년 증시 전망",
+      "summary": "2026년 마지막 거래일 점검과 2027년 증시 전망",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-30-2026년-마지막-거래일-점검과-2027년-증시-전망.html",
+      "video": "https://www.youtube.com/watch?v=Z-5aTMpvt3k",
+      "video_id": "Z-5aTMpvt3k",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06"
+    },
+    {
+      "id": "2026-12-30-순환매-장세-속-투자-전략과-섹터별-점검",
+      "date": "2026-12-30",
+      "channel": "삼프로TV",
+      "title": "순환매 장세 속 투자 전략과 섹터별 점검",
+      "summary": "코스닥 중심의 순환매 장세에서 종목 압축과 타이밍 전략의 중요성을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-30-순환매-장세-속-투자-전략과-섹터별-점검.html",
+      "video": "https://www.youtube.com/watch?v=aQljSuQWoeI",
+      "video_id": "aQljSuQWoeI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:07"
     },
     {
       "id": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격",
@@ -27420,6 +27454,27 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-10-26-ai-투자의-빈칸을-채우다-소프트웨어와-플랫폼-집중-투자",
+      "date": "2026-10-26",
+      "channel": "한경 코리아마켓",
+      "title": "AI 투자의 빈칸을 채우다: 소프트웨어와 플랫폼 집중 투자",
+      "summary": "하드웨어를 넘어 AI 소프트웨어와 플랫폼 기업에 투자하는 원큐 ETF의 특징을 알아봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-10-26-ai-투자의-빈칸을-채우다-소프트웨어와-플랫폼-집중-투자.html",
+      "video": "https://www.youtube.com/watch?v=nIbYnR-SU7s",
+      "video_id": "nIbYnR-SU7s",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "with": [
+        "gs-uHEVmJjo",
+        "vQJyVqT-BVw"
+      ]
+    },
+    {
       "id": "2026-10-25-초한전쟁-그-이후의-이야기-한나라의-수도와-통치-체제",
       "date": "2026-10-25",
       "channel": "손석희의 12시",
@@ -28677,6 +28732,27 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T14:06"
+    },
+    {
+      "id": "2026-10-22-ai-투자-공식이-바뀌었다-엔비디아를-넘어-병목을-찾아라",
+      "date": "2026-10-22",
+      "channel": "한경 코리아마켓",
+      "title": "AI 투자 공식이 바뀌었다: 엔비디아를 넘어 병목을 찾아라",
+      "summary": "AI 투자 환경의 변화와 병목 현상에 따른 주도주 이동, 그리고 액티브 ETF 활용법을 알아봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-10-22-ai-투자-공식이-바뀌었다-엔비디아를-넘어-병목을-찾아라.html",
+      "video": "https://www.youtube.com/watch?v=vQJyVqT-BVw",
+      "video_id": "vQJyVqT-BVw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "with": [
+        "gs-uHEVmJjo",
+        "nIbYnR-SU7s"
+      ]
     },
     {
       "id": "2026-10-21-코스피-폭락-정말-위기일까요-급등-후유증과-반등의-조건",
@@ -32801,6 +32877,27 @@
       "by": "gemini-3.6-flash",
       "with": [
         "69OY89y6yGQ"
+      ]
+    },
+    {
+      "id": "2026-10-13-사우디와-미국의-페트로달러-90분-리포트",
+      "date": "2026-10-13",
+      "channel": "압권",
+      "title": "사우디와 미국의 페트로달러 90분 리포트",
+      "summary": "페트로달러의 역사와 붕괴설의 진실, 그리고 달러 패권의 진짜 의미를 살펴봅니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-10-13-사우디와-미국의-페트로달러-90분-리포트.html",
+      "video": "https://www.youtube.com/watch?v=gs-uHEVmJjo",
+      "video_id": "gs-uHEVmJjo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "with": [
+        "vQJyVqT-BVw",
+        "nIbYnR-SU7s"
       ]
     },
     {
@@ -37075,6 +37172,23 @@
       "at": "2026-12-30T14:16"
     },
     {
+      "id": "2026-10-01-아이언디바이스-전력-반도체-양산으로-로봇과-ai-시장-공략-나서",
+      "date": "2026-10-01",
+      "channel": "디일렉",
+      "title": "아이언디바이스, 전력 반도체 양산으로 로봇과 AI 시장 공략 나서",
+      "summary": "아이언디바이스가 신사업인 화합물 전력 반도체와 게이트 드라이버 양산을 본격화하며 로봇 및 AI 데이터센터 시장을 공략합니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-10-01-아이언디바이스-전력-반도체-양산으로-로봇과-ai-시장-공략-나서.html",
+      "video": "https://www.youtube.com/watch?v=a9N9aF-Gjjc",
+      "video_id": "a9N9aF-Gjjc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04"
+    },
+    {
       "id": "2026-09-30-대형주는-숨-고르고-소부장은-달리고-지금-증시-흐름은",
       "date": "2026-09-30",
       "channel": "삼프로TV",
@@ -38562,6 +38676,26 @@
       "at": "2026-12-30T14:18"
     },
     {
+      "id": "2026-09-28-전력은-절반-성능은-2배-메모리-안에서-ai-연산하는-아티크론의-cim-반도체",
+      "date": "2026-09-28",
+      "channel": "디일렉",
+      "title": "전력은 절반, 성능은 2배… 메모리 안에서 AI 연산하는 아티크론의 CIM 반도체",
+      "summary": "메모리에서 AI 연산을 처리하는 CIM 반도체로 전력과 면적 효율을 극대화하는 아티크론의 기술력과 전략",
+      "category": "korea-market",
+      "relation": "direct",
+      "url": "2026-09-28-전력은-절반-성능은-2배-메모리-안에서-ai-연산하는-아티크론의-cim-반도체.html",
+      "video": "https://www.youtube.com/watch?v=IHOkjRMQ-qk",
+      "video_id": "IHOkjRMQ-qk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04",
+      "with": [
+        "AVqLfvHYlbQ"
+      ]
+    },
+    {
       "id": "2026-09-27-가치평가의-대가-애스워드-다모다란이-말하는-ai-시대-투자자의-자세",
       "date": "2026-09-27",
       "channel": "삼프로TV",
@@ -38909,6 +39043,26 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T14:18"
+    },
+    {
+      "id": "2026-09-26-영화-오디세이에-숨은-고대의-초크포인트와-자원-공급망-이야기",
+      "date": "2026-09-26",
+      "channel": "한경 코리아마켓",
+      "title": "영화 오디세이에 숨은 고대의 초크포인트와 자원 공급망 이야기",
+      "summary": "고대 트로이 전쟁과 오디세이 속에서 찾아보는 초크 포인트의 의미와 자원 공급망의 중요성",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-26-영화-오디세이에-숨은-고대의-초크포인트와-자원-공급망-이야기.html",
+      "video": "https://www.youtube.com/watch?v=AVqLfvHYlbQ",
+      "video_id": "AVqLfvHYlbQ",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04",
+      "with": [
+        "IHOkjRMQ-qk"
+      ]
     },
     {
       "id": "2026-09-25-byd-실링6-시승으로-살펴본-자동차-시장과-변화",
@@ -39434,6 +39588,23 @@
       "at": "2026-12-30T14:19"
     },
     {
+      "id": "2026-09-24-유리-기판-도금-신뢰성-잡았다-쿨스-조진현-대표가-말하는-차세대-패키징",
+      "date": "2026-09-24",
+      "channel": "디일렉",
+      "title": "유리 기판 도금 신뢰성 잡았다, 쿨스 조진현 대표가 말하는 차세대 패키징",
+      "summary": "유리 기판 도금의 난제를 풀었다는 쿨스 조진현 대표의 기술과 사업 방향을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-24-유리-기판-도금-신뢰성-잡았다-쿨스-조진현-대표가-말하는-차세대-패키징.html",
+      "video": "https://www.youtube.com/watch?v=dCBAnrxj57w",
+      "video_id": "dCBAnrxj57w",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04"
+    },
+    {
       "id": "2026-09-23-연휴-앞둔-국내-증시-반도체와-대형주를-보는-시선",
       "date": "2026-09-23",
       "channel": "삼프로TV",
@@ -39840,6 +40011,46 @@
       "src": "gemini-transcript",
       "at": "2026-12-30T14:17",
       "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-23-볼보의-대형-전기차-es90-직접-타보니-드러난-장단점과-배터리-성능",
+      "date": "2026-09-23",
+      "channel": "압권",
+      "title": "볼보의 대형 전기차 ES90, 직접 타보니 드러난 장단점과 배터리 성능",
+      "summary": "볼보의 플래그십 전기차 ES90 시승기를 통해 실내 공간과 주행 성능, 탑재된 배터리 사양을 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-23-볼보의-대형-전기차-es90-직접-타보니-드러난-장단점과-배터리-성능.html",
+      "video": "https://www.youtube.com/watch?v=bxWUjGSxrao",
+      "video_id": "bxWUjGSxrao",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04",
+      "with": [
+        "H1AZ9DAJZB4"
+      ]
+    },
+    {
+      "id": "2026-09-23-catl이-에코프로비엠의-양극재를-찾게-된-배경과-2조-원대-공급-계약-전망",
+      "date": "2026-09-23",
+      "channel": "디일렉",
+      "title": "CATL이 에코프로비엠의 양극재를 찾게 된 배경과 2조 원대 공급 계약 전망",
+      "summary": "중국 CATL이 유럽 시장 공략을 위해 에코프로비엠과 양극재 공급을 논의하는 배경과 규모를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "direct",
+      "url": "2026-09-23-catl이-에코프로비엠의-양극재를-찾게-된-배경과-2조-원대-공급-계약-전망.html",
+      "video": "https://www.youtube.com/watch?v=H1AZ9DAJZB4",
+      "video_id": "H1AZ9DAJZB4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:04",
+      "with": [
+        "bxWUjGSxrao"
+      ]
     },
     {
       "id": "2026-09-22-코스피-박스권-돌파-추격-매수보다-템포-조절이-필요한-이유",
@@ -40306,6 +40517,43 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-28T23:55"
+    },
+    {
+      "id": "2026-09-22-ai-종말론-논란과-멈추지-않는-개발-경쟁",
+      "date": "2026-09-22",
+      "channel": "압권",
+      "title": "AI 종말론 논란과 멈추지 않는 개발 경쟁",
+      "summary": "AI 거물들이 인류 멸종 확률까지 언급하며 경고하는 이유와 미국 정가 및 지역 사회에서 벌어지는 논쟁을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-22-ai-종말론-논란과-멈추지-않는-개발-경쟁.html",
+      "video": "https://www.youtube.com/watch?v=1g3JTMaL-Ck",
+      "video_id": "1g3JTMaL-Ck",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05"
+    },
+    {
+      "id": "2026-09-22-제네시스-g90-왜-lcd-버리고-oled-택했나",
+      "date": "2026-09-22",
+      "channel": "디일렉",
+      "title": "제네시스 G90, 왜 LCD 버리고 OLED 택했나",
+      "summary": "제네시스 G90에 LCD 대신 OLED가 처음 탑재되며 차량용 디스플레이 변화가 주목받고 있습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-22-제네시스-g90-왜-lcd-버리고-oled-택했나.html",
+      "video": "https://www.youtube.com/watch?v=HlJASaN_GZM",
+      "video_id": "HlJASaN_GZM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:07",
+      "with": [
+        "FIYgjM509sc"
+      ]
     },
     {
       "id": "2026-09-21-일본-금리-인상과-비축유-소진-글로벌-경제가-마주한-변화",
@@ -42736,6 +42984,48 @@
       "at": "2026-12-29T02:19"
     },
     {
+      "id": "2026-09-16-호르무즈에-이어-바브엘만데브까지-막히는-걸까요",
+      "date": "2026-09-16",
+      "channel": "압권",
+      "title": "호르무즈에 이어 바브엘만데브까지 막히는 걸까요?",
+      "summary": "예멘 후티 반군의 해협 봉쇄로 물류비와 유가 상승 압력이 커지고 있는데요, 공급망 불안이 경제 전반에 미칠 영향을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-16-호르무즈에-이어-바브엘만데브까지-막히는-걸까요.html",
+      "video": "https://www.youtube.com/watch?v=r7J0uLC_77g",
+      "video_id": "r7J0uLC_77g",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:09",
+      "with": [
+        "WLyxYId29uo",
+        "pRTHNBbS_ys"
+      ]
+    },
+    {
+      "id": "2026-09-16-삼성전기-퀄컴이-개발-중인-오가닉-브릿지란-무엇일까요",
+      "date": "2026-09-16",
+      "channel": "디일렉",
+      "title": "삼성전기·퀄컴이 개발 중인 오가닉 브릿지란 무엇일까요?",
+      "summary": "삼성전기가 퀄컴과 손잡고 개발 중인 차세대 오가닉 브릿지 패키징 기술을 조명합니다. 실리콘의 한계를 넘는 혁신적인 접근인데요.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-16-삼성전기-퀄컴이-개발-중인-오가닉-브릿지란-무엇일까요.html",
+      "video": "https://www.youtube.com/watch?v=pRTHNBbS_ys",
+      "video_id": "pRTHNBbS_ys",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:09",
+      "with": [
+        "WLyxYId29uo",
+        "r7J0uLC_77g"
+      ]
+    },
+    {
       "id": "2026-09-15-원-달러-환율-1-300원대-안착할까-엔캐리-청산과-환율-전망",
       "date": "2026-09-15",
       "channel": "손에 잡히는 경제",
@@ -43206,6 +43496,24 @@
       "at": "2026-12-29T04:14"
     },
     {
+      "id": "2026-09-15-금리-5-돌파-증시는-정말-끝일까요",
+      "date": "2026-09-15",
+      "channel": "한경 코리아마켓",
+      "title": "금리 5% 돌파, 증시는 정말 끝일까요?",
+      "summary": "미국 10년물 금리가 5%를 넘었습니다. 증시가 이 고금리를 견딜 수 있을지, 핵심 조건들을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-15-금리-5-돌파-증시는-정말-끝일까요.html",
+      "video": "https://www.youtube.com/watch?v=mpB0KVw-IWU",
+      "video_id": "mpB0KVw-IWU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-09-14-전쟁이-끝나도-고유가는-계속될까요",
       "date": "2026-09-14",
       "channel": "손석희의 12시",
@@ -43638,6 +43946,42 @@
       "at": "2026-12-29T06:42"
     },
     {
+      "id": "2026-09-14-현대차-자율주행-드림팀-의-승부수-42dot이-그리는-미래",
+      "date": "2026-09-14",
+      "channel": "압권",
+      "title": "현대차 자율주행 '드림팀'의 승부수, 42dot이 그리는 미래",
+      "summary": "현대차의 자율주행 전략, 42dot을 통해 테슬라의 대항마가 될 수 있을까요?",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-14-현대차-자율주행-드림팀-의-승부수-42dot이-그리는-미래.html",
+      "video": "https://www.youtube.com/watch?v=GpUnEjSVpd4",
+      "video_id": "GpUnEjSVpd4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-14-스마트폰-센서에서-로봇-ssd까지-해치텍의-성장-전략",
+      "date": "2026-09-14",
+      "channel": "디일렉",
+      "title": "스마트폰 센서에서 로봇·SSD까지, 해치텍의 성장 전략",
+      "summary": "스마트폰 센서 강자 해치텍이 로봇과 SSD 시장으로 영역을 넓히며 매출 성장을 노립니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-14-스마트폰-센서에서-로봇-ssd까지-해치텍의-성장-전략.html",
+      "video": "https://www.youtube.com/watch?v=FofRijmoEOk",
+      "video_id": "FofRijmoEOk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-09-13-시장을-이끄는-주도주를-찾아내는-율리시즈의-투자-원칙",
       "date": "2026-09-13",
       "channel": "슈퍼개미 이세무사TV",
@@ -43828,6 +44172,44 @@
       ]
     },
     {
+      "id": "2026-09-13-테슬라-사이버캡과-옵티머스-공정-혁신과-남은-과제들",
+      "date": "2026-09-13",
+      "channel": "압권",
+      "title": "테슬라 사이버캡과 옵티머스, 공정 혁신과 남은 과제들",
+      "summary": "테슬라가 사이버캡과 옵티머스를 통해 공정과 자율주행 혁신을 추진하는 배경을 분석합니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-13-테슬라-사이버캡과-옵티머스-공정-혁신과-남은-과제들.html",
+      "video": "https://www.youtube.com/watch?v=84O6DlEG4xY",
+      "video_id": "84O6DlEG4xY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:05"
+    },
+    {
+      "id": "2026-09-13-실리콘밸리의-컴퓨팅-자원-부족과-2027년-공급-과잉-전망",
+      "date": "2026-09-13",
+      "channel": "Asianometry",
+      "title": "실리콘밸리의 컴퓨팅 자원 부족과 2027년 공급 과잉 전망",
+      "summary": "AI 데이터 센터의 컴퓨팅 자원과 인프라 공급 전망을 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-13-실리콘밸리의-컴퓨팅-자원-부족과-2027년-공급-과잉-전망.html",
+      "video": "https://www.youtube.com/watch?v=x8QP9oXgahA",
+      "video_id": "x8QP9oXgahA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "xOhwsksrwhQ",
+        "mrgPbFO0PDg"
+      ]
+    },
+    {
       "id": "2026-09-12-중국이-ai와-로봇에-모든-것을-건-이유",
       "date": "2026-09-12",
       "channel": "삼프로TV",
@@ -43999,6 +44381,42 @@
         "ntsDLwyjUIA",
         "1nfAADBPhuk"
       ]
+    },
+    {
+      "id": "2026-09-12-폭삭-망했던-롤스로이스-주가-1000-급등하며-부활한-이유",
+      "date": "2026-09-12",
+      "channel": "압권",
+      "title": "폭삭 망했던 롤스로이스, 주가 1000% 급등하며 부활한 이유",
+      "summary": "항공 엔진부터 전력 설비까지, 롤스로이스가 5년 만에 주가 10배를 달성한 비결을 알아봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-12-폭삭-망했던-롤스로이스-주가-1000-급등하며-부활한-이유.html",
+      "video": "https://www.youtube.com/watch?v=8dbUZNJ0z6c",
+      "video_id": "8dbUZNJ0z6c",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-12-로마-제국의-몰락으로-보는-현대-한국의-재정-위기",
+      "date": "2026-09-12",
+      "channel": "한경 코리아마켓",
+      "title": "로마 제국의 몰락으로 보는 현대 한국의 재정 위기",
+      "summary": "로마 제국의 사례로 본 현대 한국의 재정 위기와 예산 정책의 시사점",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-09-12-로마-제국의-몰락으로-보는-현대-한국의-재정-위기.html",
+      "video": "https://www.youtube.com/watch?v=IfDd_AwAqQY",
+      "video_id": "IfDd_AwAqQY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-09-11-금리-동결-전망과-증시에-미치는-영향",
@@ -44388,6 +44806,24 @@
       "scope": "battery",
       "src": "gemini-video",
       "at": "2026-12-27T11:52"
+    },
+    {
+      "id": "2026-09-11-2조-5-500억-원의-재산-분할-스마일게이트-경영권은-어떻게-될까요",
+      "date": "2026-09-11",
+      "channel": "디일렉",
+      "title": "2조 5,500억 원의 재산 분할, 스마일게이트 경영권은 어떻게 될까요?",
+      "summary": "스마일게이트 창업자의 이혼 판결, 2조 5,500억 원 재산 분할과 향후 경영권 영향은?",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-11-2조-5-500억-원의-재산-분할-스마일게이트-경영권은-어떻게-될까요.html",
+      "video": "https://www.youtube.com/watch?v=9YSULNPmnlg",
+      "video_id": "9YSULNPmnlg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-09-10-금리-유가-불안에도-시장의-돈이-향하는-곳은",
@@ -44826,6 +45262,41 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T04:14"
+    },
+    {
+      "id": "2026-09-10-핸들도-페달도-없는-사이버캡-출시하자마자-제동-걸린-까닭",
+      "date": "2026-09-10",
+      "channel": "압권",
+      "title": "핸들도 페달도 없는 사이버캡, 출시하자마자 제동 걸린 까닭",
+      "summary": "운전대 없는 테슬라 사이버캡이 출시 직후 미국 교통당국의 조사를 받게 된 배경과 쟁점을 짚어봅니다.",
+      "category": "global-policy",
+      "relation": "indirect",
+      "url": "2026-09-10-핸들도-페달도-없는-사이버캡-출시하자마자-제동-걸린-까닭.html",
+      "video": "https://www.youtube.com/watch?v=UrurfVn_HQk",
+      "video_id": "UrurfVn_HQk",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06"
+    },
+    {
+      "id": "2026-09-10-자동화는-숙련공을-대체할까-nc와-cnc가-바꾼-제조업의-풍경",
+      "date": "2026-09-10",
+      "channel": "Asianometry",
+      "title": "자동화는 숙련공을 대체할까? NC와 CNC가 바꾼 제조업의 풍경",
+      "summary": "자동화 기술의 발전이 노동자의 숙련도를 어떻게 변화시키는지, 과거 NC/CNC 사례를 통해 알아봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-10-자동화는-숙련공을-대체할까-nc와-cnc가-바꾼-제조업의-풍경.html",
+      "video": "https://www.youtube.com/watch?v=DNKfD1PC68E",
+      "video_id": "DNKfD1PC68E",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-09-09-건강보험료율-동결과-엔화-환율의-최근-움직임",
@@ -45350,6 +45821,42 @@
       "at": "2026-12-29T07:37"
     },
     {
+      "id": "2026-09-09-생산은-15-늘었는데-웨이퍼-투입액은-2배-sk하이닉스에-무슨-일이",
+      "date": "2026-09-09",
+      "channel": "디일렉",
+      "title": "생산은 15% 늘었는데 웨이퍼 투입액은 2배... SK하이닉스에 무슨 일이?",
+      "summary": "SK하이닉스의 2분기 웨이퍼 투입액이 2배로 급증했는데요, HBM 고도화에 따른 로직 공정 비용 상승이 주원인으로 분석됩니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-09-생산은-15-늘었는데-웨이퍼-투입액은-2배-sk하이닉스에-무슨-일이.html",
+      "video": "https://www.youtube.com/watch?v=z6bCOuWzEtM",
+      "video_id": "z6bCOuWzEtM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-09-3-500억-달러-대미-투자-펀드-한국-기업의-미국-시장-진출-열쇠-될까",
+      "date": "2026-09-09",
+      "channel": "압권",
+      "title": "3,500억 달러 대미 투자 펀드, 한국 기업의 '미국 시장 진출' 열쇠 될까",
+      "summary": "대미 투자 펀드를 통해 한국 기업이 미국 전력 인프라 시장에 진입할 기회를 엿보고 있습니다.",
+      "category": "korea-policy",
+      "relation": "indirect",
+      "url": "2026-09-09-3-500억-달러-대미-투자-펀드-한국-기업의-미국-시장-진출-열쇠-될까.html",
+      "video": "https://www.youtube.com/watch?v=VWM9rZgUxRY",
+      "video_id": "VWM9rZgUxRY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-09-08-뉴욕증시-휴장-속-유럽-증시와-금리-에너지-시장-점검",
       "date": "2026-09-08",
       "channel": "삼프로TV",
@@ -45810,6 +46317,44 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T04:15"
+    },
+    {
+      "id": "2026-09-08-피자헛의-몰락-1등-브랜드가-구조적-한계에-부딪힌-이유",
+      "date": "2026-09-08",
+      "channel": "압권",
+      "title": "피자헛의 몰락, 1등 브랜드가 구조적 한계에 부딪힌 이유",
+      "summary": "세계 1위였던 피자헛이 왜 몰락하고 매각되었는지, 그 구조적 원인과 교훈을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-08-피자헛의-몰락-1등-브랜드가-구조적-한계에-부딪힌-이유.html",
+      "video": "https://www.youtube.com/watch?v=o5CnasZLDqo",
+      "video_id": "o5CnasZLDqo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:06",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-08-삼성sdi-lg엔솔-sk온-전기차-대신-ess로-ai-데이터센터가-k배터리-살린다",
+      "date": "2026-09-08",
+      "channel": "디일렉",
+      "title": "삼성SDI·LG엔솔·SK온, 전기차 대신 ESS로…AI 데이터센터가 K배터리 살린다",
+      "summary": "전기차 주춤한 자리를 AI 데이터센터용 ESS가 채우며 K배터리의 새로운 성장 동력이 되고 있습니다.",
+      "category": "global-market",
+      "relation": "direct",
+      "url": "2026-09-08-삼성sdi-lg엔솔-sk온-전기차-대신-ess로-ai-데이터센터가-k배터리-살린다.html",
+      "video": "https://www.youtube.com/watch?v=FIYgjM509sc",
+      "video_id": "FIYgjM509sc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:07",
+      "with": [
+        "HlJASaN_GZM"
+      ]
     },
     {
       "id": "2026-09-07-메모리-반도체-모멘텀과-주요-기업-실적-전망",
@@ -46430,6 +46975,45 @@
       ]
     },
     {
+      "id": "2026-09-06-미국-반도체-관세-위협-과거-일본의-전철을-밟지-않으려면",
+      "date": "2026-09-06",
+      "channel": "압권",
+      "title": "미국 반도체 관세 위협, 과거 일본의 전철을 밟지 않으려면?",
+      "summary": "미국의 반도체 관세 위협을 통해 본 공급망 재편의 흐름과 우리 기업의 대응 전략을 짚어봅니다.",
+      "category": "global-policy",
+      "relation": "context",
+      "url": "2026-09-06-미국-반도체-관세-위협-과거-일본의-전철을-밟지-않으려면.html",
+      "video": "https://www.youtube.com/watch?v=WDbUOLpfWYw",
+      "video_id": "WDbUOLpfWYw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:07",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-09-06-2011년-태국-대홍수가-바꾼-글로벌-부품-공급망과-교훈",
+      "date": "2026-09-06",
+      "channel": "Asianometry",
+      "title": "2011년 태국 대홍수가 바꾼 글로벌 부품 공급망과 교훈",
+      "summary": "2011년 태국 대홍수가 글로벌 하드디스크 공급망에 준 충격과 시사점입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-09-06-2011년-태국-대홍수가-바꾼-글로벌-부품-공급망과-교훈.html",
+      "video": "https://www.youtube.com/watch?v=flkcHcpdRX0",
+      "video_id": "flkcHcpdRX0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "4fFYXVqYrxY",
+        "MLmfxlVcv70"
+      ]
+    },
+    {
       "id": "2026-09-05-재건축-확정됐는데-임대주택-내놔라-광명시-중첩용적률-논란의-진실",
       "date": "2026-09-05",
       "channel": "언더스탠딩",
@@ -46615,6 +47199,48 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T06:04"
+    },
+    {
+      "id": "2026-09-05-폭락장에도-덜-흔들리는-비결-리밸런싱의-원리",
+      "date": "2026-09-05",
+      "channel": "한경 코리아마켓",
+      "title": "폭락장에도 덜 흔들리는 비결, 리밸런싱의 원리",
+      "summary": "주가 변동성에 흔들리지 않는 자산 관리 방법, 리밸런싱의 원리와 활용법을 알아봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-05-폭락장에도-덜-흔들리는-비결-리밸런싱의-원리.html",
+      "video": "https://www.youtube.com/watch?v=xOhwsksrwhQ",
+      "video_id": "xOhwsksrwhQ",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "x8QP9oXgahA",
+        "mrgPbFO0PDg"
+      ]
+    },
+    {
+      "id": "2026-09-05-주문-폭증하는-ai-부품-버스덕트-한국-기업이-뚫었다",
+      "date": "2026-09-05",
+      "channel": "압권",
+      "title": "주문 폭증하는 AI 부품 '버스덕트', 한국 기업이 뚫었다",
+      "summary": "AI 데이터 센터 확대로 수요가 급증한 전력 배전 설비, 버스덕트 시장과 국내 기업의 기회를 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-05-주문-폭증하는-ai-부품-버스덕트-한국-기업이-뚫었다.html",
+      "video": "https://www.youtube.com/watch?v=mrgPbFO0PDg",
+      "video_id": "mrgPbFO0PDg",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "x8QP9oXgahA",
+        "xOhwsksrwhQ"
+      ]
     },
     {
       "id": "2026-09-04-미국-반도체-관세-압박과-공공기관-대수술-우리-경제에-미칠-영향은",
@@ -47026,6 +47652,44 @@
       "by": "gemini-3.1-flash-lite"
     },
     {
+      "id": "2026-09-04-대형-게임사-빠진-지스타-지는-별인가-새로운-기회인가",
+      "date": "2026-09-04",
+      "channel": "디일렉",
+      "title": "대형 게임사 빠진 지스타, 지는 별인가 새로운 기회인가",
+      "summary": "대형 게임사들의 지스타 불참과 국내 게임 산업의 변화를 짚어본 내용입니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-04-대형-게임사-빠진-지스타-지는-별인가-새로운-기회인가.html",
+      "video": "https://www.youtube.com/watch?v=MLmfxlVcv70",
+      "video_id": "MLmfxlVcv70",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "flkcHcpdRX0",
+        "4fFYXVqYrxY"
+      ]
+    },
+    {
+      "id": "2026-09-04-ai-반도체-다음-주자는-낸드-라이즈-글로벌-ai-낸드-메모리-반도체-etf-뜯어보기",
+      "date": "2026-09-04",
+      "channel": "한경 코리아마켓",
+      "title": "AI 반도체 다음 주자는 낸드? 라이즈 글로벌 AI 낸드 메모리 반도체 ETF 뜯어보기",
+      "summary": "AI 시대 데이터 저장 병목으로 떠오른 낸드플래시와 관련 글로벌 ETF를 살펴봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-04-ai-반도체-다음-주자는-낸드-라이즈-글로벌-ai-낸드-메모리-반도체-etf-뜯어보기.html",
+      "video": "https://www.youtube.com/watch?v=EHYBYi60Woc",
+      "video_id": "EHYBYi60Woc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:11"
+    },
+    {
       "id": "2026-09-03-국채금리-급등과-증시-자금-이탈-그리고-sk하이닉스의-일본-투자-움직임",
       "date": "2026-09-03",
       "channel": "손에 잡히는 경제",
@@ -47424,6 +48088,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T06:43"
+    },
+    {
+      "id": "2026-09-03-ai가-설계한-반도체-데이터센터와-배터리-시장에-미칠-영향은",
+      "date": "2026-09-03",
+      "channel": "Asianometry",
+      "title": "AI가 설계한 반도체, 데이터센터와 배터리 시장에 미칠 영향은?",
+      "summary": "AI가 반도체 설계 시간을 획기적으로 줄이고 있는데요, 데이터센터 수요와 배터리 산업에 미칠 영향을 짚어봅니다.",
+      "category": "global-market",
+      "relation": "indirect",
+      "url": "2026-09-03-ai가-설계한-반도체-데이터센터와-배터리-시장에-미칠-영향은.html",
+      "video": "https://www.youtube.com/watch?v=GzhfZy8-CjU",
+      "video_id": "GzhfZy8-CjU",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:07",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-09-02-미-이란-충돌과-유가-급등-채권-금리-발작이-뉴욕증시에-미친-영향",
@@ -47888,6 +48570,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T18:49"
+    },
+    {
+      "id": "2026-09-02-현대-아반떼-cn8-시승기-가격-인상만큼-차도-좋아졌을까요",
+      "date": "2026-09-02",
+      "channel": "압권",
+      "title": "현대 아반떼 CN8 시승기, 가격 인상만큼 차도 좋아졌을까요?",
+      "summary": "현대 아반떼 CN8 시승기, 가격 인상만큼 차도 좋아졌을까요?",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-09-02-현대-아반떼-cn8-시승기-가격-인상만큼-차도-좋아졌을까요.html",
+      "video": "https://www.youtube.com/watch?v=YJzalprtpVM",
+      "video_id": "YJzalprtpVM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-09-01-미국-g20에-대중국-공동관세-촉구-무역전쟁-확산-조심",
@@ -48398,6 +49098,24 @@
       "at": "2026-12-29T18:52"
     },
     {
+      "id": "2026-09-01-비만-치료제-시장이-커질수록-생산-기지-한국의-가치가-높아지는-이유",
+      "date": "2026-09-01",
+      "channel": "압권",
+      "title": "비만 치료제 시장이 커질수록 '생산 기지' 한국의 가치가 높아지는 이유",
+      "summary": "비만 치료제 시장의 성장과 함께 주목받는 한국의 바이오 생산 역량, 그리고 공급망 변화가 주는 시사점을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-09-01-비만-치료제-시장이-커질수록-생산-기지-한국의-가치가-높아지는-이유.html",
+      "video": "https://www.youtube.com/watch?v=WHNVe0ULS14",
+      "video_id": "WHNVe0ULS14",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
       "id": "2026-08-31-미-연준의-금리-인상-시사와-경제-지표의-잠정치-발표",
       "date": "2026-08-31",
       "channel": "손에 잡히는 경제",
@@ -48878,6 +49596,26 @@
       ]
     },
     {
+      "id": "2026-08-31-탄소나노튜브로-엑스레이-판도를-바꾼다-일렉필드퓨처의-비전",
+      "date": "2026-08-31",
+      "channel": "디일렉",
+      "title": "탄소나노튜브로 엑스레이 판도를 바꾼다…일렉필드퓨처의 비전",
+      "summary": "탄소나노튜브 엑스레이 기술로 이차전지와 반도체 검사 장비 시장을 두드리는 일렉필드퓨처의 도전입니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-31-탄소나노튜브로-엑스레이-판도를-바꾼다-일렉필드퓨처의-비전.html",
+      "video": "https://www.youtube.com/watch?v=EksBfRhGBQ0",
+      "video_id": "EksBfRhGBQ0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "uIVt9b3yMgM"
+      ]
+    },
+    {
       "id": "2026-08-30-강대국을-움직이는-작은-나라들-글로벌-공급망의-숨은-변수",
       "date": "2026-08-30",
       "channel": "언더스탠딩",
@@ -48983,6 +49721,26 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-27T04:05"
+    },
+    {
+      "id": "2026-08-30-미국-주류-사회의-일상이-된-k웨이브-현장에서-본-근황",
+      "date": "2026-08-30",
+      "channel": "압권",
+      "title": "미국 주류 사회의 일상이 된 K웨이브…현장에서 본 근황",
+      "summary": "미국 주류 사회의 일상으로 깊숙이 파고든 K컬처와 K푸드의 현주소를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-08-30-미국-주류-사회의-일상이-된-k웨이브-현장에서-본-근황.html",
+      "video": "https://www.youtube.com/watch?v=uIVt9b3yMgM",
+      "video_id": "uIVt9b3yMgM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "EksBfRhGBQ0"
+      ]
     },
     {
       "id": "2026-08-29-중국-의존도를-낮추는-희토류-공급망의-최전선-레나스-래어-아스의-도전",
@@ -49616,6 +50374,27 @@
       "at": "2026-12-29T18:49"
     },
     {
+      "id": "2026-08-28-배터리-공장-뚫은-삼영에스앤씨-전고체-파일럿-라인까지-진입",
+      "date": "2026-08-28",
+      "channel": "디일렉",
+      "title": "배터리 공장 뚫은 삼영에스앤씨, 전고체 파일럿 라인까지 진입",
+      "summary": "삼영에스앤씨의 배터리 공장 센서 납품과 전고체 라인 진입 현황입니다.",
+      "category": "korea-market",
+      "relation": "direct",
+      "url": "2026-08-28-배터리-공장-뚫은-삼영에스앤씨-전고체-파일럿-라인까지-진입.html",
+      "video": "https://www.youtube.com/watch?v=4fFYXVqYrxY",
+      "video_id": "4fFYXVqYrxY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:08",
+      "with": [
+        "flkcHcpdRX0",
+        "MLmfxlVcv70"
+      ]
+    },
+    {
       "id": "2026-08-27-달러-스테이블코인-시대-원화는-어떻게-살아남아야-할까요",
       "date": "2026-08-27",
       "channel": "삼프로TV",
@@ -50020,6 +50799,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T07:40"
+    },
+    {
+      "id": "2026-08-27-전-세계-원전-공급망이-궤멸한-이유-왜-한국만-남았을까",
+      "date": "2026-08-27",
+      "channel": "압권",
+      "title": "전 세계 원전 공급망이 궤멸한 이유… 왜 한국만 남았을까",
+      "summary": "원전 공급망이 흔들린 미국이 한국과 손을 잡으려는 배경을 짚어봤습니다.",
+      "category": "global-policy",
+      "relation": "indirect",
+      "url": "2026-08-27-전-세계-원전-공급망이-궤멸한-이유-왜-한국만-남았을까.html",
+      "video": "https://www.youtube.com/watch?v=Qdkmp0FwVbw",
+      "video_id": "Qdkmp0FwVbw",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:09"
     },
     {
       "id": "2026-08-26-미국-국채-바이백과-금리-인하-자산-시장의-흐름을-읽는-법",
@@ -50948,6 +51744,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-29T07:38",
+      "by": "gemini-3.1-flash-lite"
+    },
+    {
+      "id": "2026-08-25-무역-회사가-왜-배터리-핵심-부품을-만들까-변신하는-종합상사의-생존-전략",
+      "date": "2026-08-25",
+      "channel": "압권",
+      "title": "무역 회사가 왜 배터리 핵심 부품을 만들까? 변신하는 종합상사의 생존 전략",
+      "summary": "종합상사가 단순 무역을 넘어 자산과 공급망을 직접 소유하는 '병목 관리자'로 변신하고 있습니다.",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2026-08-25-무역-회사가-왜-배터리-핵심-부품을-만들까-변신하는-종합상사의-생존-전략.html",
+      "video": "https://www.youtube.com/watch?v=Ty_dNCLoAU4",
+      "video_id": "Ty_dNCLoAU4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-30T16:09",
       "by": "gemini-3.1-flash-lite"
     },
     {
