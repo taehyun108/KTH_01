@@ -4,7 +4,7 @@
  "count": 0,
  "transcripts": 8,
  "requests": {
-  "gemini-3.1-flash-lite": 2,
+  "gemini-3.1-flash-lite": 3,
   "gemini-3.5-flash-lite": 8
  },
  "no_text": {
