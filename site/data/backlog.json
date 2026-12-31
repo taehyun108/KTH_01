@@ -1,26 +1,26 @@
 {
  "since": "2026-07-01",
- "checked": "2026-12-30",
+ "checked": "2026-12-31",
  "through": {
-  "UChlv4GSd7OQl3js-jkLOnFA": "2026-12-30",
-  "UCsJ6RuBiTVWRX156FVbeaGg": "2026-12-30",
-  "UCIUni4ScRp4mqPXsxy62L5w": "2026-12-30",
-  "UCC3yfxS5qC6PCwDzetUuEWg": "2026-12-30",
-  "UCowHl0BGalL433P6bCBgeKA": "2026-12-30",
-  "UCSb2WFb8m73erqFmP04Mokw": "2026-12-30",
-  "UCiYbaVEODktcsh09454Grow": "2026-12-30",
-  "UCOB62fKRT7b73X7tRxMuN2g": "2026-12-30",
-  "UCASM0cgfkJxQ1ICmRilfHLw": "2026-12-30",
-  "UCZ4AMrDcNrfy3X6nsU8-rPg": "2026-12-30",
-  "UC4QZ_LsYcvcq7qOsOhpAX4A": "2026-12-30",
-  "UCCKpicnIwBP3VPxBAZWDeNA": "2026-12-30",
-  "UCFCEuCsyWP0YkP3CZ3Mr01Q": "2026-12-30",
-  "UCo7a6riBFJ3tkeHjvkXPn1g": "2026-12-30",
-  "UCK7tptUDHh-RYDsdxO1-5QQ": "2026-12-30",
-  "UCMY1exRtcV1hHzEe5HhSvPA": "2026-12-30",
-  "UCGCGxsbmG_9nincyI7xypow": "2026-12-30",
-  "UC1LpsuAUaKoMzzJSEt5WImw": "2026-12-30",
-  "UC2GRwEADsEKEX5k-Xg9YphA": "2026-12-30"
+  "UChlv4GSd7OQl3js-jkLOnFA": "2026-12-31",
+  "UCsJ6RuBiTVWRX156FVbeaGg": "2026-12-31",
+  "UCIUni4ScRp4mqPXsxy62L5w": "2026-12-31",
+  "UCC3yfxS5qC6PCwDzetUuEWg": "2026-12-31",
+  "UCowHl0BGalL433P6bCBgeKA": "2026-12-31",
+  "UCSb2WFb8m73erqFmP04Mokw": "2026-12-31",
+  "UCiYbaVEODktcsh09454Grow": "2026-12-31",
+  "UCOB62fKRT7b73X7tRxMuN2g": "2026-12-31",
+  "UCASM0cgfkJxQ1ICmRilfHLw": "2026-12-31",
+  "UCZ4AMrDcNrfy3X6nsU8-rPg": "2026-12-31",
+  "UC4QZ_LsYcvcq7qOsOhpAX4A": "2026-12-31",
+  "UCCKpicnIwBP3VPxBAZWDeNA": "2026-12-31",
+  "UCFCEuCsyWP0YkP3CZ3Mr01Q": "2026-12-31",
+  "UCo7a6riBFJ3tkeHjvkXPn1g": "2026-12-31",
+  "UCK7tptUDHh-RYDsdxO1-5QQ": "2026-12-31",
+  "UCMY1exRtcV1hHzEe5HhSvPA": "2026-12-31",
+  "UCGCGxsbmG_9nincyI7xypow": "2026-12-31",
+  "UC1LpsuAUaKoMzzJSEt5WImw": "2026-12-31",
+  "UC2GRwEADsEKEX5k-Xg9YphA": "2026-12-31"
  },
  "seen": {
   "2026-12-23": 51,
@@ -33,7 +33,7 @@
   "2026-12-30": 328
  },
  "order": {
-  "at": "2026-12-31T16:05",
+  "at": "2026-12-31T18:33",
   "n": 0,
   "from": "",
   "to": "",
@@ -43,13 +43,13 @@
   "next": []
  },
  "left": {
-  "day": "2026-12-30",
-  "at": "2026-12-31T16:05",
+  "day": "2026-12-31",
+  "at": "2026-12-31T18:33",
   "why": {
-   "gemini-3.5-flash-lite": "앞으로 올라올 새 영상 몫으로 8번, 투자 거장과 주소로 만드는 글 몫으로 12번을 남겨 두었습니다. 나머지 270번은 볼 지난 영상이 없어 남았습니다.",
-   "gemini-3.1-flash-lite": "주력 모델이 막힐 때 대신 쓸 몫으로 12번을 남겨 두었습니다. 나머지 412번은 볼 지난 영상이 없어 남았습니다.",
-   "gemini-3.8-flash": "투자 거장의 경제 뉴스 정리와 예비 몫으로 8번을 남겨 두었습니다. 나머지 5번은 볼 지난 영상이 없어 남았습니다.",
-   "gemini-3.6-flash": "투자 거장의 경제 뉴스 정리와 예비 몫으로 4번을 남겨 두었습니다. 나머지 8번은 볼 지난 영상이 없어 남았습니다."
+   "gemini-3.5-flash-lite": "앞으로 올라올 새 영상 몫으로 79번, 투자 거장과 주소로 만드는 글 몫으로 35번을 남겨 두었습니다. 새 영상 몫은 시간이 갈수록 줄여, 한도가 다시 차기 한 시간 전에는 8번만 남깁니다. 나머지 381번은 볼 지난 영상이 없어 남았습니다.",
+   "gemini-3.1-flash-lite": "주력 모델이 막힐 때 대신 쓸 몫으로 40번을 남겨 두었습니다. 나머지 459번은 볼 지난 영상이 없어 남았습니다.",
+   "gemini-3.8-flash": "투자 거장의 경제 뉴스 정리와 예비 몫으로 8번을 남겨 두었습니다. 나머지 12번은 볼 지난 영상이 없어 남았습니다.",
+   "gemini-3.6-flash": "투자 거장의 경제 뉴스 정리와 예비 몫으로 4번을 남겨 두었습니다. 나머지 16번은 볼 지난 영상이 없어 남았습니다."
   }
  },
  "not_past": [],
@@ -374,6 +374,9 @@
   "ZHsBbao9i84": "2026-07-01|언더스탠딩|7/1(수) 미국이 빚 내가면서 AI에 돈을 쏟는 이유 (성상현 부부장 / 중소기업중앙회)"
  },
  "items": {
+  "zopcqotu5wA": "2026-12-31|0|손석희의 12시",
+  "bCk6G6n0Vns": "2026-12-31|0|손석희의 12시",
+  "4ybuhG02P2M": "2026-12-31|0|삼프로TV",
   "3nxGpj_qa6c": "2026-12-31|2|손에 잡히는 경제",
   "xnIMJrdPe0U": "2026-12-30|0|손석희의 12시",
   "Ft5o8_DAzdw": "2026-12-30|0|손석희의 12시",
@@ -384,6 +387,7 @@
   "Umw7Pxjwuds": "2026-12-29|0|손석희의 12시",
   "IxLdVQIqro4": "2026-12-29|2|삼프로TV",
   "D4U88rZFpMg": "2026-12-29|0|손석희의 12시",
+  "79y-aAFivoI": "2026-12-29|-1|손에 잡히는 경제",
   "y7MSMAxbO54": "2026-12-28|0|CNBC International",
   "uD0lhSVjqMI": "2026-12-28|0|손석희의 12시",
   "jqPU6uUUsLg": "2026-12-28|0|손석희의 12시",
