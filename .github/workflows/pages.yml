@@ -45,13 +45,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
       # 목록 첫 쪽을 HTML 에 넣는다(배포본에만) — 실패해도 목록은 전체 자료로 그대로 나온다
       - name: 목록 첫 화면 미리 넣기
         run: python3 scripts/first_look.py site || echo "::warning::목록 첫 화면을 미리 넣지 못했습니다"
       - name: Upload site/ artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
       # GitHub Pages 쪽이 붐비면 기본 대기(10분) 안에 안 끝나 'Timeout reached' 로 실패한다.
@@ -60,7 +60,7 @@ jobs:
       - name: Deploy
         id: deployment
         continue-on-error: true
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           timeout: 1200000        # 20분 (기본 10분)
 
@@ -73,6 +73,6 @@ jobs:
       - name: Deploy (재시도)
         if: steps.deployment.outcome == 'failure'
         id: deployment_retry
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         with:
           timeout: 1200000

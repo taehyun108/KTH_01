@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install requests pillow
@@ -27,7 +27,7 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: python scripts/investor_photos.py
       # 잘라내기 전 원본·검토 후보 — 사람이 보고 PREFER(그 인물이 맞는지)·FOCUS(얼굴 위치)를 정한다. 커밋하지 않는다
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: photo-review

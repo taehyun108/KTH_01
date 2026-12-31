@@ -635,12 +635,18 @@ def check_writer_concurrency() -> list[str]:
         yaml = None
     for name in ("archive", "summarize-url", "delete-report"):
         t = (root / f"{name}.yml").read_text(encoding="utf-8")
-        if "actions/checkout@v4\n        with:\n          ref: main" not in t:
+        if not re.search(r"actions/checkout@v\d+\n        with:\n          ref: main", t):
             out.append(f"  [{name}.yml] 차례가 온 시점의 main 을 받지 않습니다(ref: main) — 옛 커밋으로 시작합니다")
         if "bash scripts/push_site.sh" not in t:
             out.append(f"  [{name}.yml] push_site.sh 로 올리지 않습니다 — 겹치면 충돌로 글을 잃습니다")
         if ("group: archive" in t) != (name == "archive") or "group: site-data-writer" in t:
             out.append(f"  [{name}.yml] 아카이브만 자기 그룹(archive)을 갖고, 요청 처리는 줄을 서지 않아야 합니다")
+    # 깃허브 부품은 Node.js 24 에 맞춘 버전부터 쓴다. 옛 버전(20)은 2026-09-23 에 없어져, 깃허브가 24 로 억지로 돌려 주고 있었다
+    least = {"checkout": 5, "setup-python": 6, "configure-pages": 6, "upload-pages-artifact": 5, "deploy-pages": 5, "github-script": 8, "upload-artifact": 6}
+    for f in sorted(root.glob("*.yml")):
+        for part, ver in re.findall(r"uses: actions/([\w-]+)@v(\d+)", f.read_text(encoding="utf-8")):
+            if int(ver) < least.get(part, 0):
+                out.append(f"  [{f.name}] actions/{part}@v{ver} 는 없어진 Node.js 20 용입니다 — v{least[part]} 이상을 쓰세요")
     # 문법이 깨진 워크플로는 오류도 없이 예약이 멈춘다
     for f in sorted(root.glob("*.yml")) if yaml else ():
         try:

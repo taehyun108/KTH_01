@@ -72,11 +72,11 @@ jobs:
     steps:
       # 줄을 서서 기다린 실행은 <줄을 선 시점의 커밋>을 받는다. 그러면 앞 실행이 올린 글을 모른 채 같은 영상을
       # 다시 만들고, 저장할 때 충돌로 다 잃는다(2026-12-22). 차례가 온 시점의 최신 main 을 받는다.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
