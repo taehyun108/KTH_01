@@ -44,6 +44,7 @@ kth_01/
 │  └─ run_pipeline.py            #   오케스트레이터
 ├─ content/glossary/             # ← 용어집 글감(쓰는 법은 안의 README.md)
 ├─ art/glossary/                 # ← 용어집 그림 도구(블렌더 파이썬 · 그림을 고칠 때만)
+├─ content/trade/ · art/trade/   # ← 통상현황 만화의 대사와 그림 도구
 ├─ .github/workflows/
 │  ├─ pages.yml                  #   site/ → GitHub Pages 배포
 │  ├─ archive.yml                #   하루 10회 파이프라인 실행 + 커밋 + 텔레그램 알림
@@ -417,10 +418,19 @@ Claude 예약 작업이 수요일 04:45 KST 에 시작해 아래 순서로 고�
 그렇게 한 주를 거르면 다음 월요일 점검 이슈에 '수요일 최신화가 빠졌습니다'가 뜹니다(`trade_watch.WEEKLY_MAX`).
 
 1. **통상현황** — 최근 점검 이슈와 한 주 새 소식을 보고, 1차 출처(관보·정부 발표)에서 확인한 것만 고칩니다. 지난 고비는 결과로 바꾸고 기준일을 올립니다.
+   맨 위와 2~9장의 **만화**에도 같은 숫자와 날짜가 나옵니다. `content/trade/comic.txt` 를 고치고 `python scripts/build_trade_comic.py` 를 돌립니다.
 2. **제도 메모** — `scripts/policy_facts.py` 를 같은 사실로 맞추고 `AS_OF` 를 올립니다.
 3. **용어집** — 통상 말의 금액·비율·날짜를 통상현황과 맞추고, 새 말과 낡은 설명을 고칩니다. 글감(`content/glossary/`)을 고친 뒤 짓습니다.
 4. **자리의 사람** — `era.SEATS` 에 바뀐 사람이 있으면 한 줄을 더합니다.
 5. 말투·회귀 검사·화면 점검을 통과한 뒤 올리고, 배포를 확인하고, 바뀐 것과 확인하지 못한 것을 알립니다.
+
+## 🎨 통상현황 만화 — 장마다 네 컷 (2026-12-31~)
+
+용어집과 같은 인물이 나오는 만화 36컷입니다(맨 위 네 컷, 2~9장 네 컷씩). 본문 표와 출처는 만화 아래에 그대로 있습니다.
+
+- **대사 고치기** — `content/trade/comic.txt` → `python scripts/build_trade_comic.py`. 페이지의 `<!-- comic:이름 -->` 사이만 갈아 끼웁니다.
+- **숫자가 어긋나지 않게** — 말풍선의 숫자와 날짜가 본문에 없으면 회귀 검사(`check_trade_comic`)가 막습니다. 바뀌는 세율과 날짜는 그림 속에 넣지 않았습니다.
+- **그림 고치기** — `art/trade/scenes.py`(블렌더). 소품은 `stagecraft.py`, 인물은 용어집 도구(`art/glossary`)를 함께 씁니다. 새 글자가 생기면 `python art/trade/font.py`.
 
 ## 🗞 통상현황 주간 점검 — 월요일 알림은 페이지를 고치지 않습니다
 

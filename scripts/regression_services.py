@@ -1205,6 +1205,42 @@ def check_trade_page_numbers() -> list[str]:
     return out
 
 
+def check_trade_comic() -> list[str]:
+    """통상현황 만화 — 글감과 페이지가 같고, 말풍선의 숫자·날짜가 모두 본문에 있다(본문만 고치고 만화를 잊으면 여기서 걸린다)."""
+    import re
+    from pathlib import Path
+    import build_trade_comic as tc
+    out, page, text = [], tc.PAGE.read_text(encoding="utf-8"), tc.SRC.read_text(encoding="utf-8")
+    if tc.place(page, text) != page:
+        out.append("  [통상 만화] 글감과 페이지가 다릅니다 — python scripts/build_trade_comic.py")
+    body = re.sub(r"<!-- comic:.*?<!-- /comic -->", " ", page, flags=re.S)
+    body = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.sub(r"</?(?:strong|b|em)>", "", body)))
+    body += " ".join(f"{y}년 {int(m)}월 {int(d)}일" for y, m, d in re.findall(r"(20\d\d)\.(\d+)\.(\d+)", body))
+    secs = tc.read(text)
+    ids = [s["id"] for s in secs]
+    want = ["top"] + [i for i in re.findall(r'<details class="sec-card full" id="([^"]+)"', page) if i != "overview"]
+    if ids != want or any(len(s["cuts"]) != 4 for s in secs):
+        out.append(f"  [통상 만화] 첫머리와 장마다 네 컷이어야 합니다: {[(s['id'], len(s['cuts'])) for s in secs]}")
+    chars = set((Path(tc.ROOT) / "art/trade/chars.txt").read_text(encoding="utf-8"))
+    used = set()
+    for s in secs:
+        for name, alt, lines in s["cuts"]:
+            used.add(name)
+            say = " ".join(l if l.startswith("*") else l.partition("|")[2] for l in lines)
+            for n in re.findall(r"\d{4}년(?: \d+월(?: \d+일)?)?|\d+월 \d+일|\d[\d,.]*\d%|\d%|\d[\d,]*달러|\d+년까지", say):
+                bare = re.sub(r"(달러|까지)$", "", n)
+                if not re.search(rf"(?<![\d,.]){re.escape(bare)}(?!\d)", body):
+                    out.append(f"  [통상 만화 숫자] {name}: '{n}' 이 본문에 없습니다 — 본문이 바뀌었으면 content/trade/comic.txt 도 고쳐 주세요")
+            if len(alt) < 8 or max((len(l.partition("|")[2]) for l in lines if not l.startswith("*")), default=0) > 64:
+                out.append(f"  [통상 만화] {name}: 그림 설명이 없거나 말풍선이 너무 깁니다(64자)")
+            if (new := {c for c in say if "가" <= c <= "힣"} - chars):
+                out.append(f"  [통상 만화 글꼴] {name}: 글씨체에 없는 글자 {''.join(sorted(new))} — python art/trade/font.py")
+    have = {p.stem for p in tc.IMG.glob("*.webp")}
+    if have != used:
+        out.append(f"  [통상 만화 그림] 빠짐 {sorted(used - have)} · 안 씀 {sorted(have - used)}")
+    return out
+
+
 # 손으로 쓴 페이지의 말투(2026-12-23) — 어미 검사는 CI 에서만 따로 돌아, 고친 글을 올린 뒤에야 실패를 알았다.
 def check_handwritten_tone() -> list[str]:
     from pathlib import Path

@@ -1,0 +1,23 @@
+/* 통상현황 만화 — 용어집과 같은 둥근 글씨·먹선. 본문 표와 섞이지 않게 .tc 안에서만 쓴다. */
+@font-face { font-family: Jua; src: url(jua.woff2?v=1) format("woff2"); font-display: swap; }
+.tc { --ink: #262b33; --e: #ffd34d; margin: 4px 0 30px; padding: 22px 20px 26px; background: #e5f4f3; border: 1px solid #c5d9d8; border-radius: var(--radius); color: var(--ink); }
+.tc-t { margin: 0 0 22px; font-family: Jua, var(--sans, sans-serif); font-size: 1.5rem; line-height: 1.35; text-wrap: balance; }
+.tc-t span { display: block; font-size: 1.02rem; color: #14754e; }
+.tc-g { display: grid; gap: 34px 26px; grid-template-columns: minmax(0, 1fr); max-width: 560px; margin: 0 auto; }
+.tc .cut { margin: 0; min-width: 0; }
+.tc .cut img { display: block; width: 100%; height: auto; border: 3px solid var(--ink); border-radius: 8px; background: #fff; }
+.tc .say { position: relative; z-index: 1; left: var(--x); transform: translateX(calc(-1 * var(--x))); width: fit-content; max-width: min(90%, 440px); margin: 0; padding: 10px 17px 9px; background: #fff; border: 3px solid var(--ink); border-radius: 22px; font-family: Jua, var(--sans, sans-serif); font-size: 1.12rem; line-height: 1.48; text-wrap: pretty; word-break: keep-all; }
+.tc .say::after { content: ""; position: absolute; left: clamp(26px, var(--x), calc(100% - 26px)); width: 16px; height: 16px; background: #fff; border: solid var(--ink); border-width: 0 3px 3px 0; transform: translateX(-50%) rotate(45deg) skew(12deg, 12deg); }
+.tc .say.up { margin-bottom: -16px; } .tc .say.up::after { bottom: -11px; }
+.tc .bt { margin-top: -16px; } .tc .say.dn::after { top: -11px; border-width: 3px 0 0 3px; }
+.tc .say .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tc .nar { position: relative; z-index: 1; width: fit-content; max-width: 94%; margin: 12px 0 0 auto; padding: 6px 13px 5px; background: var(--e); border: 3px solid var(--ink); border-radius: 4px; font-family: Jua, var(--sans, sans-serif); font-size: 1.02rem; line-height: 1.48; text-wrap: pretty; word-break: keep-all; }
+/* 넓은 화면에서는 두 칸씩 — 위 말풍선이 길어도 그림 줄이 맞게 아래로 붙인다 */
+@media (min-width: 860px) {
+  .tc-g { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1020px; }
+  .tc .cut { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; }
+  .tc-g { row-gap: 0; }
+  .tc .cut > .up { grid-row: 1; justify-self: start; align-self: end; } .tc .cut > img { grid-row: 2; } .tc .cut > .bt { grid-row: 3; padding-bottom: 36px; } .tc .cut:nth-last-child(-n+2) > .bt { padding-bottom: 0; }
+}
+@media (max-width: 480px) { .tc { padding: 18px 12px 22px; } }
+@media print { .tc { break-inside: avoid; } }
