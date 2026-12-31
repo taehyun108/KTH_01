@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T01:17:57",
+  "generated_at": "2026-12-31T09:19:28",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -500,6 +500,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-31T01:17"
+    },
+    {
+      "id": "2026-12-30-2027년-주식시장-전망과-상반기-투자-전략",
+      "date": "2026-12-30",
+      "channel": "삼프로TV",
+      "title": "2027년 주식시장 전망과 상반기 투자 전략",
+      "summary": "2026년 주식시장을 돌아보고 2027년 상반기 전망과 투자 전략을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-30-2027년-주식시장-전망과-상반기-투자-전략.html",
+      "video": "https://www.youtube.com/watch?v=1bhWktndLJM",
+      "video_id": "1bhWktndLJM",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-31T09:19"
     },
     {
       "id": "2026-12-29-대만-증시는-왜-우리보다-클까-폐배터리-산업의-딜레마와-일본의-조선업-반격",
