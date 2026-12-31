@@ -56,13 +56,13 @@ jobs:
           path: site
       # GitHub Pages 쪽이 붐비면 기본 대기(10분) 안에 안 끝나 'Timeout reached' 로 실패한다.
       # (2026-08-06 21시 실행이 이 사유로 실패해 사이트가 138건에서 멈췄다)
-      # 대기 시간을 넉넉히 주고, 그래도 실패하면 한 번 더 시도한다.
+      # 그래서 실패하면 한 번 더 시도한다.
       - name: Deploy
         id: deployment
         continue-on-error: true
         uses: actions/deploy-pages@v5
         with:
-          timeout: 1200000        # 20분 (기본 10분)
+          timeout: 600000         # 10분 — 깃허브가 받아 주는 가장 긴 시간(20분으로 적어도 10분으로 줄인다)
 
       # 2026-12-07: 'Fetching artifact metadata failed'(GitHub 쪽 일시 오류)로 두 번 실패했다.
       # 재시도가 실패 직후 바로 붙으면 같은 오류를 또 맞는다 — 1분 쉬었다가 다시 한다.
@@ -75,4 +75,4 @@ jobs:
         id: deployment_retry
         uses: actions/deploy-pages@v5
         with:
-          timeout: 1200000
+          timeout: 600000
