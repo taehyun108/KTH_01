@@ -1,10 +1,10 @@
 {
-"date": "2026-12-30",
+"date": "2026-12-31",
 "rows": [
 {
 "t": "ANT",
 "code": "ANT",
-"name": "Anthropic, PBC",
+"name": "Anthropic, PBC Class A Common Stock",
 "mkt": "US",
 "listed": "2026-11-19"
 },
@@ -42,13 +42,6 @@
 "name": "City Therapeutics",
 "mkt": "US",
 "listed": "2026-10-16"
-},
-{
-"t": "IAM",
-"code": "IAM",
-"name": "Iambic Therapeutics",
-"mkt": "US",
-"listed": "2026-10-15"
 },
 {
 "t": "ACCV",
@@ -378,13 +371,6 @@
 "name": "Versigent",
 "mkt": "US",
 "listed": "2026-03-27"
-},
-{
-"t": "XNDU",
-"code": "XNDU",
-"name": "Xanadu Quantum Technologies",
-"mkt": "US",
-"listed": "2026-03-23"
 },
 {
 "t": "JAN",
@@ -1050,13 +1036,6 @@
 "name": "Everus Construction Group",
 "mkt": "US",
 "listed": "2024-10-28"
-},
-{
-"t": "WRD",
-"code": "WRD",
-"name": "WeRide",
-"mkt": "US",
-"listed": "2024-10-25"
 },
 {
 "t": "SEPN",
