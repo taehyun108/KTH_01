@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-31T14:04:44",
+  "generated_at": "2026-12-31T16:05:06",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -55,6 +55,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-31T14:04"
+    },
+    {
+      "id": "2026-12-31-2027년-증시-전망과-반도체-위험자산-투자-전략",
+      "date": "2026-12-31",
+      "channel": "삼프로TV",
+      "title": "2027년 증시 전망과 반도체·위험자산 투자 전략",
+      "summary": "2027년 증시와 연준의 방향성을 점검하고, 반도체 및 주요 자산의 흐름을 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-31-2027년-증시-전망과-반도체-위험자산-투자-전략.html",
+      "video": "https://www.youtube.com/watch?v=sSINLhp63ng",
+      "video_id": "sSINLhp63ng",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-31T16:04"
+    },
+    {
+      "id": "2026-12-31-2026년-증시-결산과-2027년-세계-정세-전망",
+      "date": "2026-12-31",
+      "channel": "손석희의 12시",
+      "title": "2026년 증시 결산과 2027년 세계 정세 전망",
+      "summary": "2026년 한국 증시와 세계 정세를 되짚어보고, 다가오는 해의 흐름을 짚어봤습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-31-2026년-증시-결산과-2027년-세계-정세-전망.html",
+      "video": "https://www.youtube.com/watch?v=Xex8RVkTXl4",
+      "video_id": "Xex8RVkTXl4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2026-12-31T16:05"
     },
     {
       "id": "2026-12-30-사이드카-107회-서킷-16번의-역대급-변동성-장세-2027년-새해-증시-전망은",
