@@ -1024,6 +1024,9 @@ def check_trade_watch() -> list[str]:
         out.append("  [지난 고비] 1월 5일이 지났다는 경고가 없습니다")
     if "2027-01-25 (D-13)" not in joined:
         out.append("  [다가오는 고비] 1월 25일 D-13 표시가 없습니다")
+    late = [d for d in range(15) if "수요일 최신화가 빠졌습니다" in "\n".join(tw.date_checks(base + dt.timedelta(days=d), html))]
+    if late != list(range(9, 15)):
+        out.append(f"  [수요일 최신화] 한 주를 거르면 월요일 점검(12일째)이 알려야 하고, 제때 했으면(5일째) 조용해야 합니다: {late}")
     drop = dt.date.fromisoformat(pf.AS_OF) + dt.timedelta(days=pf.MAX_AGE_DAYS)
     if f"(D-5)" not in "\n".join(tw.date_checks(drop - dt.timedelta(days=5), html)):
         out.append("  [제도 메모 만료] 빠지기 5일 전 경고가 없습니다")

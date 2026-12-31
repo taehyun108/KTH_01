@@ -32,6 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TRADE_PAGE = ROOT / "site/trade/index.html"
 DAYS = int(os.getenv("TRADE_WATCH_DAYS", "7"))
+WEEKLY_MAX = 8              # 매주 수요일에 최신화한다(2026-12-31 사용자 요청). 월요일 점검 때 기준일이 이보다 오래됐으면 한 주를 거른 것이다
 MAX_ITEMS = int(os.getenv("TRADE_WATCH_MAX_ITEMS", "30"))
 UA = {"User-Agent": "Mozilla/5.0 (compatible; rss-reader/1.0)"}
 
@@ -319,7 +320,7 @@ def date_checks(today: dt.date, html: str) -> list[str]:
     base, nexts = page_dates(html)
     if base:
         age = (today - base).days
-        out.append(f"페이지 기준일 {base} — {age}일 지났습니다" + (" (2주 넘음 · 점검 권장)" if age > 14 else ""))
+        out.append(f"페이지 기준일 {base} — {age}일 지났습니다" + (" (수요일 최신화가 빠졌습니다 · Claude 에서 \"통상현황 갱신해줘\"라고 해 주세요)" if age > WEEKLY_MAX else ""))
     else:
         out.append("페이지 기준일을 찾지 못했습니다 — 상단 '⚠ 기준일 —' 문구가 바뀌었는지 확인하세요")
     for d in nexts:

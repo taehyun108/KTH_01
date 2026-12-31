@@ -22,6 +22,7 @@
 | 투자 거장 글은 복사해 붙인 느낌이 나지 않게 한다 | `check_no_copy_paste` `check_news_says_something_new` |
 | 거장 얼굴은 자유 이용이 확인된 실물 사진만 쓴다 | `check_investor_photos_keep` |
 | 통상현황은 1차 출처를 확인한 뒤 고친다. 자동 점검은 알리기만 한다 | `check_trade_watch` `check_trade_page_numbers` |
+| 통상현황·용어집은 매주 수요일 05시(한국) 기준으로 최신화한다. 거르면 월요일 점검 이슈가 알린다 | `check_trade_watch` `check_trade_words_match` |
 | 비밀번호·열쇠·메일 주소를 저장소와 로그에 남기지 않는다(공개 저장소다) | `check_admin_page_wiring` `check_401_body_not_logged` |
 | 비밀번호를 3번 틀리면 주인에게 메일로 알린다. 틀리게 적은 글자는 보내지 않는다 | `check_wrong_password_alert` |
 | 쉬운 말로 쓴다 | `check_handwritten_tone` `check_news_plain_words` |
