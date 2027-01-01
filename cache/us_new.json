@@ -1,5 +1,5 @@
 {
-"date": "2026-12-31",
+"date": "2027-01-01",
 "rows": [
 {
 "t": "ANT",
@@ -674,13 +674,6 @@
 "listed": "2025-09-11"
 },
 {
-"t": "ANGX",
-"code": "ANGX",
-"name": "Angel Studios",
-"mkt": "US",
-"listed": "2025-09-11"
-},
-{
 "t": "MIAX",
 "code": "MIAX",
 "name": "Miami International Holdings",
@@ -994,13 +987,6 @@
 "name": "Ascentage Pharma Group Internat",
 "mkt": "US",
 "listed": "2025-01-24"
-},
-{
-"t": "FLOC",
-"code": "FLOC",
-"name": "Flowco Holdings",
-"mkt": "US",
-"listed": "2025-01-16"
 },
 {
 "t": "TTAN",
