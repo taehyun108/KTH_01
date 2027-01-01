@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T04:02:11",
+  "generated_at": "2027-01-01T10:35:14",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -276,6 +276,57 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2027-01-01T04:02"
+    },
+    {
+      "id": "2026-12-31-2027년-부동산-시장-전망과-세금-변수",
+      "date": "2026-12-31",
+      "channel": "손에 잡히는 경제",
+      "title": "2027년 부동산 시장 전망과 세금 변수",
+      "summary": "2027년 부동산 시장은 세금 규제와 유예 기간 종료로 매물이 쏟아지며 하락세를 보일 전망입니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2026-12-31-2027년-부동산-시장-전망과-세금-변수.html",
+      "video": "https://www.youtube.com/watch?v=79y-aAFivoI",
+      "video_id": "79y-aAFivoI",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T10:33"
+    },
+    {
+      "id": "2026-12-31-부와-과시의-상징-마세라티가-조용히-길에서-사라진-이유",
+      "date": "2026-12-31",
+      "channel": "압권",
+      "title": "부와 과시의 상징 마세라티가 조용히 길에서 사라진 이유",
+      "summary": "한때 부의 상징이었던 마세라티가 길거리에서 보기 힘들어 진 배경과 자동차 산업의 변화를 짚어봅니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-12-31-부와-과시의-상징-마세라티가-조용히-길에서-사라진-이유.html",
+      "video": "https://www.youtube.com/watch?v=7RjR5Yc3DvY",
+      "video_id": "7RjR5Yc3DvY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T10:33"
+    },
+    {
+      "id": "2026-12-31-코스피-9-000-복귀까지-2년-그럼에도-미국보다-한국-주식에-더-투자하는-이유",
+      "date": "2026-12-31",
+      "channel": "삼프로TV",
+      "title": "코스피 9,000 복귀까지 2년? 그럼에도 미국보다 한국 주식에 더 투자하는 이유",
+      "summary": "코스피 9,000 복귀에는 시간이 필요하지만, 주주 환원과 반도체 반등을 고려해 한국 주식 비중을 더 높게 둡니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2026-12-31-코스피-9-000-복귀까지-2년-그럼에도-미국보다-한국-주식에-더-투자하는-이유.html",
+      "video": "https://www.youtube.com/watch?v=oQwekGykqzY",
+      "video_id": "oQwekGykqzY",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T10:33"
     },
     {
       "id": "2026-12-30-사이드카-107회-서킷-16번의-역대급-변동성-장세-2027년-새해-증시-전망은",
@@ -1303,6 +1354,24 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2026-12-30T10:43"
+    },
+    {
+      "id": "2026-12-29-2026년-증시-결산-개인-투자자-29조-손실과-되새겨보는-투자-원칙",
+      "date": "2026-12-29",
+      "channel": "삼프로TV",
+      "title": "2026년 증시 결산: 개인 투자자 29조 손실과 되새겨보는 투자 원칙",
+      "summary": "2026년 개인 투자자 29조 원 손실, 시장을 되돌아보며 내년의 원칙을 점검합니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2026-12-29-2026년-증시-결산-개인-투자자-29조-손실과-되새겨보는-투자-원칙.html",
+      "video": "https://www.youtube.com/watch?v=IxLdVQIqro4",
+      "video_id": "IxLdVQIqro4",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T10:33",
+      "by": "gemini-3.1-flash-lite"
     },
     {
       "id": "2026-12-28-1월-증시-마지막-고비가-온다-내년-봄-유동성-반전-가능할까",
@@ -34106,6 +34175,24 @@
         "pGQWq_q1gnM",
         "bqaWzkomiLY"
       ]
+    },
+    {
+      "id": "2026-10-11-서학개미가-담은-미국-etf-19선-레버리지와-기술주에-쏠린-자금-지도",
+      "date": "2026-10-11",
+      "channel": "한경 코리아마켓",
+      "title": "서학개미가 담은 미국 ETF 19선, 레버리지와 기술주에 쏠린 자금 지도",
+      "summary": "국내 서학개미들이 가장 많이 사들인 미국 ETF 19종목의 자금 흐름과 투자 성향을 짚어 드립니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2026-10-11-서학개미가-담은-미국-etf-19선-레버리지와-기술주에-쏠린-자금-지도.html",
+      "video": "https://www.youtube.com/watch?v=yHhn_oHVesE",
+      "video_id": "yHhn_oHVesE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T10:35",
+      "by": "gemini-3.8-flash"
     },
     {
       "id": "2026-10-10-2027년-k-배터리의-진짜-승부처는-어디일까요",
