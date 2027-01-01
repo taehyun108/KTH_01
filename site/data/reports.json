@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T13:05:48",
+  "generated_at": "2027-01-01T18:54:59",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -55,6 +55,40 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2027-01-01T13:05"
+    },
+    {
+      "id": "2027-01-01-2027년-새해-증시-전망과-로봇-현대차-2차전지-집중-분석",
+      "date": "2027-01-01",
+      "channel": "슈퍼개미 이세무사TV",
+      "title": "2027년 새해 증시 전망과 로봇·현대차·2차전지 집중 분석",
+      "summary": "2027년 연초 증시 전망과 로봇·현대차·2차전지 테마 집중 분석",
+      "category": "korea-market",
+      "relation": "indirect",
+      "url": "2027-01-01-2027년-새해-증시-전망과-로봇-현대차-2차전지-집중-분석.html",
+      "video": "https://www.youtube.com/watch?v=HNJegN2Lrl0",
+      "video_id": "HNJegN2Lrl0",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T18:54"
+    },
+    {
+      "id": "2027-01-01-우리가-재무장해서-평화를-지키겠습니다",
+      "date": "2027-01-01",
+      "channel": "슈카월드",
+      "title": "우리가 재무장해서 평화를 지키겠습니다",
+      "summary": "일본과 독일 등 주요국이 국방비를 크게 늘리면서 전 세계가 군비 경쟁 시대로 접어들고 있습니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2027-01-01-우리가-재무장해서-평화를-지키겠습니다.html",
+      "video": "https://www.youtube.com/watch?v=IGm_PVGpneA",
+      "video_id": "IGm_PVGpneA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-01T18:54"
     },
     {
       "id": "2026-12-31-2027년에도-반도체다-지금-중국에-주목해야-하는-이유",
