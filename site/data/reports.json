@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T21:53:47",
+  "generated_at": "2027-01-02T10:31:33",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -141,6 +141,40 @@
       "src": "gemini-transcript",
       "at": "2027-01-01T21:53",
       "by": "gemini-3.8-flash"
+    },
+    {
+      "id": "2027-01-01-2027년-주식-시장-전망과-포트폴리오-전략",
+      "date": "2027-01-01",
+      "channel": "삼프로TV",
+      "title": "2027년 주식 시장 전망과 포트폴리오 전략",
+      "summary": "2027년 증시 전망과 포트폴리오 전략을 살펴봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2027-01-01-2027년-주식-시장-전망과-포트폴리오-전략.html",
+      "video": "https://www.youtube.com/watch?v=c6OQHuY-I_o",
+      "video_id": "c6OQHuY-I_o",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T10:30"
+    },
+    {
+      "id": "2027-01-01-오너의-사익-편취가-만든-아시아나항공의-위기와-금호그룹-몰락",
+      "date": "2027-01-01",
+      "channel": "압권",
+      "title": "오너의 사익 편취가 만든 아시아나항공의 위기와 금호그룹 몰락",
+      "summary": "오너의 지분 취득과 무리한 인수합병으로 무너진 금호그룹과 아시아나항공의 역사적 배경을 짚어봅니다.",
+      "category": "korea-market",
+      "relation": "context",
+      "url": "2027-01-01-오너의-사익-편취가-만든-아시아나항공의-위기와-금호그룹-몰락.html",
+      "video": "https://www.youtube.com/watch?v=eesBYmD8goc",
+      "video_id": "eesBYmD8goc",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T10:31"
     },
     {
       "id": "2026-12-31-2027년에도-반도체다-지금-중국에-주목해야-하는-이유",
