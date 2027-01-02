@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T12:45:47",
+  "generated_at": "2027-01-02T14:05:51",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -72,6 +72,23 @@
       "scope": "battery",
       "src": "gemini-transcript",
       "at": "2027-01-02T12:45"
+    },
+    {
+      "id": "2027-01-02-현대차-9조-원-투자한-새만금-서울에서-30분-거리-첨단-도시-될까",
+      "date": "2027-01-02",
+      "channel": "삼프로TV",
+      "title": "현대차 9조 원 투자한 새만금, 서울에서 30분 거리 첨단 도시 될까",
+      "summary": "전북 새만금에 9조 원을 투자하는 현대차 그룹의 대규모 계획과, 이를 통해 수도권 집중 문제를 풀고 서울에서 30분 만에 오갈 수 있는 첨단 주거·산업 도시를 만들겠다는 구상을 안호영 의원과 함께 짚어봤습니다.",
+      "category": "korea-policy",
+      "relation": "context",
+      "url": "2027-01-02-현대차-9조-원-투자한-새만금-서울에서-30분-거리-첨단-도시-될까.html",
+      "video": "https://www.youtube.com/watch?v=MChrabUNV-A",
+      "video_id": "MChrabUNV-A",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T14:05"
     },
     {
       "id": "2027-01-01-2027년-세계-경제-베스트와-워스트-시나리오는",
