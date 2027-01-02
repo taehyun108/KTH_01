@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T10:31:33",
+  "generated_at": "2027-01-02T12:45:47",
   "channels": [
     "삼프로TV",
     "슈카월드",
@@ -22,6 +22,57 @@
     "디일렉"
   ],
   "reports": [
+    {
+      "id": "2027-01-02-지난해-증시-롤러코스터와-2027년-주도주-후보-점검",
+      "date": "2027-01-02",
+      "channel": "슈퍼개미 이세무사TV",
+      "title": "지난해 증시 롤러코스터와 2027년 주도주 후보 점검",
+      "summary": "2027년 새해를 맞아 신영증권 리포트를 바탕으로 지난해 증시 흐름을 되짚어보고, 올 한해 주목해야 할 주도주 후보를 짚어봅니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2027-01-02-지난해-증시-롤러코스터와-2027년-주도주-후보-점검.html",
+      "video": "https://www.youtube.com/watch?v=FSJgZCRT_MA",
+      "video_id": "FSJgZCRT_MA",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T12:45"
+    },
+    {
+      "id": "2027-01-02-암부터-치매까지-글로벌-제약사들이-항체-치료제에-뛰어드는-이유",
+      "date": "2027-01-02",
+      "channel": "삼프로TV",
+      "title": "암부터 치매까지, 글로벌 제약사들이 항체 치료제에 뛰어드는 이유",
+      "summary": "글로벌 제약 시장에서 항체 치료제가 차지하는 비중과 개발 동향을 다룬 바이오 토크입니다.",
+      "category": "global-market",
+      "relation": "context",
+      "url": "2027-01-02-암부터-치매까지-글로벌-제약사들이-항체-치료제에-뛰어드는-이유.html",
+      "video": "https://www.youtube.com/watch?v=CLh6F3XZGeE",
+      "video_id": "CLh6F3XZGeE",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T12:45"
+    },
+    {
+      "id": "2027-01-02-손석희의-12시-미중-ai-규제-갈등과-뉴욕-국내-증시-동향",
+      "date": "2027-01-02",
+      "channel": "손석희의 12시",
+      "title": "[손석희의 12시] 미중 AI 규제 갈등과 뉴욕·국내 증시 동향",
+      "summary": "미중 AI 규제 갈등과 증시 흐름, 국제 원자재 시장 소식을 전합니다.",
+      "category": "macro",
+      "relation": "context",
+      "url": "2027-01-02-손석희의-12시-미중-ai-규제-갈등과-뉴욕-국내-증시-동향.html",
+      "video": "https://www.youtube.com/watch?v=tmzc_FByYNo",
+      "video_id": "tmzc_FByYNo",
+      "pv": 6,
+      "av": 1,
+      "scope": "battery",
+      "src": "gemini-transcript",
+      "at": "2027-01-02T12:45"
+    },
     {
       "id": "2027-01-01-2027년-세계-경제-베스트와-워스트-시나리오는",
       "date": "2027-01-01",
